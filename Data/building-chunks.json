@@ -57,6 +57,16 @@
       "proxy": "res://Assets/Models/BuildingChunks/kwai-chung-north-buildings-proxy.glb"
     },
     {
+      "path": "res://Assets/Models/kwun-tong-buildings.glb",
+      "sha256": "3aa76a1c2b430d21f9da31b1fbc73fe8f71ed72b8bdb0a08f593ea379517a94b",
+      "proxy": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-proxy.glb"
+    },
+    {
+      "path": "res://Assets/Models/kwun-tong-town-buildings.glb",
+      "sha256": "9375192796951e645c01aa9045e6c5e13eb79c862a43204811877b55e163ab8e",
+      "proxy": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-proxy.glb"
+    },
+    {
       "path": "res://Assets/Models/lai-chi-kok-buildings.glb",
       "sha256": "8fe501fa5ade57cf09f7db009f12740e4d6f7d49c329f984dd45ed10b1f5a11b",
       "proxy": "res://Assets/Models/BuildingChunks/lai-chi-kok-buildings-proxy.glb"
@@ -29323,6 +29333,1230 @@
       ],
       "visual_vertices": 3087,
       "collision_vertices": 1071
+    },
+    {
+      "id": "kwun-tong-buildings-District_30_-29",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_30_-29.glb",
+      "proxy_name": "Proxy_30_-29",
+      "source": "kwun-tong-buildings",
+      "min": [
+        3937.388061523437,
+        -5e-324,
+        -3721.8473548889165
+      ],
+      "max": [
+        3967.049423217774,
+        55.049999237060554,
+        -3691.2515754699702
+      ],
+      "visual_vertices": 2784,
+      "collision_vertices": 372
+    },
+    {
+      "id": "kwun-tong-buildings-District_30_-30",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_30_-30.glb",
+      "proxy_name": "Proxy_30_-30",
+      "source": "kwun-tong-buildings",
+      "min": [
+        3820.013763427734,
+        -5e-324,
+        -3839.473976552487
+      ],
+      "max": [
+        3981.965255737305,
+        51.45000076293946,
+        -3740.0685348510738
+      ],
+      "visual_vertices": 3984,
+      "collision_vertices": 352
+    },
+    {
+      "id": "kwun-tong-buildings-District_31_-29",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_31_-29.glb",
+      "proxy_name": "Proxy_31_-29",
+      "source": "kwun-tong-buildings",
+      "min": [
+        3983.788499832153,
+        -5e-324,
+        -3715.4305565357213
+      ],
+      "max": [
+        4098.338851928712,
+        55.15000152587891,
+        -3622.477127075195
+      ],
+      "visual_vertices": 4638,
+      "collision_vertices": 782
+    },
+    {
+      "id": "kwun-tong-buildings-District_31_-30",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_31_-30.glb",
+      "proxy_name": "Proxy_31_-30",
+      "source": "kwun-tong-buildings",
+      "min": [
+        3960.786005020141,
+        -5e-324,
+        -3791.129001617432
+      ],
+      "max": [
+        4089.0402984619145,
+        56.799999237060554,
+        -3704.5605773925777
+      ],
+      "visual_vertices": 4194,
+      "collision_vertices": 566
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-23",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-23.glb",
+      "proxy_name": "Proxy_32_-23",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4187.9101333618155,
+        -5e-324,
+        -2980.1429367065434
+      ],
+      "max": [
+        4256.464172363282,
+        38.40000152587891,
+        -2827.3743820190425
+      ],
+      "visual_vertices": 2792,
+      "collision_vertices": 312
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-24",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-24.glb",
+      "proxy_name": "Proxy_32_-24",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4220.64419555664,
+        -5e-324,
+        -2954.0029983520512
+      ],
+      "max": [
+        4226.960327148438,
+        3.0499999523162846,
+        -2950.921264648437
+      ],
+      "visual_vertices": 73,
+      "collision_vertices": 29
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-25",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-25.glb",
+      "proxy_name": "Proxy_32_-25",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4185.045593261718,
+        -5e-324,
+        -3166.567504882813
+      ],
+      "max": [
+        4231.881805419923,
+        31.500000000000004,
+        -3081.566955566406
+      ],
+      "visual_vertices": 2572,
+      "collision_vertices": 436
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-26",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-26.glb",
+      "proxy_name": "Proxy_32_-26",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4164.218093872069,
+        -5e-324,
+        -3331.7872984409337
+      ],
+      "max": [
+        4223.30396270752,
+        72.30000305175783,
+        -3193.587219238281
+      ],
+      "visual_vertices": 6046,
+      "collision_vertices": 654
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-27",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-27.glb",
+      "proxy_name": "Proxy_32_-27",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4186.241249084472,
+        -5e-324,
+        -3391.154335021973
+      ],
+      "max": [
+        4212.796066284181,
+        70.4499969482422,
+        -3362.9338836669917
+      ],
+      "visual_vertices": 2282,
+      "collision_vertices": 218
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-28",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-28.glb",
+      "proxy_name": "Proxy_32_-28",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4144.9910736083975,
+        -5e-324,
+        -3584.493467897177
+      ],
+      "max": [
+        4215.9222564697275,
+        16.54999923706055,
+        -3502.5683746337886
+      ],
+      "visual_vertices": 852,
+      "collision_vertices": 216
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-29",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-29.glb",
+      "proxy_name": "Proxy_32_-29",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4135.0141944885245,
+        -5e-324,
+        -3673.929782867432
+      ],
+      "max": [
+        4164.571716308595,
+        10.149999618530275,
+        -3578.292327880859
+      ],
+      "visual_vertices": 354,
+      "collision_vertices": 94
+    },
+    {
+      "id": "kwun-tong-buildings-District_32_-30",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_32_-30.glb",
+      "proxy_name": "Proxy_32_-30",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4100.925436019897,
+        -5e-324,
+        -3721.044082641602
+      ],
+      "max": [
+        4114.099832534791,
+        6.949999809265138,
+        -3708.8190155029292
+      ],
+      "visual_vertices": 257,
+      "collision_vertices": 113
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-20",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-20.glb",
+      "proxy_name": "Proxy_33_-20",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4290.354858398437,
+        -5e-324,
+        -2559.647018283606
+      ],
+      "max": [
+        4369.616439819337,
+        30.200000762939457,
+        -2421.8891296386714
+      ],
+      "visual_vertices": 2645,
+      "collision_vertices": 333
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-21",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-21.glb",
+      "proxy_name": "Proxy_33_-21",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4222.278451561927,
+        -5e-324,
+        -2723.376461029053
+      ],
+      "max": [
+        4308.990303039552,
+        21.35000038146973,
+        -2623.486404418945
+      ],
+      "visual_vertices": 2909,
+      "collision_vertices": 777
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-22",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-22.glb",
+      "proxy_name": "Proxy_33_-22",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4207.010198593139,
+        -5e-324,
+        -2819.347852945328
+      ],
+      "max": [
+        4340.851104736329,
+        35.95000076293946,
+        -2691.102012634277
+      ],
+      "visual_vertices": 3145,
+      "collision_vertices": 513
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-23",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-23.glb",
+      "proxy_name": "Proxy_33_-23",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4222.373824715613,
+        -5e-324,
+        -2947.7343547344212
+      ],
+      "max": [
+        4339.866737365724,
+        96.05000305175783,
+        -2812.8976440429683
+      ],
+      "visual_vertices": 3554,
+      "collision_vertices": 338
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-24",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-24.glb",
+      "proxy_name": "Proxy_33_-24",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4217.8750405311575,
+        -5e-324,
+        -3066.207166194916
+      ],
+      "max": [
+        4327.237617492677,
+        29.950000762939457,
+        -2937.855575561523
+      ],
+      "visual_vertices": 3861,
+      "collision_vertices": 813
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-25",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-25.glb",
+      "proxy_name": "Proxy_33_-25",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4231.116191387176,
+        -5e-324,
+        -3211.0406684875493
+      ],
+      "max": [
+        4397.270294189454,
+        30.649999618530277,
+        -3062.0639190673824
+      ],
+      "visual_vertices": 6111,
+      "collision_vertices": 1079
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-26",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-26.glb",
+      "proxy_name": "Proxy_33_-26",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4220.058663845061,
+        -5e-324,
+        -3324.5096845626836
+      ],
+      "max": [
+        4343.001708984376,
+        71.40000152587892,
+        -3075.1925506591792
+      ],
+      "visual_vertices": 9425,
+      "collision_vertices": 997
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-27",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-27.glb",
+      "proxy_name": "Proxy_33_-27",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4214.418457984923,
+        -5e-324,
+        -3393.756870269776
+      ],
+      "max": [
+        4369.861312866212,
+        71.59999847412111,
+        -3313.5153198242183
+      ],
+      "visual_vertices": 5638,
+      "collision_vertices": 662
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-28",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-28.glb",
+      "proxy_name": "Proxy_33_-28",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4224.620829343795,
+        -5e-324,
+        -3622.1602592468266
+      ],
+      "max": [
+        4397.444259643556,
+        121.6999969482422,
+        -3475.7649459838863
+      ],
+      "visual_vertices": 19876,
+      "collision_vertices": 3108
+    },
+    {
+      "id": "kwun-tong-buildings-District_33_-29",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_33_-29.glb",
+      "proxy_name": "Proxy_33_-29",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4265.150104522704,
+        -5e-324,
+        -3630.2478866577153
+      ],
+      "max": [
+        4348.238281250001,
+        121.00000000000001,
+        -3574.2580566406245
+      ],
+      "visual_vertices": 7583,
+      "collision_vertices": 671
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-19",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-19.glb",
+      "proxy_name": "Proxy_34_-19",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4328.015680313109,
+        -5e-324,
+        -2454.3615512847905
+      ],
+      "max": [
+        4497.093002319337,
+        79.55000305175783,
+        -2301.531158447265
+      ],
+      "visual_vertices": 13025,
+      "collision_vertices": 1117
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-20",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-20.glb",
+      "proxy_name": "Proxy_34_-20",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4351.14109301567,
+        -5e-324,
+        -2569.8519935607915
+      ],
+      "max": [
+        4485.7259826660165,
+        79.59999847412111,
+        -2420.5698699951167
+      ],
+      "visual_vertices": 7702,
+      "collision_vertices": 1418
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-21",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-21.glb",
+      "proxy_name": "Proxy_34_-21",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4389.4708099365225,
+        -5e-324,
+        -2694.7109293937688
+      ],
+      "max": [
+        4494.03143310547,
+        72.05000305175783,
+        -2546.520416259765
+      ],
+      "visual_vertices": 10078,
+      "collision_vertices": 1370
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-22",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-22.glb",
+      "proxy_name": "Proxy_34_-22",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4384.085594177245,
+        -5e-324,
+        -2790.2286777496342
+      ],
+      "max": [
+        4498.826965332032,
+        115.50000000000001,
+        -2668.634414672851
+      ],
+      "visual_vertices": 24482,
+      "collision_vertices": 5710
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-23",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-23.glb",
+      "proxy_name": "Proxy_34_-23",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4370.903615951537,
+        -5e-324,
+        -2976.1248130798344
+      ],
+      "max": [
+        4500.457565307618,
+        142.80000305175784,
+        -2828.9394073486324
+      ],
+      "visual_vertices": 33457,
+      "collision_vertices": 4685
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-24",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-24.glb",
+      "proxy_name": "Proxy_34_-24",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4360.217038154601,
+        -5e-324,
+        -3075.479540109635
+      ],
+      "max": [
+        4487.422180175782,
+        141.6499938964844,
+        -2935.691024780273
+      ],
+      "visual_vertices": 28092,
+      "collision_vertices": 3032
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-25",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-25.glb",
+      "proxy_name": "Proxy_34_-25",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4359.686665058135,
+        -5e-324,
+        -3137.503570556641
+      ],
+      "max": [
+        4379.243139266969,
+        8.050000190734865,
+        -3075.3276062011714
+      ],
+      "visual_vertices": 494,
+      "collision_vertices": 130
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-26",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-26.glb",
+      "proxy_name": "Proxy_34_-26",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4335.141128540038,
+        -5e-324,
+        -3365.6920394897465
+      ],
+      "max": [
+        4446.382980346681,
+        35.549999237060554,
+        -3171.3878936767574
+      ],
+      "visual_vertices": 4176,
+      "collision_vertices": 520
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-27",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-27.glb",
+      "proxy_name": "Proxy_34_-27",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4351.160329043864,
+        -5e-324,
+        -3477.7455749511723
+      ],
+      "max": [
+        4451.545532226563,
+        93.4499969482422,
+        -3372.919197082519
+      ],
+      "visual_vertices": 14874,
+      "collision_vertices": 1778
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-28",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-28.glb",
+      "proxy_name": "Proxy_34_-28",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4339.584126472472,
+        -5e-324,
+        -3579.913793087006
+      ],
+      "max": [
+        4423.66480255127,
+        101.15000152587892,
+        -3449.5338592529292
+      ],
+      "visual_vertices": 16164,
+      "collision_vertices": 1872
+    },
+    {
+      "id": "kwun-tong-buildings-District_34_-29",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_34_-29.glb",
+      "proxy_name": "Proxy_34_-29",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4361.357463836669,
+        -5e-324,
+        -3588.7445831298833
+      ],
+      "max": [
+        4366.337004661561,
+        100.65000152587892,
+        -3582.469131469726
+      ],
+      "visual_vertices": 422,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kwun-tong-buildings-District_35_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_35_-18.glb",
+      "proxy_name": "Proxy_35_-18",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4487.525053501128,
+        -5e-324,
+        -2314.1160459518437
+      ],
+      "max": [
+        4622.8211975097665,
+        122.55000305175783,
+        -2210.5279464721675
+      ],
+      "visual_vertices": 9186,
+      "collision_vertices": 738
+    },
+    {
+      "id": "kwun-tong-buildings-District_35_-19",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_35_-19.glb",
+      "proxy_name": "Proxy_35_-19",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4471.362509727477,
+        -5e-324,
+        -2437.625655651093
+      ],
+      "max": [
+        4611.02621459961,
+        83.25000000000001,
+        -2294.468612670898
+      ],
+      "visual_vertices": 9057,
+      "collision_vertices": 1153
+    },
+    {
+      "id": "kwun-tong-buildings-District_35_-20",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_35_-20.glb",
+      "proxy_name": "Proxy_35_-20",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4477.73573231697,
+        -5e-324,
+        -2544.905507087708
+      ],
+      "max": [
+        4622.0533752441415,
+        110.05000305175783,
+        -2423.9497375488277
+      ],
+      "visual_vertices": 14196,
+      "collision_vertices": 2052
+    },
+    {
+      "id": "kwun-tong-buildings-District_35_-21",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_35_-21.glb",
+      "proxy_name": "Proxy_35_-21",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4482.614622831344,
+        -5e-324,
+        -2686.138717889786
+      ],
+      "max": [
+        4543.0369453430185,
+        5.250000000000001,
+        -2617.615684509277
+      ],
+      "visual_vertices": 1532,
+      "collision_vertices": 684
+    },
+    {
+      "id": "kwun-tong-buildings-District_35_-22",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_35_-22.glb",
+      "proxy_name": "Proxy_35_-22",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4470.88373851776,
+        -5e-324,
+        -2705.5214309692387
+      ],
+      "max": [
+        4498.5930614471445,
+        5.250000000000001,
+        -2687.782562255859
+      ],
+      "visual_vertices": 610,
+      "collision_vertices": 270
+    },
+    {
+      "id": "kwun-tong-buildings-District_36_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_36_-17.glb",
+      "proxy_name": "Proxy_36_-17",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4679.516624450683,
+        -5e-324,
+        -2161.450911521912
+      ],
+      "max": [
+        4737.052246093751,
+        106.15000152587892,
+        -2109.761581420898
+      ],
+      "visual_vertices": 2412,
+      "collision_vertices": 152
+    },
+    {
+      "id": "kwun-tong-buildings-District_36_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_36_-18.glb",
+      "proxy_name": "Proxy_36_-18",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4571.721878051757,
+        -5e-324,
+        -2267.7686843872075
+      ],
+      "max": [
+        4831.5992736816415,
+        123.25000000000001,
+        -2137.8307342529292
+      ],
+      "visual_vertices": 15665,
+      "collision_vertices": 2201
+    },
+    {
+      "id": "kwun-tong-buildings-District_36_-19",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_36_-19.glb",
+      "proxy_name": "Proxy_36_-19",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4607.402824878692,
+        -5e-324,
+        -2412.396450042725
+      ],
+      "max": [
+        4725.382049560548,
+        74.65000152587892,
+        -2311.4096374511714
+      ],
+      "visual_vertices": 3935,
+      "collision_vertices": 691
+    },
+    {
+      "id": "kwun-tong-buildings-District_37_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_37_-17.glb",
+      "proxy_name": "Proxy_37_-17",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4782.087841033935,
+        -5e-324,
+        -2180.68947839737
+      ],
+      "max": [
+        4858.808532714845,
+        91.15000152587892,
+        -2113.9853935241695
+      ],
+      "visual_vertices": 3164,
+      "collision_vertices": 324
+    },
+    {
+      "id": "kwun-tong-buildings-District_37_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_37_-18.glb",
+      "proxy_name": "Proxy_37_-18",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4737.86615872383,
+        -5e-324,
+        -2304.009677051567
+      ],
+      "max": [
+        4864.726867675782,
+        155.94999694824222,
+        -2159.0456237792964
+      ],
+      "visual_vertices": 11293,
+      "collision_vertices": 853
+    },
+    {
+      "id": "kwun-tong-buildings-District_37_-19",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-buildings-District_37_-19.glb",
+      "proxy_name": "Proxy_37_-19",
+      "source": "kwun-tong-buildings",
+      "min": [
+        4739.484149217605,
+        -5e-324,
+        -2382.66236114502
+      ],
+      "max": [
+        4743.8249001503,
+        4.050000190734864,
+        -2378.297241210937
+      ],
+      "visual_vertices": 54,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_37_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_37_-17.glb",
+      "proxy_name": "Proxy_37_-17",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        4766.086774826049,
+        -5e-324,
+        -2187.8252553939824
+      ],
+      "max": [
+        4895.111572265626,
+        73.65000152587892,
+        -2054.649276733398
+      ],
+      "visual_vertices": 5493,
+      "collision_vertices": 669
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_37_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_37_-18.glb",
+      "proxy_name": "Proxy_37_-18",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        4856.418395996093,
+        -5e-324,
+        -2200.1679382324223
+      ],
+      "max": [
+        4860.3230209350595,
+        15.649999618530275,
+        -2187.825256347656
+      ],
+      "visual_vertices": 144,
+      "collision_vertices": 36
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_38_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_38_-17.glb",
+      "proxy_name": "Proxy_38_-17",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        4856.2084431648245,
+        -5e-324,
+        -2186.1604995727544
+      ],
+      "max": [
+        5020.05599975586,
+        156.55000305175784,
+        -2041.0678253173826
+      ],
+      "visual_vertices": 18136,
+      "collision_vertices": 1472
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_38_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_38_-18.glb",
+      "proxy_name": "Proxy_38_-18",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        4857.423115730285,
+        -5e-324,
+        -2339.3616714477544
+      ],
+      "max": [
+        5004.716873168946,
+        101.4499969482422,
+        -2164.8854980468745
+      ],
+      "visual_vertices": 19521,
+      "collision_vertices": 1553
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_38_-19",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_38_-19.glb",
+      "proxy_name": "Proxy_38_-19",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        4862.509962081908,
+        -5e-324,
+        -2350.0000000000005
+      ],
+      "max": [
+        4940.428466796876,
+        84.25000000000001,
+        -2303.8171081542964
+      ],
+      "visual_vertices": 6752,
+      "collision_vertices": 672
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_39_-16",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_39_-16.glb",
+      "proxy_name": "Proxy_39_-16",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5094.10496520996,
+        -5e-324,
+        -2070.703216552735
+      ],
+      "max": [
+        5142.235885620118,
+        148.1499938964844,
+        -2002.1362113952634
+      ],
+      "visual_vertices": 3560,
+      "collision_vertices": 64
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_39_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_39_-17.glb",
+      "proxy_name": "Proxy_39_-17",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        4996.888086318969,
+        -5e-324,
+        -2183.388535022736
+      ],
+      "max": [
+        5123.005294799806,
+        130.30000305175784,
+        -2012.9122772216795
+      ],
+      "visual_vertices": 12293,
+      "collision_vertices": 925
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_39_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_39_-18.glb",
+      "proxy_name": "Proxy_39_-18",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        4988.827121734618,
+        -5e-324,
+        -2301.7046873569493
+      ],
+      "max": [
+        5134.376434326173,
+        85.40000152587892,
+        -2174.1837615966792
+      ],
+      "visual_vertices": 18067,
+      "collision_vertices": 2519
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_40_-16",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_40_-16.glb",
+      "proxy_name": "Proxy_40_-16",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5121.231865763663,
+        -5e-324,
+        -2084.582401275635
+      ],
+      "max": [
+        5266.807617187501,
+        118.84999847412111,
+        -1957.3293838500974
+      ],
+      "visual_vertices": 9851,
+      "collision_vertices": 875
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_40_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_40_-17.glb",
+      "proxy_name": "Proxy_40_-17",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5112.740572452544,
+        -5e-324,
+        -2195.6988697052007
+      ],
+      "max": [
+        5257.493362426759,
+        86.1999969482422,
+        -2029.0906677246091
+      ],
+      "visual_vertices": 17757,
+      "collision_vertices": 2649
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_40_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_40_-18.glb",
+      "proxy_name": "Proxy_40_-18",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5114.84647321701,
+        -5e-324,
+        -2263.5983200073247
+      ],
+      "max": [
+        5227.607681274415,
+        78.55000305175783,
+        -2171.639251708984
+      ],
+      "visual_vertices": 13111,
+      "collision_vertices": 1955
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_41_-15",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_41_-15.glb",
+      "proxy_name": "Proxy_41_-15",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5302.23903274536,
+        -5e-324,
+        -1932.6761379241946
+      ],
+      "max": [
+        5389.722229003907,
+        103.55000305175783,
+        -1842.239318847656
+      ],
+      "visual_vertices": 5663,
+      "collision_vertices": 467
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_41_-16",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_41_-16.glb",
+      "proxy_name": "Proxy_41_-16",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5234.456502914428,
+        -5e-324,
+        -2050.540315151215
+      ],
+      "max": [
+        5395.57260131836,
+        91.30000305175783,
+        -1920.2832260131834
+      ],
+      "visual_vertices": 9462,
+      "collision_vertices": 1010
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_41_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_41_-17.glb",
+      "proxy_name": "Proxy_41_-17",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5236.400339126586,
+        -5e-324,
+        -2158.531610488892
+      ],
+      "max": [
+        5369.50636291504,
+        76.90000152587892,
+        -2117.2568893432613
+      ],
+      "visual_vertices": 4592,
+      "collision_vertices": 748
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_41_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_41_-18.glb",
+      "proxy_name": "Proxy_41_-18",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5229.905563354491,
+        -5e-324,
+        -2229.3820266723637
+      ],
+      "max": [
+        5283.450107574464,
+        69.05000305175783,
+        -2169.310440063476
+      ],
+      "visual_vertices": 4533,
+      "collision_vertices": 529
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_42_-15",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_42_-15.glb",
+      "proxy_name": "Proxy_42_-15",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5363.466939926147,
+        -5e-324,
+        -1975.7489509582522
+      ],
+      "max": [
+        5522.3189849853525,
+        109.00000000000001,
+        -1825.8365402221677
+      ],
+      "visual_vertices": 10529,
+      "collision_vertices": 729
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_42_-16",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_42_-16.glb",
+      "proxy_name": "Proxy_42_-16",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5366.701847076415,
+        -5e-324,
+        -2016.0440578460696
+      ],
+      "max": [
+        5482.328964233399,
+        193.3999938964844,
+        -1901.6186065673826
+      ],
+      "visual_vertices": 8807,
+      "collision_vertices": 291
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_42_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_42_-17.glb",
+      "proxy_name": "Proxy_42_-17",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5331.726390838622,
+        -5e-324,
+        -2223.228092193604
+      ],
+      "max": [
+        5521.752227783204,
+        169.6499938964844,
+        -2076.363502502441
+      ],
+      "visual_vertices": 70022,
+      "collision_vertices": 7134
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_42_-18",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_42_-18.glb",
+      "proxy_name": "Proxy_42_-18",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5370.6357755661,
+        -5e-324,
+        -2216.5935668945317
+      ],
+      "max": [
+        5485.08578491211,
+        163.44999694824222,
+        -2167.8269348144527
+      ],
+      "visual_vertices": 14343,
+      "collision_vertices": 871
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_43_-15",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_43_-15.glb",
+      "proxy_name": "Proxy_43_-15",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5491.808327674865,
+        -5e-324,
+        -1968.5445785522463
+      ],
+      "max": [
+        5666.637573242188,
+        46.45000076293946,
+        -1824.9999999999998
+      ],
+      "visual_vertices": 4198,
+      "collision_vertices": 1358
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_43_-16",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_43_-16.glb",
+      "proxy_name": "Proxy_43_-16",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5559.5633354187,
+        -5e-324,
+        -2063.9502038955693
+      ],
+      "max": [
+        5632.048904418946,
+        60.45000076293946,
+        -1938.3250656127927
+      ],
+      "visual_vertices": 5856,
+      "collision_vertices": 760
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_43_-17",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_43_-17.glb",
+      "proxy_name": "Proxy_43_-17",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5515.645389556884,
+        -5e-324,
+        -2089.982574462891
+      ],
+      "max": [
+        5620.101890563966,
+        47.8499984741211,
+        -2049.2736511230464
+      ],
+      "visual_vertices": 2498,
+      "collision_vertices": 410
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_44_-15",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_44_-15.glb",
+      "proxy_name": "Proxy_44_-15",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5656.001461029052,
+        -5e-324,
+        -1919.1019734144213
+      ],
+      "max": [
+        5668.82935333252,
+        24.149999618530277,
+        -1878.2521591186521
+      ],
+      "visual_vertices": 204,
+      "collision_vertices": 44
+    },
+    {
+      "id": "kwun-tong-town-buildings-District_44_-16",
+      "path": "res://Assets/Models/BuildingChunks/kwun-tong-town-buildings-District_44_-16.glb",
+      "proxy_name": "Proxy_44_-16",
+      "source": "kwun-tong-town-buildings",
+      "min": [
+        5625.064280509948,
+        -5e-324,
+        -2040.5756230354311
+      ],
+      "max": [
+        5670.000000000001,
+        49.65000152587891,
+        -1935.0958175659177
+      ],
+      "visual_vertices": 4110,
+      "collision_vertices": 586
     },
     {
       "id": "lai-chi-kok-buildings-District_-19_-38.001",

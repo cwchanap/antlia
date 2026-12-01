@@ -12,8 +12,9 @@ from shapely import union_all
 from shapely.geometry import LineString, Point, Polygon
 
 from check_kowloon_tong_roads import digest
-from export_runtime_harbour import encode as encode_runtime_harbour, harbour_publication_lock
+from export_runtime_harbour import decode as decode_harbour, encode as encode_runtime_harbour, harbour_publication_lock
 from government_map_sources import WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256, wong_tai_sin_boundary_feature
+from import_kwun_tong import kwun_tong_baseline
 from import_map import NS, SOURCE, local
 from import_tunnel import (
     CHOI_HUNG_SIDE_LOOP, CHOI_HUNG_TO_HAMMER_HILL, HAMMER_HILL_DECKS,
@@ -156,10 +157,11 @@ def check_edition(data, source, roads):
 
 def check(data_path=DATA, turn_archive=None):
     with harbour_publication_lock(data_path):
-        data = json.loads((data_path / 'cross-harbour.json').read_bytes())
-        source = json.loads((data_path / 'cross-harbour-source.geojson').read_bytes())
+        data = decode_harbour((data_path / 'cross-harbour.json').read_bytes())
+        source = decode_harbour((data_path / 'cross-harbour-source.geojson').read_bytes())
         compact = (data_path / 'cross-harbour-runtime.json').read_bytes()
     assert compact == encode_runtime_harbour(data).encode(), 'The compact runtime map differs from canonical harbour data'
+    source, data = kwun_tong_baseline(source, data)
     assert len(data['routes']) >= 16, 'The Diamond Hill drive must append to the 15 existing drives'
     assert digest(data['routes'][:15]) == PRIOR_ROUTES_SHA256, 'An existing itinerary changed'
     assert digest(data['roads'][:PRIOR_ROAD_COUNT]) == PRIOR_ROADS_SHA256, 'Existing road objects changed'

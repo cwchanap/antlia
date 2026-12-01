@@ -560,9 +560,24 @@ def stage_pack(sources: list[Path], existing_texture_uids: dict[str, str | None]
     }
 
 
+def expected_inventory() -> tuple[int, int]:
+    source_count, pair_count = SOURCE_COUNT, PAIR_COUNT
+    for name in ('kwun-tong-layout.json', 'kwun-tong-town-layout.json'):
+        layout = ROOT / 'Data' / name
+        if not layout.is_file():
+            continue
+        parts = json.loads(layout.read_bytes())['buildings']
+        cells = {tuple(math.floor(coordinate / 128) for coordinate in part['center']) for part in parts}
+        require(bool(cells), f'{layout.name} is empty')
+        source_count += 1
+        pair_count += len(cells)
+    return source_count, pair_count
+
+
 def generate() -> dict:
     sources = sorted(MODEL_DIR.glob("*-buildings.glb"))
-    require(len(sources) == SOURCE_COUNT, f"expected {SOURCE_COUNT} source GLBs, found {len(sources)}")
+    source_count, _ = expected_inventory()
+    require(len(sources) == source_count, f"expected {source_count} source GLBs, found {len(sources)}")
     if OUTPUT_DIR.exists():
         require((OUTPUT_DIR / MARKER).is_file(), f"refusing to replace unowned directory {OUTPUT_DIR}")
     existing_texture_uids = {
@@ -581,7 +596,8 @@ def check() -> dict:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     require(manifest.get("version") == 1, "unsupported building chunk manifest version")
     sources = sorted(MODEL_DIR.glob("*-buildings.glb"))
-    require(len(sources) == SOURCE_COUNT and len(manifest.get("sources", [])) == SOURCE_COUNT,
+    source_count, pair_count = expected_inventory()
+    require(len(sources) == source_count and len(manifest.get("sources", [])) == source_count,
             "manifest/source file count mismatch")
     manifest_source = {Path(item["path"]).name: item for item in manifest["sources"]}
     manifest_chunk = {item["id"]: item for item in manifest["chunks"]}
@@ -686,8 +702,8 @@ def check() -> dict:
             detail_bytes += len(detail_data)
             expected_chunks += 1
     validate_images(unique_images, UNIQUE_IMAGE_COUNT)
-    require(len(manifest["chunks"]) == expected_chunks == PAIR_COUNT,
-            f"expected {PAIR_COUNT} district chunks, found {expected_chunks}")
+    require(len(manifest["chunks"]) == expected_chunks == pair_count,
+            f"expected {pair_count} district chunks, found {expected_chunks}")
     require(set(manifest_source) == {path.name for path in sources}, "manifest has unexpected source records")
     actual_paths = {path.name for path in OUTPUT_DIR.glob("*.glb")}
     require(actual_paths == expected_paths, "generated BuildingChunks directory has unexpected/missing GLBs")

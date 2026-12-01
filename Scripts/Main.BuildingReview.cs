@@ -9,7 +9,10 @@ public partial class Main
     private void BuildGovernmentBuildings()
     {
         _city=new Node3D {Name="GovernmentBuildings"};AddChild(_city);
-        foreach(var layout in new[]{"building-layout","island-building-layout","kowloon-north-layout","west-kowloon-layout","lai-chi-kok-layout","kwai-chung-layout","tsuen-wan-layout","west-coast-layout","east-kowloon-layout"})
+        IEnumerable<string> layouts=new[]{"building-layout","island-building-layout","kowloon-north-layout","west-kowloon-layout","lai-chi-kok-layout","kwai-chung-layout","tsuen-wan-layout","west-coast-layout","east-kowloon-layout"};
+        if(HasKwunTongStarter)layouts=layouts.Append("kwun-tong-layout");
+        if(HasKwunTongTownCentre)layouts=layouts.Append("kwun-tong-town-layout");
+        foreach(var layout in layouts)
         {
         using var data=System.Text.Json.JsonDocument.Parse(FileAccess.GetFileAsString($"res://Data/{layout}.json"));
         foreach(var patch in data.RootElement.GetProperty("pavement_patches").EnumerateArray())

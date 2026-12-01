@@ -5,7 +5,7 @@ using System.Linq;
 
 public partial class Hud : Control
 {
-    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / CEDD / LCSD · 30 Nov 2026";
+    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / CEDD / LCSD · 1 Dec 2026";
     public Main Game = null!;
     private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
     private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");
@@ -27,6 +27,7 @@ public partial class Hud : Control
             map.GetChild<Control>(0).QueueRedraw();
             map.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
         }
+        if(_plottedKwunTongGuide!=null)RefreshKwunTongGuideMap();
     }
 
     public bool OncomingLaneWarning
@@ -110,6 +111,10 @@ public partial class Hud : Control
             yield return ("DIAMOND HILL",Game.DiamondHillDriveEnd,new Vector2(-125,-4));
         if(Game.HasChoiHungDrive)
             yield return ("CHOI HUNG",Game.ChoiHungDriveStart,new Vector2(26,31));
+        if(Game.HasKwunTongDrive)
+            yield return ("NGAU TAU KOK",Game.KwunTongDriveEnd,new Vector2(74,30));
+        if(Game.HasKwunTongTownCentreDrive)
+            yield return ("KWUN TONG",new Vector3(5579,0,-1908),new Vector2(58,46));
         if(Game.HasShamShuiPoWaterfront)
             yield return ("STONECUTTERS ISLAND",new Vector3(-3550,0,-3550),new Vector2(-218,65));
     }
@@ -185,8 +190,11 @@ public partial class Hud : Control
         Text("10:24 AM     •     HONG KONG",1135,73,12,_muted);
         if(Game.HarbourDrive)
         {
-            Panel(30,121,382,95);Text("FREE DRIVE  /  REAL-SCALE ALIGNMENT",48,149,12,_mint);
-            Text(street,48,178,15);Text($"Follow signs • M map • R returns to {Game.Route.Number}",48,200,14,_muted);
+            var guide=Game.ActiveKwunTongGuide;
+            Panel(30,121,382,95);
+            Text(guide==null?"FREE DRIVE  /  REAL-SCALE ALIGNMENT":$"{guide.Shortcut}  /  {guide.Title}",48,149,12,_mint);
+            Text(street,48,178,15);
+            Text(guide==null?$"Follow signs • M map • R returns to {Game.Route.Number}":$"M Route guide • R returns to {Game.Route.Number}",48,200,14,_muted);
         }
         else if(!Game.Complete)
         {
@@ -263,11 +271,16 @@ public partial class Hud : Control
     // Free drives have no stops or scoring, so the map leaves the last previewed service off.
     public bool MapShowsService=>!Game.HarbourDrive;
 
+    private string RouteSelectFirstShortcuts()=>"T Tunnel   I Island   J Central   K Nathan   L West"+
+        (Game.HasKwunTongTownCentreDrive?"   7 Town Centre":"");
+
     private string DistrictConnectionShortcuts(string separator)
     {
-        string station=Game.HasDiamondHillInterchangeDrive?"4 Diamond Hill interchange":"";
-        string princeEdward=Game.HasPrinceEdwardRoadEastDrive?"5 Prince Edward Rd East":"";
-        return station.Length>0 && princeEdward.Length>0?station+separator+princeEdward:station+princeEdward;
+        var shortcuts=new List<string>(3);
+        if(Game.HasDiamondHillInterchangeDrive)shortcuts.Add("4 Diamond Hill interchange");
+        if(Game.HasPrinceEdwardRoadEastDrive)shortcuts.Add("5 Prince Edward Rd East");
+        if(Game.HasKwunTongDrive)shortcuts.Add("6 Kwun Tong");
+        return string.Join(separator,shortcuts);
     }
 
     private (string First,string Second) ExpandedMapShortcuts()
@@ -278,7 +291,8 @@ public partial class Hud : Control
         string stonecutters=Game.HasStonecuttersDrive?" • Z Stonecutters":"";
         string connections=DistrictConnectionShortcuts(" • ");
         if(connections.Length>0)connections=" • "+connections;
-        return ("T Tunnel • I Island • J Central • K Nathan • L West • N Lai Chi Kok • B Kwai Chung • U Tsuen Wan",
+        var townCentre=Game.HasKwunTongTownCentreDrive?" • 7 Kwun Tong Centre":"";
+        return ("T Tunnel • I Island • J Central • K Nathan • L West • N Lai Chi Kok • B Kwai Chung • U Tsuen Wan"+townCentre,
             "O Coast • P East • Y Wong Tai Sin"+kaiTak+diamondHill+choiHung+stonecutters+connections+" (stopped)");
     }
 
@@ -304,6 +318,14 @@ public partial class Hud : Control
                     throw new InvalidOperationException($"District shortcuts do not fit the route select card in {font.GetFontName()}");
                 GD.Print($"ANTILA_DISTRICT_SHORTCUT_CARD_OK: {font.GetFontName()}, {menuRow:0.#}/{menuWidth} px");
             }
+            if(Game.HasKwunTongTownCentreDrive)
+            {
+                const float menuWidth=520-96-12;
+                float firstMenuRow=font.GetStringSize(RouteSelectFirstShortcuts(),HorizontalAlignment.Left,-1,12).X;
+                if(firstMenuRow>menuWidth)
+                    throw new InvalidOperationException($"Town Centre shortcut does not fit the route select card in {font.GetFontName()}");
+                GD.Print($"ANTILA_TOWN_CENTRE_SHORTCUT_CARD_OK: {font.GetFontName()}, {firstMenuRow:0.#}/{menuWidth} px");
+            }
         }
         CheckFont(_font);
         using var fallback=new SystemFont {FontNames=new[]{"DejaVu Sans","sans-serif"}};
@@ -312,6 +334,11 @@ public partial class Hud : Control
 
     private void DrawMap(float distance,string street,bool expanded=false)
     {
+        if(expanded && Game.ActiveKwunTongGuide is {} guide)
+        {
+            DrawKwunTongGuide(guide);
+            return;
+        }
         if(expanded)
         {
             DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
@@ -372,11 +399,16 @@ public partial class Hud : Control
             Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize,_mint);
         }
         var bus=Point(Game.Bus.GlobalPosition);
+        DrawMapBus(bus);
+        if(!expanded)Text(street,1109,850,12,_muted);
+    }
+
+    private void DrawMapBus(Vector2 bus)
+    {
         DrawCircle(bus,9,_panel);
         float yaw=Game.Bus.Rotation.Y;
         var f=new Vector2(-Mathf.Sin(yaw),-Mathf.Cos(yaw));
         var r=new Vector2(-f.Y,f.X);
         DrawColoredPolygon(new[]{bus+f*10,bus-f*6+r*6,bus-f*6-r*6},new Color("ffd084"));
-        if(!expanded)Text(street,1109,850,12,_muted);
     }
 }

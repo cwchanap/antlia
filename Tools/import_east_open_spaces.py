@@ -29,6 +29,8 @@ WONG_TAI_SIN_SOURCE = ROOT / 'Data/wong-tai-sin-open-spaces-source.geojson'
 WONG_TAI_SIN_DISTRICT_SOURCE = ROOT / 'Data/wong-tai-sin-district-open-spaces-source.geojson'
 WONG_TAI_SIN_DISTRICT_BOUNDARY = ROOT / 'Data/wong-tai-sin-district-boundary.geojson'
 WONG_TAI_SIN_FOLLOWUP_SOURCE = ROOT / 'Data/wong-tai-sin-follow-up-open-spaces-source.geojson'
+KWUN_TONG_SOURCE = ROOT / 'Data/kwun-tong-open-spaces-source.geojson'
+KWUN_TONG_BOUNDARY = ROOT / 'Data/kwun-tong-district-boundary.geojson'
 SHAM_SHUI_PO_SOURCE = ROOT / 'Data/sham-shui-po-open-spaces-source.geojson'
 SHAM_SHUI_PO_DISTRICT_BOUNDARY = ROOT / 'Data/sham-shui-po-district-boundary.geojson'
 TARGET = ROOT / 'Data/east-kowloon-open-spaces.json'
@@ -40,14 +42,36 @@ STONECUTTERS_RECREATION_CLEARANCE_SHA256 = '2ec5830fe11f36ca4517e8f6d13bedfb0bee
 WONG_TAI_SIN_FOLLOWUP_CLEARANCE_SHA256 = '1adfda54d28cc72f6f5bbce45ebf60c26a79d8d74d9b2ec99f3e0c3a2f799cef'
 TAI_HOM_RECREATION_CLEARANCE_SHA256 = 'afb7dda2ec785b27033aa731d84f23ddc99b5e80cf83e609259eee78f644bbdc'
 TAI_HOM_RECREATION_BODY_SHA256 = 'c1803ae60f54cd439c5c5c8a5ea35aa8675fb2369631dec7a9c5ec9521aeda4a'
+KWUN_TONG_RECREATION_CLEARANCE_SHA256 = '6bdaf5c1985b17a388c032b9f691884041283a62217dc5f5fb822eeb5dd22ec2'
+KWUN_TONG_ROAD_CLEARANCE_SHA256 = '245cbe35c328e748f874a7929ac66f6f535675bc8311c02aa0849acec166d800'
+KWUN_TONG_TOWN_ROAD_CLEARANCE_SHA256 = '50c6b2b01b902d0e4b3356f45553bdb7d718758dd028798c672ba876797ac9ae'
+KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256 = 'd22c18855e9a63054cb5d77f63d10d1d300958bc81954a51aaf63f6a018ab844'
+KWUN_TONG_TOWN_RECREATION_BODY_SHA256 = '72fc424aa92634a0a1c46f88abd84af84621018ee13a4712eb495afa401f93c8'
+KWUN_TONG_SITE_GEOMETRY_SHA256 = 'acfc2bef9e30265903ad6fa847815b5539d3f405208d98c185a221016f0b8f97'
+WONG_TAI_SIN_FOLLOWUP_SITE_GEOMETRY_SHA256 = 'dded5fc07b3de39542555afbe35a91c50554229287c1a7d0fbe76821b28d7022'
+BEFORE_KWUN_TONG_RECREATION_BODY_SHA256 = 'b016c540682ff4f7ecadaf89c82914012737e9c5c277d5eb270362ddab89ecde'
+BEFORE_KWUN_TONG_LAYOUT_COUNTS = {'sites': 91, 'gardens': 91, 'fixtures': 4762, 'paving': 151669}
 STONECUTTERS_LAYOUT_COUNTS = {'sites': 88, 'gardens': 88, 'fixtures': 4752, 'paving': 151011}
 STONECUTTERS_BASELINE_CLEARANCE_SHA256 = 'c8efdfdc7c69c5f3494f0584b305ec54e5d819bb29ae051fdd91206018915fdc'
 STONECUTTERS_BASELINE_CLEARANCE_KEY = 'stonecutters_baseline_clearance_sha256'
+RECREATION_ROAD_ANCHOR_SHA256 = {
+    'TD_103841': 'eab0a1f2d12f87a0443a3778cad508529b68a6da497670d24ab34e5e7664c094',
+    'TD_103842': 'a53bb52dfd6432123ca9559dd5c436219446bffab2fa0790f13e253f9267700a',
+    'TD_103923': 'f9a90ab9d54ad45098f00ffee561fc87c4d2e84d8bac0fcbdc34aac1e0de5825',
+}
+REVIEWED_RECREATION_ROAD_ANCHORS = {
+    'ab2d0bc3b87a985465502e08a12f7f68b0b4db6200cdfc352930239518513df2': ('TD_103841',),
+    '0f8c6a55dbf1000bb6fcfd20590d62ddf404f58c48e75c7f411326925c86d10d': ('TD_103841',),
+    '38223862062aee407efc6f59b0948433c89e9fd92200f1d50b3e62bf5234dc09': ('TD_103841', 'TD_103842'),
+    KWUN_TONG_ROAD_CLEARANCE_SHA256: ('TD_103841', 'TD_103842', 'TD_103923'),
+    KWUN_TONG_TOWN_ROAD_CLEARANCE_SHA256: ('TD_103841', 'TD_103842', 'TD_103923'),
+}
 NAN_LIAN_SITE_ID = '1503005988'
 NGAU_CHI_WAN_SITE_ID = '1503006061'
 WONG_TAI_SIN_SQUARE_ID = '1810008693'
 SHUNG_LING_SITE_ID = '1503005949'
 FIXTURE_FREE_SITES = frozenset({NAN_LIAN_SITE_ID, WONG_TAI_SIN_SQUARE_ID, SHUNG_LING_SITE_ID})
+KWUN_TONG_SITTING_OUT_AREA = '1503006072'
 SITES = {
     '1503005871': 'Hutchison Park', '1503005901': 'Tai Wan Shan Park',
     '1503005881': 'Hoi Sham Park', '1503005751': 'Ko Shan Road Park',
@@ -184,7 +208,7 @@ SIDE_ROAD_SITE_IDS = frozenset({
 SIT_OUT_SITE_IDS = frozenset({
     '1503005180', '1503005170', '1503005157', '1503005144', '1503005135', '1503005123'
 })
-COMPACT_PLAZA_SITE_IDS = frozenset({'1503005605', '1502005648'})
+COMPACT_PLAZA_SITE_IDS = frozenset({'1503005605', '1502005648', KWUN_TONG_SITTING_OUT_AREA})
 SIT_OUT_BENCH_POSITIONS = {
     '1503005180': ((-771.5, -4000.5), 1),
     '1503005170': ((-856.25, -3897), 1),
@@ -449,6 +473,9 @@ WONG_TAI_SIN_FOLLOWUP_LABELS_TC = {
     '1503005947': '景福街休憩處',
     '1503005967': '蒲崗村道／崇華街休憩處',
 }
+KWUN_TONG_SITES = {KWUN_TONG_SITTING_OUT_AREA: ('Kwun Tong Road Sitting-out Area', 1172.51)} if KWUN_TONG_SOURCE.is_file() else {}
+KWUN_TONG_LABELS_TC = {KWUN_TONG_SITTING_OUT_AREA: '觀塘道休憩處'}
+RETAINED_LAYOUT_ADDITIONS = WONG_TAI_SIN_FOLLOWUP_SITES | KWUN_TONG_SITES
 NGAU_CHI_WAN_POND_IDS = frozenset({'1810003601'})
 NGAU_CHI_WAN_PAVILION_IDS = frozenset({'1109261814', '1810005801', '1810005821', '1810006021', '1810006041'})
 SHAM_SHUI_PO_SITES = {
@@ -484,9 +511,9 @@ SHAM_SHUI_PO_FITTINGS = {uid: entry for uid, entry in SHAM_SHUI_PO_SPORTS.items(
                         if uid not in SHAM_SHUI_PO_SURFACE_ONLY}
 SHAM_SHUI_PO_HARD_FOOTBALL = frozenset(uid for uid, (_, usage) in SHAM_SHUI_PO_SPORTS.items() if usage == 'FOF')
 SUPPLEMENTAL_SITE_LABELS_TC = (WONG_TAI_SIN_LABELS_TC | WONG_TAI_SIN_DISTRICT_LABELS_TC |
-                               SHAM_SHUI_PO_LABELS_TC | WONG_TAI_SIN_FOLLOWUP_LABELS_TC)
+                               SHAM_SHUI_PO_LABELS_TC | WONG_TAI_SIN_FOLLOWUP_LABELS_TC | KWUN_TONG_LABELS_TC)
 SUPPLEMENTAL_SITES = (KOWLOON_CITY_SITES | WONG_TAI_SIN_SITES | WONG_TAI_SIN_DISTRICT_SITES |
-                      SHAM_SHUI_PO_SITES | WONG_TAI_SIN_FOLLOWUP_SITES)
+                      SHAM_SHUI_PO_SITES | RETAINED_LAYOUT_ADDITIONS)
 SUPPLEMENTAL_SPORTS = KOWLOON_CITY_SPORTS | WONG_TAI_SIN_SPORTS | WONG_TAI_SIN_DISTRICT_SPORTS | SHAM_SHUI_PO_SPORTS
 WONG_TAI_SIN_PATH_SITES = WONG_TAI_SIN_SITES.keys() | WONG_TAI_SIN_DISTRICT_SITES.keys() | WONG_TAI_SIN_FOLLOWUP_SITES.keys()
 SITES.update({uid: name for uid, (name, _) in SUPPLEMENTAL_SITES.items()})
@@ -734,6 +761,8 @@ def combined_source(source):
                   district_path=SHAM_SHUI_PO_DISTRICT_BOUNDARY)
     append_survey(raw, WONG_TAI_SIN_FOLLOWUP_SOURCE, WONG_TAI_SIN_FOLLOWUP_SITES, {},
                   district_path=WONG_TAI_SIN_DISTRICT_BOUNDARY, lcsd_english={'1503005947', '1503005967'})
+    if KWUN_TONG_SITES:
+        append_survey(raw, KWUN_TONG_SOURCE, KWUN_TONG_SITES, {}, district_path=KWUN_TONG_BOUNDARY)
     return raw
 
 
@@ -1030,11 +1059,37 @@ def polygon_triangles(poly):
     return [list(face.exterior.coords)[:-1] for face in faces]
 
 
+def recreation_building_layout_paths():
+    directory = ROOT / 'Data'
+    required = ('building-layout.json', 'east-kowloon-layout.json', 'island-building-layout.json',
+                'kowloon-north-layout.json', 'kwai-chung-layout.json', 'lai-chi-kok-layout.json',
+                'tsuen-wan-layout.json', 'west-coast-layout.json', 'west-kowloon-layout.json')
+    paths = [directory / name for name in required]
+    if any(not path.is_file() for path in paths):
+        raise ValueError('Recreation clearance requires the nine existing building layouts')
+    for name in ('kwun-tong-layout.json', 'kwun-tong-town-layout.json'):
+        path = directory / name
+        if path.is_file():
+            paths.append(path)
+    return sorted(paths)
+
+
 def recreation_input_names():
-    paths = [*sorted(ROOT.glob('Data/*layout.json')),
+    paths = [*recreation_building_layout_paths(),
              ROOT / 'Data/cross-harbour.json', ROOT / 'Data/nathan-road.json',
              *COAST_FILES, ROOT / 'Data/southwest-public-spaces-source.geojson']
     return [str(path.relative_to(ROOT)) for path in paths]
+
+
+def recreation_road_anchor(roads, uid):
+    matches = [road for road in roads if road['id'] == uid]
+    if len(matches) != 1:
+        raise ValueError('Expected one surveyed recreation approach road: ' + uid)
+    return matches[0]
+
+
+def road_clearance_geometry(road):
+    return (road['width'], road['points'], road['tunnel'], road.get('ramp', False), road.get('elevated', False))
 
 
 def clearance_input_sha256(name, payload):
@@ -1045,8 +1100,7 @@ def clearance_input_sha256(name, payload):
     if name == 'Data/cross-harbour.json':
         geometry = (
             data['bounds'], data['ground_triangles'],
-            [(road['name'] == 'LOK KWAN STREET', road['width'], road['points'],
-              road['tunnel'], road.get('ramp', False), road.get('elevated', False))
+            [(road['name'] == 'LOK KWAN STREET', *road_clearance_geometry(road))
              for road in data['roads'] if not road['tunnel'] or road.get('ramp', False)],
         )
     elif name == 'Data/nathan-road.json':
@@ -1064,7 +1118,15 @@ def clearance_input_sha256(name, payload):
         )
     else:
         raise ValueError('Unrecognized recreation clearance input: ' + name)
-    return hashlib.sha256(encoded(geometry)).hexdigest()
+    digest = hashlib.sha256(encoded(geometry)).hexdigest()
+    if name == 'Data/cross-harbour.json':
+        # The legacy clearance projection omits source IDs. Verify the named
+        # approach rows independently before accepting a known release digest.
+        for uid in REVIEWED_RECREATION_ROAD_ANCHORS.get(digest, ()):
+            anchor = recreation_road_anchor(data['roads'], uid)
+            if hashlib.sha256(encoded(road_clearance_geometry(anchor))).hexdigest() != RECREATION_ROAD_ANCHOR_SHA256[uid]:
+                raise ValueError('Surveyed recreation approach road differs from the reviewed geometry: ' + uid)
+    return digest
 
 
 def clearance_inputs_sha256(inputs):
@@ -1077,15 +1139,26 @@ def clearance_inputs_sha256(inputs):
     return result
 
 
-def safe_site_polygons(*, include_southwest_landmarks=True):
-    layout_paths = sorted(ROOT.glob('Data/*layout.json'))
-    if len(layout_paths) != 9:
-        raise ValueError(f'Expected all nine loaded building layouts; found {len(layout_paths)}')
+def reviewed_kwun_tong_predecessor(network):
+    from import_kwun_tong_town_terrain import TOWN_KEY, restore_terrain
+
+    marker = network['metadata'][TOWN_KEY]
+    previous = restore_terrain(network, marker['terrain'])
+    previous['roads'] = previous['roads'][:marker['previous_road_count']]
+    if clearance_input_sha256('Data/cross-harbour.json', encoded(previous)) != KWUN_TONG_ROAD_CLEARANCE_SHA256:
+        raise ValueError('Kwun Tong recreation rollback requires the reviewed predecessor road geometry')
+    return previous
+
+
+def safe_site_polygons(*, include_southwest_landmarks=True, kwun_tong_predecessor=False):
+    layout_paths = recreation_building_layout_paths()
     buildings = []
     pavement_patches = []
     inputs = {}
     for path in layout_paths:
         inputs[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
+        if kwun_tong_predecessor and path.name == 'kwun-tong-town-layout.json':
+            continue
         data = json.loads(path.read_text())
         buildings.extend(Polygon(b['rings'][0], b['rings'][1:]) for b in data['buildings']
                          if include_southwest_landmarks or b['id'] not in LANDMARK_LAYOUT_IDS)
@@ -1106,6 +1179,8 @@ def safe_site_polygons(*, include_southwest_landmarks=True):
     street_targets = []
     carriageways = []
     network = json.loads(road_path.read_text())
+    if kwun_tong_predecessor:
+        network = reviewed_kwun_tong_predecessor(network)
     for road in network['roads']:
         if road['tunnel'] and not road.get('ramp', False):
             continue
@@ -1392,7 +1467,7 @@ def path_network(site_id, site, safe, sports, street_targets, carriageways, land
 
     access = union_all(access_parts) if access_parts else Polygon()
     rejected_components = []
-    if (site_id in WESTERN_SITE_COAST or site_id in WONG_TAI_SIN_PATH_SITES) and not paths.is_empty:
+    if (site_id in WESTERN_SITE_COAST or site_id in WONG_TAI_SIN_PATH_SITES or site_id in KWUN_TONG_SITES) and not paths.is_empty:
         connected = publicly_connected_path_components(paths, access, street_targets, lots,
                                                       pavement_patches, paving_margin)
         retained = []
@@ -1566,10 +1641,11 @@ def fill_followup_fixtures(site, uid, fixtures, occupied, ground, paths, access,
         occupied.append((point, radius))
 
 
-def build(source, *, retained=None):
+def build(source, *, retained=None, kwun_tong_predecessor=False):
     raw = combined_source(source)
     inputs, lots, roads, prop_roads, land, street_targets, carriageways, ground, west_regions, \
-        pavement_patches, paving_margin = safe_site_polygons(include_southwest_landmarks=False)
+        pavement_patches, paving_margin = safe_site_polygons(
+            include_southwest_landmarks=False, kwun_tong_predecessor=kwun_tong_predecessor)
     district_roads = json.loads((ROOT / 'Data/nathan-road.json').read_text())
     road_network = json.loads((ROOT / 'Data/cross-harbour.json').read_text())
     kowloon_layout = json.loads((ROOT / 'Data/building-layout.json').read_text())
@@ -1643,7 +1719,8 @@ def build(source, *, retained=None):
     global_fixture_points = [(Point(row['position']), row['radius']) for row in fixtures]
     source_sport_ids = {row['source_id'] for row in surfaces}
     clearance_by_region = {}
-    sites_to_build = WONG_TAI_SIN_FOLLOWUP_SITES if retained else SITES
+    retained_sites = {site['id'] for site in sites_out}
+    sites_to_build = [uid for uid in RETAINED_LAYOUT_ADDITIONS if uid not in retained_sites] if retained else SITES
     for uid in sites_to_build:
         name = SITES[uid]
         site = sites[uid]
@@ -1681,8 +1758,8 @@ def build(source, *, retained=None):
             # Keep the composed garden, civic plaza and compact play area free of generic fixtures.
             fixture_ground = Polygon()
         site_sports = assignment[uid]
-        if uid in WONG_TAI_SIN_FOLLOWUP_SITES and site_sports:
-            raise ValueError('Unexpected mapped sport at a Wong Tai Sin follow-up site: ' + uid)
+        if uid in RETAINED_LAYOUT_ADDITIONS and site_sports:
+            raise ValueError('Unexpected mapped sport at a surveyed public open space: ' + uid)
         # A running track's inner ring encloses its athletics infield, not garden space.
         source_union = union_all([(union_all([Polygon(p.exterior) for p in geometry_polygons(poly)])
             if props['USAGETYPE']=='RAT' else poly).intersection(site) for _,poly,props in site_sports]) if site_sports else Polygon()
@@ -1891,7 +1968,7 @@ def build(source, *, retained=None):
         sites_out.append(dict(id=uid, name=name, source_area_m2=round(site.area, 2),
                               bounds=list(site.bounds), fixtures=len(props_out)))
 
-    expected_gardens = STONECUTTERS_LAYOUT_COUNTS['gardens'] + len(sites_to_build) if retained else len(SITES)
+    expected_gardens = len(retained['gardens']) + len(sites_to_build) if retained else len(SITES)
     if len(gardens) != expected_gardens or len({s['source_id'] for s in sports}) != len(sports):
         raise ValueError('Every reviewed site must have one garden and unique sports fittings')
     if not WONG_TAI_SIN_FOOTBALL_INSETS.keys() <= {s['source_id'] for s in sports}:
@@ -1995,6 +2072,9 @@ def validate_layout(source, target):
     data = json.loads(target)
     if data['metadata'].get('source_manifests') != raw['metadata']['source_manifests']:
         raise AssertionError('Derived open spaces do not match their supplemental survey provenance')
+    if (data['metadata'].get('source_revisions') != raw['metadata']['site_revisions'] or
+            data['metadata'].get('sports_revisions') != raw['metadata']['sports_revisions']):
+        raise AssertionError('Derived open spaces do not match their survey revisions')
     layout_sports = {str(surface.get('source_id')) for surface in data.get('surfaces', [])}
     if layout_sports != EXPECTED_SPORTS:
         raise AssertionError(f'Derived surfaces differ from reviewed source IDs; missing={sorted(EXPECTED_SPORTS-layout_sports)}; unexpected={sorted(layout_sports-EXPECTED_SPORTS)}')
@@ -2016,10 +2096,11 @@ def validate_layout(source, target):
     if set(expected_source) != set(SITES):
         raise AssertionError('Source GeoJSON is missing a complete site boundary')
     inputs = data.get('metadata', {}).get('inputs_sha256', {})
-    if set(inputs) != set(recreation_input_names()) or len([p for p in inputs if p.endswith('layout.json')]) != 9:
-        raise AssertionError('All nine building layouts, current roads and five coastal land inputs must be hashed')
+    if set(inputs) != set(recreation_input_names()):
+        raise AssertionError('All loaded building layouts, current roads and coastal land inputs must be hashed')
     clearance = data['metadata'].get('clearance_inputs_sha256')
     actual_clearance = clearance_inputs_sha256(inputs)
+    require_reviewed_kwun_tong_inputs(actual_clearance)
     if clearance is not None and clearance != actual_clearance:
         raise AssertionError('Derived open spaces do not match their clearance geometry inputs')
     if not data['metadata'].get('known_wip_annotations'):
@@ -2197,21 +2278,29 @@ def sham_shui_po_append_preserves_fixture_clearance(current, previous):
                for fixture in previous['fixtures'])
 
 
-def matches_reviewed_stonecutters_layout(layout, *, tai_hom=False):
+def recreation_body_sha256(layout):
     content = {key: value for key, value in layout.items() if key != 'metadata'}
+    return hashlib.sha256(encoded(content)).hexdigest()
+
+
+def matches_reviewed_stonecutters_layout(layout, *, tai_hom=False):
     expected = TAI_HOM_RECREATION_BODY_SHA256 if tai_hom else STONECUTTERS_RECREATION_BODY_SHA256
-    return hashlib.sha256(encoded(content)).hexdigest() == expected
+    return recreation_body_sha256(layout) == expected
+
+
+def recreation_layout_prefix(layout, counts):
+    return {**layout, **{key: layout[key][:count] for key, count in counts.items()}}
 
 
 def reviewed_stonecutters_base(layout, *, tai_hom=False):
     counts = dict(STONECUTTERS_LAYOUT_COUNTS)
     if tai_hom:
         counts['paving'] += 3  # Two clipped triangles become five.
-    return {**layout, **{key: layout[key][:count] for key, count in counts.items()}}
+    return recreation_layout_prefix(layout, counts)
 
 
 def reflow_nan_lian_access(layout, roads):
-    road = next(road for road in roads if road['id'] == 'TD_103842')
+    road = recreation_road_anchor(roads, 'TD_103842')
     line = LineString([(x, z) for x, _, z in road['points']])
     half_width = max(12, road['width']) / 2
     asphalt = line.buffer(half_width, join_style='mitre')
@@ -2268,33 +2357,35 @@ def reflow_nan_lian_access(layout, roads):
 
 
 def validate_followup_append(layout, retained):
-    tai_hom = len(retained['paving']) == STONECUTTERS_LAYOUT_COUNTS['paving'] + 3
-    if reviewed_stonecutters_base(layout, tai_hom=tai_hom) | {'metadata': {}} != retained | {'metadata': {}}:
-        raise AssertionError('Wong Tai Sin follow-up changed the retained Stonecutters recreation geometry')
+    counts = {key: len(retained[key]) for key in STONECUTTERS_LAYOUT_COUNTS}
+    if recreation_layout_prefix(layout, counts) | {'metadata': {}} != retained | {'metadata': {}}:
+        raise AssertionError('Public open space append changed the retained recreation geometry')
     new_sites = layout['sites'][len(retained['sites']):]
     new_gardens = layout['gardens'][len(retained['gardens']):]
     new_fixtures = layout['fixtures'][len(retained['fixtures']):]
     new_paving = layout['paving'][len(retained['paving']):]
-    if ([site['id'] for site in new_sites] != list(WONG_TAI_SIN_FOLLOWUP_SITES) or
-            [garden['site'] for garden in new_gardens] != list(WONG_TAI_SIN_FOLLOWUP_SITES) or
+    retained_site_ids = {site['id'] for site in retained['sites']}
+    expected_sites = [uid for uid in RETAINED_LAYOUT_ADDITIONS if uid not in retained_site_ids]
+    if ([site['id'] for site in new_sites] != expected_sites or
+            [garden['site'] for garden in new_gardens] != expected_sites or
             Counter(fixture['site'] for fixture in new_fixtures) !=
             Counter({site['id']: site['fixtures'] for site in new_sites})):
-        raise AssertionError('Unexpected site or fixture records in the Wong Tai Sin append')
+        raise AssertionError('Unexpected site or fixture records in the recreation append')
     survey = {garden['site']: union_all([Polygon(rings[0], rings[1:]) for rings in garden['rings']])
               for garden in new_gardens}
     if any(not survey[row['site']].covers(Point(row['position']).buffer(row['radius'])) for row in new_fixtures):
-        raise AssertionError('Wong Tai Sin follow-up fixture leaves its surveyed site')
+        raise AssertionError('Appended fixture leaves its surveyed site')
     new_paths = union_all([Polygon(rings[0], rings[1:]) for garden in new_gardens
                            for field in ('paths', 'access') for rings in garden[field]])
     if union_all([Polygon(triangle) for triangle in new_paving]).symmetric_difference(new_paths).area > .02:
-        raise AssertionError('Wong Tai Sin paving does not match the three appended sites')
+        raise AssertionError('Appended paving does not match the new sites')
     old_space = union_all([Polygon(rings[0], rings[1:]) for garden in retained['gardens']
                            for field in ('rings', 'paths', 'access') for rings in garden[field]] +
                           [Polygon(sport['rings'][0], sport['rings'][1:]) for sport in retained['surfaces']])
     new_space = union_all([new_paths, *survey.values()])
     if new_space.intersects(old_space) or any(
             new_space.distance(Point(fixture['position'])) <= fixture['radius'] for fixture in retained['fixtures']):
-        raise AssertionError('Wong Tai Sin append overlaps retained recreation clearance')
+        raise AssertionError('New public open space overlaps retained recreation clearance')
 
 
 def matches_reviewed_stonecutters_survey(source):
@@ -2322,10 +2413,37 @@ def recreation_clearance_sha256(clearance):
     return hashlib.sha256(encoded(dict(sorted(clearance.items())))).hexdigest()
 
 
+def require_reviewed_kwun_tong_inputs(clearance):
+    road_digest = clearance['Data/cross-harbour.json']
+    if road_digest in {KWUN_TONG_ROAD_CLEARANCE_SHA256, KWUN_TONG_TOWN_ROAD_CLEARANCE_SHA256} and (
+            not KWUN_TONG_SITES or 'Data/kwun-tong-layout.json' not in clearance):
+        raise ValueError('Reviewed Kwun Tong corridor requires its building layout and recreation survey')
+    if road_digest == KWUN_TONG_TOWN_ROAD_CLEARANCE_SHA256 and 'Data/kwun-tong-town-layout.json' not in clearance:
+        raise ValueError('Reviewed Kwun Tong town centre requires its building layout')
+
+
 def matches_reviewed_stonecutters_clearance(clearance):
     return recreation_clearance_sha256(clearance) in {
         STONECUTTERS_RECREATION_CLEARANCE_SHA256, WONG_TAI_SIN_FOLLOWUP_CLEARANCE_SHA256,
-        TAI_HOM_RECREATION_CLEARANCE_SHA256}
+        TAI_HOM_RECREATION_CLEARANCE_SHA256, KWUN_TONG_RECREATION_CLEARANCE_SHA256,
+        KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256}
+
+
+def supplemental_site_geometry_sha256(path):
+    survey = json.loads(path.read_bytes())
+    sites = {str(feature['properties']['SITEID']): feature['geometry'] for feature in survey['features']
+             if feature['properties']['layer'] == 'Site'}
+    payload = json.dumps(sites, separators=(',', ':'), sort_keys=True, allow_nan=False).encode('utf-8')
+    return hashlib.sha256(payload).hexdigest()
+
+
+def require_reviewed_kwun_tong_baseline(layout):
+    if supplemental_site_geometry_sha256(WONG_TAI_SIN_FOLLOWUP_SOURCE) != WONG_TAI_SIN_FOLLOWUP_SITE_GEOMETRY_SHA256:
+        raise ValueError('Reviewed Kwun Tong recreation requires the retained Wong Tai Sin follow-up geometry')
+    baseline = recreation_layout_prefix(layout, BEFORE_KWUN_TONG_LAYOUT_COUNTS)
+    if recreation_body_sha256(baseline) != BEFORE_KWUN_TONG_RECREATION_BODY_SHA256:
+        raise ValueError('Saved recreation before Kwun Tong is damaged; restore the reviewed layout')
+    return baseline
 
 
 def validate_reviewed_stonecutters_content(source, data, actual_clearance):
@@ -2333,11 +2451,19 @@ def validate_reviewed_stonecutters_content(source, data, actual_clearance):
     reviewed = (actual_clearance is not None and matches_reviewed_stonecutters_clearance(actual_clearance)
                 and matches_reviewed_stonecutters_survey(source))
     if reviewed or STONECUTTERS_BASELINE_CLEARANCE_KEY in metadata:
-        tai_hom = (actual_clearance is not None and
-                   recreation_clearance_sha256(actual_clearance) == TAI_HOM_RECREATION_CLEARANCE_SHA256)
-        retained = reviewed_stonecutters_base(data, tai_hom=tai_hom)
-        if not matches_reviewed_stonecutters_layout(retained, tai_hom=tai_hom):
-            raise AssertionError('Preserved Stonecutters recreation content changed; restore the reviewed layout')
+        digest = recreation_clearance_sha256(actual_clearance or {})
+        if digest in {KWUN_TONG_RECREATION_CLEARANCE_SHA256, KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256}:
+            retained = require_reviewed_kwun_tong_baseline(data)
+            if (digest == KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256 and
+                    supplemental_site_geometry_sha256(KWUN_TONG_SOURCE) == KWUN_TONG_SITE_GEOMETRY_SHA256):
+                if recreation_body_sha256(data) != KWUN_TONG_TOWN_RECREATION_BODY_SHA256:
+                    raise AssertionError('Kwun Tong town centre changed the reviewed recreation geometry')
+                return
+        else:
+            tai_hom = digest == TAI_HOM_RECREATION_CLEARANCE_SHA256
+            retained = reviewed_stonecutters_base(data, tai_hom=tai_hom)
+            if not matches_reviewed_stonecutters_layout(retained, tai_hom=tai_hom):
+                raise AssertionError('Preserved Stonecutters recreation content changed; restore the reviewed layout')
         validate_followup_append(data, retained)
 
 
@@ -2349,11 +2475,13 @@ def reviewed_stonecutters_provenance(source):
         payload = (ROOT / name).read_bytes()
         inputs[name] = hashlib.sha256(payload).hexdigest()
         clearance[name] = clearance_input_sha256(name, payload)
+    require_reviewed_kwun_tong_inputs(clearance)
     if not matches_reviewed_stonecutters_clearance(clearance):
         return None
     metadata = combined_source(source)['metadata']
     return {'source_sha256': hashlib.sha256(source).hexdigest(),
             'retrieved_utc': metadata['retrieved_utc'], 'index_sources': metadata['index_sources'],
+            'source_revisions': metadata['site_revisions'], 'sports_revisions': metadata['sports_revisions'],
             'tile_manifest_sha256': metadata['tile_manifest_sha256'], 'source_tiles': metadata['tiles'],
             'source_manifests': metadata['source_manifests'],
             'inputs_sha256': inputs, 'clearance_inputs_sha256': clearance,
@@ -2431,20 +2559,31 @@ def refresh(cache=None, manifest=None, source_path=SOURCE, target_path=TARGET):
     provenance = reviewed_stonecutters_provenance(source)
     layout = None
     if provenance is not None:
-        tai_hom = (recreation_clearance_sha256(provenance['clearance_inputs_sha256']) ==
-                   TAI_HOM_RECREATION_CLEARANCE_SHA256)
         if previous_data is None:
             raise ValueError('Saved Stonecutters recreation is missing or damaged; restore the reviewed layout')
-        baseline = reviewed_stonecutters_base(previous_data, tai_hom=tai_hom)
-        if tai_hom and not matches_reviewed_stonecutters_layout(baseline, tai_hom=True):
-            original = reviewed_stonecutters_base(previous_data)
-            if matches_reviewed_stonecutters_layout(original):
-                road_network = json.loads((ROOT / 'Data/cross-harbour.json').read_bytes())
-                reflow_nan_lian_access(original, road_network['roads'])
-                baseline = original
-        if not matches_reviewed_stonecutters_layout(baseline, tai_hom=tai_hom):
-            raise ValueError('Saved Stonecutters recreation is missing or damaged; restore the reviewed layout')
-        layout = build(source, retained=baseline)
+        digest = recreation_clearance_sha256(provenance['clearance_inputs_sha256'])
+        if digest in {KWUN_TONG_RECREATION_CLEARANCE_SHA256, KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256}:
+            baseline = require_reviewed_kwun_tong_baseline(previous_data)
+            original_town_site = (digest == KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256 and
+                                  supplemental_site_geometry_sha256(KWUN_TONG_SOURCE) == KWUN_TONG_SITE_GEOMETRY_SHA256)
+            if original_town_site and recreation_body_sha256(previous_data) == KWUN_TONG_TOWN_RECREATION_BODY_SHA256:
+                layout = encoded({**previous_data, 'metadata': {**previous_data.get('metadata', {}), **provenance}})
+            else:
+                # Recreate the published site in its original authoring context.
+                # The issued layout still records and validates the full town inputs.
+                layout = build(source, retained=baseline, kwun_tong_predecessor=original_town_site)
+        else:
+            tai_hom = digest == TAI_HOM_RECREATION_CLEARANCE_SHA256
+            baseline = reviewed_stonecutters_base(previous_data, tai_hom=tai_hom)
+            if tai_hom and not matches_reviewed_stonecutters_layout(baseline, tai_hom=True):
+                original = reviewed_stonecutters_base(previous_data)
+                if matches_reviewed_stonecutters_layout(original):
+                    road_network = json.loads((ROOT / 'Data/cross-harbour.json').read_bytes())
+                    reflow_nan_lian_access(original, road_network['roads'])
+                    baseline = original
+            if not matches_reviewed_stonecutters_layout(baseline, tai_hom=tai_hom):
+                raise ValueError('Saved Stonecutters recreation is damaged; restore the reviewed layout')
+            layout = build(source, retained=baseline)
     elif previous_data is not None:
         layout = preserve_stonecutters_waterfront_layout(source, previous_data)
     if layout is None:

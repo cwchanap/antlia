@@ -82,6 +82,8 @@ SHAM_SHUI_PO_SURFACE_ONLY={'1810060610','1500001818','1500001953','1500001916'}
 WONG_TAI_SIN_BASELINE_COUNTS=(80,188,137,4627,143596)
 SHAM_SHUI_PO_BASELINE_COUNTS=(88,204,149,4752,151011)
 BEFORE_TAI_HOM_BASELINE_COUNTS=(91,204,149,4762,151666)
+BEFORE_KWUN_TONG_BASELINE_COUNTS=(91,204,149,4762,151669)
+BEFORE_KWUN_TONG_TOWN_BASELINE_COUNTS=(92,204,149,4765,152395)
 CLEARANCE_REBUILT_SITE_IDS={'1503005508','1502005648'}
 BENCH_RELAYOUT_SITE_IDS={
     '1503000199','1503000381','1503000390','1503000414','1503005076',
@@ -114,13 +116,13 @@ def check(cache,manifest_path,preservation_baseline=None):
     assert len(WESTERN_SITE_IDS)==40 and WESTERN_SITE_IDS<=source_site_ids and WESTERN_SITE_IDS<=site_ids,'Western source sites missing from the integrated source/layout: '+repr(sorted(WESTERN_SITE_IDS-(source_site_ids&site_ids)))
     assert len(NEW_SPORT_IDS)==81 and NEW_SPORT_IDS<=sport_ids,'Western source sports missing from the integrated source: '+repr(sorted(NEW_SPORT_IDS-sport_ids))
     assert site_ids==importer.EXPECTED_SITE_IDS|{'1503005422','1910058892'} and \
-           len(site_ids)==80+len(SHAM_SHUI_PO_SITE_NAMES)+len(importer.WONG_TAI_SIN_FOLLOWUP_SITES) and \
+           len(site_ids)==80+len(SHAM_SHUI_PO_SITE_NAMES)+len(importer.RETAINED_LAYOUT_ADDITIONS) and \
            len(sport_ids)==188+len(SHAM_SHUI_PO_SPORTS),\
         'Integrated recreation is missing reviewed sites or source sport IDs'
     assert {site['id']:site['name'] for site in data['sites']
-            if site['id'] in importer.WONG_TAI_SIN_FOLLOWUP_SITES}=={
-                uid:name for uid,(name,_) in importer.WONG_TAI_SIN_FOLLOWUP_SITES.items()}, \
-        'A Wong Tai Sin follow-up site is missing or mislabeled'
+            if site['id'] in importer.RETAINED_LAYOUT_ADDITIONS}=={
+                uid:name for uid,(name,_) in importer.RETAINED_LAYOUT_ADDITIONS.items()}, \
+        'An appended public open space is missing or mislabeled'
     check_sham_shui_po_recreation(raw,data)
     survey_sports={(surface['source_id'],surface['site'],surface['usage']) for surface in data['surfaces']
                     if surface['source_id'] in importer.KOWLOON_CITY_SPORTS}
@@ -189,7 +191,7 @@ def check(cache,manifest_path,preservation_baseline=None):
         importer.Point(f['position']).buffer(f['radius']).intersects(tung_chau_shell)
         for f in data['fixtures'] if f['site']=='1503005112'),\
         'Tung Chau Street Park fixture circle enters building 214665 outer shell'
-    site_fragments=136+len(SHAM_SHUI_PO_SITE_NAMES)+len(importer.WONG_TAI_SIN_FOLLOWUP_SITES)
+    site_fragments=136+len(SHAM_SHUI_PO_SITE_NAMES)+len(importer.RETAINED_LAYOUT_ADDITIONS)
     sport_fragments=205+len(SHAM_SHUI_PO_SPORTS)
     assert len(raw['features'])==data['metadata']['source_feature_count']==site_fragments+sport_fragments,\
         'Integrated Site and sport source record count changed'
@@ -535,7 +537,8 @@ def check_path_connectivity(data):
     district_roads=json.loads((importer.ROOT/'Data/nathan-road.json').read_text())
     road_network=json.loads((importer.ROOT/'Data/cross-harbour.json').read_text())
     gardens={garden['site']:garden for garden in data['gardens']}
-    for site_id in sorted(WESTERN_SITE_IDS | importer.WONG_TAI_SIN_PATH_SITES | SHAM_SHUI_PO_SITE_NAMES.keys()):
+    for site_id in sorted(WESTERN_SITE_IDS | importer.WONG_TAI_SIN_PATH_SITES |
+                          SHAM_SHUI_PO_SITE_NAMES.keys() | importer.KWUN_TONG_SITES.keys()):
         garden=gardens[site_id]
         site=importer.union_all([importer.Polygon(rings[0],rings[1:]) for rings in garden['rings']])
         paths=importer.union_all([importer.Polygon(rings[0],rings[1:]) for rings in garden['paths']])
@@ -568,19 +571,28 @@ def check_path_connectivity(data):
         assert all(any(importer.Point(sample).covered_by(component) for sample in garden['samples'])
                    for component in paved_components),\
             'Paved component has no interior connectivity probe: '+site_id
-        if site_id in importer.WONG_TAI_SIN_PATH_SITES:
+        if site_id in importer.WONG_TAI_SIN_PATH_SITES or site_id in importer.KWUN_TONG_SITES:
             assert access.difference(east_land).area<=.01 and access.intersection(east_carriageways).area<=.01,\
-                'Wong Tai Sin access leaves ground or enters a carriageway: '+site_id
-        if site_id in importer.WONG_TAI_SIN_FOLLOWUP_SITES:
+                'Eastern access leaves ground or enters a carriageway: '+site_id
+        if site_id in importer.RETAINED_LAYOUT_ADDITIONS:
             assert paths.union(access).difference(ground).area<=.01, \
-                'Wong Tai Sin follow-up paving leaves modeled ground: '+site_id
+                'Appended public paving leaves modeled ground: '+site_id
             assert any(
                 access.intersects(importer.LineString([(a[0],a[2]),(b[0],b[2])])
                                   .buffer(max(12,road['width'])/2+3))
                 for road in road_network['roads'] if not road['tunnel']
                 for a,b in zip(road['points'],road['points'][1:])
                 if -.5<a[1]<.05 and -.5<b[1]<.05), \
-                'Wong Tai Sin follow-up entrance lacks an at-grade street connection: '+site_id
+                'New entrance lacks an at-grade street connection: '+site_id
+        if site_id in importer.KWUN_TONG_SITES:
+            road=importer.recreation_road_anchor(road_network['roads'],'TD_103923')
+            assert not road['tunnel'] and paths.union(access).intersection(lots).area<=.01,\
+                'Kwun Tong Road access crosses a building or connects to a tunnel'
+            street_seed=importer.union_all([
+                importer.LineString([(a[0],a[2]),(b[0],b[2])]).buffer(max(12,road['width'])/2+4)
+                for a,b in zip(road['points'],road['points'][1:]) if -.5<a[1]<.05 and -.5<b[1]<.05])
+            assert access.intersection(street_seed).area>1,\
+                'Kwun Tong Road Sitting-out Area lost the surveyed return-road approach'
         if site_id in SHAM_SHUI_PO_SITE_NAMES:
             assert paths.union(access).difference(ground).area<=.01 and access.intersection(region[4]).area<=.01,\
                 'Sham Shui Po paving leaves mapped ground or its entrance enters a carriageway: '+site_id
@@ -595,8 +607,9 @@ def check_path_connectivity(data):
                    for row in rejected),\
         'Kwai Chung disconnected source component was rejected rather than connected'
     print(f'ANTILA_EAST_OPEN_SPACE_CONNECTIVITY_OK: {len(WESTERN_SITE_IDS)} earlier western sites, '
-          f'{len(importer.WONG_TAI_SIN_PATH_SITES)} Wong Tai Sin sites and {len(SHAM_SHUI_PO_SITE_NAMES)} new '
-          'Sham Shui Po sites; retained paths connect to public paving; Kwai Chung failed probe preserved')
+          f'{len(importer.WONG_TAI_SIN_PATH_SITES)} Wong Tai Sin sites, {len(SHAM_SHUI_PO_SITE_NAMES)} new '
+          f'Sham Shui Po sites and {len(importer.KWUN_TONG_SITES)} Kwun Tong sites; retained paths connect '
+          'to public paving; Kwai Chung failed probe preserved')
 
 
 def garden_geometry(garden,field):
@@ -624,7 +637,7 @@ def check_reviewed_paving_change(uid,baseline,current,old_paths,new_paths,old_ac
             'Unexpected Nan Lian entrance change'
         network=json.loads((importer.ROOT/'Data/cross-harbour.json').read_bytes())
         approach_id='TD_103842' if tai_hom else 'TD_103841'
-        approach=next(road for road in network['roads'] if road['id']==approach_id)
+        approach=importer.recreation_road_anchor(network['roads'],approach_id)
         target=importer.LineString([(x,z) for x,_,z in approach['points']]).buffer(max(12,approach['width'])/2+3,join_style='mitre')
         assert new_access.intersection(new_paths).area>.1 and added.distance(target)<=.01 and added.difference(
             importer.box(3188.90,-4911.81,3210.02,-4883.20)).area<=.01, 'Unexpected Nan Lian entrance location'
@@ -650,11 +663,13 @@ def check_preservation(baseline_dir,raw,data):
     old_metadata=old_layout['metadata']
     baseline_counts=(len(old_layout['sites']),len(old_layout['surfaces']),len(old_layout['sports']),
                      len(old_layout['fixtures']),len(old_layout['paving']))
-    exact_baselines=(WONG_TAI_SIN_BASELINE_COUNTS,SHAM_SHUI_PO_BASELINE_COUNTS,BEFORE_TAI_HOM_BASELINE_COUNTS)
-    tai_hom=(importer.recreation_clearance_sha256(data['metadata'].get('clearance_inputs_sha256',{}))==
-             importer.TAI_HOM_RECREATION_CLEARANCE_SHA256)
+    uncut_baselines=(WONG_TAI_SIN_BASELINE_COUNTS,SHAM_SHUI_PO_BASELINE_COUNTS,BEFORE_TAI_HOM_BASELINE_COUNTS)
+    exact_baselines=(*uncut_baselines,BEFORE_KWUN_TONG_BASELINE_COUNTS,BEFORE_KWUN_TONG_TOWN_BASELINE_COUNTS)
+    tai_hom=(importer.recreation_clearance_sha256(data['metadata'].get('clearance_inputs_sha256',{})) in
+             {importer.TAI_HOM_RECREATION_CLEARANCE_SHA256,importer.KWUN_TONG_RECREATION_CLEARANCE_SHA256,
+              importer.KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256})
     tai_hom_removed=0
-    if tai_hom and baseline_counts in exact_baselines:
+    if tai_hom and baseline_counts in uncut_baselines:
         road_network=json.loads((importer.ROOT/'Data/cross-harbour.json').read_bytes())
         tai_hom_removed=importer.reflow_nan_lian_access(old_layout,road_network['roads'])
     if 'source_sha256' in old_metadata:

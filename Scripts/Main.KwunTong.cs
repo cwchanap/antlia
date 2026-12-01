@@ -1,0 +1,196 @@
+using Godot;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+
+public partial class Main
+{
+    private const int KwunTongDriveIndex=20;
+    private const string KwunTongDriveName="Choi Hung → Kowloon Bay → Ngau Tau Kok";
+    private const string KwunTongReturnName="Lai Yip Street → Choi Hung";
+    private string[] _kwunTongReturnSourceIds=Array.Empty<string>();
+    public bool HasKwunTongStarter {get;private set;}
+    public bool HasKwunTongDrive=>HasHarbourDrive(KwunTongDriveIndex);
+    public Vector3 KwunTongDriveEnd=>_harbourRoutes[KwunTongDriveIndex].Points[^1];
+
+    internal sealed record KwunTongDriveGuide(int Shortcut,string Title,Vector3[] Outward,Vector3[] Return);
+    private KwunTongDriveGuide? _kwunTongGuide;
+    internal KwunTongDriveGuide? ActiveKwunTongGuide=>HarbourDrive?_kwunTongGuide:null;
+
+    private KwunTongDriveGuide? BuildKwunTongGuide(int drive)
+    {
+        if(drive is not (KwunTongDriveIndex or KwunTongTownCentreDriveIndex))return null;
+        var (title,points)=_harbourRoutes[drive];
+        if(drive==KwunTongDriveIndex)
+        {
+            var returnPath=_kwunTongReturnSourceIds.Length==0?Array.Empty<Vector3>():SourcePath(_kwunTongReturnSourceIds).ToArray();
+            return new(6,title,points.ToArray(),returnPath);
+        }
+
+        // Split the existing loop on its signed outbound-to-return arc at Hoi Yuen Road.
+        if(points.Count<3 || !_harbourRoadIndex.TryGetValue("TD_100123",out int arcIndex))
+            return new(7,title,points.ToArray(),Array.Empty<Vector3>());
+        var arc=HarbourRoads[arcIndex].Points;
+        var turn=arc[arc.Count/2];
+        int split=Enumerable.Range(1,points.Count-2).MinBy(i=>points[i].DistanceSquaredTo(turn));
+        return new(7,title,points.Take(split+1).ToArray(),points.Skip(split).ToArray());
+    }
+
+    private async Task CheckKwunTong()
+    {
+        void Check(bool valid,string message){if(!valid)throw new Exception(message);}
+        Check(HasKwunTongDrive,"The Kwun Tong starter requires its source-backed Ngau Tau Kok drive");
+        var itinerary=_harbourRoutes[KwunTongDriveIndex];
+        var ids=_harbourRouteSources[KwunTongDriveIndex];
+        var points=itinerary.Points;
+        Check(ids.Length==18 && ids[0]=="TD_103850" && ids[^1]=="TD_101433" &&
+            points.All(p=>Mathf.Abs(p.Y)<.05f) && points[^1].X>4700 && points[^1].Z>-2300,
+            "The Kwun Tong drive must follow the 18 reviewed at-grade sections from Choi Hung to Ngau Tau Kok");
+        Check(_kwunTongReturnSourceIds.Length==26 && _kwunTongReturnSourceIds[0]==ids[^1] &&
+            _kwunTongReturnSourceIds[^1]=="TD_265782",
+            "The Kwun Tong corridor requires the 26 reviewed sections from Lai Yip Street back to Choi Hung");
+        var returnPath=SourcePath(_kwunTongReturnSourceIds);
+        Check(returnPath.All(p=>Mathf.Abs(p.Y)<.05f),"The reviewed Lai Yip Street return must stay at grade");
+        int support=CheckSourceDriveLanes(KwunTongDriveIndex);
+        int returnSupport=CheckSourceDriveLanes((KwunTongReturnName,returnPath),_kwunTongReturnSourceIds);
+        GD.Print($"ANTILA_KWUN_TONG_RETURN_READY_OK: {_kwunTongReturnSourceIds.Length} signed sections; {returnSupport} lane-support probes");
+        Hud.CheckExpandedMapFooter();
+        await CheckKwunTongShortcut(KwunTongDriveIndex,Key.Key6);
+        GD.Print($"ANTILA_KWUN_TONG_READY_OK: physical 6 from menu and stopped driving; {ids.Length} signed sections; {support} lane-support probes; map, pause, completed-service and motion guards");
+    }
+
+    private async Task CheckKwunTongShortcut(int driveIndex,Key key)
+    {
+        void Check(bool valid,string message){if(!valid)throw new Exception(message);}
+        var itinerary=_harbourRoutes[driveIndex];
+        var (name,points)=itinerary;
+        int selected=RouteIndex,pending=_pendingRoute;
+        using var shortcut=new InputEventKey {Keycode=Key.Key1,PhysicalKeycode=key,Pressed=true};
+        using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
+        using var tunnel=new InputEventKey {Keycode=Key.T,PhysicalKeycode=Key.T,Pressed=true};
+        using var map=new InputEventAction {Action="map",Pressed=true};
+        bool Started()=>!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(points[0])<3 && !Hud.MapShowsService &&
+            _frontBlind!.Text=="NOT IN SERVICE";
+        ShowRouteSelect();_UnhandledInput(shortcut);
+        Check(Started(),$"Physical {key} must start {name} from route select");
+        _UnhandledInput(map);
+        Check(MapOpen && !Bus.IsPhysicsProcessing() && ActiveKwunTongGuide is {Return.Length:>1},
+            $"M must show the selected {name} itinerary including its return carriageway");
+        var guide=ActiveKwunTongGuide!;
+        if(driveIndex==KwunTongDriveIndex)
+        {
+            var laiYip=SourcePath("TD_101650")[^1];
+            Check(guide.Outward.SequenceEqual(points) && guide.Return.Contains(laiYip) &&
+                guide.Return[^1]==SourcePath("TD_265782")[^1],"The 6 map must show the original outward line and signed return via Lai Yip Street");
+        }
+        else
+        {
+            Check(guide.Outward.Concat(guide.Return.Skip(1)).SequenceEqual(points) &&
+                guide.Outward[^1].DistanceTo(new Vector3(5584.65f,0,-1954.88f))<8,
+                "The 7 map must show the continuous signed loop with its turn at Hoi Yuen Road");
+        }
+        var beforeMapShortcut=Bus.Position;
+        _UnhandledInput(shortcut);
+        Check(ReferenceEquals(ActiveKwunTongGuide,guide) && Bus.Position==beforeMapShortcut,
+            "A paused route guide must keep the selected itinerary and vehicle position");
+        Hud.CheckKwunTongGuideMap(guide);
+        _UnhandledInput(map);
+        Check(!MapOpen && Bus.IsPhysicsProcessing() && ReferenceEquals(ActiveKwunTongGuide,guide),
+            "Closing the route guide must resume the same free drive");
+        _UnhandledInput(tunnel);
+        Check(HarbourDrive && ActiveKwunTongGuide==null && Bus.Position.DistanceTo(_harbourRoutes[0].Points[0])<3,
+            "Switching from Kwun Tong to the tunnel must restore the ordinary free-drive map");
+        _UnhandledInput(shortcut);
+        Check(Started() && ActiveKwunTongGuide?.Shortcut==guide.Shortcut,
+            $"Physical {key} must restore its own guide after another free drive");
+        _UnhandledInput(tab);
+        Check(Menu && RouteIndex==selected && Hud.MapShowsService && ActiveKwunTongGuide==null,
+            $"Tab from {name} must restore the selected service without its free-drive itinerary");
+        _harbourRoutes.RemoveAt(driveIndex);
+        try
+        {
+            var preview=Bus.Position;_UnhandledInput(shortcut);
+            Check(Menu && !HarbourDrive && Bus.Position==preview,
+                $"Physical {key} must leave route select open when {name} is unavailable");
+        }
+        finally{_harbourRoutes.Insert(driveIndex,itinerary);}
+
+        BeginRoute(selected);
+        var stopped=Bus.Position;
+        foreach(int state in new[]{0,1,2})
+        {
+            MapOpen=state==0;Paused=state==1;Complete=state==2;
+            _UnhandledInput(shortcut);
+            Check(!HarbourDrive && Bus.Position==stopped,$"Physical {key} must respect map, pause and completed-service guards");
+        }
+        MapOpen=Paused=Complete=false;
+        Bus.AutomaticTest=true;Bus.TestThrottle=1;
+        for(int frame=0;frame<45;frame++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        var moving=Bus.Position;_UnhandledInput(shortcut);
+        Check(Bus.Kmh>.5f && !HarbourDrive && Bus.Position==moving,$"Physical {key} must not teleport a moving bus");
+        Bus.TestThrottle=0;Bus.AutomaticTest=false;
+        BeginRoute(0);
+        var first=Route.Stops[0];
+        Bus.ResetAt(Route.Path.At(first.Distance,first.Lane),Route.Path.Heading(first.Distance));
+        using var doors=new InputEventAction {Action="doors",Pressed=true};
+        _UnhandledInput(doors);
+        AdvanceService(4.1f);
+        _UnhandledInput(doors);
+        Check(StopIndex==1 && Passengers>0 && !Bus.DoorsOpen,"The first service stop must board passengers before the free-drive transition");
+        _UnhandledInput(shortcut);
+        Check(Started(),$"Physical {key} must start {name} while stopped");
+        Check(Passengers==0,$"Physical {key} must clear the onboard service passengers when starting {name}");
+        GD.Print($"ANTILA_FREE_DRIVE_PASSENGERS_OK: physical {key} after boarding at {first.Name} starts with zero passengers");
+        BeginRoute(selected);_pendingRoute=pending;
+    }
+
+    private void CheckKwunTongTownStreetScenery()
+    {
+        var lamps=GetChildren().OfType<Node3D>().Where(node=>
+        {
+            var at=node.Position;
+            return at.X>4900 && at.X<5670 && at.Z>-2350 && at.Z<-1825 &&
+                node.GetChildren().OfType<MeshInstance3D>().Any(mesh=>mesh.IsVisibleInTree() &&
+                    mesh.Mesh is BoxMesh pole && pole.Size==new Vector3(.12f,8.4f,.12f));
+        }).ToArray();
+        if(lamps.Length==0 || !lamps.Any(lamp=>lamp.GetChildren().OfType<Label3D>().Any(label=>
+            label.IsVisibleInTree() && !string.IsNullOrWhiteSpace(label.Text))))
+            throw new Exception("Kwun Tong Town Centre needs visible roadside lamps and street-name signs on the added land");
+        var space=GetWorld3D().DirectSpaceState;
+        foreach(var lamp in lamps)
+        {
+            var at=lamp.GlobalPosition;
+            using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.4f,at+Vector3.Down*.4f,1);
+            using var hit=space.IntersectRay(ray);
+            if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="HarbourGround" ||
+                !LotClear(new(at.X,at.Z),2.1f))
+                throw new Exception($"Kwun Tong Town Centre lamp at {at} needs solid ground and clearance from building shells");
+        }
+        GD.Print($"ANTILA_KWUN_TONG_TOWN_STREET_SCENERY_OK: {lamps.Length} visible lamps and street-name signs on the added land");
+    }
+
+    private void CheckKwunTongTownCentreBackdrop()
+    {
+        var inland=new[]{new Vector3(5530,0,-1650),new Vector3(5545,0,-1775),new Vector3(5725,0,-1910),new Vector3(5400,0,-2375),
+            new Vector3(5545,0,-1320),new Vector3(5530,0,-1020),new Vector3(5545,0,-780)};
+        var sea=new[]{new Vector3(4860,0,-1420),new Vector3(4920,0,-1531.47f),new Vector3(5545,0,-770),new Vector3(5320,0,-970)};
+        var faces=WorldSurfaceFaces(RequireVisibleHarbourSurface("KwunTongTownBackdrop"));
+        var space=GetWorld3D().DirectSpaceState;
+        foreach(var at in inland)
+        {
+            using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up,at+Vector3.Down,1);
+            using var hit=space.IntersectRay(ray);
+            if(hit.Count!=0 || !CoversHorizontalSurface(faces,at+Vector3.Down*.15f))
+                throw new Exception($"Surveyed inland ground at {at} needs a visible backdrop and no new collider");
+        }
+        foreach(var at in sea)
+        {
+            using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up,at+Vector3.Down*3,1);
+            using var hit=space.IntersectRay(ray);
+            if(hit.Count!=0 || CoversHorizontalSurface(faces,at+Vector3.Down*.15f))
+                throw new Exception($"Surveyed sea at {at} must stay free of ground and backdrop");
+        }
+        CheckVisualWaterCoverage(sea,inland);
+        GD.Print($"ANTILA_KWUN_TONG_TOWN_BACKDROP_OK: {inland.Length} surveyed dry backdrop probes and {sea.Length} surveyed sea probes, all collision-free");
+    }
+}

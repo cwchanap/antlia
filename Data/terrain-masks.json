@@ -29,13 +29,13 @@
     "bounds": [
       -13880,
       -11280,
-      19340,
+      19630,
       13430
     ],
-    "width": 9830,
-    "height": 6826,
+    "width": 9903,
+    "height": 6776,
     "format": "Rgb8",
     "mipLevels": 14,
-    "sha256": "BF9AECBE0EAB83D6268B8CB379644A62AD8322BD17318DCEC408D6A03EB1C0DD"
+    "sha256": "877DC3133A8E968823690C0A6F05149CAD87A5C01C8B346D5E3B343206C5B968"
   }
 }

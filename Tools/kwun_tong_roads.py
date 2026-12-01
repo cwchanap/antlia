@@ -1,0 +1,33 @@
+"""Reviewed Transport Department roads from Choi Hung toward Ngau Tau Kok."""
+
+EDITION_KEY = 'kwun_tong_corridor'
+
+ITINERARIES = (
+    ('Choi Hung → Kowloon Bay → Ngau Tau Kok', [
+        'TD_103850', 'TD_103867', 'TD_103034', 'TD_103860', 'TD_164657', 'TD_103008',
+        'TD_260175', 'TD_260171', 'TD_109831', 'TD_141354', 'TD_103935', 'TD_103936',
+        'TD_103930', 'TD_101657', 'TD_165396', 'TD_101750', 'TD_101123', 'TD_101433',
+    ]),
+)
+
+RETURN_SOURCE_IDS = (
+    'TD_101433', 'TD_101652', 'TD_101650', '-TD_101447', 'TD_101742', 'TD_101192',
+    'TD_101121', 'TD_101749', 'TD_101748', 'TD_103923', 'TD_103925', 'TD_103931',
+    'TD_102155', 'TD_103927', 'TD_102162', 'TD_103252', 'TD_103251', 'TD_103934',
+    'TD_260178', 'TD_260177', 'TD_260176', 'TD_103053', 'TD_103052', 'TD_103967',
+    'TD_103966', 'TD_265782',
+)
+
+# The selected records append in the order of the pinned WGS84 archive.
+SOURCE_IDS = (
+    'TD_103935', 'TD_103934', 'TD_260176', 'TD_260171', 'TD_260177', 'TD_260178',
+    'TD_260175', 'TD_102155', 'TD_103931', 'TD_165396', 'TD_101192', 'TD_109831',
+    'TD_101121', 'TD_101749', 'TD_101447', 'TD_101123', 'TD_101750', 'TD_103936',
+    'TD_101650', 'TD_101652', 'TD_103923', 'TD_103925', 'TD_103927', 'TD_103930',
+    'TD_101742', 'TD_101748', 'TD_102162', 'TD_103867', 'TD_103966', 'TD_103251',
+    'TD_103252', 'TD_141354', 'TD_164657', 'TD_103008', 'TD_101657', 'TD_101433',
+    'TD_103034', 'TD_103053', 'TD_103967', 'TD_103052', 'TD_103860',
+)
+SOURCE_FEATURES_SHA256 = 'ee0d10afcaa3011ff3356ec6c7978e1ac04258649f374ab49cf7e22dff38387d'
+
+WIDTHS = {}
