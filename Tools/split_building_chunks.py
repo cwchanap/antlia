@@ -15,7 +15,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from kowloon_infill_building_inputs import LAYOUT_NAME as INFILL_LAYOUT, MODEL_NAME as INFILL_MODEL, read_reviewed_layout
+from kowloon_infill_building_inputs import (
+    AREA_LAYOUT_NAME, AREA_MODEL_NAME, AREA_ROADS_NAME, LAYOUT_NAME as INFILL_LAYOUT,
+    MODEL_NAME as INFILL_MODEL, area_buildings_enabled, read_reviewed_layout,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -506,7 +509,7 @@ def publish_pack(staged_root: Path) -> None:
 
 
 def stage_pack(sources: list[Path], existing_texture_uids: dict[str, str | None], staged_root: Path) -> dict:
-    infill_cells = infill_pack_cells()
+    reviewed_cells = reviewed_pack_cells()
     output_dir = staged_root / OUTPUT_DIR.relative_to(ROOT)
     texture_dir = staged_root / TEXTURE_DIR.relative_to(ROOT)
     output_dir.mkdir(parents=True)
@@ -524,7 +527,7 @@ def stage_pack(sources: list[Path], existing_texture_uids: dict[str, str | None]
         source_bytes += len(source_data)
         source_doc, source_bin = read_glb(source_data)
         visual, collision = source_pairs(source_doc, source)
-        require_infill_cells(source, visual, infill_cells)
+        require_reviewed_cells(source, visual, reviewed_cells)
         image_uris, source_images, _ = image_payloads(source_doc, source_bin)
         for digest, value in source_images.items():
             if digest in unique_images:
@@ -566,7 +569,7 @@ def stage_pack(sources: list[Path], existing_texture_uids: dict[str, str | None]
 
 def expected_inventory() -> tuple[int, int]:
     source_count, pair_count = SOURCE_COUNT, PAIR_COUNT
-    for name in ('kwun-tong-layout.json', 'kwun-tong-town-layout.json', INFILL_LAYOUT):
+    for name in ('kwun-tong-layout.json', 'kwun-tong-town-layout.json', INFILL_LAYOUT, AREA_LAYOUT_NAME):
         layout = ROOT / 'Data' / name
         if not layout.is_file():
             continue
@@ -589,13 +592,33 @@ def infill_pack_cells():
         return None
     if not layout.is_file() or not model.is_file():
         raise ValueError('Kowloon infill packing requires both its reviewed layout and source GLB')
-    parts = read_reviewed_layout(ROOT)['buildings']
+    return layout_cells(read_reviewed_layout(data)['buildings'])
+
+
+def area_pack_cells():
+    data = ROOT / 'Data'
+    roads = data / AREA_ROADS_NAME
+    enabled = roads.is_file() and area_buildings_enabled(roads.read_bytes())
+    layout = (data / AREA_LAYOUT_NAME).is_file()
+    model = (MODEL_DIR / AREA_MODEL_NAME).is_file()
+    if enabled != layout or enabled != model:
+        raise ValueError('The reviewed Kowloon area layout and source GLB must match the active road edition')
+    if enabled:
+        return layout_cells(read_reviewed_layout(data, area=True)['buildings'])
+    return None
+
+
+def layout_cells(parts):
     return {'_'.join(str(math.floor(value / 128)) for value in part['center']) for part in parts}
 
 
-def require_infill_cells(source, visual, expected):
-    if source.name == INFILL_MODEL and set(visual) != expected:
-        raise ValueError('Kowloon infill GLB grid cells differ from the layout; re-export the source model')
+def reviewed_pack_cells():
+    return {INFILL_MODEL: infill_pack_cells(), AREA_MODEL_NAME: area_pack_cells()}
+
+
+def require_reviewed_cells(source, visual, expected):
+    if source.name in expected and set(visual) != expected[source.name]:
+        raise ValueError(f'{source.name} grid cells differ from the layout; re-export the source model')
 
 
 def generate() -> dict:
@@ -621,7 +644,7 @@ def check() -> dict:
     require(manifest.get("version") == 1, "unsupported building chunk manifest version")
     sources = sorted(MODEL_DIR.glob("*-buildings.glb"))
     source_count, pair_count = expected_inventory()
-    infill_cells = infill_pack_cells()
+    reviewed_cells = reviewed_pack_cells()
     require(len(sources) == source_count and len(manifest.get("sources", [])) == source_count,
             "manifest/source file count mismatch")
     manifest_source = {Path(item["path"]).name: item for item in manifest["sources"]}
@@ -644,7 +667,7 @@ def check() -> dict:
                 f"source hash changed: {source.name}")
         source_doc, source_bin = read_glb(source_data)
         visual, collision = source_pairs(source_doc, source)
-        require_infill_cells(source, visual, infill_cells)
+        require_reviewed_cells(source, visual, reviewed_cells)
         image_uris, source_images, source_image_digests = image_payloads(source_doc, source_bin)
         for digest, value in source_images.items():
             if digest in unique_images:

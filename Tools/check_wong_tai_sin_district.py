@@ -74,7 +74,7 @@ def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK
     print(f'{label}: {records:,} official turn records checked')
 
 
-def drive_points(roads, features, members, *, surface_only=True):
+def drive_points(roads, features, members, *, surface_only=True, reviewed_tunnels=()):
     points = []
     route_ids = []
     for member in members:
@@ -85,7 +85,7 @@ def drive_points(roads, features, members, *, surface_only=True):
         properties = feature['properties']
         if properties['TRAVEL_DIRECTION'] not in (('1', '2') if reverse else ('1', '3')):
             raise ValueError(f'The itinerary uses {member} against its official travel direction')
-        if road['tunnel'] or (surface_only and road['elevated']):
+        if (road['tunnel'] and ident not in reviewed_tunnels) or (surface_only and road['elevated']):
             raise ValueError(f'The itinerary uses {member} outside its supported road level')
         line = LineString([local(point) for point in feature['geometry']['coordinates']])
         if not all(line.distance(Point(x, z)) < .0001 for x, _, z in road['points']):

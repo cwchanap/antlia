@@ -5,7 +5,7 @@ using System.Linq;
 
 public partial class Hud : Control
 {
-    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / CEDD / LCSD · 1 Dec 2026";
+    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / HyD / CEDD / LCSD · 1 Dec 2026";
     public Main Game = null!;
     private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
     private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");

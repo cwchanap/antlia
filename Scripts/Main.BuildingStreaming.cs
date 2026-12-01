@@ -9,6 +9,9 @@ public partial class Main
     private const float BuildingLoadRadius=1000, BuildingKeepRadius=1500;
     private const string InfillBuildingSource="kowloon-infill-buildings";
     private const string InfillBuildingPath="res://Assets/Models/"+InfillBuildingSource+".glb";
+    private const string AreaBuildingLayout="kowloon-area-layout";
+    private const string AreaBuildingSource="kowloon-area-buildings";
+    private const string AreaBuildingPath="res://Assets/Models/"+AreaBuildingSource+".glb";
     private const string BuildingChunkPath="res://Assets/Models/BuildingChunks/";
     private sealed class BuildingChunk
     {
@@ -31,17 +34,18 @@ public partial class Main
         return x*x+z*z;
     }
 
-    private static void CheckInfillBuildingPack(JsonElement[] sources,JsonElement[] rows,HashSet<string> cells)
+    private static void CheckBuildingPack(JsonElement[] sources,JsonElement[] rows,HashSet<string> cells,
+        string sourceName,string sourcePath,string title)
     {
-        const string proxyPath=BuildingChunkPath+InfillBuildingSource+"-proxy.glb";
-        var cohorts=sources.Where(source=>source.GetProperty("path").GetString()==InfillBuildingPath).ToArray();
-        var chunks=rows.Where(row=>row.GetProperty("source").GetString()==InfillBuildingSource).ToArray();
-        void Fail()=>throw new Exception("Kowloon infill building pack does not match the active map; regenerate and import the building chunks");
+        string proxyPath=BuildingChunkPath+sourceName+"-proxy.glb";
+        var cohorts=sources.Where(source=>source.GetProperty("path").GetString()==sourcePath).ToArray();
+        var chunks=rows.Where(row=>row.GetProperty("source").GetString()==sourceName).ToArray();
+        void Fail()=>throw new Exception(title+" building pack does not match the active map; regenerate and import the building chunks");
         if(cells.Count==0 || cohorts.Length!=1 || cohorts[0].GetProperty("proxy").GetString()!=proxyPath ||
             chunks.Length!=cells.Count || !ResourceLoader.Exists(proxyPath,"PackedScene"))Fail();
+        string prefix=sourceName+"-District_";
         foreach(var chunk in chunks)
         {
-            const string prefix=InfillBuildingSource+"-District_";
             string id=chunk.GetProperty("id").GetString()!;
             if(!id.StartsWith(prefix,StringComparison.Ordinal) || !cells.Remove(id[prefix.Length..]) ||
                 chunk.GetProperty("proxy_name").GetString()!="Proxy_"+id[prefix.Length..] ||
@@ -50,15 +54,26 @@ public partial class Main
         }
     }
 
-    private void BuildBuildingStreaming(HashSet<string> infillCells)
+    private void BuildBuildingStreaming(HashSet<string> infillCells,HashSet<string> areaCells)
     {
         using var manifest=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/building-chunks.json"));
         if(manifest.RootElement.GetProperty("version").GetInt32()!=1)throw new Exception("Unsupported building chunk manifest");
-        var sources=manifest.RootElement.GetProperty("sources").EnumerateArray()
-            .Where(source=>HasKowloonInfill || source.GetProperty("path").GetString()!=InfillBuildingPath).ToArray();
-        var rows=manifest.RootElement.GetProperty("chunks").EnumerateArray()
-            .Where(row=>HasKowloonInfill || row.GetProperty("source").GetString()!=InfillBuildingSource).ToArray();
-        if(HasKowloonInfill)CheckInfillBuildingPack(sources,rows,infillCells);
+        var manifestSources=manifest.RootElement.GetProperty("sources");
+        var manifestRows=manifest.RootElement.GetProperty("chunks");
+        if(HasKowloonArea && !HasKowloonAreaBuildings &&
+            (FileAccess.FileExists($"res://Data/{AreaBuildingLayout}.json") ||
+             FileAccess.FileExists(AreaBuildingPath) ||
+             manifestSources.EnumerateArray().Any(source=>source.GetProperty("path").GetString()==AreaBuildingPath) ||
+             manifestRows.EnumerateArray().Any(row=>row.GetProperty("source").GetString()==AreaBuildingSource)))
+            throw new Exception("Kowloon area building assets do not match the active road-only edition");
+        var sources=manifestSources.EnumerateArray().Where(source=>
+            (HasKowloonInfill || source.GetProperty("path").GetString()!=InfillBuildingPath) &&
+            (HasKowloonAreaBuildings || source.GetProperty("path").GetString()!=AreaBuildingPath)).ToArray();
+        var rows=manifestRows.EnumerateArray().Where(row=>
+            (HasKowloonInfill || row.GetProperty("source").GetString()!=InfillBuildingSource) &&
+            (HasKowloonAreaBuildings || row.GetProperty("source").GetString()!=AreaBuildingSource)).ToArray();
+        if(HasKowloonInfill)CheckBuildingPack(sources,rows,infillCells,InfillBuildingSource,InfillBuildingPath,"Kowloon infill");
+        if(HasKowloonAreaBuildings)CheckBuildingPack(sources,rows,areaCells,AreaBuildingSource,AreaBuildingPath,"Kowloon area");
         var proxies=new Dictionary<string,Dictionary<string,MeshInstance3D>>();
         foreach(var source in sources)
         {

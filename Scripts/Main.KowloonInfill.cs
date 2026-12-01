@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -126,15 +127,19 @@ public partial class Main
         BeginRoute(selected);_pendingRoute=pending;
     }
 
-    private async Task<int> CheckKowloonInfillClearance(int index)
+    private Task<int> CheckKowloonInfillClearance(int index)
+        =>CheckHarbourBusClearance(_harbourRoutes[index],RouteLaneData(index),fitAreaProfile:KowloonAreaReprofiledRoute(index));
+
+    private async Task<int> CheckHarbourBusClearance((string Name,List<Vector3> Points) route,
+        Dictionary<Vector3,(float Width,bool Elevated)> lanes,float laneSide=-1,bool fitAreaProfile=false)
     {
-        var (name,points)=_harbourRoutes[index];
-        var lanes=RouteLaneData(index);
+        var (name,points)=route;
         using var envelope=new BoxShape3D {Size=new(2.48f,4.2f,10.55f)};
         using var query=new PhysicsShapeQueryParameters3D {Shape=envelope,CollisionMask=1};
         var original=Bus.Position;
         bool previous=_buildingStreamingCheck;_buildingStreamingCheck=true;
-        int sampled=0;
+        int sampled=0,deckFits=0;
+        float largestFit=0;
         try
         {
             for(int i=0;i<points.Count-1;i+=Math.Max(2,(points.Count-1)/32))
@@ -142,11 +147,19 @@ public partial class Main
                 var from=points[i];var to=points[i+1];var forward=(to-from).Normalized();
                 if(forward.LengthSquared()<.001f)continue;
                 var (width,elevated)=lanes[from];
-                var lane=(from+to)/2-forward.Cross(Vector3.Up).Normalized()*BusLaneCenterOffset(width,elevated);
+                var lane=(from+to)/2+forward.Cross(Vector3.Up).Normalized()*(laneSide*BusLaneCenterOffset(width,elevated));
                 if(PrepareBuildingProbe(lane))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 var basis=Basis.LookingAt(forward,Vector3.Up);
-                query.Transform=new(basis,lane+basis.Y*2.12f+Vector3.Up*.04f);
-                var hits=GetWorld3D().DirectSpaceState.IntersectShape(query,1);
+                var center=lane+basis.Y*2.12f+Vector3.Up*.04f;
+                var space=GetWorld3D().DirectSpaceState;
+                if(fitAreaProfile && (elevated || lane.Y<-.05f))
+                {
+                    float rise=MeasureAreaProfileBodyFit(space,center,basis,envelope.Size);
+                    if(rise>.12f)throw new Exception($"{name} requires {rise:0.000} m of body lift above its floor at {lane}");
+                    if(rise>0){center+=Vector3.Up*rise;deckFits++;largestFit=Mathf.Max(largestFit,rise);}
+                }
+                query.Transform=new(basis,center);
+                var hits=space.IntersectShape(query,1);
                 if(hits.Count>0)
                     throw new Exception($"{name} lacks clearance for the full bus at {lane}: {(hits[0]["collider"].AsGodotObject() as Node)?.GetPath()}");
                 sampled++;
@@ -154,7 +167,27 @@ public partial class Main
         }
         finally{EnsureBuildingsAt(original);_buildingStreamingCheck=previous;}
         if(sampled==0)throw new Exception($"{name} provided no bus-clearance samples");
+        if(fitAreaProfile)GD.Print($"ANTILA_KOWLOON_AREA_PROFILE_BODY_FIT: {name}; {deckFits} full-length poses aligned with the modeled floor; maximum lift {largestFit:0.000} m");
         return sampled;
+    }
+
+    private float MeasureAreaProfileBodyFit(PhysicsDirectSpaceState3D space,Vector3 center,Basis basis,Vector3 size)
+    {
+        // The front and rear of a long bus can sit above the tangent at the middle of a concave ramp.
+        var underside=center-basis.Y*(size.Y/2);
+        float rise=0;
+        for(int step=0;step<=10;step++)
+            foreach(float side in new[]{-.5f,0,.5f})
+            {
+                var at=underside+basis.Z*(size.Z*(step/10f-.5f))+basis.X*(size.X*side);
+                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
+                using var hit=space.IntersectRay(ray);
+                if(hit.Count==0)continue;
+                string? floor=(hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString();
+                if(IsKowloonAreaRoadFloor(floor))
+                    rise=Mathf.Max(rise,hit["position"].AsVector3().Y-at.Y+.01f);
+            }
+        return rise;
     }
 
     private async Task RunKowloonInfillCheck(string[] args)

@@ -201,10 +201,52 @@ def load_town_backdrop(data):
     return land, [triangle for i, triangle in enumerate(water) if i not in removed] + replacements
 
 
+def load_kowloon_area_model(render_water):
+    road_path = ROOT/'Data/kowloon-area-roads.json'
+    if not road_path.is_file():
+        return (), (), (), set(), (), None, render_water
+    area = json.loads(road_path.read_bytes())
+    metadata = area['metadata']
+    data['area_road_junctions'] = metadata.get('road_junctions', ())
+    data['shared_tunnel_walls'] = metadata.get('shared_tunnel_walls', ())
+    roads = area['roads'] + area.get('reprofiled_roads', [])
+    ids = set(metadata.get('deck_ids', ()))
+    decks = [road for road in roads if road['id'] in ids]
+    underpass_ids = set(metadata.get('underpass_ids', ()))
+    underpasses = [road for road in roads if road['id'] in underpass_ids]
+    terrain_hash = metadata.get('terrain_sha256')
+    if not terrain_hash:
+        return (), decks, (), set(), (), None, render_water
+    payload = (ROOT/'Data/kowloon-area-terrain.json').read_bytes()
+    terrain = json.loads(payload)
+    if (hashlib.sha256(payload).hexdigest() != terrain_hash or
+            hashlib.sha256((ROOT/'Data/cross-harbour.json').read_bytes()).hexdigest() != terrain['metadata']['base_harbour_sha256'] or
+            hashlib.sha256(json.dumps(render_water,separators=(',', ':')).encode()).hexdigest() != terrain['metadata']['render_water_sha256']):
+        raise ValueError('Rebuild the area terrain and roads together before exporting the harbour model')
+    removed = set(terrain['removed_render_water_indices'])
+    if not removed or min(removed) < 0 or max(removed) >= len(render_water):
+        raise ValueError('The Kowloon area terrain must replace reviewed water faces')
+    render_water = [triangle for index, triangle in enumerate(render_water) if index not in removed]
+    render_water += terrain['render_water_replacements']
+    data['kowloon_boundary'] = terrain['boundary']
+    ground_cut = set(terrain.get('removed_ground_indices', ()))
+    ground_replacements = terrain.get('ground_replacements', ())
+    ceiling = terrain.get('underpass_ceiling_y')
+    if underpasses and (not ground_cut or not ground_replacements or ceiling is None or ceiling >= 0
+                        or min(ground_cut) < 0 or max(ground_cut) >= len(data['ground_triangles'])):
+        raise ValueError('The Kowloon underpass requires reviewed ground openings and a covered span')
+    return terrain['ground_triangles'], decks, underpasses, ground_cut, ground_replacements, ceiling, render_water
+
+
 # Check the compiled terrain before changing the Blender scene or any output.
 relief, replaced = load_ground_relief(data)
 north_backdrop = load_north_backdrop(data)
 town_backdrop, render_water = load_town_backdrop(data)
+area_ground, area_decks, area_underpasses, ground_cut, ground_replacements, underpass_ceiling, render_water = load_kowloon_area_model(render_water)
+if ground_cut.intersection(replaced):
+    raise ValueError('An underpass opening overlaps the surveyed hillside relief')
+replaced = set(replaced) | ground_cut
+area_underpass_ids = {road['id'] for road in area_underpasses}
 previous = bpy.context.window.scene
 if previous.name.startswith('Antila_CrossHarbour'):
     previous=bpy.data.scenes.get(previous.get('antila_previous_scene','')) or next(s for s in bpy.data.scenes if not s.name.startswith('Antila_CrossHarbour'))
@@ -262,6 +304,7 @@ try:
 
     # One triangulated surface with portal openings, used for both visible ground and physics.
     ground = [Vector((p[0],0,p[1])) for i,tri in enumerate(data['ground_triangles']) if i not in replaced for p in tri]
+    ground.extend(Vector((x,0,z)) for triangle in ground_replacements for x,z in triangle)
     faces = []
     for i in range(0,len(ground),3):
         a,b,c = ground[i:i+3]
@@ -275,6 +318,11 @@ try:
     if relief:
         for face in ground_obj.data.polygons[first_relief_face:]:
             face.use_smooth=True
+    if area_ground:
+        vertices = [Vector((x,0,z)) for triangle in area_ground for x,z in triangle]
+        ground_faces = [(i,i+1,i+2) if (vertices[i+1]-vertices[i]).cross(vertices[i+2]-vertices[i]).y > 0
+                        else (i,i+2,i+1) for i in range(0,len(vertices),3)]
+        mesh('KowloonAreaGround',vertices,ground_faces,concrete)
     water = material('CHT_water',(.045,.16,.20))
     next(n for n in water.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Roughness'].default_value = .3
     vertices = [Vector((p[0],-2,p[1])) for tri in render_water for p in tri]
@@ -315,7 +363,8 @@ try:
         faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
     mesh('RoadSurface',vertices,faces,asphalt)
 
-    model_roads = [r for r in data['roads'] if not r['tunnel']]
+    area_profiled_ids = area_underpass_ids | {road['id'] for road in area_decks}
+    model_roads = [r for r in data['roads'] if not r['tunnel'] and r['id'] not in area_profiled_ids] + area_decks + area_underpasses
     for tube in data['tubes']:
         parts = [next(r for r in data['roads'] if r['id']==ident) for ident in tube['model_source_ids']]
         model_roads.append(dict(parts[0],points=[p for i,r in enumerate(parts) for p in r['points'][0 if i==0 else 1:]]))
@@ -327,7 +376,8 @@ try:
     sections=[];raised_ends={}
     for road in model_roads:
         points = [Vector(p) for p in road['points']]
-        if road['tunnel'] or road.get('elevated',False):
+        area_underpass = road['id'] in area_underpass_ids
+        if (road['tunnel'] and not area_underpass) or road.get('elevated',False):
             # Resample across source joins: a tiny final source segment can fold a wide road quad.
             import bisect
             arc=[0]
@@ -342,11 +392,16 @@ try:
         rights = []
         for i,p in enumerate(points):
             direction = points[min(i+1,len(points)-1)]-points[max(0,i-1)]
+            if road['id']=='TD_260969' and i and (p-points[i-1]).length<.25:
+                # The portal cut and the next sample are 20 cm apart on the same straight.
+                direction = p-points[i-1]
             rights.append(Vector((-direction.z,0,direction.x)).normalized())
         sections.append((road,points,rights))
-        if road.get('elevated',False):
+        if road.get('elevated',False) or area_underpass:
             for i,sign in [(0,1),(-1,-1)]:
-                if points[i].y>.01:raised_ends.setdefault(tuple(points[i]),[]).append((road,rights,i,sign))
+                if abs(points[i].y)>.01:raised_ends.setdefault(tuple(points[i]),[]).append((road,rights,i,sign))
+    short_miter_roads = {'TD_260961', 'TD_260964', 'TD_260969'}
+    points_by_id = {road['id']:points for road,points,_ in sections if road['id'] in short_miter_roads}
     for ends in raised_ends.values():
         if len(ends)!=2:continue
         (road_a,ra,ia,sa),(road_b,rb,ib,sb)=ends
@@ -357,28 +412,53 @@ try:
         # One shared miter keeps both road edges and slab walls joined without moving the centreline.
         miter=axis/axis.dot(a)
         ra[ia],rb[ib]=miter*sa,-miter*sb
+        for road,rights,end,_ in ends:
+            points = points_by_id.get(road['id'])
+            adjacent = 1 if end == 0 else -2
+            if points is not None and (points[end]-points[adjacent]).length<2:
+                # Carry the shared cross-section across a short terminal segment to avoid a folded inside edge.
+                rights[adjacent] = rights[end]
     print('ANTILA_RAISED_JOINS:',sum(len(ends)==2 for ends in raised_ends.values()),'shared cross-sections')
 
-    def build_deck_merge(merge):
-        approaches = merge['approaches']
-        departure = merge['departure']
+    trimmed_start = {}
+
+    def build_deck_merge(merge, sections):
+        ends = merge.get('ends')
+        if ends is None:
+            ends = dict.fromkeys(merge['approaches'], -1)
+            ends[merge['departure']] = 0
+        name = merge.get('name', 'HammerHillMerge')
         height = merge['height_m']
         by_id = {road['id']: (road, points, rights) for road, points, rights in sections}
-        center = by_id[departure][1][0]
+        first = next(iter(ends))
+        center = by_id[first][1][ends[first]]
         assert abs(center.y - height) < .0001, 'The shared junction must be level'
         trimmed = {}
         corners = []
-        for ident in (*approaches, departure):
+        for ident,end in ends.items():
             road, points, rights = by_id[ident]
-            incoming = ident in approaches
-            end = -1 if incoming else 0
-            assert road['elevated'] and (points[end] - center).length < .001
+            incoming = end == -1
+            assert end in (0,-1) and (road['elevated'] or road['tunnel']) and (points[end] - center).length < .001
             flat = [i for i, point in enumerate(points) if abs(point.y - height) < .0001]
             assert flat, f'{ident}: no sampled level merge section'
-            index = min(flat) if incoming else max(flat)
-            assert flat == list(range(index, len(points)) if incoming else range(index + 1))
+            if 'trim_m' in merge:
+                toward_road = range(len(points)-2,-1,-1) if incoming else range(1,len(points))
+                previous = end
+                length = 0
+                index = end
+                for candidate in toward_road:
+                    length += (points[candidate] - points[previous]).length
+                    previous = candidate
+                    if length >= merge['trim_m'][ident]:
+                        index = candidate
+                        break
+                assert index in flat, (ident,'junction trim is outside its level apron')
+            else:
+                index = min(flat) if incoming else max(flat)
+                assert flat == list(range(index, len(points)) if incoming else range(index + 1))
             kept = slice(0, index + 1) if incoming else slice(index, None)
             assert len(points[kept]) >= 2 and 0 < index < len(points) - 1
+            if not incoming:trimmed_start[ident] = trimmed_start.get(ident,0) + index
             trimmed[ident] = points[kept], rights[kept]
             half = road['width'] / 2
             for offset in (-half, half):
@@ -402,37 +482,141 @@ try:
             assert abs(normal) > .001, 'The merge apron has a degenerate triangle'
             faces.append((a, b, c) if normal > 0 else (a, c, b))
         assert len(faces) == count - 2, 'The merge apron must cover its full outline'
-        top = [point + Vector((0, .035, 0)) for point in vertices]
-        bottom = [point + Vector((0, -.65, 0)) for point in vertices]
-        mesh('Road_HammerHillMerge', top, faces, asphalt)
-        mesh('DeckSoffit_HammerHillMerge', bottom, [tuple(reversed(face)) for face in faces], exterior)
-        mesh('DeckFascia_HammerHillMerge', top + bottom, sides, exterior)
-        print('ANTILA_HAMMER_HILL_MERGE:', len(faces), 'apron triangles and', len(sides), 'exterior faces')
+        floor = [point + Vector((0, .035, 0)) for point in vertices]
+        mesh('Road_'+name, floor, faces, asphalt)
+        if height < 0:
+            covered = merge.get('covered', False)
+            top_y = underpass_ceiling if covered else 0
+            top = [Vector((point.x,top_y,point.z)) for point in vertices]
+            mesh(('CoveredWall_' if covered else 'TrenchWall_')+name, top+floor,
+                 [tuple(reversed(face)) for face in sides], tiles if covered else concrete)
+            if covered:mesh('Ceiling_'+name,top,[tuple(reversed(face)) for face in faces],concrete)
+        else:
+            bottom = [point + Vector((0, -.65, 0)) for point in vertices]
+            mesh('DeckSoffit_'+name, bottom, [tuple(reversed(face)) for face in faces], exterior)
+            mesh('DeckFascia_'+name, floor + bottom, sides, exterior)
+        print('ANTILA_HARBOUR_ROAD_JUNCTION:',name,len(faces),'apron triangles and',len(sides),'exterior faces')
         return [(road, *trimmed.get(road['id'], (points, rights))) for road, points, rights in sections]
 
     merge = data['metadata'].get('wong_tai_sin_decks', {}).get('merge')
     if merge:
-        sections = build_deck_merge(merge)
+        sections = build_deck_merge(merge,sections)
+    tunnel_roofs = {road['id']:(points,rights) for road,points,rights in sections if road['id'] in area_underpass_ids}
+    for merge in data.get('area_road_junctions', ()):
+        sections = build_deck_merge(merge,sections)
+    wall_road_ids = {ident for group in data.get('shared_tunnel_walls', ()) for ident in group}
+    wall_footprints = {}
+    for road,points,rights in sections:
+        ident = road['id']
+        if ident not in wall_road_ids:continue
+        start = trimmed_start.get(ident,0)
+        half = road['width']/2
+        footprints = []
+        for index in road['covered_segments']:
+            i=index-start
+            if not 0<=i<len(points)-1:continue
+            a,b=points[i],points[i+1]
+            assert abs(a.y-b.y)<.001, 'Shared tunnel walls need a common flat floor'
+            r,s=rights[i]*half,rights[i+1]*half
+            polygon=[Vector((p.x,p.z)) for p in (a-r,a+r,b+s,b-s)]
+            footprints.append((a.y,polygon))
+        wall_footprints[ident]=footprints
+
+    def cross_xz(a,b):
+        return a.x*b.y-a.y*b.x
+
+    def wall_spans(a,b,blockers):
+        start=Vector((a.x,a.z))
+        delta=Vector((b.x-a.x,b.z-a.z))
+        spans=[(0,1)]
+        for height,polygon in blockers:
+            if abs(height-a.y+.035)>.01:continue
+            # Clip the wall against this neighboring road's convex pavement strip.
+            first=cross_xz(polygon[1]-polygon[0],polygon[2]-polygon[1])
+            sign=1 if first>0 else -1
+            lo,hi=0,1
+            for p,q in zip(polygon,polygon[1:]+polygon[:1]):
+                edge=q-p
+                side=sign*cross_xz(edge,start-p)-.001*edge.length
+                slope=sign*cross_xz(edge,delta)
+                if abs(slope)<1e-7:
+                    if side<0:lo,hi=1,0;break
+                elif slope>0:
+                    lo=max(lo,-side/slope)
+                else:
+                    hi=min(hi,-side/slope)
+                if lo>=hi:break
+            if lo>=hi:continue
+            spans=[piece for a,b in spans for piece in ((a,min(b,lo)),(max(a,hi),b)) if piece[1]-piece[0]>.0001]
+            if not spans:break
+        return spans
+
+    wall_blockers = {ident:[footprint for peer in group if peer!=ident for footprint in wall_footprints[peer]]
+                     for group in data.get('shared_tunnel_walls', ()) for ident in group}
     for road,points,rights in sections:
         half = road['width']/2
-        other_tube_edges=[(Vector((a[0],a[2])),Vector((b[0],b[2])),r['width']/2)
-            for r in model_roads if r['tunnel'] and r['id']!=road['id']
-            for a,b in zip(r['points'],r['points'][1:]) if a[0]!=b[0] or a[2]!=b[2]] if road['tunnel'] else []
         distance = [0]
         for a,b in zip(points,points[1:]): distance.append(distance[-1]+(b-a).length)
+        left_edges = None
+        if road['id']=='TD_101955':
+            # The K51 ramp runs alongside the retained TD_99993 bus lanes. Fit the
+            # shared side of the pavement, rail and fascia to the available width.
+            edges=((0,half),(12,half),(22,3.55),(40,3.55),(60,2.8),(64,2.65),(76,2.65),(98,half))
+        elif road['id']=='TD_101782' and any(r['id']=='TD_101781' for r in area_decks):
+            # Keep the inside edge clear of the new reciprocal K51 carriageway.
+            edges=((0,half),(6,half),(11,3.5),(35,3.5),(41,half))
+        else:
+            edges=()
+        if edges:
+            left_edges=[]
+            for station in distance:
+                width=next((a+(b-a)*(station-start)/(end-start)
+                            for (start,a),(end,b) in zip(edges,edges[1:]) if station<=end),half)
+                left_edges.append(width)
 
-        def strip(name, offsets, mat, reverse=False):
+        def strip(name, offsets, mat, reverse=False, segments=None, section=None):
+            strip_points, strip_rights = section or (points,rights)
+            stations = distance
+            if section is not None:
+                stations = [0]
+                for a,b in zip(strip_points,strip_points[1:]):stations.append(stations[-1]+(b-a).length)
             vs,fs,uvs = [],[],[]
-            for i,(p,r) in enumerate(zip(points,rights)):
+            for i,(p,r) in enumerate(zip(strip_points,strip_rights)):
+                if i==0 and name=='DeckRailRight' and road['id']=='TD_101954':
+                    # Keep the start of the divider clear of the retained turn at the fork.
+                    fraction=min(1/stations[1],1)
+                    p=p.lerp(strip_points[1],fraction)
+                    r=r.lerp(strip_rights[1],fraction)
                 for x,y in offsets:
+                    if y is None:y=(underpass_ceiling if name.startswith(('Ceiling','Covered')) else 0)-p.y
+                    fit_left=left_edges is not None and x<=-half
+                    if fit_left:x+=half-left_edges[i]
                     # Blend the slab into ground at ramp entries instead of a wheel-catching vertical edge.
                     if name in ('DeckLeft','DeckRight') and y==-.65 and p.y<.65:
-                        x+=math.copysign(1-p.y/.65,x);y=-p.y
+                        shoulder=.04 if fit_left else 1
+                        x+=math.copysign(shoulder*(1-p.y/.65),x);y=-p.y
                     vs.append(p+r*x+Vector((0,y,0)))
-                    uvs.append((distance[i]/2,(y if 'Wall' in name else x)/2))
-            for i in range(len(points)-1):
+                    uvs.append((stations[i]/2,(y if 'Wall' in name else x)/2))
+            for i in range(len(strip_points)-1) if segments is None else segments:
+                if name.startswith('DeckRail') and min(points[i].y,points[i+1].y) < 1.1:
+                    continue
                 face=(2*i,2*i+1,2*i+3,2*i+2)
                 fs.append(tuple(reversed(face)) if reverse else face)
+            blockers=wall_blockers.get(road['id']) if name.startswith('CoveredWall') else None
+            if blockers:
+                vertices,quads,texture=[],[],[]
+                for a,b,c,d in fs:
+                    low_a,low_b=(a,d) if vs[a].y<vs[b].y else (b,c)
+                    for lo,hi in wall_spans(vs[low_a],vs[low_b],blockers):
+                        # Neighboring pavement strips share seams. Discard millimetre slivers
+                        # left between their inward clipping tolerances.
+                        if (hi-lo)*(vs[low_b]-vs[low_a]).length<.005:continue
+                        k=len(vertices)
+                        for left,right,t in ((a,d,lo),(b,c,lo),(b,c,hi),(a,d,hi)):
+                            vertices.append(vs[left].lerp(vs[right],t))
+                            texture.append(tuple(x+(y-x)*t for x,y in zip(uvs[left],uvs[right])))
+                        quads.append((k,k+1,k+2,k+3))
+                vs,fs,uvs=vertices,quads,texture
             if name=='Road' and (road['tunnel'] or road.get('elevated',False)):
                 for a,b,c,d in fs:
                     for i,j,k in [(a,b,c),(a,c,d)]:
@@ -442,14 +626,34 @@ try:
                 for i,(a,b,c,d) in enumerate(fs):
                     if max(points[i].y,points[i+1].y)<.3:
                         assert (vs[b]-vs[a]).cross(vs[c]-vs[a]).y>0, (road['id'],'inverted ramp shoulder')
-            mesh(name+'_'+road['id'],vs,fs,mat,uvs)
+            if fs:mesh(name+'_'+road['id'],vs,fs,mat,uvs)
 
         if road['tunnel'] or road.get('elevated',False):strip('Road',[(-half,.035),(half,.035)],asphalt)
         if road.get('elevated',False):
             strip('DeckSoffit',[(-half,-.65),(half,-.65)],exterior,True)
             strip('DeckLeft',[(-half,.035),(-half,-.65)],exterior,True)
             strip('DeckRight',[(half,-.65),(half,.035)],exterior,True)
+        if road in area_decks:
+            strip('DeckRailLeft',[(-half,.8),(-half,.035)],exterior,True)
+            strip('DeckRailRight',[(half,.035),(half,.8)],exterior,True)
+        if road['id'] in area_underpass_ids:
+            start = trimmed_start.get(road['id'],0)
+            covered = [i-start for i in road['covered_segments'] if start<=i<start+len(points)-1]
+            open_cut = [i for i,(a,b) in enumerate(zip(points,points[1:]))
+                        if i not in covered and min(a.y,b.y)<0]
+            strip('TrenchWallLeft',[(-half,None),(-half,.035)],concrete,segments=open_cut)
+            strip('TrenchWallRight',[(half,.035),(half,None)],concrete,segments=open_cut)
+            strip('TrenchCopingLeft',[(-half-.38,None),(-half,None)],exterior,segments=open_cut)
+            strip('TrenchCopingRight',[(half,None),(half+.38,None)],exterior,segments=open_cut)
+            strip('CoveredWallLeft',[(-half,None),(-half,.035)],tiles,segments=covered)
+            strip('CoveredWallRight',[(half,.035),(half,None)],tiles,segments=covered)
+            strip('Ceiling',[(-half,None),(half,None)],concrete,True,segments=road['covered_segments'],
+                  section=tunnel_roofs[road['id']])
+            continue
         if road['tunnel']:
+            other_tube_edges=[(Vector((a[0],a[2])),Vector((b[0],b[2])),r['width']/2)
+                for r in model_roads if r['tunnel'] and r['id']!=road['id'] and r['id'] not in area_underpass_ids
+                for a,b in zip(r['points'],r['points'][1:]) if a[0]!=b[0] or a[2]!=b[2]]
             strip('WallLeft',[(-half,5.6),(-half,.035)],tiles)
             strip('WallRight',[(half,.035),(half,5.6)],tiles)
             strip('Ceiling',[(-half,5.6),(half,5.6)],concrete,True)

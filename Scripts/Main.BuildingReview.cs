@@ -2,10 +2,13 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 public partial class Main
 {
+    private string? _kowloonAreaLayoutSha256;
+
     private void BuildGovernmentBuildings()
     {
         _city=new Node3D {Name="GovernmentBuildings"};AddChild(_city);
@@ -13,10 +16,15 @@ public partial class Main
         if(HasKwunTongStarter)layouts=layouts.Append("kwun-tong-layout");
         if(HasKwunTongTownCentre)layouts=layouts.Append("kwun-tong-town-layout");
         if(HasKowloonInfill)layouts=layouts.Append("kowloon-infill-layout");
+        if(HasKowloonAreaBuildings)layouts=layouts.Append(AreaBuildingLayout);
         var infillCells=new HashSet<string>(StringComparer.Ordinal);
+        var areaCells=new HashSet<string>(StringComparer.Ordinal);
         foreach(var layout in layouts)
         {
-        using var data=System.Text.Json.JsonDocument.Parse(FileAccess.GetFileAsString($"res://Data/{layout}.json"));
+        var bytes=FileAccess.GetFileAsBytes($"res://Data/{layout}.json");
+        if(layout==AreaBuildingLayout)_kowloonAreaLayoutSha256=Convert.ToHexString(SHA256.HashData(bytes));
+        using var data=JsonDocument.Parse(bytes);
+        var cells=layout switch{"kowloon-infill-layout"=>infillCells,AreaBuildingLayout=>areaCells,_=>null};
         foreach(var patch in data.RootElement.GetProperty("pavement_patches").EnumerateArray())
         {
             var center=patch.GetProperty("center");
@@ -26,8 +34,7 @@ public partial class Main
         foreach(var b in data.RootElement.GetProperty("buildings").EnumerateArray())
         {
             var center=b.GetProperty("center");
-            if(layout=="kowloon-infill-layout")
-                infillCells.Add(FormattableString.Invariant($"{Math.Floor(center[0].GetDouble()/128)}_{Math.Floor(center[1].GetDouble()/128)}"));
+            cells?.Add(FormattableString.Invariant($"{Math.Floor(center[0].GetDouble()/128)}_{Math.Floor(center[1].GetDouble()/128)}"));
             if(b.TryGetProperty("open_top_support",out var openTopSupport)&&openTopSupport.GetBoolean())continue;
             var polygon=b.GetProperty("rings")[0].EnumerateArray()
                 .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
@@ -37,7 +44,7 @@ public partial class Main
             _lots.Add((new(center[0].GetSingle(),0,center[1].GetSingle()),b.GetProperty("height").GetSingle(),polygon,bounds));
         }
         }
-        BuildBuildingStreaming(infillCells);
+        BuildBuildingStreaming(infillCells,areaCells);
         GD.Print($"ANTILA_SCENERY: {_lots.Count} CSDI building parts; surveyed footprints and roof heights; generated facade atlas");
     }
 
@@ -103,7 +110,6 @@ public partial class Main
                     throw new Exception("Unpaved gap between building pads at " + patch.Center);
             }
         GD.Print($"ANTILA_PAVING_OK: {_pavementPatches.Count} small enclosed pavement gaps filled");
-        int checkedRoofs=0;
         using var kowloonLayout = JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/building-layout.json"));
         var landmarkIds = new HashSet<int> {336429, 336430, 1108244369, 1810141373, 1108244351, 1108244354, 1108244403};
         var landmarks = kowloonLayout.RootElement.GetProperty("buildings").EnumerateArray()
@@ -113,11 +119,21 @@ public partial class Main
         var landmarkRoofs = landmarks
             .Select(b => { var p = b.GetProperty("center"); return new Vector3(p[0].GetSingle(), 0, p[1].GetSingle()); })
             .ToHashSet();
+        var roofs=_lots.Where((lot,i)=>i%41==0 || landmarkRoofs.Contains(lot.Center))
+            .Concat(_lots.OrderByDescending(lot=>lot.Height).Take(10)).Select(lot=>(lot.Center,lot.Height));
+        int checkedRoofs=await CheckBuildingRoofs(roofs);
+        GD.Print($"ANTILA_BUILDINGS_OK: {_lots.Count} derived CSDI parts, {visual.Length} spatial chunks, 4 textured materials, heights {_lots.Min(l=>l.Height):0.0}–{_lots.Max(l=>l.Height):0.0} m, {checkedRoofs} roof collision probes, {facadeEdges} facade edges at consistent window scale");
+    }
+
+    private async System.Threading.Tasks.Task<int> CheckBuildingRoofs(IEnumerable<(Vector3 Center,float Height)> roofs)
+    {
+        var original=Bus.Position;
+        int checkedRoofs=0;
         bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
         try
         {
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            foreach(var lot in _lots.Where((l,i)=>i%41==0 || landmarkRoofs.Contains(l.Center)).Concat(_lots.OrderByDescending(l=>l.Height).Take(10))
+            foreach(var lot in roofs
                 .OrderBy(l=>Mathf.FloorToInt(l.Center.X/1000f)).ThenBy(l=>Mathf.FloorToInt(l.Center.Z/1000f))
                 .ThenBy(l=>l.Center.X).ThenBy(l=>l.Center.Z))
             {
@@ -134,7 +150,7 @@ public partial class Main
             try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
             finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
-        GD.Print($"ANTILA_BUILDINGS_OK: {_lots.Count} derived CSDI parts, {visual.Length} spatial chunks, 4 textured materials, heights {_lots.Min(l=>l.Height):0.0}–{_lots.Max(l=>l.Height):0.0} m, {checkedRoofs} roof collision probes, {facadeEdges} facade edges at consistent window scale");
+        return checkedRoofs;
     }
 
     private void CheckAssetDetails()
@@ -157,10 +173,11 @@ public partial class Main
         }
         var sun=FindChildren("*","DirectionalLight3D",true,false).Cast<DirectionalLight3D>().Single();
         Check(sun.LightCullMask==1,"Sun must exclude the tunnel render layer");
-        var ceilings=_harbour.FindChildren("Ceiling*","MeshInstance3D",true,false).Cast<MeshInstance3D>().ToArray();
+        var ceilings=_harbour.FindChildren("Ceiling*","MeshInstance3D",true,false).Cast<MeshInstance3D>()
+            .Where(mesh=>!IsKowloonAreaInteriorMesh(mesh.Name)).ToArray();
         Check(ceilings.Length==2 && ceilings.All(m=>m.Layers==2 && m.CastShadow==GeometryInstance3D.ShadowCastingSetting.DoubleSided),"Both tunnel roofs need double-sided shadows and indoor lighting");
         var original=Bus.Position;
-        foreach(var road in HarbourRoads.Where(r=>r.Tunnel && r.Points.Count>100))
+        foreach(var road in CanonicalHarbourTunnels().Where(r=>r.Points.Count>100))
         {
             var p=road.Points[road.Points.Count/2];
             Bus.Position=p;UpdateVehicleLighting();

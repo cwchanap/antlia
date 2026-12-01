@@ -236,6 +236,9 @@ public sealed class RoadMap
         return true;
     }
 
+    internal static byte StrokeCoverage(float distance,float radius,float pixelsPerMetre)
+        =>(byte)Mathf.RoundToInt(Mathf.Clamp((radius-distance)*pixelsPerMetre+.5f,0,1)*255);
+
     public Image CreateSurfaceMask(Vector2[] park,IEnumerable<(Vector3 A,Vector3 B)> paths,IEnumerable<Vector2[]> lots,
         Rect2? region=null,IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)>? roads=null,float resolution=3,
         IEnumerable<(Vector2[] Polygon,int Channel)>? surfaces=null,IEnumerable<Vector2[][]>? pavingExclusions=null)
@@ -296,9 +299,8 @@ public sealed class RoadMap
                     var p=bounds.Position+new Vector2((x+.5f)/sx,(y+.5f)/sy);
                     float distance=p.DistanceTo(Closest(p,a,b));
                     int index=(y*width+x)*3;
-                    byte Coverage(float radius)=>(byte)Mathf.RoundToInt(Mathf.Clamp((radius-distance)*pixelsPerMetre+.5f,0,1)*255);
-                    pixels[index+1]=Math.Max(pixels[index+1],Coverage(pavingRadius+pavingPadding));
-                    if(roadRadius>0)pixels[index]=Math.Max(pixels[index],Coverage(roadRadius));
+                    pixels[index+1]=Math.Max(pixels[index+1],StrokeCoverage(distance,pavingRadius+pavingPadding,pixelsPerMetre));
+                    if(roadRadius>0)pixels[index]=Math.Max(pixels[index],StrokeCoverage(distance,roadRadius,pixelsPerMetre));
                 }
         }
         Polygon(park,2);
