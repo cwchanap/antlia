@@ -1,5 +1,6 @@
 """Execute through Blender MCP. Government XY geometry, authored tunnel structure, metres."""
 import bpy
+from collections import Counter
 import hashlib
 import json
 import math
@@ -15,14 +16,92 @@ ROOT = Path(project_override or Path(__file__).resolve().parents[1]).expanduser(
 SINGLE_LANE_APPROACHES = {'TD_103438','TD_103954'}
 data = json.loads((ROOT/'Data/cross-harbour.json').read_text())
 
+RELIEF_SOURCES = {
+    'wong-tai-sin-relief-footprint.geojson': 'reviewed_footprint_sha256',
+    'wong-tai-sin-relief-survey.json.gz': 'survey_archive_sha256',
+    'wong-tai-sin-relief-survey.manifest.json': 'survey_manifest_sha256',
+}
+RELIEF_CLEARANCE_FIELDS = {
+    'wong-tai-sin-district-boundary.geojson': [],
+    'east-kowloon-buildings.geojson': [],
+    'kowloon-north-buildings.geojson': [],
+    'kowloon-tong-buildings-source.geojson': [],
+    'east-kowloon-layout.json': ['buildings'],
+    'kowloon-north-layout.json': ['buildings'],
+    'east-kowloon-open-spaces.json': ['gardens', 'paving'],
+}
+
+
+def projected_area(a, b, c):
+    return ((b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]))/2
+
+
+def relief_edges(triangles):
+    return Counter(tuple(sorted(edge)) for a, b, c in triangles for edge in ((a, b), (b, c), (c, a)))
+
+
+def validate_relief_geometry(relief, footprint, original):
+    vertices = relief['vertices']
+    if not vertices or any(len(point) != 3 or not all(math.isfinite(v) for v in point) or point[1] < 0
+                           for point in vertices):
+        raise ValueError('Invalid Wong Tai Sin relief vertices')
+    positions = [(x, z) for x, _, z in vertices]
+    if len(set(positions)) != len(positions):
+        raise ValueError('Wong Tai Sin relief has overlapping projected vertices')
+    areas = []
+    layers = []
+    for layer in ('raised_faces', 'planar_faces'):
+        faces = relief[layer]
+        if not faces or any(len(face) != 3 or any(type(i) is not int or not 0 <= i < len(vertices) for i in face)
+                            for face in faces):
+            raise ValueError(f'Invalid Wong Tai Sin relief {layer}')
+        heights = [vertices[i][1] for face in faces for i in face]
+        if (layer == 'raised_faces' and max(heights) == 0) or (layer == 'planar_faces' and any(heights)):
+            raise ValueError(f'Wrong elevations in Wong Tai Sin relief {layer}')
+        triangles = [tuple(positions[i] for i in face) for face in faces]
+        triangle_areas = [projected_area(*triangle) for triangle in triangles]
+        if any(area <= 0 for area in triangle_areas):
+            raise ValueError(f'Degenerate or reversed Wong Tai Sin relief {layer}')
+        areas.append(math.fsum(triangle_areas))
+        layers.append(relief_edges(triangles))
+
+    rings = footprint['geometry']['coordinates']
+    ring_areas = [abs(math.fsum(a[0]*b[1]-b[0]*a[1] for a, b in zip(ring, ring[1:])))/2 for ring in rings]
+    footprint_area = ring_areas[0] - math.fsum(ring_areas[1:])
+    original_area = math.fsum(abs(projected_area(*triangle)) for triangle in original)
+    if abs(areas[0]-footprint_area) > .001 or abs(math.fsum(areas)-original_area) > .001:
+        raise ValueError('Wong Tai Sin relief does not cover the reviewed footprint and replaced ground')
+
+    raised_edges, planar_edges = layers
+    combined = raised_edges + planar_edges
+    boundary = {edge for edge, count in combined.items() if count == 1}
+    original_boundary = {edge for edge, count in relief_edges(original).items() if count == 1}
+    seam = {edge for edge, count in raised_edges.items() if count == 1}
+    raised_seam_vertices = {positions[i] for face in relief['raised_faces'] for i in face if vertices[i][1] == 0}
+    if (max(combined.values()) > 2 or boundary != original_boundary or
+            len(seam) != relief['metadata']['seam_edges'] or
+            any(planar_edges[edge] != 1 or any(at not in raised_seam_vertices for at in edge)
+                for edge in seam)):
+        raise ValueError('Wong Tai Sin relief does not join the retained flat ground and hillside seam')
+
+
 def load_ground_relief(data):
     relief_path = ROOT/'Data/wong-tai-sin-relief.json'
     if not relief_path.is_file():
-        if 'wong_tai_sin_network_sections' in data['metadata']:
+        full_district = (any(key in data['metadata'] for key in ('wong_tai_sin_network_sections', 'wong_tai_sin_decks',
+                                                               'sham_shui_po_waterfront', 'wong_tai_sin_connections')) or
+                         any(route['name'] == 'Choi Hung → Hammer Hill' for route in data['routes']))
+        if full_district:
             raise FileNotFoundError('Full Wong Tai Sin requires Data/wong-tai-sin-relief.json from Tools/import_wong_tai_sin_relief.py')
         return None, set()
     relief = json.loads(relief_path.read_bytes())
     metadata = relief['metadata']
+    sources = {}
+    for name, key in RELIEF_SOURCES.items():
+        payload = (ROOT/'Data'/name).read_bytes()
+        if hashlib.sha256(payload).hexdigest() != metadata.get(key):
+            raise ValueError(f'Rebuild Wong Tai Sin relief with Tools/import_wong_tai_sin_relief.py for {name}')
+        sources[name] = payload
     ground_triangles = data['ground_triangles']
     planar_payload = json.dumps(ground_triangles, separators=(',', ':')).encode()
     if hashlib.sha256(planar_payload).hexdigest() != metadata['ground_triangles_sha256']:
@@ -31,25 +110,57 @@ def load_ground_relief(data):
                      for road in sorted(data['roads'], key=lambda road: road['id']) if not road['tunnel']]
     clearance_map = json.dumps([surface_roads, sorted(data['kowloon_boundary'])], ensure_ascii=False,
                                separators=(',', ':')).encode()
-    files = metadata.get('clearance_files_sha256')
-    if not files or hashlib.sha256(clearance_map).hexdigest() != metadata.get('clearance_map_sha256'):
+    files = metadata.get('clearance_files_sha256', {})
+    if (files.keys() != RELIEF_CLEARANCE_FIELDS.keys() or
+            hashlib.sha256(clearance_map).hexdigest() != metadata.get('clearance_map_sha256')):
         raise ValueError('Rebuild Wong Tai Sin relief with Tools/import_wong_tai_sin_relief.py for these roads and boundaries')
-    for name, recorded in files.items():
+    for name, fields in RELIEF_CLEARANCE_FIELDS.items():
+        recorded = files[name]
         payload = (ROOT/'Data'/name).read_bytes()
-        if recorded['fields']:
+        if fields:
             source = json.loads(payload)
-            payload = json.dumps([source[key] for key in recorded['fields']], ensure_ascii=False,
+            payload = json.dumps([source[key] for key in fields], ensure_ascii=False,
                                  separators=(',', ':'), sort_keys=True).encode()
-        if hashlib.sha256(payload).hexdigest() != recorded['sha256']:
+        if recorded['fields'] != fields or hashlib.sha256(payload).hexdigest() != recorded['sha256']:
             raise ValueError(f'Rebuild Wong Tai Sin relief with Tools/import_wong_tai_sin_relief.py for {name}')
-    replaced = set(relief['old_triangles'])
-    if not replaced or min(replaced) < 0 or max(replaced) >= len(ground_triangles):
+    indices = relief['old_triangles']
+    if not indices or any(type(i) is not int or not 0 <= i < len(ground_triangles) for i in indices):
         raise ValueError('Invalid planar ground replacement in the Wong Tai Sin relief')
+    replaced = set(indices)
+    if len(replaced) != len(indices):
+        raise ValueError('Duplicate planar ground replacement in the Wong Tai Sin relief')
+    original = [tuple(tuple(point) for point in ground_triangles[i]) for i in indices]
+    validate_relief_geometry(relief, json.loads(sources['wong-tai-sin-relief-footprint.geojson']), original)
     return relief, replaced
+
+
+def load_north_backdrop(data):
+    path = ROOT/'Data/wong-tai-sin-north-backdrop.json'
+    if 'wong_tai_sin_connections' not in data['metadata'] or not path.is_file():
+        return ()
+    backdrop = json.loads(path.read_bytes())
+    metadata = backdrop['metadata']
+    shoreline = json.loads((ROOT/'Data/east-kowloon-shoreline.geojson').read_bytes())
+    mainland, = shoreline['kai_tak_coast_sources']['reclamation']['features']
+    survey_bytes = json.dumps(mainland, separators=(',', ':'), ensure_ascii=False, sort_keys=True).encode()
+    water_bytes = json.dumps(data['water_triangles'], separators=(',', ':')).encode()
+    triangles = backdrop['triangles']
+    if (metadata['mainland_feature_sha256'] != hashlib.sha256(survey_bytes).hexdigest() or
+            metadata['water_triangles_sha256'] != hashlib.sha256(water_bytes).hexdigest() or
+            not triangles):
+        raise ValueError('Rebuild the Wong Tai Sin north backdrop with Tools/import_wong_tai_sin_backdrop.py')
+    for triangle in triangles:
+        if len(triangle) != 3 or any(len(point) != 2 for point in triangle):
+            raise ValueError('Invalid Wong Tai Sin north backdrop triangle')
+        area = projected_area(*triangle)
+        if not math.isfinite(area) or area <= 0:
+            raise ValueError('Invalid Wong Tai Sin north backdrop triangle')
+    return triangles
 
 
 # Check the compiled relief before changing the Blender scene or any output.
 relief, replaced = load_ground_relief(data)
+north_backdrop = load_north_backdrop(data)
 previous = bpy.context.window.scene
 if previous.name.startswith('Antila_CrossHarbour'):
     previous=bpy.data.scenes.get(previous.get('antila_previous_scene','')) or next(s for s in bpy.data.scenes if not s.name.startswith('Antila_CrossHarbour'))
@@ -128,6 +239,12 @@ try:
         a,b,c=vertices[i:i+3]
         water_faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
     mesh('HarbourWater',vertices,water_faces,water)
+    if north_backdrop:
+        # Show surveyed inland terrain beyond the drivable boundary without adding a collider.
+        backdrop = material('CHT_north_backdrop',(.17,.22,.14))
+        vertices = [Vector((x,-.15,z)) for triangle in north_backdrop for x,z in triangle]
+        faces = [(i,i+1,i+2) for i in range(0,len(vertices),3)]
+        mesh('WongTaiSinNorthBackdrop',vertices,faces,backdrop)
     # Coast XY comes from LandsD iB1000; wall height and rectangular map cuts are authored.
     for tag,key in [('KowloonSeawall','kowloon_coastline'),('KowloonBoundary','kowloon_boundary'),('IslandSeawall','island_coastline'),('IslandBoundary','island_boundary')]:
         vs,fs=[],[]

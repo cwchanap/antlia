@@ -21,6 +21,9 @@ from pyproj import Transformer
 from shapely import STRtree, get_parts, make_valid, set_precision, union_all
 from shapely.geometry import LineString, Point, Polygon, box, mapping, shape
 from shapely.ops import polygonize, unary_union, linemerge, nearest_points, transform
+from government_map_sources import (
+    CEDD_COASTLINE_SOURCE, WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256, cedd_mainland_feature, wong_tai_sin_boundary_feature,
+)
 from import_map import ROOT, local, ORIGIN
 from import_open_spaces import replace_outputs
 from import_tunnel import KOWLOON_CITY_NORTH_FILL_BOUNDS, WONG_TAI_SIN_DISTRICT_BOUNDS
@@ -40,8 +43,7 @@ WONG_TAI_SIN_MARGIN_M = 50
 KAI_TAK_RECLAMATION_BOUNDS = (2750,-3250,3550,-2160)
 KAI_TAK_SEA_FILL_BBOX = (114.196,22.294,114.221,22.353)
 KAI_TAK_SEA_FILL_SOURCE = 'https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/411/query'
-KAI_TAK_RECLAMATION_SOURCE = ('https://portal.csdi.gov.hk/csdi-webpage/file-api?'
-                             'dataset_id=cedd_rcd_1636520962284_7237&format=geojson&layer_name=Coastline')
+KAI_TAK_RECLAMATION_SOURCE = CEDD_COASTLINE_SOURCE
 BBOX = (114.145, 22.290, 114.175, 22.339)
 RAW = ROOT/'Data/west-kowloon-shoreline.geojson'
 if EAST_KOWLOON:
@@ -149,7 +151,8 @@ def extend_kai_tak_land(existing, sources):
     _, north, east, south=EAST_KOWLOON_BOUNDS
     east_land=box(east_edge,north,east,south).difference(water)
     retained_land=union_all([existing,east_land])
-    reclamation=union_all([project_polygon(feature['geometry']) for feature in sources['reclamation']['features']])
+    mainland_feature=cedd_mainland_feature(sources['reclamation'])
+    reclamation=union_all([project_polygon(mainland_feature['geometry'])])
     if not reclamation.covers(box(*KOWLOON_CITY_NORTH_FILL_BOUNDS)):
         raise ValueError('Government mainland polygon does not cover the northern fill')
     patches=reclamation.intersection(box(*KAI_TAK_RECLAMATION_BOUNDS)).difference(retained_land)
@@ -168,14 +171,9 @@ def extend_wong_tai_sin_land(existing, mainland_source):
     boundary_path=ROOT/'Data/wong-tai-sin-district-boundary.geojson'
     source=boundary_path.read_bytes()
     boundary=json.loads(source)
-    feature,=boundary['features']
-    feature_bytes=json.dumps(feature,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
-    feature_sha256=hashlib.sha256(feature_bytes).hexdigest()
-    if feature['properties']['District']!='Wong Tai Sin District' or feature['properties']['地區號碼']!='H' or \
-            feature_sha256!=boundary['metadata']['feature_sha256']:
-        raise ValueError('Invalid official Wong Tai Sin District boundary provenance')
+    feature=wong_tai_sin_boundary_feature(boundary)
     district=project_polygon(feature['geometry'])
-    mainland=union_all([project_polygon(feature['geometry']) for feature in mainland_source['features']])
+    mainland=project_polygon(cedd_mainland_feature(mainland_source)['geometry'])
     reviewed_extent=district.buffer(WONG_TAI_SIN_MARGIN_M,quad_segs=4)
     if not district.is_valid or district.is_empty or not mainland.covers(reviewed_extent):
         raise ValueError('Government mainland must cover the Wong Tai Sin district and inland margin')
@@ -190,7 +188,7 @@ def extend_wong_tai_sin_land(existing, mainland_source):
         'district_gap_filled_m2':round(extension.intersection(district).area,3),
         'district_source':boundary['metadata']['source'],
         'district_source_sha256':hashlib.sha256(source).hexdigest(),
-        'district_feature_sha256':feature_sha256,
+        'district_feature_sha256':WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256,
         'mainland_source':mainland_source['metadata']['source'],
         'mainland_response_sha256':mainland_source['metadata']['response_sha256'],
         'processing':'Add the official district footprint and its 50 m inland margin to existing eastern ground. '

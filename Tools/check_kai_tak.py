@@ -25,7 +25,8 @@ def check(data_path=DATA):
     routes = data['routes']
     has_diamond_hill = 'wong_tai_sin_district_boundary_sha256' in metadata
     has_choi_hung = 'wong_tai_sin_network_sections' in metadata
-    assert len(routes) == 15 + has_diamond_hill + has_choi_hung
+    has_waterfront = 'sham_shui_po_waterfront' in metadata
+    assert len(routes) == 15 + has_diamond_hill + has_choi_hung + has_waterfront
     route = routes[14]
     assert route['name'] == 'Kai Tak → Kai Tak Cruise Terminal'
     assert route['source_ids'] == KAI_TAK and len(KAI_TAK) == 34

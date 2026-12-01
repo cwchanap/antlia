@@ -12,12 +12,18 @@ from shapely import union_all
 from shapely.geometry import LineString, Point, Polygon
 
 from check_kowloon_tong_roads import digest
+from export_runtime_harbour import encode as encode_runtime_harbour, harbour_publication_lock
+from government_map_sources import WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256, wong_tai_sin_boundary_feature
 from import_map import NS, SOURCE, local
 from import_tunnel import (
     CHOI_HUNG_SIDE_LOOP, CHOI_HUNG_TO_HAMMER_HILL, HAMMER_HILL_DECKS,
     HAMMER_HILL_EAST_ENTRY, HAMMER_HILL_MERGE, HAMMER_HILL_WEST_EXIT, LUNG_CHEUNG_UNDERPASS,
     WONG_TAI_SIN_DEFERRED_ROADS,
     WONG_TAI_SIN_DISTRICT_ROADS, WONG_TAI_SIN_NARROW_CARRIAGEWAYS, WONG_TAI_SIN_NETWORK_ROADS,
+)
+from import_wong_tai_sin_connections import (
+    CONNECTION_BASE_ROAD_COUNT, CONNECTION_BASE_ROUTE_COUNT, CONNECTION_KEY, CONNECTION_THROUGH_PATHS,
+    CONNECTION_WIDTHS, connection_baseline,
 )
 
 DATA = Path(__file__).resolve().parents[1] / 'Data'
@@ -30,13 +36,15 @@ DIAMOND_HILL_ROAD_COUNT = 7571
 DIAMOND_HILL_ROADS_SHA256 = '76a245f61112acf122a39be717aa8ed628c6359cf466fbeb191f45b235c7d852'
 DIAMOND_HILL_SOURCES_SHA256 = 'cb6d508524361a7792cbf50083afbdd4969ab909f7b618764a1a3fbba8b0bd8f'
 DIAMOND_HILL_DRIVES_SHA256 = '69eb50ec641c280601384f8bbd7bc8ef02bfce5c11f7e5e743ffd10104bd89a4'
+DISTRICT_ROADS_SHA256 = '4a87b71320b4f811c2feca0720bbcde7a822a7d6abd79f2388418e146ada8da6'
+DISTRICT_SOURCES_SHA256 = 'b45c141a041bd0fcbd0533196f44addd96d61519a6c9cb61fc92de5e677d3e46'
 CENTERLINE_SHA256 = 'ebdc7052bbd07fbc3f6f068012ba8354e62c9f3c21c080d6cd43f334b1169adf'
 TURN_SHA256 = 'b6911192e9cfc9c719ec317d3a5c2a7e6db01fc27d751af952546203ac7a9bc4'
 HAMMER_HILL_RING = ('TD_103019', 'TD_103025', 'TD_103024', 'TD_103020', 'TD_103027', 'TD_103026')
 CHOI_HUNG_RETURN = ('TD_102872', 'TD_102843', 'TD_102926', 'TD_102871', 'TD_283007')
 
 
-def check_turns(archive_path, *drives):
+def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK'):
     with archive_path.open('rb') as stream:
         assert hashlib.file_digest(stream, 'sha256').hexdigest() == TURN_SHA256
     restricted_sequences = {
@@ -59,7 +67,7 @@ def check_turns(archive_path, *drives):
             records += 1
             element.clear()
     assert records > 1000
-    print(f'ANTILA_DIAMOND_HILL_TURN_SOURCE_OK: {records:,} official turn records checked')
+    print(f'{label}: {records:,} official turn records checked')
 
 
 def drive_points(roads, features, members, *, surface_only=True):
@@ -102,9 +110,56 @@ def check_hammer_hill_merge(roads, merge):
             (ident, 'The Hammer Hill apron needs a level span on each arm', flat_span)
 
 
+def check_edition(data, source, roads):
+    metadata = data['metadata']
+    source_metadata = source['metadata']
+    network_key = 'wong_tai_sin_network_sections'
+    decks_key = 'wong_tai_sin_decks'
+    waterfront_key = 'sham_shui_po_waterfront'
+    full_keys = (network_key, decks_key, waterfront_key, CONNECTION_KEY)
+    for key in (*full_keys, 'wong_tai_sin_deferred_roads'):
+        assert ((key in metadata) == (key in source_metadata) and metadata.get(key) == source_metadata.get(key)), \
+            f'Canonical and source Wong Tai Sin metadata disagree about {key}'
+
+    route_count = 16
+    road_ids = list(roads)
+    if len(roads) == DIAMOND_HILL_ROAD_COUNT and len(data['routes']) == route_count:
+        assert not any(key in metadata for key in full_keys), 'Diamond Hill cannot declare a later map edition'
+        return set(), []
+
+    network_ids = WONG_TAI_SIN_NETWORK_ROADS - set(road_ids[:DIAMOND_HILL_ROAD_COUNT])
+    assert metadata.get(network_key) == sorted(network_ids), 'Full Wong Tai Sin must declare its complete network'
+    road_count = DIAMOND_HILL_ROAD_COUNT + len(network_ids)
+    assert network_ids == set(road_ids[DIAMOND_HILL_ROAD_COUNT:road_count]), \
+        'The additional district sections do not match the source inventory'
+    assert digest(data['roads'][DIAMOND_HILL_ROAD_COUNT:road_count]) == DISTRICT_ROADS_SHA256, \
+        'The reviewed Wong Tai Sin road objects changed'
+    assert digest(source['features'][DIAMOND_HILL_ROAD_COUNT:road_count]) == DISTRICT_SOURCES_SHA256, \
+        'The reviewed Wong Tai Sin source records changed'
+    assert isinstance(metadata.get(decks_key), dict), 'Full Wong Tai Sin must declare its Hammer Hill decks'
+    if waterfront_key in metadata:
+        assert isinstance(metadata[waterfront_key], dict), 'Invalid Sham Shui Po waterfront marker'
+        assert CONNECTION_KEY not in metadata or isinstance(metadata[CONNECTION_KEY], dict), \
+            'Invalid Wong Tai Sin connections marker'
+        connection_baseline(source, data)
+        for road in data['roads'][CONNECTION_BASE_ROAD_COUNT:]:
+            ident = road['id']
+            expected_width = CONNECTION_WIDTHS.get(ident, 12)
+            assert road['width'] == expected_width, f'{ident} must use its reviewed {expected_width:g} m carriageway'
+        return network_ids, data['routes'][CONNECTION_BASE_ROUTE_COUNT:]
+
+    assert CONNECTION_KEY not in metadata, 'Wong Tai Sin connections require the reviewed Stonecutters edition'
+    assert (len(roads), len(data['routes'])) == (road_count, route_count + 1), \
+        'Road and drive counts do not match the reviewed map edition'
+    return network_ids, []
+
+
 def check(data_path=DATA, turn_archive=None):
-    data = json.loads((data_path / 'cross-harbour.json').read_text())
-    source = json.loads((data_path / 'cross-harbour-source.geojson').read_text())
+    with harbour_publication_lock(data_path):
+        data = json.loads((data_path / 'cross-harbour.json').read_bytes())
+        source = json.loads((data_path / 'cross-harbour-source.geojson').read_bytes())
+        compact = (data_path / 'cross-harbour-runtime.json').read_bytes()
+    assert compact == encode_runtime_harbour(data).encode(), 'The compact runtime map differs from canonical harbour data'
     assert len(data['routes']) >= 16, 'The Diamond Hill drive must append to the 15 existing drives'
     assert digest(data['routes'][:15]) == PRIOR_ROUTES_SHA256, 'An existing itinerary changed'
     assert digest(data['roads'][:PRIOR_ROAD_COUNT]) == PRIOR_ROADS_SHA256, 'Existing road objects changed'
@@ -115,20 +170,18 @@ def check(data_path=DATA, turn_archive=None):
     assert source['metadata']['source'] == SOURCE and source['metadata']['source_sha256'] == CENTERLINE_SHA256
     assert source['metadata']['source_crs'] == 'EPSG:4326'
     boundary_path = data_path / 'wong-tai-sin-district-boundary.geojson'
-    boundary = json.loads(boundary_path.read_text())
-    feature, = boundary['features']
-    feature_bytes = json.dumps(feature, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
-    feature_sha256 = hashlib.sha256(feature_bytes).hexdigest()
-    assert feature_sha256 == boundary['metadata']['feature_sha256']
-    assert feature_sha256 == data['east_coast_metadata']['wong_tai_sin_district_land']['district_feature_sha256']
-    assert hashlib.sha256(boundary_path.read_bytes()).hexdigest() == source['metadata']['wong_tai_sin_district_boundary_sha256']
+    boundary_bytes = boundary_path.read_bytes()
+    wong_tai_sin_boundary_feature(json.loads(boundary_bytes))
+    assert (data['east_coast_metadata']['wong_tai_sin_district_land']['district_feature_sha256'] ==
+            WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256)
+    assert hashlib.sha256(boundary_bytes).hexdigest() == data['metadata']['wong_tai_sin_district_boundary_sha256'] == \
+        source['metadata']['wong_tai_sin_district_boundary_sha256']
 
     roads = {road['id']: road for road in data['roads']}
     features = {feature['properties']['source_id']: feature for feature in source['features']}
     assert list(roads) == list(features) and len(roads) == len(data['roads']) == len(source['features'])
     assert {'TD_267096', 'TD_266963', 'TD_274787'}.isdisjoint(roads), 'The deferrals around Kai Tak Bridge were lost'
-    network_ids = set(source['metadata'].get('wong_tai_sin_network_sections', ()))
-    assert network_ids == set(list(roads)[DIAMOND_HILL_ROAD_COUNT:]), 'The additional district sections do not match the source inventory'
+    network_ids, connection_routes = check_edition(data, source, roads)
     deferred = WONG_TAI_SIN_DEFERRED_ROADS - network_ids
     assert deferred.isdisjoint(roads), 'A deferred Choi Hung link was added without a reviewed exit'
     assert set(source['metadata']['wong_tai_sin_deferred_roads']) == deferred
@@ -166,8 +219,6 @@ def check(data_path=DATA, turn_archive=None):
     _, return_ids = drive_points(roads, features, CHOI_HUNG_RETURN)
     turn_paths = [route_ids, return_ids]
     if network_ids:
-        assert network_ids == WONG_TAI_SIN_NETWORK_ROADS - set(list(roads)[:DIAMOND_HILL_ROAD_COUNT])
-        assert len(data['routes']) == 17
         for ident in network_ids:
             road, feature = roads[ident], features[ident]
             props = feature['properties']
@@ -195,8 +246,14 @@ def check(data_path=DATA, turn_archive=None):
         route_length = sum(math.dist(a, b) for a, b in zip(points, points[1:]))
         print(f'ANTILA_CHOI_HUNG_DISTRICT_DRIVE_OK: {len(network_ids)} additional roads; '
               f'{len(route["source_ids"])} directed sections and {route_length:.1f} m')
-    else:
-        assert len(data['routes']) == 16
+    for connection in connection_routes:
+        points, path = drive_points(roads, features, connection['source_ids'], surface_only=False)
+        assert points == connection['points'], 'A Wong Tai Sin connection differs from its signed centreline'
+        turn_paths.append(path)
+    if connection_routes:
+        for _, members in CONNECTION_THROUGH_PATHS:
+            _, path = drive_points(roads, features, members)
+            turn_paths.append(path)
     if turn_archive is not None:
         check_turns(turn_archive, *turn_paths)
     print('ANTILA_CHOI_HUNG_RETURN_OK:', ' → '.join(CHOI_HUNG_RETURN))

@@ -53,7 +53,8 @@ public partial class Main
         ("tunnel",Key.T,0),("island",Key.I,3),("central",Key.J,4),("kowloon",Key.K,5),("west",Key.L,6),
         ("northwest",Key.N,8),("kwai_chung",Key.B,9),("tsuen_wan",Key.U,10),("west_coast",Key.O,11),
         ("east_kowloon",Key.P,12),("wong_tai_sin",Key.Y,13),("kai_tak",Key.F,KaiTakDriveIndex),("diamond_hill",Key.G,DiamondHillDriveIndex),
-        ("choi_hung",Key.X,ChoiHungDriveIndex)};
+        ("choi_hung",Key.X,ChoiHungDriveIndex),("stonecutters",Key.Z,StonecuttersDriveIndex),
+        ("diamond_hill_interchange",Key.Key4,DiamondHillInterchangeDriveIndex),("prince_edward_road_east",Key.Key5,PrinceEdwardRoadEastDriveIndex)};
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 
@@ -359,9 +360,9 @@ public partial class Main
         if(e.IsActionPressed("menu_up"))PreviewRoute((RouteIndex+Routes.Count-1)%Routes.Count);
         else if(e.IsActionPressed("menu_down"))PreviewRoute((RouteIndex+1)%Routes.Count);
         else if(e.IsActionPressed("confirm"))Briefing=true;
+        else if(TryFreeDriveShortcut(e))return;
         else if(e is InputEventKey {Pressed:true,Echo:false} key && key.Keycode>=Key.Key1 && key.Keycode<Key.Key1+Routes.Count)
             PreviewRoute((int)(key.Keycode-Key.Key1));
-        else if(TryFreeDriveShortcut(e))return;
         else if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
         {
             var at=Hud.Virtual(click.Position);

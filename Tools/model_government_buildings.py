@@ -1,5 +1,6 @@
 """Run through Blender MCP after import_buildings.py. One GLB with spatial mesh chunks."""
 import bpy
+import hashlib
 import json
 import math
 from os import environ
@@ -20,6 +21,8 @@ EAST_KOWLOON = globals().get('EAST_KOWLOON',False)
 ASSET = 'hung-hom-buildings' if EAST_KOWLOON else 'west-coast-buildings' if WEST_COAST else 'tsuen-wan-buildings' if TSUEN_WAN else 'kwai-chung-buildings' if KWAI_CHUNG else 'lai-chi-kok-buildings' if NORTHWEST else 'west-kowloon-buildings' if WEST else 'kowloon-north-buildings' if NORTH else 'island-buildings' if ISLAND else 'kowloon-buildings'
 EAST_ASSETS = ('hung-hom-buildings', 'to-kwa-wan-buildings', 'kowloon-city-buildings',
                'wong-tai-sin-buildings', 'kai-tak-buildings', 'diamond-hill-buildings')
+PLAZA_HOLLYWOOD_ID = 323260
+DIAMOND_HILL_PTI_ROADS = {'TD_165034', 'TD_104067', 'TD_104128'}
 
 
 def east_building_asset(x, northing):
@@ -36,8 +39,34 @@ def east_building_asset(x, northing):
     return 'kowloon-city-buildings'
 
 
+def load_interchange_plan(buildings):
+    plan_path = ROOT/'Data/diamond-hill-interchange.json'
+    map_data = json.loads((ROOT/'Data/cross-harbour.json').read_bytes())
+    roads = {r['id']: r for r in map_data['roads'] if r['id'] in DIAMOND_HILL_PTI_ROADS}
+    if not roads and not plan_path.exists():
+        return None
+    if set(roads) != DIAMOND_HILL_PTI_ROADS or not plan_path.is_file():
+        raise ValueError('Diamond Hill interchange requires all three roads and Data/diamond-hill-interchange.json')
+    plan = json.loads(plan_path.read_bytes())
+    metadata = plan['metadata']
+    plaza, = [b for b in buildings if b['id'] == PLAZA_HOLLYWOOD_ID]
+
+    def checksum(value):
+        payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+        return hashlib.sha256(payload).hexdigest()
+
+    if (metadata['building_object_id'] != PLAZA_HOLLYWOOD_ID or
+            metadata['upper_layout_sha256'] != checksum([plaza['rings'], plaza['roof'], plaza['height']]) or
+            metadata['roads_sha256'] != checksum(roads) or
+            metadata['floor_m'] != 0 or not 4.5 < metadata['clear_height_m'] < plaza['height']):
+        raise ValueError('Recompile the Diamond Hill interchange plan after updating its surveyed roads or building')
+    return plan
+
+
 def build(*, material_suffix=''):
     global city_scene, previous_scene
+    buildings = json.loads((ROOT / ('Data/east-kowloon-layout.json' if EAST_KOWLOON else 'Data/west-coast-layout.json' if WEST_COAST else 'Data/tsuen-wan-layout.json' if TSUEN_WAN else 'Data/kwai-chung-layout.json' if KWAI_CHUNG else 'Data/lai-chi-kok-layout.json' if NORTHWEST else 'Data/west-kowloon-layout.json' if WEST else 'Data/kowloon-north-layout.json' if NORTH else 'Data/island-building-layout.json' if ISLAND else 'Data/building-layout.json')).read_text())['buildings']
+    interchange_plan = load_interchange_plan(buildings) if EAST_KOWLOON else None
     previous_scene = bpy.context.window.scene
     scene_name = 'CSDI_EastKowloon' if EAST_KOWLOON else 'CSDI_WestCoast' if WEST_COAST else 'CSDI_TsuenWan' if TSUEN_WAN else 'CSDI_KwaiChung' if KWAI_CHUNG else 'CSDI_LaiChiKok' if NORTHWEST else 'CSDI_KowloonWest' if WEST else 'CSDI_KowloonNorth' if NORTH else 'CSDI_Island' if ISLAND else 'CSDI_Kowloon'
     city_scene = bpy.data.scenes.get(scene_name) or bpy.data.scenes.new(scene_name)
@@ -81,7 +110,6 @@ def build(*, material_suffix=''):
     next(n for n in variety.node_tree.nodes if n.type=='TEX_IMAGE').image.pack()
     materials.append(variety)
     chunks = {}
-    buildings = json.loads((ROOT / ('Data/east-kowloon-layout.json' if EAST_KOWLOON else 'Data/west-coast-layout.json' if WEST_COAST else 'Data/tsuen-wan-layout.json' if TSUEN_WAN else 'Data/kwai-chung-layout.json' if KWAI_CHUNG else 'Data/lai-chi-kok-layout.json' if NORTHWEST else 'Data/west-kowloon-layout.json' if WEST else 'Data/kowloon-north-layout.json' if NORTH else 'Data/island-building-layout.json' if ISLAND else 'Data/building-layout.json')).read_text())['buildings']
     for b in buildings:
         key = tuple(math.floor(v/128) for v in b['center'])
         if key not in chunks:
@@ -89,7 +117,8 @@ def build(*, material_suffix=''):
         vertices, faces, uvs, indices, cv, cf = chunks[key]
         ox, oz = key[0]*128, key[1]*128
         roof_height = b['height']
-        base_height = b.get('base_height',0.0)
+        interchange = interchange_plan if b['id'] == PLAZA_HOLLYWOOD_ID else None
+        base_height = interchange['metadata']['clear_height_m'] if interchange else b.get('base_height',0.0)
         height = roof_height-base_height
         assert height>0, f"Building {b['id']} must rise above its supported base"
         def vertex(p, h): return (p[0]-ox, -p[1]+oz, base_height+h)
@@ -106,7 +135,7 @@ def build(*, material_suffix=''):
                 width = math.dist(a,end)
                 if width < .015: continue
                 collision([vertex(end,0), vertex(a,0), vertex(a,height), vertex(end,height)])
-                base = 3.3 if ring_index==0 and b['frontage'][edge_index] and height>8 and b['id']%3!=1 else 0
+                base = 3.3 if not interchange and ring_index==0 and b['frontage'][edge_index] and height>8 and b['id']%3!=1 else 0
                 if base:
                     for col in range(max(1,math.ceil(width/10))):
                         start, finish = col*10, min(width,(col+1)*10)
@@ -140,6 +169,15 @@ def build(*, material_suffix=''):
                 if not b.get('open_top_support',False):
                     face([vertex(end,height),vertex(a,height),vertex(a,height+.55),vertex(end,height+.55)], [(0,0)]*4, 4)
                     face([vertex(a,height),vertex(end,height),vertex(end,height+.55),vertex(a,height+.55)], [(0,0)]*4, 4)
+        if interchange:
+            # Keep the original upper envelope and support it on walls outside the surveyed lanes.
+            for support in interchange['support_rings']:
+                for ring in support:
+                    for a, end in zip(ring, ring[1:]+ring[:1]):
+                        if math.dist(a,end)<.015:continue
+                        wall = [vertex(end,-base_height),vertex(a,-base_height),vertex(a,0),vertex(end,0)]
+                        face(wall,[(0,0)]*4,4)
+                        collision(wall)
         if base_height>0:
             # Podium undersides and tower support faces come from source-backed footprints.
             for triangle in b['roof']:

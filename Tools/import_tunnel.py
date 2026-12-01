@@ -1,6 +1,6 @@
 """TD centreline KMZ -> metre-scale Cross-Harbour extension. Regeneration needs Shapely.
 
-Run the reviewed WGS84 archive with --whole-wong-tai-sin-district for the current map.
+Run the reviewed WGS84 archive with --wong-tai-sin-connections for the current map.
 Use the matching district or --hk1980 flags with corresponding earlier snapshots.
 The source supplies XY, travel direction and relative road levels; metric elevations are authored.
 """
@@ -10,17 +10,25 @@ import heapq
 import json
 import math
 import re
+import shutil
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-from shapely import constrained_delaunay_triangles
+from shapely import constrained_delaunay_triangles, line_merge
 from shapely.geometry import LineString, Point, Polygon, box, shape, mapping
 from shapely.ops import nearest_points, substring, transform as transform_geometry, unary_union
+from government_map_sources import (
+    WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256, cedd_mainland_feature, wong_tai_sin_boundary_feature,
+)
 from import_map import ROOT, NS, SOURCE, ORIGIN, local
-from export_runtime_harbour import encode as encode_runtime_harbour
+from import_wong_tai_sin_connections import (
+    CONNECTION_BASE_ROAD_COUNT, CONNECTION_DRIVES, CONNECTION_KEY, CONNECTION_ROADS, CONNECTION_WIDTHS,
+    CONNECTION_THROUGH_PATHS, connection_baseline, connection_metadata,
+)
+from export_runtime_harbour import encode as encode_runtime_harbour, harbour_publication_lock
 
 # Explicit source routes make the chosen connections reviewable, including the return loop.
 SOUTH = ['ID_012620','ID_04550','ID_021392','ID_034845','ID_034844',
@@ -202,6 +210,30 @@ WONG_TAI_SIN_NETWORK_ROADS = {
 WONG_TAI_SIN_NARROW_CARRIAGEWAYS = {
     'TD_102856':6.0,'TD_103858':6.0,'TD_103428':6.0,'TD_103861':6.0,'TD_103672':6.0,
     'TD_103841':11.5,
+}
+
+STONECUTTERS_RETURN_LOOP = [
+    'TD_8667','TD_7688','TD_7362','TD_112037','TD_112035','TD_8013','TD_112042','TD_112114',
+    'TD_7987','TD_112039','TD_8643','TD_8988','TD_8001','TD_9355','TD_7694','TD_8662',
+    'TD_7982','TD_112119','TD_8697','TD_9036','TD_8666','TD_111689','-TD_111688','TD_9667',
+    'TD_8022','TD_7997','TD_8689','TD_9650','TD_296976','TD_266883','TD_8627',
+]
+STONECUTTERS_PRIOR_ROADS = {'TD_8667','TD_296976','TD_266883','TD_8627'}
+STONECUTTERS_ROADS = {ident.lstrip('-') for ident in STONECUTTERS_RETURN_LOOP} - STONECUTTERS_PRIOR_ROADS
+STONECUTTERS_SOURCE_FEATURES_SHA256 = 'fe9cf9ef134c6e6f31267cc7df3ea16ddfa8182e622bfa3a18d99d011457327a'
+# Exact reviewed editions for retrying the pre-correction to corrected publication.
+# The processing timestamp is the only field omitted from these snapshot digests.
+STONECUTTERS_PRE_CORRECTION_MAP_SHA256 = '950bd11e50679ff9bdd3cadde3710c4fd918f3081a591495a91c0064772ef56b'
+STONECUTTERS_CORRECTED_SOURCE_SHA256 = 'b5b5667af7700807f0931938e0c498895a04ac7c6360cacf7b1b42c42e4e5592'
+STONECUTTERS_BASE = {
+    'previous_road_count': 7606,
+    'previous_source_count': 7606,
+    'previous_route_count': 17,
+    'baseline_ground_triangle_count': 10273,
+    'baseline_roads_sha256': 'dce9ebf35db3cf60e6033e889549c58a7e7da76812eb1546ceec68ddf7cb9ae4',
+    'baseline_source_features_sha256': '9dd9c4cde819dbf8c1f2035748a2cf8cd94b52ca25b65a9ae5d3e648a2f5d28c',
+    'baseline_routes_sha256': '7904d9f95d1fcbd11e1e277b0d7f8267d3861be7d363bab2c29c0715fe331985',
+    'baseline_ground_triangles_sha256': 'd70de0b5e4c5fe8918fd9c2784575f989638a5bca8663ea90a48b8d3cc9e0c1a',
 }
 WONG_TAI_SIN_CENTERLINE_SHA256 = 'ebdc7052bbd07fbc3f6f068012ba8354e62c9f3c21c080d6cd43f334b1169adf'
 KAI_TAK = [
@@ -387,13 +419,107 @@ def migrate_hammer_hill_merge(roads, prior_roads, prior_decks, lines):
     return legacy
 
 
+def snapshot_digest(data):
+    metadata = dict(data['metadata'])
+    metadata.pop('processed_utc')
+    payload = json.dumps(dict(data, metadata=metadata), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+
+def stonecutters_baseline(previous, previous_map):
+    source_context = previous['metadata'].get('sham_shui_po_waterfront')
+    map_context = previous_map['metadata'].get('sham_shui_po_waterfront')
+    # Source publication precedes the compiled map, including on the reviewed correction.
+    source_ahead = source_context is not None and source_context != map_context
+    if source_context != map_context:
+        if (not source_ahead or map_context is not None and (
+                snapshot_digest(previous) != STONECUTTERS_CORRECTED_SOURCE_SHA256 or
+                snapshot_digest(previous_map) != STONECUTTERS_PRE_CORRECTION_MAP_SHA256)):
+            raise ValueError('Road and source snapshots disagree about the Sham Shui Po waterfront')
+    inventories = (
+        (source_context, previous['features'], 'previous_source_count', 'baseline_source_features_sha256', len(STONECUTTERS_ROADS)),
+        (map_context, previous_map['roads'], 'previous_road_count', 'baseline_roads_sha256', len(STONECUTTERS_ROADS)),
+        (map_context, previous_map['routes'], 'previous_route_count', 'baseline_routes_sha256', 1),
+        (map_context, previous_map['ground_triangles'], 'baseline_ground_triangle_count', 'baseline_ground_triangles_sha256', None),
+    )
+    for context, items, count_key, digest_key, added_count in inventories:
+        count = STONECUTTERS_BASE[count_key]
+        expected_count = count if context is None else None if added_count is None else count + added_count
+        if expected_count is not None and expected_count != len(items):
+            raise ValueError(f'Unsupported Sham Shui Po waterfront snapshot size for {count_key}')
+        if context is not None and (context.get(count_key) != count or context.get(digest_key) != STONECUTTERS_BASE[digest_key]):
+            raise ValueError(f'Invalid Sham Shui Po waterfront snapshot metadata for {count_key}')
+        payload = json.dumps(items[:count], ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')
+        if hashlib.sha256(payload).hexdigest() != STONECUTTERS_BASE[digest_key]:
+            raise ValueError(f'Sham Shui Po requires the reviewed retained map ({digest_key})')
+    if source_ahead:
+        appended = previous['features'][STONECUTTERS_BASE['previous_source_count']:]
+        payload = json.dumps(appended, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')
+        if hashlib.sha256(payload).hexdigest() != STONECUTTERS_SOURCE_FEATURES_SHA256:
+            raise ValueError('Cannot recover an interrupted waterfront upgrade with changed source features')
+    return previous_map['ground_triangles'][:STONECUTTERS_BASE['baseline_ground_triangle_count']]
+
+
+def publish_harbour(payloads):
+    # Stage every output and its backup on the target filesystem before replacing any file.
+    with tempfile.TemporaryDirectory(prefix='.cross-harbour-', dir=payloads[0][0].parent) as directory:
+        pending = []
+        for target, payload in payloads:
+            fresh = Path(directory) / (target.name + '.part')
+            backup = Path(directory) / (target.name + '.previous')
+            fresh.write_bytes(payload.encode('utf-8'))
+            if target.exists() or target.is_symlink():
+                shutil.copy2(target, backup, follow_symlinks=False)
+            pending.append((target, fresh, backup))
+        try:
+            for target, fresh, _ in pending:
+                fresh.replace(target)
+        except BaseException:
+            for target, fresh, backup in reversed(pending):
+                if fresh.exists():
+                    continue
+                if backup.exists() or backup.is_symlink():
+                    backup.replace(target)
+                else:
+                    target.unlink(missing_ok=True)
+            raise
+
+
 def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
-          complete_wong_tai_sin=False, whole_wong_tai_sin=False):
+          complete_wong_tai_sin=False, whole_wong_tai_sin=False, sham_shui_po_waterfront=False,
+          wong_tai_sin_connections=False):
+    with harbour_publication_lock(ROOT/'Data'):
+        _build(source, retain_road_inventory=retain_road_inventory, complete_kowloon_city=complete_kowloon_city,
+               complete_wong_tai_sin=complete_wong_tai_sin, whole_wong_tai_sin=whole_wong_tai_sin,
+               sham_shui_po_waterfront=sham_shui_po_waterfront,
+               wong_tai_sin_connections=wong_tai_sin_connections)
+
+
+def _build(source, *, retain_road_inventory, complete_kowloon_city, complete_wong_tai_sin,
+           whole_wong_tai_sin, sham_shui_po_waterfront, wong_tai_sin_connections):
+    sham_shui_po_waterfront = sham_shui_po_waterfront or wong_tai_sin_connections
+    whole_wong_tai_sin = whole_wong_tai_sin or sham_shui_po_waterfront
     complete_wong_tai_sin = complete_wong_tai_sin or whole_wong_tai_sin
     complete_kowloon_city = complete_kowloon_city or complete_wong_tai_sin
     if retain_road_inventory and complete_kowloon_city:
         raise ValueError('Select either the retained road inventory or the Kowloon City district refresh')
     previous = json.loads((ROOT/'Data/cross-harbour-source.geojson').read_text())
+    if CONNECTION_KEY in previous['metadata'] and not wong_tai_sin_connections:
+        raise ValueError('Use --wong-tai-sin-connections to rebuild the Diamond Hill and Choi Hung connections')
+    connection_roads = CONNECTION_ROADS if wong_tai_sin_connections else set()
+    prior_waterfront = previous['metadata'].get('sham_shui_po_waterfront')
+    if prior_waterfront is not None and not sham_shui_po_waterfront:
+        raise ValueError('Use --sham-shui-po-waterfront to rebuild the Stonecutters waterfront')
+    if sham_shui_po_waterfront:
+        if 'wong_tai_sin_network_sections' not in previous['metadata']:
+            raise ValueError('Sham Shui Po waterfront requires the reviewed whole Wong Tai Sin map')
+        previous_map=json.loads((ROOT/'Data/cross-harbour.json').read_text())
+        shoreline_source, shoreline_map = previous, previous_map
+        if wong_tai_sin_connections:
+            if prior_waterfront is None or previous_map['metadata'].get('sham_shui_po_waterfront') is None:
+                raise ValueError('Wong Tai Sin connections require the reviewed Stonecutters waterfront')
+            shoreline_source, shoreline_map = connection_baseline(previous, previous_map)
+        baseline_ground_triangles=stonecutters_baseline(shoreline_source, shoreline_map)
     if 'wong_tai_sin_network_sections' in previous['metadata'] and not whole_wong_tai_sin:
         raise ValueError('Use --whole-wong-tai-sin-district to rebuild the full Wong Tai Sin road network')
     if whole_wong_tai_sin and 'wong_tai_sin_deferred_roads' not in previous['metadata']:
@@ -439,17 +565,11 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
     if complete_wong_tai_sin:
         wong_tai_sin_boundary_path=ROOT/'Data/wong-tai-sin-district-boundary.geojson'
         boundary_source=wong_tai_sin_boundary_path.read_bytes()
-        wong_tai_sin_data=json.loads(boundary_source)
-        feature,=wong_tai_sin_data['features']
-        feature_bytes=json.dumps(feature,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8')
-        feature_sha256=hashlib.sha256(feature_bytes).hexdigest()
-        if (feature_sha256!=wong_tai_sin_data['metadata']['feature_sha256']
-                or feature['properties']['District']!='Wong Tai Sin District'
-                or feature['properties']['地區號碼']!='H'):
-            raise ValueError('Invalid official Wong Tai Sin District boundary provenance')
+        feature=wong_tai_sin_boundary_feature(json.loads(boundary_source))
         terrain_provenance=east_coast['metadata'].get('wong_tai_sin_district_land',{})
         if (east_bounds!=WONG_TAI_SIN_DISTRICT_BOUNDS
-                or terrain_provenance.get('district_feature_sha256')!=feature_sha256):
+                or terrain_provenance.get('district_source_sha256')!=hashlib.sha256(boundary_source).hexdigest()
+                or terrain_provenance.get('district_feature_sha256')!=WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256):
             raise ValueError('Build the official Wong Tai Sin district terrain before importing its streets')
         wong_tai_sin_extent=transform_geometry(lambda x,y,z=None:local((x,y)),shape(feature['geometry']))
         roundabouts=REQUIRED_ROUNDABOUTS+[('Hammer Hill / Fung Tak',HAMMER_HILL_ROUNDABOUT)]
@@ -466,7 +586,14 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
         district_extent=transform_geometry(lambda x,y,z=None:local((x,y)),shape(feature['geometry']))
         # The district boundary locates the gap, while CEDD establishes mainland coverage.
         mainland_source=east_shoreline_data['kai_tak_coast_sources']['reclamation']
-        mainland_feature,=mainland_source['features']
+        if complete_wong_tai_sin:
+            mainland_feature=cedd_mainland_feature(mainland_source)
+            mainland_metadata=mainland_source['metadata']
+            if (terrain_provenance.get('mainland_source')!=mainland_metadata['source'] or
+                    terrain_provenance.get('mainland_response_sha256')!=mainland_metadata['response_sha256']):
+                raise ValueError('Build the Wong Tai Sin district terrain from the authenticated CEDD source')
+        else:
+            mainland_feature,=mainland_source['features']
         mainland=transform_geometry(lambda x,y,z=None:local((x,y)),shape(mainland_feature['geometry']))
         north_fill=box(*KOWLOON_CITY_NORTH_FILL_BOUNDS)
         assert mainland.covers(north_fill), 'Government mainland polygon does not cover the northern fill'
@@ -490,6 +617,9 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
     if whole_wong_tai_sin:
         ids.update(ident.lstrip('-') for ident in CHOI_HUNG_TO_HAMMER_HILL)
         ids.update(ident.lstrip('-') for ident in HAMMER_HILL_WEST_EXIT+HAMMER_HILL_EAST_ENTRY)
+    if sham_shui_po_waterfront:
+        ids.update(STONECUTTERS_ROADS)
+    ids.update(connection_roads)
     transform = None
     if '--hk1980' in sys.argv:
         from pyproj import Transformer
@@ -498,6 +628,7 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
         source_hash=hashlib.file_digest(source_stream,'sha256').hexdigest()
     if complete_wong_tai_sin and source_hash!=WONG_TAI_SIN_CENTERLINE_SHA256:
         raise ValueError('Wong Tai Sin requires the reviewed WGS84 Transport Department centreline archive')
+    reviewed_wong_tai_sin_sources = WONG_TAI_SIN_NETWORK_ROADS - WONG_TAI_SIN_DISTRICT_ROADS if whole_wong_tai_sin else set()
     records = {f['properties']['source_id']:f for f in previous_features} if complete_kowloon_city else {}
     matched = 0; changed = []
     with zipfile.ZipFile(source) as archive, archive.open('doc.kml') as stream:
@@ -514,8 +645,14 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
             if prior or ident in ids or props.get('ELEVATION')=='0' or (props.get('ELEVATION')=='1' and props.get('STREET_ENAME','').startswith('CASTLE PEAK ROAD')):
                 coords = [list(map(float,w.split(','))) for w in element.find('.//k:coordinates',NS).text.split()]
                 if transform:coords = [[*transform.transform(*p[:2]),p[2]] for p in coords]
+                feature = {'type':'Feature','properties':dict(props, source_id=ident, source_sha256=source_hash),
+                           'geometry':{'type':'LineString','coordinates':coords}}
                 if prior:
                     pinned=prior['geometry']['coordinates']
+                    if sham_shui_po_waterfront and ident in STONECUTTERS_ROADS and prior!=feature:
+                        raise ValueError(f'Stonecutters source feature {ident} differs from the reviewed centreline archive')
+                    if ident in reviewed_wong_tai_sin_sources and prior!=feature:
+                        raise ValueError(f'Wong Tai Sin source feature {ident} differs from the reviewed centreline archive')
                     if whole_wong_tai_sin and ident in HAMMER_HILL_MERGE_ROADS and pinned!=coords:
                         raise ValueError(f'{ident} differs from the reviewed Hammer Hill merge centreline')
                     if pinned==coords:
@@ -533,6 +670,13 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
                     coords=pinned
                 line=LineString([local(p) for p in coords])
                 name=props.get('STREET_ENAME','')
+                if ident in connection_roads:
+                    if prior is not None and prior != feature:
+                        raise ValueError(f'Wong Tai Sin connection {ident} differs from the reviewed centreline archive')
+                    if props['ELEVATION'] != '0' or props['TRAVEL_DIRECTION'] != '3':
+                        raise ValueError(f'Wong Tai Sin connection {ident} differs from the reviewed one-way surface record')
+                if sham_shui_po_waterfront and ident in STONECUTTERS_ROADS and props.get('ELEVATION')!='0':
+                    raise ValueError(f'Stonecutters street {ident} differs from the reviewed level-zero source')
                 if complete_wong_tai_sin:
                     auto_selection=ident in district_roads
                     if auto_selection:
@@ -555,13 +699,12 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
                     east=props.get('ELEVATION')=='0' and props.get('TRAVEL_DIRECTION')!='4' and name not in ('','-99','&lt;Null&gt;') and not any(s in name for s in ('HIGHWAY','CROSSING','CORRIDOR','FLYOVER','INTERCHANGE','TUNNEL')) and east_land.covers(line.buffer(12)) and line.difference(old_kowloon).length>1
                     auto_selection=north or west or east or (name in ISLAND_STREETS and island.covers(line.buffer(12)))
                 if ident in ids or prior or (auto_selection and not retain_road_inventory):
-                    records[ident] = prior if prior else {'type':'Feature','properties':dict(props, source_id=ident, source_sha256=source_hash),
-                                      'geometry':{'type':'LineString','coordinates':coords}}
+                    records[ident] = prior if prior else feature
             element.clear()
     assert ids <= records.keys(), 'Source road IDs changed; review the extract before rebuilding.'
     if complete_wong_tai_sin:
-        assert set(records)==retained|district_roads, \
-            'Wong Tai Sin must add only the reviewed district sections'
+        reviewed_roads = district_roads | STONECUTTERS_ROADS if sham_shui_po_waterfront else district_roads
+        assert set(records)==retained|reviewed_roads|connection_roads, 'Add only the reviewed district sections'
     if retain_road_inventory:
         assert set(records)==retained|set(REVIEWED_KOWLOON_TONG_ROADS), \
             'Retained-road mode must preserve prior roads plus only the reviewed Kowloon Tong links'
@@ -677,7 +820,7 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
                 # ponytail: smooth authored depth, replace with surveyed longitudinal levels if obtained.
                 y = -32*math.sin(math.pi*(offset+d)/total)
             elif ident in new_profiles:y=hammer_hill_height(ident,d)
-            else:y=deck_height(ident,d,line.length)
+            elif ident not in connection_roads:y=deck_height(ident,d,line.length)
             points.append([round(x,4),round(y,4),round(z,4)])
         elevated=any(p[1]>.01 for p in points)
         # Author single-lane widths from measured source spacing and bus clearance.
@@ -685,6 +828,8 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
         if whole_wong_tai_sin and ident in WONG_TAI_SIN_NARROW_CARRIAGEWAYS:
             assert records[ident]['properties']['TRAVEL_DIRECTION']=='3', (ident,'Narrow carriageway must be one-way')
             width=WONG_TAI_SIN_NARROW_CARRIAGEWAYS[ident]
+        if ident in connection_roads:
+            width = CONNECTION_WIDTHS.get(ident, 12)
         roads.append({'id':ident,'name':records[ident]['properties']['STREET_ENAME'],
                       'tunnel':ident in tube_info,'ramp':ident in ('ID_024204','ID_024201'),
                       'elevated':elevated,'source_level':int(records[ident]['properties']['ELEVATION']),
@@ -693,8 +838,18 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
     migrated_merge=False
     if complete_kowloon_city:
         # New branches must not refit the geometry or authored grades of earlier drives.
-        previous_map=json.loads((ROOT/'Data/cross-harbour.json').read_text())
+        if not sham_shui_po_waterfront:
+            previous_map=json.loads((ROOT/'Data/cross-harbour.json').read_text())
         prior_roads={r['id']:r for r in previous_map['roads']}
+        if sham_shui_po_waterfront and previous_map['metadata'].get('sham_shui_po_waterfront') is not None:
+            for road in roads:
+                ident=road['id']
+                if ident in STONECUTTERS_ROADS and road!=prior_roads.get(ident):
+                    raise ValueError(f'Stonecutters sampled road {ident} differs from the reviewed generated road')
+        for road in roads:
+            ident = road['id']
+            if ident in connection_roads and ident in prior_roads and road != prior_roads[ident]:
+                raise ValueError(f'Wong Tai Sin connection {ident} differs from the reviewed generated road')
         if complete_wong_tai_sin:
             if whole_wong_tai_sin:
                 prior_decks=previous_map['metadata'].get('wong_tai_sin_decks')
@@ -711,7 +866,10 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
     if complete_kowloon_city and CHI_MAN_STREET_ID in by_id:
         by_id[CHI_MAN_STREET_ID]['width'] = CHI_MAN_STREET_WIDTH
     if whole_wong_tai_sin:
-        for members in (CHOI_HUNG_SIDE_LOOP,HAMMER_HILL_WEST_EXIT,HAMMER_HILL_EAST_ENTRY,LUNG_CHEUNG_UNDERPASS):
+        reviewed_paths = (CHOI_HUNG_SIDE_LOOP,HAMMER_HILL_WEST_EXIT,HAMMER_HILL_EAST_ENTRY,LUNG_CHEUNG_UNDERPASS)
+        if wong_tai_sin_connections:
+            reviewed_paths += tuple(members for _, members in CONNECTION_THROUGH_PATHS)
+        for members in reviewed_paths:
             previous_end=None
             for member in members:
                 ident=member.lstrip('-')
@@ -731,9 +889,13 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
         itineraries.append(('Wong Tai Sin → Diamond Hill',DIAMOND_HILL))
     if whole_wong_tai_sin:
         itineraries.append(('Choi Hung → Hammer Hill',CHOI_HUNG_TO_HAMMER_HILL))
+    if sham_shui_po_waterfront:
+        itineraries.append(('Stonecutters Island return loop',STONECUTTERS_RETURN_LOOP))
+    if wong_tai_sin_connections:
+        itineraries.extend(CONNECTION_DRIVES)
     for name,members in itineraries:
         points = []
-        check_direction=members in (WEST,SHAM_SHUI_PO,LAI_CHI_KOK,KWAI_CHUNG,TSUEN_WAN,WEST_COAST,EAST_KOWLOON,WONG_TAI_SIN,KAI_TAK,DIAMOND_HILL,CHOI_HUNG_TO_HAMMER_HILL)
+        check_direction=members in (WEST,SHAM_SHUI_PO,LAI_CHI_KOK,KWAI_CHUNG,TSUEN_WAN,WEST_COAST,EAST_KOWLOON,WONG_TAI_SIN,KAI_TAK,DIAMOND_HILL,CHOI_HUNG_TO_HAMMER_HILL,STONECUTTERS_RETURN_LOOP) or (name, members) in CONNECTION_DRIVES
         for ident in members:
             reverse=ident.startswith('-');ident=ident.lstrip('-')
             p = by_id[ident]['points']
@@ -788,6 +950,17 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
     kowloon=unary_union([kowloon,tst_site_land])
     southwest_water_cut,southwest_support,museum_water,southwest_decks,southwest_shoreline_data,southwest_water_path,southwest_shoreline_path,southwest_building_path,southwest_site_path=southwest_support_and_water(kowloon,tst_site_land)
     kowloon=unary_union([kowloon.difference(southwest_water_cut),southwest_support,tst_site_land])
+    if sham_shui_po_waterfront:
+        from import_sham_shui_po_waterfront import build_waterfront
+        for ident in STONECUTTERS_ROADS:
+            road=by_id[ident]
+            if road['width']!=12 or road['elevated'] or road['tunnel'] or any(p[1]!=0 for p in road['points']):
+                raise ValueError(f'Stonecutters street {ident} uses an unsupported carriageway profile')
+        corridor=unary_union([original[ident].buffer(6.05) for ident in sorted(STONECUTTERS_ROADS)])
+        waterfront, waterfront_marine_edge, waterfront_provenance=build_waterfront(
+            kowloon, data_dir=ROOT/'Data', road_support=corridor)
+        kowloon=kowloon.union(waterfront)
+        west_land=west_land.union(waterfront)
     assert kowloon.is_valid and kowloon.geom_type in ('Polygon','MultiPolygon'), 'Corrected mainland geometry is invalid'
     island_geometry=island
     land = unary_union([kowloon,island_geometry])
@@ -807,7 +980,10 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
                 assert ground.distance(Point(x,z)) > 4.5, 'Ground crosses a portal opening'
     surface = unary_union([LineString([(p[0],p[2]) for p in r['points']]).buffer(r['width']/2) for r in roads if not r['tunnel'] and not r['elevated']]).difference(unary_union(cutouts))
     surface_triangles = [list(t.exterior.coords)[:3] for t in constrained_delaunay_triangles(surface).geoms]
-    ground_triangles = [list(t.exterior.coords)[:3] for t in constrained_delaunay_triangles(ground).geoms]
+    if sham_shui_po_waterfront:
+        ground_triangles = baseline_ground_triangles + [list(t.exterior.coords)[:3] for t in constrained_delaunay_triangles(waterfront).geoms]
+    else:
+        ground_triangles = [list(t.exterior.coords)[:3] for t in constrained_delaunay_triangles(ground).geoms]
     deck_paving = southwest_decks.intersection(ground)
     deck_faces = list(constrained_delaunay_triangles(deck_paving).geoms)
     assert deck_paving.is_valid and deck_paving.area>0 and abs(sum(t.area for t in deck_faces)-deck_paving.area)<.01, \
@@ -864,6 +1040,14 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
     shore=unary_union([shore,tst_frontier,*southwest_swa,museum_wall]).difference(unary_union(cutouts).buffer(1))
     def line_parts(g):
         return [list(p.coords) for p in (g.geoms if hasattr(g,'geoms') else [g]) if p.geom_type=='LineString' and p.length>.5]
+    coastline = line_parts(shore)
+    if sham_shui_po_waterfront:
+        # Merge adjacent survey fragments before the legacy wall length filter.
+        # Keep the old shoreline in the same order and add every surveyed marine segment.
+        marine_paths = line_merge(waterfront_marine_edge)
+        coastline.extend(list(p.coords) for p in (marine_paths.geoms if hasattr(marine_paths,'geoms') else [marine_paths])
+                         if p.geom_type=='LineString' and p.length>0)
+        shore=shore.union(marine_paths)
     if complete_kowloon_city:
         metadata['kowloon_city_district_boundary_sha256']=hashlib.sha256(district_boundary_path.read_bytes()).hexdigest()
         metadata['kowloon_city_deferred_roads']=KOWLOON_CITY_DEFERRED_ROADS
@@ -882,11 +1066,24 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
             'source_ids':sorted(HAMMER_HILL_DECKS),'authored_height_m':7,'merge':HAMMER_HILL_MERGE,
             'westbound_exit':HAMMER_HILL_WEST_EXIT,'eastbound_entry':HAMMER_HILL_EAST_ENTRY,
         }
+    if sham_shui_po_waterfront:
+        metadata['sham_shui_po_waterfront']={**waterfront_provenance, **STONECUTTERS_BASE,
+            'added_road_ids': sorted(STONECUTTERS_ROADS),
+            'turn_archive_sha256': 'b6911192e9cfc9c719ec317d3a5c2a7e6db01fc27d751af952546203ac7a9bc4',
+            'public_road_references': [
+                'https://www.td.gov.hk/filemanager/en/content_13/Marathon2025BusDiversioneng2.pdf',
+                'https://www.info.gov.hk/gia/general/202610/06/P2026100600563.htm',
+            ],
+        }
+        if prior_waterfront is not None:
+            metadata['processed_utc']=previous['metadata']['processed_utc']
+    if wong_tai_sin_connections:
+        metadata[CONNECTION_KEY] = connection_metadata(list(records)[CONNECTION_BASE_ROAD_COUNT:])
     output = {'metadata':metadata,'bounds':[WEST_COAST_BOUNDS[0]-80,WEST_COAST_BOUNDS[1]-80,east_bounds[2]+80,ISLAND_BOUNDS[3]+50], 'island_bounds':ISLAND_BOUNDS, 'kowloon_north_bounds':KOWLOON_BOUNDS,
               'island_land':island_coast['land'],'island_coastline':line_parts(unary_union([LineString(p) for p in island_coast['coastline']]).difference(unary_union(cutouts).buffer(1))),
               'island_boundary':line_parts(island.boundary.intersection(box(*ISLAND_BOUNDS).boundary)), 'island_coast_metadata':island_coast['metadata'],
               'kowloon_east_land':mapping(east_land),'east_kowloon_bounds':east_bounds,'east_coast_metadata':east_coast['metadata'],
-              'kowloon_west_land':mapping(west_land),'kowloon_coastline':line_parts(shore),'kowloon_boundary':line_parts(border.difference(shore.buffer(.3)).difference(southwest_water_cut.boundary.buffer(.3))), 'coast_metadata':coast_data['metadata'],
+              'kowloon_west_land':mapping(west_land),'kowloon_coastline':coastline,'kowloon_boundary':line_parts(border.difference(shore.buffer(.3)).difference(southwest_water_cut.boundary.buffer(.3))), 'coast_metadata':coast_data['metadata'],
               'kowloon_northwest_bounds':NORTHWEST_BOUNDS,'northwest_coast_metadata':northwest_coast['metadata'],'kwai_chung_bounds':KWAI_CHUNG_BOUNDS,'kwai_chung_coast_metadata':kwai_chung_coast['metadata'],
               'tsuen_wan_bounds':TSUEN_WAN_BOUNDS,'tsuen_wan_coast_metadata':tsuen_wan_coast['metadata'],
               'west_coast_bounds':WEST_COAST_BOUNDS,'west_coast_metadata':west_coast['metadata'],'roads':roads,
@@ -895,14 +1092,7 @@ def build(source, *, retain_road_inventory=False, complete_kowloon_city=False,
     payloads=[(ROOT/'Data/cross-harbour-source.geojson',json.dumps({'type':'FeatureCollection','metadata':metadata,'features':list(records.values())},ensure_ascii=False,separators=(',',':'),allow_nan=False)),
               (ROOT/'Data/cross-harbour.json',json.dumps(output,ensure_ascii=False,separators=(',',':'),allow_nan=False)),
               (ROOT/'Data/cross-harbour-runtime.json',encode_runtime_harbour(output))]
-    staged=[]
-    try:
-        for target,payload in payloads:
-            with tempfile.NamedTemporaryFile(dir=target.parent,prefix=target.name+'.',suffix='.part',delete=False) as stream:
-                stream.write(payload.encode('utf-8'));staged.append(Path(stream.name))
-        for temp,(target,_) in zip(staged,payloads):temp.replace(target)
-    finally:
-        for temp in staged:temp.unlink(missing_ok=True)
+    publish_harbour(payloads)
     print('ANTILA_TUNNEL_DATA_OK:',len(roads),'source sections;',[(t['name'],round(t['length_m'],1)) for t in tubes],'; continuous routes',len(routes))
     if retain_road_inventory:
         print('ANTILA_ROAD_INVENTORY_RETAINED:',len(records),'source sections')
@@ -912,4 +1102,6 @@ if __name__ == '__main__':
     build(Path(sys.argv[1]),retain_road_inventory='--retain-road-inventory' in sys.argv[2:],
           complete_kowloon_city='--kowloon-city-district' in sys.argv[2:],
           complete_wong_tai_sin='--wong-tai-sin-district' in sys.argv[2:],
-          whole_wong_tai_sin='--whole-wong-tai-sin-district' in sys.argv[2:])
+          whole_wong_tai_sin='--whole-wong-tai-sin-district' in sys.argv[2:],
+          sham_shui_po_waterfront='--sham-shui-po-waterfront' in sys.argv[2:],
+          wong_tai_sin_connections='--wong-tai-sin-connections' in sys.argv[2:])

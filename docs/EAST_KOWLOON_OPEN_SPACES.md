@@ -1,5 +1,7 @@
 # Kowloon and western New Territories open spaces
 
+The recreation layout adds eight surveyed places and 16 sports outlines from Cheung Sha Wan to Lei Cheng Uk. [Sham Shui Po sites and district coverage](SHAM_SHUI_PO_DISTRICT.md)
+
 ## Wong Tai Sin district recreation
 
 The district fill adds 12 surveyed public sites covering 190,718.75 m² and 22 sports outlines with fittings inside their surveyed boundaries. The combined layout has 80 sites, 188 sports surfaces, 137 sport fittings and 4,627 fixtures. The source bundle records exact CEDD geometry, bilingual surveyed names, nine LCSD venue points and the official HAD district boundary hash. [CEDD iB1000](https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer) · [Reviewed source extract](../Data/wong-tai-sin-district-open-spaces-source.geojson)

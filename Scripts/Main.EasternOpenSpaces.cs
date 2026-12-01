@@ -11,8 +11,14 @@ public partial class Main
     private const string NgauChiWanPark="1503006061";
     private const string WongTaiSinSquare="1810008693";
     private const string ShungLingPlayground="1503005949";
+    private static readonly (string Id,string Name)[] WongTaiSinFollowUpSites={
+        ("1503005930","Yan Oi Street Playground"),
+        ("1503005947","King Fuk Street Sitting-out Area"),
+        ("1503005967","Po Kong Village Road / Shung Wah Street Sitting-out Area"),
+    };
 
     private Node3D _eastRecreation = null!;
+    private bool _hasShamShuiPoRecreation;
     private readonly List<(string Site,Vector3 Position,float Radius)> _eastRecreationProps = new();
     private readonly List<(Rect2 Bounds,Vector2[] Polygon)> _eastParkReservations = new();
     private readonly List<Vector2[][]> _harbourPavingExclusions = new();
@@ -22,6 +28,8 @@ public partial class Main
         using var data=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/east-kowloon-open-spaces.json"));
         using var mongKok=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/mong-kok-open-spaces.json"));
         var root=data.RootElement;var bounds=root.GetProperty("bounds");
+        _hasShamShuiPoRecreation=root.GetProperty("metadata").TryGetProperty("source_manifests",out var manifests) &&
+            manifests.EnumerateArray().Any(source=>source.GetProperty("path").GetString()=="Data/sham-shui-po-open-spaces-source.geojson");
         _recreationBounds=_recreationBounds.Merge(new Rect2(bounds[0].GetSingle(),bounds[1].GetSingle(),bounds[2].GetSingle(),bounds[3].GetSingle()));
         Vector2[] Points(JsonElement row)=>row.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
         _terrain.SetShaderParameter("recreation_mask",TerrainMask("recreation_mask",_recreationBounds,
@@ -117,6 +125,9 @@ public partial class Main
         }.Concat(sittingOutAreas).ToArray();
         var sites=root.GetProperty("sites").EnumerateArray().ToDictionary(site=>site.GetProperty("id").GetString()!);
         var sportSurfaces=root.GetProperty("surfaces").EnumerateArray().ToArray();
+        var fittedSports=root.GetProperty("sports").EnumerateArray().Select(fitting=>(
+            fitting.GetProperty("site").GetString(),fitting.GetProperty("source_id").GetString(),
+            fitting.GetProperty("usage").GetString(),fitting.GetProperty("kind").GetString())).ToHashSet();
         if(hasKowloonCity)
         {
             var surveyed=new[]{
@@ -173,9 +184,6 @@ public partial class Main
             expected=expected.Concat(districtSites.Select(site=>site.Item1)).ToArray();
             foreach(var (id,name) in districtSites)
                 Check(sites.TryGetValue(id,out var site) && site.GetProperty("name").GetString()==name,"Missing reviewed Wong Tai Sin site: "+name);
-            var fittedSports=root.GetProperty("sports").EnumerateArray().Select(fitting=>(
-                fitting.GetProperty("site").GetString(),fitting.GetProperty("source_id").GetString(),
-                fitting.GetProperty("usage").GetString(),fitting.GetProperty("kind").GetString())).ToHashSet();
             foreach(var (id,outline,kind) in districtSports)
             {
                 var surface=sportSurfaces.FirstOrDefault(s=>s.GetProperty("site").GetString()==id
@@ -185,7 +193,6 @@ public partial class Main
                     "Missing reviewed Wong Tai Sin sport fitting: "+outline);
             }
         }
-        Check(sites.Keys.Order().SequenceEqual(expected.Order()),$"All {expected.Length} reviewed open spaces must be present");
         int sourceOutlines=sportSurfaces.Select(s=>s.GetProperty("source_id").GetString()).Distinct().Count();
         int addedSites=(hasKowloonCity?5:0)+(hasWongTaiSin?4:0),addedSports=(hasKowloonCity?9:0)+(hasWongTaiSin?5:0);
         if(hasWongTaiSinDistrict)
@@ -193,6 +200,42 @@ public partial class Main
             addedSites+=districtSites.Length;
             addedSports+=districtSports.Length;
         }
+        if(_hasShamShuiPoRecreation)
+        {
+            var surveyed=new[]{("1503005043","Sham Shui Po Sports Ground"),("1503005065","Cheung Sha Wan Playground"),
+                ("1503005082","Po On Road Playground"),("1502005558","Lei Cheng Uk Playground"),
+                ("1503005114","Shun Ning Road Recreation Ground"),("1503005140","Sheung Li Uk Garden"),
+                ("1503005034","Wing Hong Street Rest Garden"),("1502005649","Han Garden")};
+            var outlines=new[]{("1503005043","1810060610","RAT",false),("1503005043","1500001814","FOF",true),
+                ("1503005043","1500001818","BAC",false),("1503005043","1500001819","BAC",true),("1503005043","1500001820","BAC",true),
+                ("1503005065","1500001903","FOF",true),("1503005065","1500001904","FOF",true),
+                ("1503005065","1500001911","BAC",true),("1503005065","1500001912","BAC",true),
+                ("1503005082","1500001952","FOF",true),("1503005082","1500001953","BAC",false),
+                ("1503005082","1500001956","BAC",true),("1502005558","1500001920","FOF",true),
+                ("1503005114","1500001916","BAC",false),("1503005140","1500001915","BAC",true),
+                ("1503005140","1500001917","BAC",true)};
+            expected=expected.Concat(surveyed.Select(site=>site.Item1)).ToArray();
+            addedSites+=surveyed.Length;addedSports+=outlines.Length;
+            foreach(var (id,name) in surveyed)
+                Check(sites.TryGetValue(id,out var site) && site.GetProperty("name").GetString()==name,"Missing surveyed recreation site: "+name);
+            foreach(var (id,outline,usage,fitted) in outlines)
+            {
+                var surface=sportSurfaces.FirstOrDefault(s=>s.GetProperty("site").GetString()==id
+                    && s.GetProperty("source_id").GetString()==outline && s.GetProperty("usage").GetString()==usage);
+                Check(surface.ValueKind!=JsonValueKind.Undefined,"Missing surveyed Sham Shui Po sport surface: "+outline);
+                var kind=surface.GetProperty("kind").GetString();
+                Check(fittedSports.Contains((id,outline,usage,kind))==fitted,"Unexpected Sham Shui Po sport fitting: "+outline);
+            }
+        }
+        if(sourcePaths.Contains("Data/wong-tai-sin-follow-up-open-spaces-source.geojson"))
+        {
+            Check(_hasShamShuiPoRecreation,"The Wong Tai Sin park additions must retain the earlier recreation sources");
+            expected=expected.Concat(WongTaiSinFollowUpSites.Select(site=>site.Id)).ToArray();
+            addedSites+=WongTaiSinFollowUpSites.Length;
+            foreach(var (id,name) in WongTaiSinFollowUpSites)
+                Check(sites.TryGetValue(id,out var site) && site.GetProperty("name").GetString()==name,"Missing surveyed recreation site: "+name);
+        }
+        Check(sites.Keys.Order().SequenceEqual(expected.Order()),$"All {expected.Length} reviewed open spaces must be present");
         Check(sourceOutlines==152+addedSports,"Every reviewed source sports outline must have a rendered recreation surface");
         Check(metadata.GetProperty("source_feature_count").GetInt32()==284+addedSites+addedSports &&
             metadata.GetProperty("source_site_fragment_count").GetInt32()==115+addedSites &&

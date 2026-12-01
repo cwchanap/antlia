@@ -9,6 +9,9 @@ from pathlib import Path
 from shapely import union_all
 from shapely.geometry import LineString, Polygon, box, shape
 
+from government_map_sources import (
+    WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256, cedd_mainland_feature, wong_tai_sin_boundary_feature,
+)
 from import_map import ROOT, local
 from import_shoreline import EAST_KOWLOON_BOUNDS, WONG_TAI_SIN_MARGIN_M, project_polygon
 
@@ -24,24 +27,18 @@ def ground_geometry(map_data):
 def check(baseline_path=None):
     boundary_path = ROOT / 'Data/wong-tai-sin-district-boundary.geojson'
     boundary_bytes = boundary_path.read_bytes()
-    boundary = json.loads(boundary_bytes)
-    feature, = boundary['features']
-    assert feature['properties']['District'] == 'Wong Tai Sin District'
-    assert feature['properties']['地區號碼'] == 'H'
-    canonical = json.dumps(feature, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
-    digest = hashlib.sha256(canonical).hexdigest()
-    assert digest == boundary['metadata']['feature_sha256'], 'The official district feature changed'
+    feature = wong_tai_sin_boundary_feature(json.loads(boundary_bytes))
     district = project_polygon(feature['geometry'])
     assert district.is_valid and district.geom_type == 'Polygon', 'Invalid Wong Tai Sin district geometry'
 
     coast = read('east-kowloon-coast.json')
     provenance = coast['metadata']['wong_tai_sin_district_land']
     assert provenance['district_source_sha256'] == hashlib.sha256(boundary_bytes).hexdigest()
-    assert provenance['district_feature_sha256'] == digest
+    assert provenance['district_feature_sha256'] == WONG_TAI_SIN_BOUNDARY_FEATURE_SHA256
     assert provenance['margin_m'] == WONG_TAI_SIN_MARGIN_M
     mainland_source = read('east-kowloon-shoreline.geojson')['kai_tak_coast_sources']['reclamation']
     assert provenance['mainland_response_sha256'] == mainland_source['metadata']['response_sha256']
-    mainland = union_all([project_polygon(row['geometry']) for row in mainland_source['features']])
+    mainland = project_polygon(cedd_mainland_feature(mainland_source)['geometry'])
     district_with_margin = district.buffer(WONG_TAI_SIN_MARGIN_M, quad_segs=4)
     assert mainland.covers(district_with_margin), 'The district margin leaves government-mapped land'
     assert district_with_margin.difference(shape(coast['land'])).area < .01, \
@@ -79,20 +76,21 @@ def check(baseline_path=None):
 
     if baseline_path:
         baseline = json.loads(baseline_path.read_bytes())
-        prior_ground = ground_geometry(baseline)
-        added = ground.difference(prior_ground)
-        assert prior_ground.difference(ground).area < .01, 'Previously mapped ground was lost'
-        assert added.symmetric_difference(district_with_margin.difference(prior_ground)).area < .01, \
-            'New ground extends beyond the reviewed Wong Tai Sin footprint'
-        assert baseline['kowloon_coastline'] == map_data['kowloon_coastline'], 'Surveyed shoreline changed'
+        prior_ground = ground_geometry(baseline).intersection(district_with_margin)
+        district_ground = ground.intersection(district_with_margin)
+        assert prior_ground.difference(district_ground).area < .01, 'Previously mapped Wong Tai Sin ground was lost'
+        added = district_ground.difference(prior_ground)
+        prior_shore, current_shore = (union_all([LineString(line) for line in snapshot['kowloon_coastline']])
+                                     .intersection(district_with_margin) for snapshot in (baseline, map_data))
+        assert prior_shore.symmetric_difference(current_shore).length < .01, 'Surveyed Wong Tai Sin shoreline changed'
         assert baseline['routes'] == map_data['routes'][:len(baseline['routes'])]
         assert baseline['tubes'] == map_data['tubes']
-        print(f'Prior ground and surveyed coast preserved; {added.area:,.0f} m² added in the reviewed extent')
+        print(f'Prior Wong Tai Sin ground and surveyed coast preserved; {added.area:,.0f} m² added inside the reviewed extent')
 
     print('ANTILA_WONG_TAI_SIN_TERRAIN_AUDIT_OK')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--baseline-map', type=Path, help='Compare a saved pre-expansion cross-harbour.json')
+    parser.add_argument('--baseline-map', type=Path, help='Compare district terrain and shoreline against a saved cross-harbour.json')
     check(parser.parse_args().baseline_map)

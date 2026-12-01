@@ -79,6 +79,8 @@ def build(region='mong-kok'):
         if region=='east-kowloon':
             source_paths={item['path'] for item in data.get('metadata',{}).get('source_manifests',[])}
             expected_count=39 if 'Data/wong-tai-sin-district-open-spaces-source.geojson' in source_paths else 31
+            if 'Data/sham-shui-po-open-spaces-source.geojson' in source_paths:
+                expected_count+=7
             assert len(basketball_markings)==expected_count and set(adjusted_basketball_ids)=={'1910085685','1910085686'},\
                 'Reviewed east-Kowloon BAC inventory or dimension-adjusted count changed'
         checked_marking_vertices=0

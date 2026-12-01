@@ -5,7 +5,7 @@ using System.Linq;
 
 public partial class Hud : Control
 {
-    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / CEDD / LCSD · 25 Nov 2026";
+    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / CEDD / LCSD · 30 Nov 2026";
     public Main Game = null!;
     private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
     private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");
@@ -63,6 +63,9 @@ public partial class Hud : Control
 
     private static Rect2 MapArea(bool expanded)=>expanded?new(135,190,1170,540):new(1106,607,288,218);
     public static Rect2 ExpandedMapArea=>MapArea(true);
+    private static readonly Rect2 ExpandedMapPanel=new(80,100,1280,700);
+    private const float MapShortcutLeft=112,MapShortcutFirstBaseline=773,MapShortcutSecondBaseline=792;
+    private const int MapShortcutFontSize=13;
 
     // Expanded-map stop labels list the terminus first in the clear north-east corner, away from district names and the footer.
     public static Vector2 MapStopLabelAt(int count,int i)=>new(1105,228+(count-1-i)*(count>4?22:28));
@@ -107,6 +110,8 @@ public partial class Hud : Control
             yield return ("DIAMOND HILL",Game.DiamondHillDriveEnd,new Vector2(-125,-4));
         if(Game.HasChoiHungDrive)
             yield return ("CHOI HUNG",Game.ChoiHungDriveStart,new Vector2(26,31));
+        if(Game.HasShamShuiPoWaterfront)
+            yield return ("STONECUTTERS ISLAND",new Vector3(-3550,0,-3550),new Vector2(-218,65));
     }
 
     // Text boxes on the expanded map: district names, then a route's stop labels; the route check keeps them apart.
@@ -258,12 +263,59 @@ public partial class Hud : Control
     // Free drives have no stops or scoring, so the map leaves the last previewed service off.
     public bool MapShowsService=>!Game.HarbourDrive;
 
+    private string DistrictConnectionShortcuts(string separator)
+    {
+        string station=Game.HasDiamondHillInterchangeDrive?"4 Diamond Hill interchange":"";
+        string princeEdward=Game.HasPrinceEdwardRoadEastDrive?"5 Prince Edward Rd East":"";
+        return station.Length>0 && princeEdward.Length>0?station+separator+princeEdward:station+princeEdward;
+    }
+
+    private (string First,string Second) ExpandedMapShortcuts()
+    {
+        string kaiTak=Game.HasKaiTakDrive?" • F Kai Tak":"";
+        string diamondHill=Game.HasDiamondHillDrive?" • G Diamond Hill":"";
+        string choiHung=Game.HasChoiHungDrive?" • X Choi Hung":"";
+        string stonecutters=Game.HasStonecuttersDrive?" • Z Stonecutters":"";
+        string connections=DistrictConnectionShortcuts(" • ");
+        if(connections.Length>0)connections=" • "+connections;
+        return ("T Tunnel • I Island • J Central • K Nathan • L West • N Lai Chi Kok • B Kwai Chung • U Tsuen Wan",
+            "O Coast • P East • Y Wong Tai Sin"+kaiTak+diamondHill+choiHung+stonecutters+connections+" (stopped)");
+    }
+
+    internal void CheckExpandedMapFooter()
+    {
+        var (first,second)=ExpandedMapShortcuts();
+        var connections=DistrictConnectionShortcuts("   ");
+        float available=ExpandedMapPanel.End.X-MapShortcutLeft-(MapShortcutLeft-ExpandedMapPanel.Position.X);
+        void CheckFont(Font font)
+        {
+            float Width(string value)=>font.GetStringSize(value,HorizontalAlignment.Left,-1,MapShortcutFontSize).X;
+            float widest=Mathf.Max(Width(first),Width(second));
+            float ascent=font.GetAscent(MapShortcutFontSize),descent=font.GetDescent(MapShortcutFontSize);
+            if(widest>available || MapShortcutFirstBaseline+descent>MapShortcutSecondBaseline-ascent ||
+                MapShortcutSecondBaseline+descent>ExpandedMapPanel.End.Y)
+                throw new InvalidOperationException($"Expanded-map shortcuts do not fit the panel in {font.GetFontName()}");
+            GD.Print($"ANTILA_MAP_SHORTCUT_FOOTER_OK: {font.GetFontName()}, widest row {widest:0.#}/{available:0.#} px");
+            if(connections.Length>0)
+            {
+                const float menuWidth=520-96-12;
+                float menuRow=font.GetStringSize(connections,HorizontalAlignment.Left,-1,11).X;
+                if(menuRow>menuWidth || 123+font.GetDescent(11)>136)
+                    throw new InvalidOperationException($"District shortcuts do not fit the route select card in {font.GetFontName()}");
+                GD.Print($"ANTILA_DISTRICT_SHORTCUT_CARD_OK: {font.GetFontName()}, {menuRow:0.#}/{menuWidth} px");
+            }
+        }
+        CheckFont(_font);
+        using var fallback=new SystemFont {FontNames=new[]{"DejaVu Sans","sans-serif"}};
+        if(fallback.GetFontName()!=_font.GetFontName())CheckFont(fallback);
+    }
+
     private void DrawMap(float distance,string street,bool expanded=false)
     {
         if(expanded)
         {
             DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
-            Panel(80,100,1280,700);
+            Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
             Text("KOWLOON · TSUEN WAN · WEST COAST · HONG KONG ISLAND",112,147,24,_paper);
             Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
         }
@@ -314,11 +366,10 @@ public partial class Hud : Control
                 DrawRect(new(labelAt.X-3,labelAt.Y-13,width+6,17),new Color(_panel,1));
                 Text(label,labelAt.X,labelAt.Y,13,_muted);
             }
-            Text($"Approx. {bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",112,759,16,_paper);
-            string kaiTak=Game.HasKaiTakDrive?" • F Kai Tak":"";
-            string diamondHill=Game.HasDiamondHillDrive?" • G Diamond Hill":"";
-            string choiHung=Game.HasChoiHungDrive?" • X Choi Hung":"";
-            Text("T Tunnel • I Island • J Central • K Nathan • L West • N Lai Chi Kok • B Kwai Chung • U Tsuen Wan • O Coast • P East • Y Wong Tai Sin"+kaiTak+diamondHill+choiHung+" (stopped)",112,784,13,_mint);
+            Text($"Approx. {bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",MapShortcutLeft,752,16,_paper);
+            var (first,second)=ExpandedMapShortcuts();
+            Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize,_mint);
+            Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize,_mint);
         }
         var bus=Point(Game.Bus.GlobalPosition);
         DrawCircle(bus,9,_panel);
