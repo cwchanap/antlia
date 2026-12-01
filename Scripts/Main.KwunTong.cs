@@ -13,27 +13,29 @@ public partial class Main
     public bool HasKwunTongDrive=>HasHarbourDrive(KwunTongDriveIndex);
     public Vector3 KwunTongDriveEnd=>_harbourRoutes[KwunTongDriveIndex].Points[^1];
 
-    internal sealed record KwunTongDriveGuide(int Shortcut,string Title,Vector3[] Outward,Vector3[] Return);
-    private KwunTongDriveGuide? _kwunTongGuide;
-    internal KwunTongDriveGuide? ActiveKwunTongGuide=>HarbourDrive?_kwunTongGuide:null;
+    internal sealed record FreeDriveGuide(string Shortcut,string Title,Vector3[] Outward,Vector3[] Return,
+        string StartLabel,string FinishLabel,string? ReturnLabel=null,bool IsInfill=false,string? CabTitle=null);
+    private FreeDriveGuide? _freeDriveGuide;
+    internal FreeDriveGuide? ActiveFreeDriveGuide=>HarbourDrive?_freeDriveGuide:null;
 
-    private KwunTongDriveGuide? BuildKwunTongGuide(int drive)
+    private FreeDriveGuide? BuildFreeDriveGuide(int drive)
     {
-        if(drive is not (KwunTongDriveIndex or KwunTongTownCentreDriveIndex))return null;
+        if(drive is not (KwunTongDriveIndex or KwunTongTownCentreDriveIndex))return BuildKowloonInfillGuide(drive);
         var (title,points)=_harbourRoutes[drive];
         if(drive==KwunTongDriveIndex)
         {
             var returnPath=_kwunTongReturnSourceIds.Length==0?Array.Empty<Vector3>():SourcePath(_kwunTongReturnSourceIds).ToArray();
-            return new(6,title,points.ToArray(),returnPath);
+            return new("6",title,points.ToArray(),returnPath,"Choi Hung","Ngau Tau Kok","Choi Hung via Lai Yip Street");
         }
 
         // Split the existing loop on its signed outbound-to-return arc at Hoi Yuen Road.
         if(points.Count<3 || !_harbourRoadIndex.TryGetValue("TD_100123",out int arcIndex))
-            return new(7,title,points.ToArray(),Array.Empty<Vector3>());
+            return new("7",title,points.ToArray(),Array.Empty<Vector3>(),"Ngau Tau Kok","Hoi Yuen Road roundabout");
         var arc=HarbourRoads[arcIndex].Points;
         var turn=arc[arc.Count/2];
         int split=Enumerable.Range(1,points.Count-2).MinBy(i=>points[i].DistanceSquaredTo(turn));
-        return new(7,title,points.Take(split+1).ToArray(),points.Skip(split).ToArray());
+        return new("7",title,points.Take(split+1).ToArray(),points.Skip(split).ToArray(),
+            "Ngau Tau Kok","Hoi Yuen Road roundabout","Kwun Tong Road westbound");
     }
 
     private async Task CheckKwunTong()
@@ -74,9 +76,9 @@ public partial class Main
         ShowRouteSelect();_UnhandledInput(shortcut);
         Check(Started(),$"Physical {key} must start {name} from route select");
         _UnhandledInput(map);
-        Check(MapOpen && !Bus.IsPhysicsProcessing() && ActiveKwunTongGuide is {Return.Length:>1},
+        Check(MapOpen && !Bus.IsPhysicsProcessing() && ActiveFreeDriveGuide is {Return.Length:>1},
             $"M must show the selected {name} itinerary including its return carriageway");
-        var guide=ActiveKwunTongGuide!;
+        var guide=ActiveFreeDriveGuide!;
         if(driveIndex==KwunTongDriveIndex)
         {
             var laiYip=SourcePath("TD_101650")[^1];
@@ -91,20 +93,20 @@ public partial class Main
         }
         var beforeMapShortcut=Bus.Position;
         _UnhandledInput(shortcut);
-        Check(ReferenceEquals(ActiveKwunTongGuide,guide) && Bus.Position==beforeMapShortcut,
+        Check(ReferenceEquals(ActiveFreeDriveGuide,guide) && Bus.Position==beforeMapShortcut,
             "A paused route guide must keep the selected itinerary and vehicle position");
-        Hud.CheckKwunTongGuideMap(guide);
+        Hud.CheckFreeDriveGuideMap(guide);
         _UnhandledInput(map);
-        Check(!MapOpen && Bus.IsPhysicsProcessing() && ReferenceEquals(ActiveKwunTongGuide,guide),
+        Check(!MapOpen && Bus.IsPhysicsProcessing() && ReferenceEquals(ActiveFreeDriveGuide,guide),
             "Closing the route guide must resume the same free drive");
         _UnhandledInput(tunnel);
-        Check(HarbourDrive && ActiveKwunTongGuide==null && Bus.Position.DistanceTo(_harbourRoutes[0].Points[0])<3,
+        Check(HarbourDrive && ActiveFreeDriveGuide==null && Bus.Position.DistanceTo(_harbourRoutes[0].Points[0])<3,
             "Switching from Kwun Tong to the tunnel must restore the ordinary free-drive map");
         _UnhandledInput(shortcut);
-        Check(Started() && ActiveKwunTongGuide?.Shortcut==guide.Shortcut,
+        Check(Started() && ActiveFreeDriveGuide?.Shortcut==guide.Shortcut,
             $"Physical {key} must restore its own guide after another free drive");
         _UnhandledInput(tab);
-        Check(Menu && RouteIndex==selected && Hud.MapShowsService && ActiveKwunTongGuide==null,
+        Check(Menu && RouteIndex==selected && Hud.MapShowsService && ActiveFreeDriveGuide==null,
             $"Tab from {name} must restore the selected service without its free-drive itinerary");
         _harbourRoutes.RemoveAt(driveIndex);
         try

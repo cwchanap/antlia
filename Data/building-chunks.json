@@ -42,6 +42,11 @@
       "proxy": "res://Assets/Models/BuildingChunks/kowloon-city-buildings-proxy.glb"
     },
     {
+      "path": "res://Assets/Models/kowloon-infill-buildings.glb",
+      "sha256": "c81a57552f8b65732f40de2170e1de31489fcca59e1b5eb0adf22ec7e99e6b72",
+      "proxy": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-proxy.glb"
+    },
+    {
       "path": "res://Assets/Models/kwai-chung-buildings.glb",
       "sha256": "fd85b7b2ef4f1d0533240e1547546e3ff48896cc3f9cae15093e7f644e914df3",
       "proxy": "res://Assets/Models/BuildingChunks/kwai-chung-buildings-proxy.glb"
@@ -20206,6 +20211,2364 @@
         -4508.29180908203
       ],
       "visual_vertices": 70,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kowloon-infill-buildings-District_25_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_25_-25.glb",
+      "proxy_name": "Proxy_25_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3238.68920135498,
+        -5e-324,
+        -3105.0640640258794
+      ],
+      "max": [
+        3290.0646820068364,
+        10.149999618530275,
+        -3061.1694030761714
+      ],
+      "visual_vertices": 319,
+      "collision_vertices": 59
+    },
+    {
+      "id": "kowloon-infill-buildings-District_25_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_25_-27.glb",
+      "proxy_name": "Proxy_25_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3201.977934122085,
+        -5e-324,
+        -3464.63514995575
+      ],
+      "max": [
+        3326.558372497559,
+        17.200000762939457,
+        -3357.4674453735347
+      ],
+      "visual_vertices": 2068,
+      "collision_vertices": 556
+    },
+    {
+      "id": "kowloon-infill-buildings-District_25_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_25_-28.glb",
+      "proxy_name": "Proxy_25_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3300.3346710205074,
+        -5e-324,
+        -3513.316802978516
+      ],
+      "max": [
+        3319.709884643555,
+        4.6500000953674325,
+        -3476.1541061401363
+      ],
+      "visual_vertices": 146,
+      "collision_vertices": 58
+    },
+    {
+      "id": "kowloon-infill-buildings-District_26_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_26_-23.glb",
+      "proxy_name": "Proxy_26_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3363.522163391113,
+        -5e-324,
+        -2944.6264619827275
+      ],
+      "max": [
+        3454.7033691406255,
+        10.149999618530275,
+        -2827.150253295898
+      ],
+      "visual_vertices": 936,
+      "collision_vertices": 224
+    },
+    {
+      "id": "kowloon-infill-buildings-District_26_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_26_-24.glb",
+      "proxy_name": "Proxy_26_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3370.1815986633296,
+        -5e-324,
+        -3066.873835086823
+      ],
+      "max": [
+        3445.0561370849614,
+        10.149999618530275,
+        -2938.892166137695
+      ],
+      "visual_vertices": 576,
+      "collision_vertices": 140
+    },
+    {
+      "id": "kowloon-infill-buildings-District_26_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_26_-25.glb",
+      "proxy_name": "Proxy_26_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3331.691258668899,
+        -5e-324,
+        -3237.1249427795415
+      ],
+      "max": [
+        3479.1232910156255,
+        35.95000076293946,
+        -3043.268661499023
+      ],
+      "visual_vertices": 6352,
+      "collision_vertices": 492
+    },
+    {
+      "id": "kowloon-infill-buildings-District_26_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_26_-26.glb",
+      "proxy_name": "Proxy_26_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3309.5068778991695,
+        -5e-324,
+        -3341.352580070496
+      ],
+      "max": [
+        3468.9961090087895,
+        32.15000152587891,
+        -3184.9742889404292
+      ],
+      "visual_vertices": 4645,
+      "collision_vertices": 549
+    },
+    {
+      "id": "kowloon-infill-buildings-District_26_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_26_-27.glb",
+      "proxy_name": "Proxy_26_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3338.868619918823,
+        -5e-324,
+        -3441.7108173370366
+      ],
+      "max": [
+        3450.850791931153,
+        35.45000076293946,
+        -3330.775726318359
+      ],
+      "visual_vertices": 3411,
+      "collision_vertices": 327
+    },
+    {
+      "id": "kowloon-infill-buildings-District_26_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_26_-28.glb",
+      "proxy_name": "Proxy_26_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3337.8002319335933,
+        -5e-324,
+        -3518.4323272705083
+      ],
+      "max": [
+        3443.656173706055,
+        147.35000610351565,
+        -3449.93814086914
+      ],
+      "visual_vertices": 6053,
+      "collision_vertices": 317
+    },
+    {
+      "id": "kowloon-infill-buildings-District_26_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_26_-29.glb",
+      "proxy_name": "Proxy_26_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3410.05989074707,
+        -5e-324,
+        -3698.6094932556157
+      ],
+      "max": [
+        3421.7632675170903,
+        5.550000190734864,
+        -3658.031028747558
+      ],
+      "visual_vertices": 136,
+      "collision_vertices": 44
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-22.glb",
+      "proxy_name": "Proxy_27_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3526.3001174926753,
+        -5e-324,
+        -2769.4203071594243
+      ],
+      "max": [
+        3533.8410186767583,
+        11.149999618530275,
+        -2761.9437713623042
+      ],
+      "visual_vertices": 97,
+      "collision_vertices": 29
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-23.glb",
+      "proxy_name": "Proxy_27_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3448.944072246551,
+        -5e-324,
+        -3002.7655105590825
+      ],
+      "max": [
+        3594.0634765625005,
+        34.0999984741211,
+        -2845.264350891113
+      ],
+      "visual_vertices": 5382,
+      "collision_vertices": 638
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-24.glb",
+      "proxy_name": "Proxy_27_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3430.496881484985,
+        -5e-324,
+        -3071.143428087235
+      ],
+      "max": [
+        3616.1087188720708,
+        137.60000610351565,
+        -2893.291107177734
+      ],
+      "visual_vertices": 10678,
+      "collision_vertices": 802
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-25.glb",
+      "proxy_name": "Proxy_27_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3453.1618573665614,
+        -5e-324,
+        -3122.202041625977
+      ],
+      "max": [
+        3552.3392105102544,
+        6.449999809265138,
+        -3071.0427398681636
+      ],
+      "visual_vertices": 626,
+      "collision_vertices": 254
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-26.glb",
+      "proxy_name": "Proxy_27_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3458.244480133056,
+        -5e-324,
+        -3357.465511322022
+      ],
+      "max": [
+        3603.2621612548833,
+        28.85000038146973,
+        -3233.9699096679683
+      ],
+      "visual_vertices": 1823,
+      "collision_vertices": 163
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-27.glb",
+      "proxy_name": "Proxy_27_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3480.0056877136226,
+        -5e-324,
+        -3454.9073611497884
+      ],
+      "max": [
+        3586.243255615235,
+        135.6499938964844,
+        -3391.288856506347
+      ],
+      "visual_vertices": 4942,
+      "collision_vertices": 142
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-28.glb",
+      "proxy_name": "Proxy_27_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3464.935165405273,
+        -5e-324,
+        -3591.654879570008
+      ],
+      "max": [
+        3583.6804351806645,
+        7.250000000000001,
+        -3473.0619659423824
+      ],
+      "visual_vertices": 947,
+      "collision_vertices": 339
+    },
+    {
+      "id": "kowloon-infill-buildings-District_27_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_27_-29.glb",
+      "proxy_name": "Proxy_27_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3458.055809259414,
+        -5e-324,
+        -3710.0000000000005
+      ],
+      "max": [
+        3628.5459289550786,
+        29.60000038146973,
+        -3624.171295166015
+      ],
+      "visual_vertices": 2155,
+      "collision_vertices": 407
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-21.glb",
+      "proxy_name": "Proxy_28_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3625.687969207763,
+        -5e-324,
+        -2653.2153167724614
+      ],
+      "max": [
+        3630.5352020263676,
+        3.5499999523162846,
+        -2648.1576995849605
+      ],
+      "visual_vertices": 54,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-22.glb",
+      "proxy_name": "Proxy_28_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3610.118837356567,
+        -5e-324,
+        -2813.7734124660496
+      ],
+      "max": [
+        3781.9348449707036,
+        167.30000305175784,
+        -2701.1027679443355
+      ],
+      "visual_vertices": 9290,
+      "collision_vertices": 514
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-23.glb",
+      "proxy_name": "Proxy_28_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3600.30457496643,
+        -5e-324,
+        -2950.499211788178
+      ],
+      "max": [
+        3719.139770507813,
+        33.40000152587891,
+        -2835.6516647338863
+      ],
+      "visual_vertices": 5022,
+      "collision_vertices": 1070
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-24.glb",
+      "proxy_name": "Proxy_28_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3570.562637329101,
+        -5e-324,
+        -3055.5458164215092
+      ],
+      "max": [
+        3700.7011718750005,
+        130.50000000000003,
+        -2961.5477371215816
+      ],
+      "visual_vertices": 11836,
+      "collision_vertices": 1376
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-25.glb",
+      "proxy_name": "Proxy_28_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3490.343368530273,
+        -5e-324,
+        -3266.1159820556645
+      ],
+      "max": [
+        3691.2621612548833,
+        72.05000305175783,
+        -3064.9350433349605
+      ],
+      "visual_vertices": 18424,
+      "collision_vertices": 4048
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-26.glb",
+      "proxy_name": "Proxy_28_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3617.5454406738277,
+        -5e-324,
+        -3304.022941589356
+      ],
+      "max": [
+        3742.9172821044926,
+        14.750000000000002,
+        -3213.2557907104488
+      ],
+      "visual_vertices": 1649,
+      "collision_vertices": 373
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-27.glb",
+      "proxy_name": "Proxy_28_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3613.324310302734,
+        -5e-324,
+        -3463.7866868972783
+      ],
+      "max": [
+        3722.0654144287114,
+        44.049999237060554,
+        -3283.286010742187
+      ],
+      "visual_vertices": 5328,
+      "collision_vertices": 892
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-28.glb",
+      "proxy_name": "Proxy_28_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3593.5095338821407,
+        -5e-324,
+        -3587.854781389237
+      ],
+      "max": [
+        3714.8415222167973,
+        10.149999618530275,
+        -3458.3528518676753
+      ],
+      "visual_vertices": 1343,
+      "collision_vertices": 455
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-29.glb",
+      "proxy_name": "Proxy_28_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3560.6993637084956,
+        -5e-324,
+        -3717.0187964439397
+      ],
+      "max": [
+        3702.114982604981,
+        18.450000762939457,
+        -3601.408210754394
+      ],
+      "visual_vertices": 3160,
+      "collision_vertices": 848
+    },
+    {
+      "id": "kowloon-infill-buildings-District_28_-34",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_28_-34.glb",
+      "proxy_name": "Proxy_28_-34",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3669.8615112304683,
+        -5e-324,
+        -4255.632095336915
+      ],
+      "max": [
+        3719.128829956055,
+        73.80000305175783,
+        -4205.662628173827
+      ],
+      "visual_vertices": 3334,
+      "collision_vertices": 154
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-20",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-20.glb",
+      "proxy_name": "Proxy_29_-20",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3757.7295646667476,
+        -5e-324,
+        -2557.870956897736
+      ],
+      "max": [
+        3762.5908317565923,
+        2.9500000476837163,
+        -2552.750193595886
+      ],
+      "visual_vertices": 54,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-21.glb",
+      "proxy_name": "Proxy_29_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3727.456490516662,
+        -5e-324,
+        -2678.6264047622685
+      ],
+      "max": [
+        3766.500968933106,
+        8.850000381469728,
+        -2643.4607658386226
+      ],
+      "visual_vertices": 520,
+      "collision_vertices": 144
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-22.glb",
+      "proxy_name": "Proxy_29_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3672.0473747253413,
+        -5e-324,
+        -2809.8226184844975
+      ],
+      "max": [
+        3854.575119018555,
+        166.1499938964844,
+        -2713.942779541015
+      ],
+      "visual_vertices": 36713,
+      "collision_vertices": 3441
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-23.glb",
+      "proxy_name": "Proxy_29_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3751.5808410644527,
+        -5e-324,
+        -2959.229209899903
+      ],
+      "max": [
+        3843.2060241699223,
+        122.4499969482422,
+        -2837.1345367431636
+      ],
+      "visual_vertices": 4933,
+      "collision_vertices": 453
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-24.glb",
+      "proxy_name": "Proxy_29_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3708.169068574905,
+        -5e-324,
+        -3076.2133402824406
+      ],
+      "max": [
+        3832.1688156127934,
+        37.00000000000001,
+        -2952.650184631347
+      ],
+      "visual_vertices": 5486,
+      "collision_vertices": 446
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-25.glb",
+      "proxy_name": "Proxy_29_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3695.154512405395,
+        -5e-324,
+        -3215.6697473526006
+      ],
+      "max": [
+        3840.950820922852,
+        116.30000305175783,
+        -3028.3107757568355
+      ],
+      "visual_vertices": 10844,
+      "collision_vertices": 564
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-26.glb",
+      "proxy_name": "Proxy_29_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3692.606796264648,
+        -5e-324,
+        -3384.1456985473637
+      ],
+      "max": [
+        3871.573120117188,
+        130.00000000000003,
+        -3213.670974731445
+      ],
+      "visual_vertices": 7510,
+      "collision_vertices": 782
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-27.glb",
+      "proxy_name": "Proxy_29_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3758.2130050659175,
+        -5e-324,
+        -3380.411582946778
+      ],
+      "max": [
+        3820.098167419434,
+        41.15000152587891,
+        -3292.8158874511714
+      ],
+      "visual_vertices": 2611,
+      "collision_vertices": 323
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-28.glb",
+      "proxy_name": "Proxy_29_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3749.1890678405757,
+        -5e-324,
+        -3506.9736328125005
+      ],
+      "max": [
+        3754.195346832276,
+        3.349999904632569,
+        -3501.9461288452144
+      ],
+      "visual_vertices": 54,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-29.glb",
+      "proxy_name": "Proxy_29_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3748.63052368164,
+        -5e-324,
+        -3700.0530538558965
+      ],
+      "max": [
+        3802.8371887207036,
+        10.149999618530275,
+        -3649.7896537780757
+      ],
+      "visual_vertices": 778,
+      "collision_vertices": 242
+    },
+    {
+      "id": "kowloon-infill-buildings-District_29_-34",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_29_-34.glb",
+      "proxy_name": "Proxy_29_-34",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3718.668259143829,
+        -5e-324,
+        -4351.441274166108
+      ],
+      "max": [
+        3873.509170532227,
+        74.1999969482422,
+        -4224.396812438964
+      ],
+      "visual_vertices": 6577,
+      "collision_vertices": 821
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-20",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-20.glb",
+      "proxy_name": "Proxy_30_-20",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3866.7670211791988,
+        -5e-324,
+        -2537.160263061524
+      ],
+      "max": [
+        3871.8768291473393,
+        3.2500000000000004,
+        -2532.276302337646
+      ],
+      "visual_vertices": 54,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-22.glb",
+      "proxy_name": "Proxy_30_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3850.28761768341,
+        -5e-324,
+        -2813.6433053016667
+      ],
+      "max": [
+        3933.191184997559,
+        169.75000000000003,
+        -2720.6771316528316
+      ],
+      "visual_vertices": 7461,
+      "collision_vertices": 565
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-23.glb",
+      "proxy_name": "Proxy_30_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3858.9632186889644,
+        -5e-324,
+        -2937.3532714843755
+      ],
+      "max": [
+        3928.6471023559575,
+        157.1499938964844,
+        -2810.8320465087886
+      ],
+      "visual_vertices": 8340,
+      "collision_vertices": 524
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-24.glb",
+      "proxy_name": "Proxy_30_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3847.5901927947993,
+        -5e-324,
+        -3063.6395635604863
+      ],
+      "max": [
+        3979.4624176025395,
+        112.6999969482422,
+        -2920.15901184082
+      ],
+      "visual_vertices": 10294,
+      "collision_vertices": 634
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-25.glb",
+      "proxy_name": "Proxy_30_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3835.7296118736263,
+        -5e-324,
+        -3200.926723122597
+      ],
+      "max": [
+        3964.5806350708012,
+        41.90000152587891,
+        -3069.1616668701167
+      ],
+      "visual_vertices": 7105,
+      "collision_vertices": 745
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-26.glb",
+      "proxy_name": "Proxy_30_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3822.580121994018,
+        -5e-324,
+        -3292.1613235473637
+      ],
+      "max": [
+        3954.2855606079106,
+        77.09999847412111,
+        -3194.4767913818355
+      ],
+      "visual_vertices": 12848,
+      "collision_vertices": 2304
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-27.glb",
+      "proxy_name": "Proxy_30_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3812.2750129699702,
+        -5e-324,
+        -3390.237113952637
+      ],
+      "max": [
+        3990.0452117919926,
+        103.34999847412111,
+        -3304.4160308837886
+      ],
+      "visual_vertices": 6007,
+      "collision_vertices": 223
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-28.glb",
+      "proxy_name": "Proxy_30_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3805.3313980102535,
+        -5e-324,
+        -3532.5453681945805
+      ],
+      "max": [
+        3935.975151062012,
+        15.949999809265138,
+        -3452.416900634765
+      ],
+      "visual_vertices": 867,
+      "collision_vertices": 143
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-29.glb",
+      "proxy_name": "Proxy_30_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3865.5934944152827,
+        -5e-324,
+        -3733.645992279053
+      ],
+      "max": [
+        3946.7500305175786,
+        54.549999237060554,
+        -3667.1931419372554
+      ],
+      "visual_vertices": 3209,
+      "collision_vertices": 429
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-31",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-31.glb",
+      "proxy_name": "Proxy_30_-31",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3935.02505493164,
+        -5e-324,
+        -3981.9057350158696
+      ],
+      "max": [
+        4007.093368530274,
+        31.399999618530277,
+        -3895.451522827148
+      ],
+      "visual_vertices": 3599,
+      "collision_vertices": 539
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-32",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-32.glb",
+      "proxy_name": "Proxy_30_-32",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3886.66030883789,
+        -5e-324,
+        -4115.578100204469
+      ],
+      "max": [
+        3993.371231079102,
+        26.250000000000004,
+        -3982.368225097656
+      ],
+      "visual_vertices": 1678,
+      "collision_vertices": 310
+    },
+    {
+      "id": "kowloon-infill-buildings-District_30_-34",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_30_-34.glb",
+      "proxy_name": "Proxy_30_-34",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3816.24061012268,
+        -5e-324,
+        -4368.487438201905
+      ],
+      "max": [
+        3961.24528503418,
+        177.55000305175784,
+        -4204.799606323241
+      ],
+      "visual_vertices": 30770,
+      "collision_vertices": 2810
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-18",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-18.glb",
+      "proxy_name": "Proxy_31_-18",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3993.0512695312495,
+        -5e-324,
+        -2343.5879478454594
+      ],
+      "max": [
+        4102.465530395509,
+        133.05000305175784,
+        -2223.036209106445
+      ],
+      "visual_vertices": 5101,
+      "collision_vertices": 285
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-19",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-19.glb",
+      "proxy_name": "Proxy_31_-19",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3985.0242538452144,
+        -5e-324,
+        -2420.9461898803715
+      ],
+      "max": [
+        4093.0896453857426,
+        10.149999618530275,
+        -2396.4166641235347
+      ],
+      "visual_vertices": 249,
+      "collision_vertices": 65
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-21.glb",
+      "proxy_name": "Proxy_31_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4033.7827987670894,
+        -5e-324,
+        -2705.7001476287846
+      ],
+      "max": [
+        4100.142608642579,
+        116.4499969482422,
+        -2572.11245727539
+      ],
+      "visual_vertices": 4597,
+      "collision_vertices": 285
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-23.glb",
+      "proxy_name": "Proxy_31_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3991.9587764739986,
+        -5e-324,
+        -2974.005071640015
+      ],
+      "max": [
+        4105.772521972657,
+        78.59999847412111,
+        -2829.1176300048824
+      ],
+      "visual_vertices": 4731,
+      "collision_vertices": 539
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-24.glb",
+      "proxy_name": "Proxy_31_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3982.7424221038814,
+        -5e-324,
+        -3069.6272804737096
+      ],
+      "max": [
+        4105.669738769532,
+        47.8499984741211,
+        -2936.982009887695
+      ],
+      "visual_vertices": 7899,
+      "collision_vertices": 967
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-25.glb",
+      "proxy_name": "Proxy_31_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3971.0313496589656,
+        -5e-324,
+        -3219.6278820037846
+      ],
+      "max": [
+        4125.799758911134,
+        81.65000152587892,
+        -3063.6818237304683
+      ],
+      "visual_vertices": 4772,
+      "collision_vertices": 548
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-26.glb",
+      "proxy_name": "Proxy_31_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3964.1508874893184,
+        -5e-324,
+        -3341.0005245208745
+      ],
+      "max": [
+        4085.388595581055,
+        51.299999237060554,
+        -3166.02082824707
+      ],
+      "visual_vertices": 10866,
+      "collision_vertices": 1290
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-27.glb",
+      "proxy_name": "Proxy_31_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3942.0685672760005,
+        -5e-324,
+        -3393.1234092712407
+      ],
+      "max": [
+        4086.272941589356,
+        85.05000305175783,
+        -3309.3336944580074
+      ],
+      "visual_vertices": 6011,
+      "collision_vertices": 767
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-28.glb",
+      "proxy_name": "Proxy_31_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3990.8393611907954,
+        -5e-324,
+        -3577.8247218132024
+      ],
+      "max": [
+        4072.789947509766,
+        11.149999618530275,
+        -3526.396377563476
+      ],
+      "visual_vertices": 726,
+      "collision_vertices": 178
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-29.glb",
+      "proxy_name": "Proxy_31_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3992.407567977905,
+        -5e-324,
+        -3637.0925750732426
+      ],
+      "max": [
+        4089.211692810059,
+        23.35000038146973,
+        -3583.963241577148
+      ],
+      "visual_vertices": 2086,
+      "collision_vertices": 366
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-31",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-31.glb",
+      "proxy_name": "Proxy_31_-31",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4071.196815490722,
+        -5e-324,
+        -3968.8186676502232
+      ],
+      "max": [
+        4137.11248779297,
+        98.05000305175783,
+        -3895.861404418945
+      ],
+      "visual_vertices": 11844,
+      "collision_vertices": 1164
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-32",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-32.glb",
+      "proxy_name": "Proxy_31_-32",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3997.4855709075923,
+        -5e-324,
+        -4054.3383255004887
+      ],
+      "max": [
+        4044.409362792969,
+        5.750000000000001,
+        -3965.3549499511714
+      ],
+      "visual_vertices": 520,
+      "collision_vertices": 216
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-33",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-33.glb",
+      "proxy_name": "Proxy_31_-33",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4081.165077209472,
+        -5e-324,
+        -4136.944702148438
+      ],
+      "max": [
+        4085.7520523071294,
+        10.149999618530275,
+        -4129.275032043456
+      ],
+      "visual_vertices": 86,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-34",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-34.glb",
+      "proxy_name": "Proxy_31_-34",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3961.792903900146,
+        -5e-324,
+        -4357.96854877472
+      ],
+      "max": [
+        4097.283401489259,
+        21.29999923706055,
+        -4215.420623779296
+      ],
+      "visual_vertices": 2616,
+      "collision_vertices": 668
+    },
+    {
+      "id": "kowloon-infill-buildings-District_31_-35",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_31_-35.glb",
+      "proxy_name": "Proxy_31_-35",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        3965.347241401672,
+        -5e-324,
+        -4370.253906250001
+      ],
+      "max": [
+        4004.166984558106,
+        5.349999904632569,
+        -4354.384132385253
+      ],
+      "visual_vertices": 246,
+      "collision_vertices": 94
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-19",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-19.glb",
+      "proxy_name": "Proxy_32_-19",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4046.7695007324214,
+        -5e-324,
+        -2445.8549232482915
+      ],
+      "max": [
+        4243.870147705079,
+        18.85000038146973,
+        -2272.073348999023
+      ],
+      "visual_vertices": 1839,
+      "collision_vertices": 451
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-21.glb",
+      "proxy_name": "Proxy_32_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4129.758026123046,
+        -5e-324,
+        -2722.396133422852
+      ],
+      "max": [
+        4236.805480957032,
+        47.90000152587891,
+        -2578.5717620849605
+      ],
+      "visual_vertices": 6942,
+      "collision_vertices": 1006
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-22.glb",
+      "proxy_name": "Proxy_32_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4084.0415163040157,
+        -5e-324,
+        -2811.3463726043706
+      ],
+      "max": [
+        4205.140846252442,
+        43.50000000000001,
+        -2710.3184738159175
+      ],
+      "visual_vertices": 3164,
+      "collision_vertices": 472
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-23.glb",
+      "proxy_name": "Proxy_32_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4091.515957832336,
+        -5e-324,
+        -2955.5101337432866
+      ],
+      "max": [
+        4178.052246093751,
+        46.75000000000001,
+        -2821.0875015258785
+      ],
+      "visual_vertices": 5828,
+      "collision_vertices": 784
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-24.glb",
+      "proxy_name": "Proxy_32_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4111.228536605834,
+        -5e-324,
+        -3074.2657411098485
+      ],
+      "max": [
+        4216.323272705079,
+        49.00000000000001,
+        -2975.808654785156
+      ],
+      "visual_vertices": 8925,
+      "collision_vertices": 1081
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-25.glb",
+      "proxy_name": "Proxy_32_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4036.6768684387202,
+        -5e-324,
+        -3422.0544586181645
+      ],
+      "max": [
+        4291.2230529785165,
+        49.20000076293946,
+        -2912.3805847167964
+      ],
+      "visual_vertices": 54963,
+      "collision_vertices": 12479
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-26.glb",
+      "proxy_name": "Proxy_32_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4087.9464664459224,
+        -5e-324,
+        -3329.156181812287
+      ],
+      "max": [
+        4172.721160888673,
+        85.65000152587892,
+        -3191.059936523437
+      ],
+      "visual_vertices": 10768,
+      "collision_vertices": 1168
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-27.glb",
+      "proxy_name": "Proxy_32_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4088.110599517822,
+        -5e-324,
+        -3411.9929809570317
+      ],
+      "max": [
+        4137.783576965333,
+        85.05000305175783,
+        -3368.267799377441
+      ],
+      "visual_vertices": 2914,
+      "collision_vertices": 254
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-31",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-31.glb",
+      "proxy_name": "Proxy_32_-31",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4111.544831275939,
+        -5e-324,
+        -3981.521832466126
+      ],
+      "max": [
+        4282.671905517579,
+        98.05000305175783,
+        -3824.47200012207
+      ],
+      "visual_vertices": 37901,
+      "collision_vertices": 6313
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-32",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-32.glb",
+      "proxy_name": "Proxy_32_-32",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4173.098281860351,
+        -5e-324,
+        -4119.004955291749
+      ],
+      "max": [
+        4238.351669311524,
+        122.1999969482422,
+        -3963.6679229736324
+      ],
+      "visual_vertices": 20699,
+      "collision_vertices": 1655
+    },
+    {
+      "id": "kowloon-infill-buildings-District_32_-33",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_32_-33.glb",
+      "proxy_name": "Proxy_32_-33",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4104.723501205443,
+        -5e-324,
+        -4170.289836883546
+      ],
+      "max": [
+        4206.793083190919,
+        10.149999618530275,
+        -4093.5331268310542
+      ],
+      "visual_vertices": 1028,
+      "collision_vertices": 316
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-18",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-18.glb",
+      "proxy_name": "Proxy_33_-18",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4241.463048934936,
+        -5e-324,
+        -2306.89762878418
+      ],
+      "max": [
+        4325.4039611816415,
+        6.550000190734864,
+        -2251.754417419433
+      ],
+      "visual_vertices": 337,
+      "collision_vertices": 109
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-19",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-19.glb",
+      "proxy_name": "Proxy_33_-19",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4218.86086320877,
+        -5e-324,
+        -2442.8091611862187
+      ],
+      "max": [
+        4371.236007690431,
+        97.05000305175783,
+        -2292.4115905761714
+      ],
+      "visual_vertices": 10894,
+      "collision_vertices": 866
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-20",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-20.glb",
+      "proxy_name": "Proxy_33_-20",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4205.642829895019,
+        -5e-324,
+        -2577.6703472137456
+      ],
+      "max": [
+        4252.371589660645,
+        54.8499984741211,
+        -2535.504022598266
+      ],
+      "visual_vertices": 2640,
+      "collision_vertices": 372
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-21.glb",
+      "proxy_name": "Proxy_33_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4228.558952808379,
+        -5e-324,
+        -2677.426641464234
+      ],
+      "max": [
+        4237.306467056275,
+        3.9500000476837163,
+        -2662.850873947143
+      ],
+      "visual_vertices": 260,
+      "collision_vertices": 116
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-29.glb",
+      "proxy_name": "Proxy_33_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4290.985244750976,
+        -5e-324,
+        -3727.8939323425298
+      ],
+      "max": [
+        4371.785583496095,
+        13.149999618530275,
+        -3647.123039245605
+      ],
+      "visual_vertices": 8485,
+      "collision_vertices": 3069
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-30",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-30.glb",
+      "proxy_name": "Proxy_33_-30",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4253.321088790893,
+        -5e-324,
+        -3844.0597629547124
+      ],
+      "max": [
+        4405.2525787353525,
+        28.450000762939457,
+        -3716.9709930419917
+      ],
+      "visual_vertices": 3431,
+      "collision_vertices": 503
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-31",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-31.glb",
+      "proxy_name": "Proxy_33_-31",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4232.324737548827,
+        -5e-324,
+        -3971.3393549919133
+      ],
+      "max": [
+        4350.783691406251,
+        115.30000305175783,
+        -3838.2328796386714
+      ],
+      "visual_vertices": 18943,
+      "collision_vertices": 3539
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-32",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-32.glb",
+      "proxy_name": "Proxy_33_-32",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4168.101863861083,
+        -5e-324,
+        -4133.345905303956
+      ],
+      "max": [
+        4364.880950927735,
+        113.9499969482422,
+        -3951.233978271484
+      ],
+      "visual_vertices": 48252,
+      "collision_vertices": 7004
+    },
+    {
+      "id": "kowloon-infill-buildings-District_33_-33",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_33_-33.glb",
+      "proxy_name": "Proxy_33_-33",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4225.53477680683,
+        -5e-324,
+        -4118.820510864259
+      ],
+      "max": [
+        4261.842224121095,
+        31.399999618530277,
+        -4102.420379638671
+      ],
+      "visual_vertices": 746,
+      "collision_vertices": 122
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-18",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-18.glb",
+      "proxy_name": "Proxy_34_-18",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4344.780492305755,
+        -5e-324,
+        -2320.694032669068
+      ],
+      "max": [
+        4477.374771118165,
+        97.05000305175783,
+        -2221.9710769653316
+      ],
+      "visual_vertices": 3302,
+      "collision_vertices": 342
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-24.glb",
+      "proxy_name": "Proxy_34_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4438.290840148925,
+        -5e-324,
+        -3052.3839874267583
+      ],
+      "max": [
+        4516.094284057618,
+        5.349999904632569,
+        -2958.589118957519
+      ],
+      "visual_vertices": 3658,
+      "collision_vertices": 1618
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-25.glb",
+      "proxy_name": "Proxy_34_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4446.1321716308585,
+        -5e-324,
+        -3156.3457603454594
+      ],
+      "max": [
+        4509.893829345704,
+        5.750000000000001,
+        -3104.206405639648
+      ],
+      "visual_vertices": 1613,
+      "collision_vertices": 701
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-26.glb",
+      "proxy_name": "Proxy_34_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4434.6021575927725,
+        -5e-324,
+        -3340.9889316558842
+      ],
+      "max": [
+        4478.370239257813,
+        106.84999847412111,
+        -3288.6027717590327
+      ],
+      "visual_vertices": 6016,
+      "collision_vertices": 492
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-27.glb",
+      "proxy_name": "Proxy_34_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4387.2493743896475,
+        -5e-324,
+        -3471.0628490448003
+      ],
+      "max": [
+        4489.768386840821,
+        107.80000305175783,
+        -3322.062088012695
+      ],
+      "visual_vertices": 13589,
+      "collision_vertices": 1881
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-28.glb",
+      "proxy_name": "Proxy_34_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4429.659187316894,
+        -5e-324,
+        -3572.5390052795415
+      ],
+      "max": [
+        4481.298797607423,
+        113.75000000000001,
+        -3467.2907714843745
+      ],
+      "visual_vertices": 13141,
+      "collision_vertices": 1505
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-29.glb",
+      "proxy_name": "Proxy_34_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4352.65121012926,
+        -5e-324,
+        -3718.6258473396306
+      ],
+      "max": [
+        4484.675323486329,
+        113.9499969482422,
+        -3589.7897338867183
+      ],
+      "visual_vertices": 18751,
+      "collision_vertices": 3375
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-30",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-30.glb",
+      "proxy_name": "Proxy_34_-30",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4360.144397735595,
+        -5e-324,
+        -3780.298450469971
+      ],
+      "max": [
+        4480.114089965821,
+        113.4499969482422,
+        -3704.9935760498042
+      ],
+      "visual_vertices": 40482,
+      "collision_vertices": 5326
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-31",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-31.glb",
+      "proxy_name": "Proxy_34_-31",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4350.1383150815955,
+        -5e-324,
+        -3962.273297786713
+      ],
+      "max": [
+        4473.332504272462,
+        108.75000000000001,
+        -3881.837036132812
+      ],
+      "visual_vertices": 15544,
+      "collision_vertices": 1376
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-32",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-32.glb",
+      "proxy_name": "Proxy_34_-32",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4364.849528312682,
+        -5e-324,
+        -4016.4260253906255
+      ],
+      "max": [
+        4473.074012756349,
+        7.750000000000001,
+        -3960.424133300781
+      ],
+      "visual_vertices": 592,
+      "collision_vertices": 116
+    },
+    {
+      "id": "kowloon-infill-buildings-District_34_-33",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_34_-33.glb",
+      "proxy_name": "Proxy_34_-33",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4381.613821029662,
+        -5e-324,
+        -4142.696113586427
+      ],
+      "max": [
+        4460.519577026368,
+        26.04999923706055,
+        -4076.2523956298824
+      ],
+      "visual_vertices": 1913,
+      "collision_vertices": 317
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-18",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-18.glb",
+      "proxy_name": "Proxy_35_-18",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4476.571148157119,
+        -5e-324,
+        -2231.9415969848637
+      ],
+      "max": [
+        4494.057531356812,
+        4.750000000000001,
+        -2208.300369262695
+      ],
+      "visual_vertices": 166,
+      "collision_vertices": 58
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-20",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-20.glb",
+      "proxy_name": "Proxy_35_-20",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4543.670425415038,
+        -5e-324,
+        -2533.7888126373296
+      ],
+      "max": [
+        4608.556213378907,
+        23.750000000000004,
+        -2472.592262268066
+      ],
+      "visual_vertices": 1468,
+      "collision_vertices": 348
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-21.glb",
+      "proxy_name": "Proxy_35_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4532.268119812011,
+        -5e-324,
+        -2652.986667633057
+      ],
+      "max": [
+        4605.28606414795,
+        115.50000000000001,
+        -2547.257385253906
+      ],
+      "visual_vertices": 14108,
+      "collision_vertices": 2096
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-22.glb",
+      "proxy_name": "Proxy_35_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4476.596801042556,
+        -5e-324,
+        -2852.1130104064946
+      ],
+      "max": [
+        4578.10140991211,
+        125.50000000000001,
+        -2701.0377426147456
+      ],
+      "visual_vertices": 36826,
+      "collision_vertices": 6258
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-23.glb",
+      "proxy_name": "Proxy_35_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4478.642344117164,
+        -5e-324,
+        -2970.656953811646
+      ],
+      "max": [
+        4596.67074584961,
+        118.80000305175783,
+        -2810.973220825195
+      ],
+      "visual_vertices": 15313,
+      "collision_vertices": 2885
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-24.glb",
+      "proxy_name": "Proxy_35_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4468.160851478576,
+        -5e-324,
+        -3077.140508651734
+      ],
+      "max": [
+        4605.875328063966,
+        137.3999938964844,
+        -2933.5510406494136
+      ],
+      "visual_vertices": 22413,
+      "collision_vertices": 2025
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-25.glb",
+      "proxy_name": "Proxy_35_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4456.335731506347,
+        -5e-324,
+        -3207.225238323212
+      ],
+      "max": [
+        4583.723098754884,
+        93.84999847412111,
+        -3086.3203430175777
+      ],
+      "visual_vertices": 11915,
+      "collision_vertices": 1659
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-26.glb",
+      "proxy_name": "Proxy_35_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4415.171058654784,
+        -5e-324,
+        -3403.2675781250005
+      ],
+      "max": [
+        4655.889404296876,
+        114.05000305175783,
+        -3185.1079254150386
+      ],
+      "visual_vertices": 47668,
+      "collision_vertices": 6784
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-27.glb",
+      "proxy_name": "Proxy_35_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4473.747990131377,
+        -5e-324,
+        -3430.807670593262
+      ],
+      "max": [
+        4605.065872192384,
+        109.15000152587892,
+        -3323.3793640136714
+      ],
+      "visual_vertices": 11462,
+      "collision_vertices": 1314
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-28.glb",
+      "proxy_name": "Proxy_35_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4494.856840133666,
+        -5e-324,
+        -3553.5080051422124
+      ],
+      "max": [
+        4555.787879943849,
+        27.200000762939457,
+        -3491.467910766601
+      ],
+      "visual_vertices": 810,
+      "collision_vertices": 234
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-29.glb",
+      "proxy_name": "Proxy_35_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4459.815202713012,
+        -5e-324,
+        -3702.8008356094365
+      ],
+      "max": [
+        4610.763488769532,
+        115.9499969482422,
+        -3583.8471221923824
+      ],
+      "visual_vertices": 32726,
+      "collision_vertices": 4126
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-30",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-30.glb",
+      "proxy_name": "Proxy_35_-30",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4491.008844375609,
+        -5e-324,
+        -3879.130592346192
+      ],
+      "max": [
+        4619.7442932128915,
+        114.25000000000001,
+        -3703.449584960937
+      ],
+      "visual_vertices": 21997,
+      "collision_vertices": 4025
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-31",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-31.glb",
+      "proxy_name": "Proxy_35_-31",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4483.93962240219,
+        -5e-324,
+        -3886.1616516113286
+      ],
+      "max": [
+        4615.529571533204,
+        129.55000305175784,
+        -3808.1545257568355
+      ],
+      "visual_vertices": 20369,
+      "collision_vertices": 1565
+    },
+    {
+      "id": "kowloon-infill-buildings-District_35_-32",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_35_-32.glb",
+      "proxy_name": "Proxy_35_-32",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4456.99732017517,
+        -5e-324,
+        -4051.0988044738774
+      ],
+      "max": [
+        4531.089653015138,
+        57.049999237060554,
+        -3971.4932937622066
+      ],
+      "visual_vertices": 2466,
+      "collision_vertices": 78
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-20",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-20.glb",
+      "proxy_name": "Proxy_36_-20",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4629.819339752196,
+        -5e-324,
+        -2603.902969360352
+      ],
+      "max": [
+        4741.882095336915,
+        37.049999237060554,
+        -2436.1876831054683
+      ],
+      "visual_vertices": 3851,
+      "collision_vertices": 515
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-21.glb",
+      "proxy_name": "Proxy_36_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4590.680025100707,
+        -5e-324,
+        -2695.847031116486
+      ],
+      "max": [
+        4722.981086730958,
+        114.6999969482422,
+        -2542.9680175781245
+      ],
+      "visual_vertices": 20665,
+      "collision_vertices": 2493
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-22.glb",
+      "proxy_name": "Proxy_36_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4571.659278869628,
+        -5e-324,
+        -2785.4250011444096
+      ],
+      "max": [
+        4700.937980651856,
+        114.25000000000001,
+        -2658.555526733398
+      ],
+      "visual_vertices": 14602,
+      "collision_vertices": 1426
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-23.glb",
+      "proxy_name": "Proxy_36_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4678.884193420409,
+        -5e-324,
+        -2873.75269317627
+      ],
+      "max": [
+        4717.84839630127,
+        10.149999618530275,
+        -2838.4971160888667
+      ],
+      "visual_vertices": 418,
+      "collision_vertices": 150
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-24",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-24.glb",
+      "proxy_name": "Proxy_36_-24",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4574.711547851562,
+        -5e-324,
+        -3097.9394626617436
+      ],
+      "max": [
+        4687.92269897461,
+        103.90000152587892,
+        -2929.8154144287105
+      ],
+      "visual_vertices": 18573,
+      "collision_vertices": 2661
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-25.glb",
+      "proxy_name": "Proxy_36_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4606.358747959136,
+        -5e-324,
+        -3211.0864257812505
+      ],
+      "max": [
+        4757.818801879884,
+        90.4499969482422,
+        -3056.7678222656245
+      ],
+      "visual_vertices": 3631,
+      "collision_vertices": 471
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-26.glb",
+      "proxy_name": "Proxy_36_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4609.987170457839,
+        -5e-324,
+        -3292.6966094970708
+      ],
+      "max": [
+        4705.76197052002,
+        95.55000305175783,
+        -3206.0970382690425
+      ],
+      "visual_vertices": 5097,
+      "collision_vertices": 445
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-27.glb",
+      "proxy_name": "Proxy_36_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4603.28692626953,
+        -5e-324,
+        -3420.356479644776
+      ],
+      "max": [
+        4669.42889404297,
+        20.649999618530277,
+        -3353.896835327148
+      ],
+      "visual_vertices": 1210,
+      "collision_vertices": 218
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-28.glb",
+      "proxy_name": "Proxy_36_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4625.906562805175,
+        -5e-324,
+        -3606.2111396789555
+      ],
+      "max": [
+        4739.343627929688,
+        114.15000152587892,
+        -3448.520904541015
+      ],
+      "visual_vertices": 13685,
+      "collision_vertices": 977
+    },
+    {
+      "id": "kowloon-infill-buildings-District_36_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_36_-29.glb",
+      "proxy_name": "Proxy_36_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4593.393310546874,
+        -5e-324,
+        -3720.323502540589
+      ],
+      "max": [
+        4682.5492248535165,
+        114.75000000000001,
+        -3607.578720092773
+      ],
+      "visual_vertices": 14440,
+      "collision_vertices": 2184
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-19",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-19.glb",
+      "proxy_name": "Proxy_37_-19",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4743.916649341582,
+        -5e-324,
+        -2436.05964756012
+      ],
+      "max": [
+        4830.000000000001,
+        27.750000000000004,
+        -2335.4986801147456
+      ],
+      "visual_vertices": 2128,
+      "collision_vertices": 268
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-20",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-20.glb",
+      "proxy_name": "Proxy_37_-20",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4719.145528793334,
+        -5e-324,
+        -2566.7519044876103
+      ],
+      "max": [
+        4805.426361083985,
+        40.799999237060554,
+        -2416.970123291015
+      ],
+      "visual_vertices": 2673,
+      "collision_vertices": 277
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-21",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-21.glb",
+      "proxy_name": "Proxy_37_-21",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4732.3204748630515,
+        -5e-324,
+        -2688.5122390985493
+      ],
+      "max": [
+        4825.274383544923,
+        39.65000152587891,
+        -2559.061584472656
+      ],
+      "visual_vertices": 3484,
+      "collision_vertices": 524
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-22",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-22.glb",
+      "proxy_name": "Proxy_37_-22",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4752.208328247069,
+        -5e-324,
+        -2816.982016026974
+      ],
+      "max": [
+        4802.975898742677,
+        10.149999618530275,
+        -2746.004272460937
+      ],
+      "visual_vertices": 1034,
+      "collision_vertices": 458
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-23",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-23.glb",
+      "proxy_name": "Proxy_37_-23",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4780.40355682373,
+        -5e-324,
+        -2911.0763893127446
+      ],
+      "max": [
+        4830.000000000001,
+        7.1500000953674325,
+        -2820.6505737304683
+      ],
+      "visual_vertices": 401,
+      "collision_vertices": 93
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-25",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-25.glb",
+      "proxy_name": "Proxy_37_-25",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4751.049568176269,
+        -5e-324,
+        -3174.3126506805424
+      ],
+      "max": [
+        4772.603801727296,
+        3.849999904632569,
+        -3156.8232536315913
+      ],
+      "visual_vertices": 78,
+      "collision_vertices": 22
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-26",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-26.glb",
+      "proxy_name": "Proxy_37_-26",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4810.013610839843,
+        -5e-324,
+        -3287.822776794434
+      ],
+      "max": [
+        4830.000000000001,
+        10.149999618530275,
+        -3252.863792419433
+      ],
+      "visual_vertices": 261,
+      "collision_vertices": 57
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-27",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-27.glb",
+      "proxy_name": "Proxy_37_-27",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4702.292491912841,
+        -5e-324,
+        -3485.189683914185
+      ],
+      "max": [
+        4800.84115600586,
+        99.40000152587892,
+        -3352.841415405273
+      ],
+      "visual_vertices": 4417,
+      "collision_vertices": 441
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-28",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-28.glb",
+      "proxy_name": "Proxy_37_-28",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4741.764267921447,
+        -5e-324,
+        -3585.7933260202412
+      ],
+      "max": [
+        4784.620609283448,
+        20.450000762939457,
+        -3518.758636474609
+      ],
+      "visual_vertices": 537,
+      "collision_vertices": 193
+    },
+    {
+      "id": "kowloon-infill-buildings-District_37_-29",
+      "path": "res://Assets/Models/BuildingChunks/kowloon-infill-buildings-District_37_-29.glb",
+      "proxy_name": "Proxy_37_-29",
+      "source": "kowloon-infill-buildings",
+      "min": [
+        4781.473583221435,
+        -5e-324,
+        -3595.174713134766
+      ],
+      "max": [
+        4788.060855865479,
+        24.54999923706055,
+        -3589.46654510498
+      ],
+      "visual_vertices": 134,
       "collision_vertices": 22
     },
     {

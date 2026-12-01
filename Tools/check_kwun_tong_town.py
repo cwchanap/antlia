@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 
 from export_runtime_harbour import harbour_publication_lock
+from import_kowloon_infill import infill_baseline
 from import_kwun_tong import DATA, encode, read_harbour
 from import_kwun_tong_town import BASE_ROAD_COUNT, assemble, town_baseline
 from import_kwun_tong_town_terrain import TOWN_KEY
@@ -11,6 +12,7 @@ from import_kwun_tong_town_terrain import TOWN_KEY
 def check(data_path=DATA, turn_archive=None):
     with harbour_publication_lock(data_path):
         source, harbour = read_harbour(data_path)
+    source, harbour = infill_baseline(source, harbour)
     earlier_source, earlier_map = town_baseline(source, harbour)
     if earlier_map is harbour:
         raise ValueError('The Kwun Tong town-centre extension is missing from the harbour map')

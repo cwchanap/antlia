@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from contextlib import ExitStack
 from pathlib import Path
 
 from pyproj import Transformer
@@ -222,20 +223,32 @@ def build(source):
 def replace_outputs(outputs):
     # Validate and stage the entire pair before touching either saved file. Backups on the
     # same filesystem allow rollback if a later replacement fails (including Ctrl-C).
-    with tempfile.TemporaryDirectory(prefix='.open-spaces-',dir=TARGET.parent) as directory:
-        stage=Path(directory);pending=[];replaced=[]
+    with ExitStack() as stack:
+        stages = {}
+        pending = []
         try:
-            for index,(target,payload) in enumerate(outputs):
-                fresh=stage/f'{index}.part';fresh.write_bytes(payload)
-                backup=stage/f'{index}.previous'
-                if target.exists():backup.write_bytes(target.read_bytes())
-                pending.append((target,fresh,backup))
-            for target,fresh,backup in pending:
-                fresh.replace(target);replaced.append((target,backup))
+            for index, (target, payload) in enumerate(outputs):
+                if target.parent not in stages:
+                    stages[target.parent] = Path(stack.enter_context(
+                        tempfile.TemporaryDirectory(prefix='.open-spaces-', dir=target.parent)))
+                stage = stages[target.parent]
+                fresh = stage / f'{index}.part'
+                fresh.write_bytes(payload)
+                backup = stage / f'{index}.previous'
+                if target.exists():
+                    backup.write_bytes(target.read_bytes())
+                pending.append((target, fresh, backup))
+            for target, fresh, _ in pending:
+                fresh.replace(target)
         except BaseException:
-            for target,backup in reversed(replaced):
-                if backup.exists():backup.replace(target)
-                else:target.unlink(missing_ok=True)
+            for target, fresh, backup in reversed(pending):
+                # A completed rename has consumed the staged file, even if interrupted on return.
+                if fresh.exists():
+                    continue
+                if backup.exists():
+                    backup.replace(target)
+                else:
+                    target.unlink(missing_ok=True)
             raise
 
 

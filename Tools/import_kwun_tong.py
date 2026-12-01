@@ -96,14 +96,15 @@ def kwun_tong_baseline(source, harbour):
     return earlier_source, earlier_map
 
 
-def official_features(path, source_ids=SOURCE_IDS, expected=SOURCE_FEATURES_SHA256):
+def extract_td_features(path, source_ids):
+    """Read selected WGS84 centreline records in the reviewed archive's order."""
     features = []
     wanted = set(source_ids)
     pattern = re.compile(r'<td>([A-Z_]+)</td>\s*<td>(.*?)</td>')
     with path.open('rb') as stream:
         source_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
         if source_hash != WONG_TAI_SIN_CENTERLINE_SHA256:
-            raise ValueError('Kwun Tong requires the reviewed WGS84 Transport Department centreline archive')
+            raise ValueError('Use the reviewed WGS84 Transport Department centreline archive')
         stream.seek(0)
         with zipfile.ZipFile(stream) as archive, archive.open('doc.kml') as document:
             for _, element in ET.iterparse(document, events=('end',)):
@@ -116,6 +117,14 @@ def official_features(path, source_ids=SOURCE_IDS, expected=SOURCE_FEATURES_SHA2
                     features.append({'type': 'Feature', 'properties': dict(props, source_id=ident, source_sha256=source_hash),
                                      'geometry': {'type': 'LineString', 'coordinates': [list(map(float, w.split(','))) for w in words]}})
                 element.clear()
+    extracted_ids = [feature['properties']['source_id'] for feature in features]
+    if len(extracted_ids) != len(wanted) or set(extracted_ids) != wanted:
+        raise ValueError('The selected Transport Department centreline inventory is incomplete or contains duplicates')
+    return features
+
+
+def official_features(path, source_ids=SOURCE_IDS, expected=SOURCE_FEATURES_SHA256):
+    features = extract_td_features(path, source_ids)
     if [feature['properties']['source_id'] for feature in features] != list(source_ids):
         raise ValueError('The official Kwun Tong source order or inventory changed')
     verify_source_rows(features, expected)
@@ -129,7 +138,8 @@ def nearby_triangles(triangles, bounds):
                       and min(p[1] for p in points) <= south and max(p[1] for p in points) >= north])
 
 
-def assemble_corridor(source, harbour, features, edition_key, marker, turns=None):
+def assemble_corridor(source, harbour, features, edition_key, marker, turns=None, *,
+                      turn_label='ANTILA_KWUN_TONG_TURN_SOURCE_OK', connecting_paths=()):
     from check_wong_tai_sin_district import check_turns, drive_points
 
     added_roads = []
@@ -158,7 +168,7 @@ def assemble_corridor(source, harbour, features, edition_key, marker, turns=None
     surface_patch = asphalt.difference(existing_surface)
     faces = constrained_delaunay_triangles(surface_patch).geoms
     if abs(sum(face.area for face in faces) - surface_patch.area) > .01:
-        raise ValueError('The Kwun Tong carriageway patch was not completely triangulated')
+        raise ValueError('The added carriageways were not completely triangulated')
     patch = [[list(point) for point in face.exterior.coords[:3]] for face in faces]
 
     all_roads = harbour['roads'] + added_roads
@@ -166,7 +176,7 @@ def assemble_corridor(source, harbour, features, edition_key, marker, turns=None
     roads_by_id = {road['id']: road for road in all_roads}
     features_by_id = {feature['properties']['source_id']: feature for feature in all_features}
     if len(roads_by_id) != len(all_roads) or len(features_by_id) != len(all_features):
-        raise ValueError('A Kwun Tong source ID overlaps the retained road inventory')
+        raise ValueError('An added Transport Department source ID overlaps the retained road inventory')
     added_routes = []
     turn_paths = []
     for itinerary in marker['routes']:
@@ -179,8 +189,11 @@ def assemble_corridor(source, harbour, features, edition_key, marker, turns=None
         _, return_turn_ids = drive_points(roads_by_id, features_by_id, return_sources)
         # Check restrictions that span the point where the outward drive meets the return.
         turn_paths[0].extend(return_turn_ids[1:])
+    for members in connecting_paths:
+        _, turn_ids = drive_points(roads_by_id, features_by_id, members)
+        turn_paths.append(turn_ids)
     if turns:
-        check_turns(turns, *turn_paths, label='ANTILA_KWUN_TONG_TURN_SOURCE_OK')
+        check_turns(turns, *turn_paths, label=turn_label)
     new_source = dict(source, metadata=dict(source['metadata'], **{edition_key: marker}), features=all_features)
     new_map = dict(harbour, metadata=dict(harbour['metadata'], **{edition_key: marker}), roads=all_roads,
                    routes=harbour['routes'] + added_routes, surface_triangles=harbour['surface_triangles'] + patch)
@@ -191,22 +204,29 @@ def assemble(source, harbour, features, turns=None):
     return assemble_corridor(source, harbour, features, EDITION_KEY, edition_marker(), turns)
 
 
-def read_harbour_files(data_path):
-    source = decode_harbour((data_path / SOURCE).read_bytes())
-    harbour = decode_harbour((data_path / HARBOUR).read_bytes())
-    return source, harbour, (data_path / RUNTIME).read_bytes()
+def read_harbour_payloads(data_path):
+    source = (data_path / SOURCE).read_bytes()
+    harbour = (data_path / HARBOUR).read_bytes()
+    try:
+        runtime = (data_path / RUNTIME).read_bytes()
+    except FileNotFoundError:
+        runtime = None
+    return source, harbour, runtime
 
 
 def read_harbour(data_path):
-    source, harbour, runtime = read_harbour_files(data_path)
+    source, harbour, runtime = read_harbour_payloads(data_path)
+    harbour = decode_harbour(harbour)
     if runtime != encode_runtime_harbour(harbour).encode('utf-8'):
         raise ValueError('The compact runtime map differs from canonical harbour data')
-    return source, harbour
+    return decode_harbour(source), harbour
 
 
 def replay_harbour(data_path, edition_key, prior_road_count, baseline, validate_predecessor, regenerate):
     with harbour_publication_lock(data_path):
-        source, harbour, runtime = read_harbour_files(data_path)
+        original_source, original_map, runtime = read_harbour_payloads(data_path)
+        source = decode_harbour(original_source)
+        harbour = decode_harbour(original_map)
         source_installed = edition_key in source['metadata']
         map_installed = edition_key in harbour['metadata']
         preceding_source = source
@@ -219,8 +239,9 @@ def replay_harbour(data_path, edition_key, prior_road_count, baseline, validate_
         if earlier_map is harbour:
             validate_predecessor(earlier_source, earlier_map)
         current_runtime = encode_runtime_harbour(harbour).encode('utf-8')
-        if runtime != current_runtime and (not map_installed or runtime != encode_runtime_harbour(earlier_map).encode('utf-8')):
-            raise ValueError('The compact runtime map differs from both reviewed Kwun Tong editions')
+        if runtime is not None and runtime != current_runtime:
+            if not map_installed or runtime != encode_runtime_harbour(earlier_map).encode('utf-8'):
+                raise ValueError('The compact runtime map differs from both reviewed map editions')
 
         new_source, new_map = regenerate(earlier_source, earlier_map)
         source_payload = encode(new_source)
@@ -230,13 +251,11 @@ def replay_harbour(data_path, edition_key, prior_road_count, baseline, validate_
         if ((source_installed and encode(source) != source_payload)
                 or (map_installed and encode(harbour) != map_payload)):
             raise ValueError('The installed Kwun Tong source or map differs from the official replay')
-        pending = []
-        if not source_installed:
-            pending.append((data_path / SOURCE, source_payload))
-        if not map_installed:
-            pending.append((data_path / HARBOUR, map_payload))
-        if runtime != runtime_payload.encode('utf-8'):
-            pending.append((data_path / RUNTIME, runtime_payload))
+        # Recreate a missing projection and normalize formatting after authenticating the authored inputs.
+        pending = [(data_path / filename, payload) for filename, payload, original in (
+            (SOURCE, source_payload, original_source), (HARBOUR, map_payload, original_map),
+            (RUNTIME, runtime_payload, runtime),
+        ) if payload.encode('utf-8') != original]
         if pending:
             publish_harbour(pending)
         return new_map

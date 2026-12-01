@@ -59,6 +59,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--wong-tai-sin-district-check");
         SelfTest |= args.Contains("--kwun-tong-check");
         SelfTest |= args.Contains("--kwun-tong-town-centre-check");
+        SelfTest |= args.Contains("--kowloon-infill-check");
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
@@ -503,9 +504,19 @@ public partial class Main : Node3D
         }
         if(e.IsActionPressed("map"))
         {
-            MapOpen=!MapOpen;
+            var guide=ActiveFreeDriveGuide;
+            if(guide is {IsInfill:true} && e is InputEventKey {ShiftPressed:true})
+            {
+                _showFreeDriveOverview=!MapOpen || !_showFreeDriveOverview;
+                MapOpen=true;
+            }
+            else
+            {
+                MapOpen=!MapOpen;
+                _showFreeDriveOverview=false;
+            }
             Bus.SetPaused(Paused || Complete || MapOpen);
-            if(MapOpen && ActiveKwunTongGuide is {} guide)Hud.PrepareKwunTongGuide(guide);
+            if(MapOpen && !_showFreeDriveOverview && guide!=null)Hud.PrepareFreeDriveGuide(guide);
             return;
         }
         if(TryFreeDriveShortcut(e))return;
@@ -879,6 +890,11 @@ public partial class Main : Node3D
                 await CheckHarbourDrives(KwunTongTownCentreDriveIndex);
                 QuitGame();return;
             }
+            if(OS.GetCmdlineUserArgs().Contains("--kowloon-infill-check"))
+            {
+                await RunKowloonInfillCheck(OS.GetCmdlineUserArgs());
+                QuitGame();return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--sham-shui-po-waterfront-check"))
             {
                 CheckShamShuiPoWaterfront();
@@ -1080,6 +1096,7 @@ public partial class Main : Node3D
             "TD_107601","TD_107564","TD_107580","TD_107235","TD_8457","TD_9137","TD_9138"};
         if(HasDiamondHillDrive)unnamedSources.AddRange(new[]{"TD_103019","TD_103025","TD_103024","TD_103020","TD_103027","TD_103026"});
         if(HasShamShuiPoWaterfront)unnamedSources.AddRange(new[]{"TD_112035","TD_8013","TD_9036","TD_9667","TD_8022"});
+        if(HasKowloonInfill)unnamedSources.Add("TD_141356");
         Check(unnamed.Count(r=>r.Name=="&lt;Null&gt;")==unnamedSources.Count,"Unnamed Transport Department connector count changed");
         foreach(var id in unnamedSources)
             Check(_harbourRoadIndex.TryGetValue(id,out int index) && HarbourRoads[index].Name=="&lt;Null&gt;","Missing unnamed Transport Department connector "+id);

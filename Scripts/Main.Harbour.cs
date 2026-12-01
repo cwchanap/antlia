@@ -139,6 +139,7 @@ public partial class Main
         HasKwunTongTownCentre=root.GetProperty("metadata").TryGetProperty("kwun_tong_town_centre",out _);
         if(HasKwunTongTownCentre)
             _kwunTongTownLand=FlatPoints(root.GetProperty("kwun_tong_town_land").GetProperty("coordinates")[0]);
+        LoadKowloonInfill(root.GetProperty("metadata"));
         _fullWongTaiSinDistrict=IsFullWongTaiSinDistrict(root) || HasChoiHungDrive;
         if(SelfTest && _fullWongTaiSinDistrict)RequireWongTaiSinRelief();
         _harbour=Asset("cross-harbour",Vector3.Zero);_harbour.Name="CrossHarbour";
@@ -447,6 +448,7 @@ public partial class Main
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             KwunTongTownCentreDriveIndex=>HasKwunTongTownCentre && _harbourRoutes[route].Name==KwunTongTownCentreDriveName &&
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
+            >=WestKowloonInfillIndex=>HasKowloonInfillDrive(route),
             _=>true
         };
     }
@@ -454,7 +456,7 @@ public partial class Main
     private void StartHarbourDrive(int route=0)
     {
         if(!HasHarbourDrive(route) || Paused || Complete || MapOpen || Bus.Kmh>.5f)return;
-        _kwunTongGuide=BuildKwunTongGuide(route);
+        _freeDriveGuide=BuildFreeDriveGuide(route);
         Passengers=0;Boarding=0;_arrivedAt=null;
         HarbourDrive=true;Complete=false;SetBlinds();
         // Start Stonecutters beyond the Lin Cheung Road branch at the shared source node.
@@ -463,10 +465,11 @@ public partial class Main
         var first=HarbourRoads[_harbourRoadIndex[_harbourRouteSources[route][0].TrimStart('-')]];
         Bus.ResetAt(p[start]+f.Normalized().Cross(Vector3.Up)*(route>=3?-1:1)*BusLaneCenterOffset(first.Width,first.Elevated),Mathf.Atan2(-f.X,-f.Z));
         Bus.SetPaused(false);SetCab(true);
-        if(route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
+        bool infill=HasKowloonInfillDrive(route);
+        if(infill || route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
             DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex or KwunTongDriveIndex or KwunTongTownCentreDriveIndex)
         {
-            ShowNotice($"{_harbourRoutes[route].Name} • M map • R returns to {Route.Number}");
+            ShowNotice(_harbourRoutes[route].Name+(infill?" • M map":$" • M map • R returns to {Route.Number}"));
             return;
         }
         ShowNotice((route==13?"Kowloon City / Wong Tai Sin • M map • R returns to H1":route==12?"Hung Hom / Whampoa / To Kwa Wan / Kowloon City • M map • R returns to H1":route==11?"Ting Kau / Sham Tseng • M map • R returns to H1":route==10?"Kwai Chung / Tsuen Wan • M map • R returns to H1":route==9?"Mei Foo / Lai King / Kwai Chung • M map • R returns to H1":route==8?"Sham Shui Po / Cheung Sha Wan / Lai Chi Kok • M map • R returns to H1":route==6?"West Kowloon / Tai Kok Tsui / Sham Shui Po • M map • R returns to H1":route==5?"Jordan / Yau Ma Tei / Mong Kok • M map • R returns to H1":route==4?"Admiralty / Central • M map • R returns to H1":route==0?"Follow the tunnel signs. M opens the map; R returns to H1.":"Wan Chai / Causeway Bay • M map • R returns to H1").Replace("H1",Route.Number));
@@ -792,7 +795,7 @@ public partial class Main
         await CheckKwaiChung();
         await CheckGovernmentMap();
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
-        int expectedRoutes=HasKwunTongTownCentre?22:HasKwunTongStarter?21:HasWongTaiSinConnections?20:HasShamShuiPoWaterfront?18:HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14;
+        int expectedRoutes=HasKwunTongTownCentre?22+_kowloonInfillRouteCount:HasKwunTongStarter?21:HasWongTaiSinConnections?20:HasShamShuiPoWaterfront?18:HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14;
         Check(_harbourRoutes.Count==expectedRoutes &&
             (!HasKwunTongTownCentre || (HasKwunTongTownCentreDrive && HasKwunTongStarter)) &&
             (!HasKwunTongStarter || (HasKwunTongDrive && HasWongTaiSinConnections)) &&
@@ -807,6 +810,7 @@ public partial class Main
         if(HasShamShuiPoWaterfront){CheckShamShuiPoWaterfront();await CheckStonecuttersDrive();}
         if(HasKwunTongStarter)await CheckKwunTong();
         if(HasKwunTongTownCentre)await CheckKwunTongTownCentre();
+        if(HasKowloonInfill)await CheckKowloonInfill();
         await CheckNorthwest();
         Check(HarbourBounds.Size.Y>3500 && IslandBounds.Size.X==4450 && HarbourBounds.Position.X<=IslandBounds.Position.X-80,"expanded harbour world extent");
         Check(_harbourRoutes[3].Points.Min(p=>p.X)<-190 && _harbourRoutes[3].Points.Max(p=>p.X)>1750,"Scenic drive must reach both expanded districts");
@@ -1083,6 +1087,8 @@ public partial class Main
             Check(driveCount==2,$"Kwun Tong physical test requires both the outward route and Lai Yip return: {driveCount} paths");
         if(driveIndex==KwunTongTownCentreDriveIndex)
             Check(driveCount==1,$"Kwun Tong Town Centre physical test must drive the reviewed loop once: {driveCount} paths");
+        if(driveIndex.HasValue && HasKowloonInfillDrive(driveIndex.Value))
+            Check(driveCount==1,$"Kowloon infill physical test must drive the selected itinerary once: {driveCount} paths");
         GD.Print($"ANTILA_HARBOUR_DRIVE_SUITE_OK: {driveCount} physical drive paths");
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;HarbourDrive=false;Engine.TimeScale=1;
         Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));SetPhysicsProcess(true);
