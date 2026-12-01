@@ -46,8 +46,6 @@ CHOI_HUNG_RETURN = ('TD_102872', 'TD_102843', 'TD_102926', 'TD_102871', 'TD_2830
 
 
 def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK'):
-    with archive_path.open('rb') as stream:
-        assert hashlib.file_digest(stream, 'sha256').hexdigest() == TURN_SHA256
     restricted_sequences = {
         tuple(route_ids[i:i + count])
         for route_ids in drives
@@ -56,18 +54,23 @@ def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK
     }
     pattern = re.compile(r'<td>([A-Za-z0-9_]+)</td>\s*<td>(.*?)</td>')
     records = 0
-    with zipfile.ZipFile(archive_path) as archive, archive.open('doc.kml') as stream:
-        for _, element in ET.iterparse(stream, events=('end',)):
-            if element.tag != f"{{{NS['k']}}}Placemark":
-                continue
-            properties = dict(pattern.findall(element.findtext('k:description', '', NS)))
-            edges = [properties.get(f'Edge{i}FID', '') for i in range(1, 9)]
-            turn = tuple(edge for edge in edges if edge.isdigit())
-            assert not (properties.get('NO_TURN', '').startswith('-') and turn in restricted_sequences), \
-                ('TD turn restriction matches the itinerary', properties.get('TURN_ID'), turn)
-            records += 1
-            element.clear()
-    assert records > 1000
+    with archive_path.open('rb') as payload:
+        if hashlib.file_digest(payload, 'sha256').hexdigest() != TURN_SHA256:
+            raise ValueError('Use the reviewed Transport Department TURN archive')
+        payload.seek(0)
+        with zipfile.ZipFile(payload) as archive, archive.open('doc.kml') as stream:
+            for _, element in ET.iterparse(stream, events=('end',)):
+                if element.tag != f"{{{NS['k']}}}Placemark":
+                    continue
+                properties = dict(pattern.findall(element.findtext('k:description', '', NS)))
+                edges = [properties.get(f'Edge{i}FID', '') for i in range(1, 9)]
+                turn = tuple(edge for edge in edges if edge.isdigit())
+                if properties.get('NO_TURN', '').startswith('-') and turn in restricted_sequences:
+                    raise ValueError(f"TD turn restriction {properties.get('TURN_ID')} matches the itinerary {turn}")
+                records += 1
+                element.clear()
+    if records <= 1000:
+        raise ValueError('The reviewed Transport Department TURN archive has too few records')
     print(f'{label}: {records:,} official turn records checked')
 
 
@@ -80,17 +83,23 @@ def drive_points(roads, features, members, *, surface_only=True):
         road = roads[ident]
         feature = features[ident]
         properties = feature['properties']
-        assert properties['TRAVEL_DIRECTION'] in (('1', '2') if reverse else ('1', '3')), ident
-        assert not road['tunnel'] and (not surface_only or not road['elevated']), ident
+        if properties['TRAVEL_DIRECTION'] not in (('1', '2') if reverse else ('1', '3')):
+            raise ValueError(f'The itinerary uses {member} against its official travel direction')
+        if road['tunnel'] or (surface_only and road['elevated']):
+            raise ValueError(f'The itinerary uses {member} outside its supported road level')
         line = LineString([local(point) for point in feature['geometry']['coordinates']])
-        assert all(line.distance(Point(x, z)) < .0001 for x, _, z in road['points']), ident
+        if not all(line.distance(Point(x, z)) < .0001 for x, _, z in road['points']):
+            raise ValueError(f'The itinerary road {member} leaves its official centreline')
         segment = road['points'][::-1] if reverse else road['points']
-        assert not points or math.dist(points[-1], segment[0]) < .12, ident
+        if points and math.dist(points[-1], segment[0]) >= .12:
+            raise ValueError(f'The itinerary has an open join at {member}')
         points.extend(segment[bool(points):])
         route_ids.append(properties['ROUTE_ID'])
     for a, b, c in zip(points, points[1:], points[2:]):
         direction = sum((b[i] - a[i]) * (c[i] - b[i]) for i in range(3))
-        assert direction / (math.dist(a, b) * math.dist(b, c)) > -.5
+        span = math.dist(a, b) * math.dist(b, c)
+        if span == 0 or direction / span <= -.5:
+            raise ValueError(f'The itinerary has a degenerate or unsupported turn at {b}')
     return points, route_ids
 
 

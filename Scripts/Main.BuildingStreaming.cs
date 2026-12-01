@@ -7,6 +7,9 @@ using System.Text.Json;
 public partial class Main
 {
     private const float BuildingLoadRadius=1000, BuildingKeepRadius=1500;
+    private const string InfillBuildingSource="kowloon-infill-buildings";
+    private const string InfillBuildingPath="res://Assets/Models/"+InfillBuildingSource+".glb";
+    private const string BuildingChunkPath="res://Assets/Models/BuildingChunks/";
     private sealed class BuildingChunk
     {
         public string Id="",Path="",Source="";
@@ -28,21 +31,43 @@ public partial class Main
         return x*x+z*z;
     }
 
-    private void BuildBuildingStreaming()
+    private static void CheckInfillBuildingPack(JsonElement[] sources,JsonElement[] rows,HashSet<string> cells)
+    {
+        const string proxyPath=BuildingChunkPath+InfillBuildingSource+"-proxy.glb";
+        var cohorts=sources.Where(source=>source.GetProperty("path").GetString()==InfillBuildingPath).ToArray();
+        var chunks=rows.Where(row=>row.GetProperty("source").GetString()==InfillBuildingSource).ToArray();
+        void Fail()=>throw new Exception("Kowloon infill building pack does not match the active map; regenerate and import the building chunks");
+        if(cells.Count==0 || cohorts.Length!=1 || cohorts[0].GetProperty("proxy").GetString()!=proxyPath ||
+            chunks.Length!=cells.Count || !ResourceLoader.Exists(proxyPath,"PackedScene"))Fail();
+        foreach(var chunk in chunks)
+        {
+            const string prefix=InfillBuildingSource+"-District_";
+            string id=chunk.GetProperty("id").GetString()!;
+            if(!id.StartsWith(prefix,StringComparison.Ordinal) || !cells.Remove(id[prefix.Length..]) ||
+                chunk.GetProperty("proxy_name").GetString()!="Proxy_"+id[prefix.Length..] ||
+                chunk.GetProperty("path").GetString()!=BuildingChunkPath+id+".glb" ||
+                !ResourceLoader.Exists(BuildingChunkPath+id+".glb","PackedScene"))Fail();
+        }
+    }
+
+    private void BuildBuildingStreaming(HashSet<string> infillCells)
     {
         using var manifest=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/building-chunks.json"));
         if(manifest.RootElement.GetProperty("version").GetInt32()!=1)throw new Exception("Unsupported building chunk manifest");
-        var sources=manifest.RootElement.GetProperty("sources");
-        var rows=manifest.RootElement.GetProperty("chunks");
+        var sources=manifest.RootElement.GetProperty("sources").EnumerateArray()
+            .Where(source=>HasKowloonInfill || source.GetProperty("path").GetString()!=InfillBuildingPath).ToArray();
+        var rows=manifest.RootElement.GetProperty("chunks").EnumerateArray()
+            .Where(row=>HasKowloonInfill || row.GetProperty("source").GetString()!=InfillBuildingSource).ToArray();
+        if(HasKowloonInfill)CheckInfillBuildingPack(sources,rows,infillCells);
         var proxies=new Dictionary<string,Dictionary<string,MeshInstance3D>>();
-        foreach(var source in sources.EnumerateArray())
+        foreach(var source in sources)
         {
             using var scene=GD.Load<PackedScene>(source.GetProperty("proxy").GetString()!);
             var model=scene.Instantiate<Node3D>();_city.AddChild(model);
             string name=System.IO.Path.GetFileNameWithoutExtension(source.GetProperty("path").GetString()!);
             proxies[name]=model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().ToDictionary(m=>m.Name.ToString());
         }
-        foreach(var row in rows.EnumerateArray())
+        foreach(var row in rows)
         {
             var min=row.GetProperty("min");var max=row.GetProperty("max");
             var chunk=new BuildingChunk {Id=row.GetProperty("id").GetString()!,Path=row.GetProperty("path").GetString()!,Source=row.GetProperty("source").GetString()!,
@@ -51,8 +76,8 @@ public partial class Main
             chunk.Proxy=proxies[chunk.Source][row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
             _buildingChunks.Add(chunk);
         }
-        int expected=rows.GetArrayLength();
-        if(expected==0 || proxies.Count!=sources.GetArrayLength() || _buildingChunks.Count!=expected ||
+        int expected=rows.Length;
+        if(expected==0 || proxies.Count!=sources.Length || _buildingChunks.Count!=expected ||
             _buildingChunks.Select(c=>c.Id).Distinct().Count()!=expected || proxies.Sum(p=>p.Value.Count)!=expected ||
             _buildingChunks.Select(c=>c.Proxy.GetInstanceId()).Distinct().Count()!=expected)
             throw new Exception("Building chunk/proxy inventory changed; regenerate and validate the manifest");

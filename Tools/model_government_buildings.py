@@ -1,8 +1,10 @@
 """Run through Blender MCP after import_buildings.py. One GLB with spatial mesh chunks."""
 import bpy
 import hashlib
+import importlib.util
 import json
 import math
+import sys
 from os import environ
 from pathlib import Path
 
@@ -20,7 +22,11 @@ WEST_COAST = globals().get('WEST_COAST',False)
 EAST_KOWLOON = globals().get('EAST_KOWLOON',False)
 KWUN_TONG = globals().get('KWUN_TONG',False)
 KWUN_TONG_TOWN = globals().get('KWUN_TONG_TOWN',False)
-ASSET = 'kwun-tong-town-buildings' if KWUN_TONG_TOWN else 'kwun-tong-buildings' if KWUN_TONG else 'hung-hom-buildings' if EAST_KOWLOON else 'west-coast-buildings' if WEST_COAST else 'tsuen-wan-buildings' if TSUEN_WAN else 'kwai-chung-buildings' if KWAI_CHUNG else 'lai-chi-kok-buildings' if NORTHWEST else 'west-kowloon-buildings' if WEST else 'kowloon-north-buildings' if NORTH else 'island-buildings' if ISLAND else 'kowloon-buildings'
+KOWLOON_INFILL = globals().get('KOWLOON_INFILL',False)
+if KOWLOON_INFILL and any((ISLAND, NORTH, WEST, NORTHWEST, KWAI_CHUNG, TSUEN_WAN,
+                           WEST_COAST, EAST_KOWLOON, KWUN_TONG, KWUN_TONG_TOWN)):
+    raise ValueError('Export Kowloon infill separately from the established building layouts')
+ASSET = 'kowloon-infill-buildings' if KOWLOON_INFILL else 'kwun-tong-town-buildings' if KWUN_TONG_TOWN else 'kwun-tong-buildings' if KWUN_TONG else 'hung-hom-buildings' if EAST_KOWLOON else 'west-coast-buildings' if WEST_COAST else 'tsuen-wan-buildings' if TSUEN_WAN else 'kwai-chung-buildings' if KWAI_CHUNG else 'lai-chi-kok-buildings' if NORTHWEST else 'west-kowloon-buildings' if WEST else 'kowloon-north-buildings' if NORTH else 'island-buildings' if ISLAND else 'kowloon-buildings'
 EAST_ASSETS = ('hung-hom-buildings', 'to-kwa-wan-buildings', 'kowloon-city-buildings',
                'wong-tai-sin-buildings', 'kai-tak-buildings', 'diamond-hill-buildings')
 PLAZA_HOLLYWOOD_ID = 323260
@@ -81,14 +87,29 @@ def validate_kwun_tong_station_supports(buildings):
         raise ValueError(error)
 
 
+def load_infill_buildings():
+    filename = 'kowloon_infill_building_inputs.py'
+    # Blender MCP may provide the compiled filename without setting __file__.
+    sibling = Path(sys._getframe().f_code.co_filename).resolve().with_name(filename)
+    if not sibling.is_file():
+        sibling = ROOT / 'Tools' / filename
+    spec = importlib.util.spec_from_file_location('kowloon_infill_building_inputs', sibling)
+    inputs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(inputs)
+    return inputs.read_reviewed_layout(ROOT)['buildings']
+
+
 def build(*, material_suffix=''):
     global city_scene, previous_scene
-    buildings = json.loads((ROOT / ('Data/kwun-tong-town-layout.json' if KWUN_TONG_TOWN else 'Data/kwun-tong-layout.json' if KWUN_TONG else 'Data/east-kowloon-layout.json' if EAST_KOWLOON else 'Data/west-coast-layout.json' if WEST_COAST else 'Data/tsuen-wan-layout.json' if TSUEN_WAN else 'Data/kwai-chung-layout.json' if KWAI_CHUNG else 'Data/lai-chi-kok-layout.json' if NORTHWEST else 'Data/west-kowloon-layout.json' if WEST else 'Data/kowloon-north-layout.json' if NORTH else 'Data/island-building-layout.json' if ISLAND else 'Data/building-layout.json')).read_text())['buildings']
+    if KOWLOON_INFILL:
+        buildings = load_infill_buildings()
+    else:
+        buildings = json.loads((ROOT / ('Data/kwun-tong-town-layout.json' if KWUN_TONG_TOWN else 'Data/kwun-tong-layout.json' if KWUN_TONG else 'Data/east-kowloon-layout.json' if EAST_KOWLOON else 'Data/west-coast-layout.json' if WEST_COAST else 'Data/tsuen-wan-layout.json' if TSUEN_WAN else 'Data/kwai-chung-layout.json' if KWAI_CHUNG else 'Data/lai-chi-kok-layout.json' if NORTHWEST else 'Data/west-kowloon-layout.json' if WEST else 'Data/kowloon-north-layout.json' if NORTH else 'Data/island-building-layout.json' if ISLAND else 'Data/building-layout.json')).read_text())['buildings']
     if KWUN_TONG_TOWN:
         validate_kwun_tong_station_supports(buildings)
     interchange_plan = load_interchange_plan(buildings) if EAST_KOWLOON else None
     previous_scene = bpy.context.window.scene
-    scene_name = 'CSDI_KwunTongTown' if KWUN_TONG_TOWN else 'CSDI_KwunTong' if KWUN_TONG else 'CSDI_EastKowloon' if EAST_KOWLOON else 'CSDI_WestCoast' if WEST_COAST else 'CSDI_TsuenWan' if TSUEN_WAN else 'CSDI_KwaiChung' if KWAI_CHUNG else 'CSDI_LaiChiKok' if NORTHWEST else 'CSDI_KowloonWest' if WEST else 'CSDI_KowloonNorth' if NORTH else 'CSDI_Island' if ISLAND else 'CSDI_Kowloon'
+    scene_name = 'CSDI_KowloonInfill' if KOWLOON_INFILL else 'CSDI_KwunTongTown' if KWUN_TONG_TOWN else 'CSDI_KwunTong' if KWUN_TONG else 'CSDI_EastKowloon' if EAST_KOWLOON else 'CSDI_WestCoast' if WEST_COAST else 'CSDI_TsuenWan' if TSUEN_WAN else 'CSDI_KwaiChung' if KWAI_CHUNG else 'CSDI_LaiChiKok' if NORTHWEST else 'CSDI_KowloonWest' if WEST else 'CSDI_KowloonNorth' if NORTH else 'CSDI_Island' if ISLAND else 'CSDI_Kowloon'
     city_scene = bpy.data.scenes.get(scene_name) or bpy.data.scenes.new(scene_name)
     assert all(o.name.startswith(('District','Collision')) for o in city_scene.objects)
     for obj in list(city_scene.objects):

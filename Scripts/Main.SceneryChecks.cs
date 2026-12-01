@@ -71,7 +71,8 @@ public partial class Main
             Check(expected==actual,"Harbour dynamic detail index must retain negative-coordinate and cell-edge collision hits");
         }
         // The survey road and park layout reserves space before roadside placement.
-        var expectedCounts=HasKwunTongTownCentre?(1404,4962,544,138):HasKwunTongStarter?(1390,4944,544,138):
+        var expectedCounts=HasKowloonInfill?(1431,5038,544,138):
+            HasKwunTongTownCentre?(1404,4962,544,138):HasKwunTongStarter?(1390,4944,544,138):
             HasWongTaiSinConnections?(1362,4848,544,138):
             HasShamShuiPoWaterfront?(1362,4837,544,138):_hasShamShuiPoRecreation?(1345,4803,544,138):
             HasChoiHungDrive?(1355,4808,544,138):HasDiamondHillDrive?(1357,4794,544,138):

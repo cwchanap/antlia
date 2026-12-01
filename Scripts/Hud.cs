@@ -27,7 +27,7 @@ public partial class Hud : Control
             map.GetChild<Control>(0).QueueRedraw();
             map.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
         }
-        if(_plottedKwunTongGuide!=null)RefreshKwunTongGuideMap();
+        if(_plottedFreeDriveGuide!=null)RefreshFreeDriveGuideMap();
     }
 
     public bool OncomingLaneWarning
@@ -66,6 +66,7 @@ public partial class Hud : Control
     public static Rect2 ExpandedMapArea=>MapArea(true);
     private static readonly Rect2 ExpandedMapPanel=new(80,100,1280,700);
     private const float MapShortcutLeft=112,MapShortcutFirstBaseline=773,MapShortcutSecondBaseline=792;
+    private const float MapInfillShortcutBaseline=811;
     private const int MapShortcutFontSize=13;
 
     // Expanded-map stop labels list the terminus first in the clear north-east corner, away from district names and the footer.
@@ -115,6 +116,14 @@ public partial class Hud : Control
             yield return ("NGAU TAU KOK",Game.KwunTongDriveEnd,new Vector2(74,30));
         if(Game.HasKwunTongTownCentreDrive)
             yield return ("KWUN TONG",new Vector3(5579,0,-1908),new Vector2(58,46));
+        if(Game.HasKowloonInfillDrive(Main.WestKowloonInfillIndex))
+            yield return ("WEST KOWLOON STATION",new Vector3(-699,0,-1037),new Vector2(-25,-35));
+        if(Game.HasKowloonInfillDrive(Main.TszWanShanInfillIndex))
+            yield return ("TSZ WAN SHAN",Game.KowloonInfillDriveEnd(Main.TszWanShanInfillIndex),new Vector2(-10,-70));
+        if(Game.HasKowloonInfillDrive(Main.EastKowloonInfillIndex))
+            yield return ("KOWLOON BAY",new Vector3(4297,0,-3208),new Vector2(-60,-65));
+        if(Game.HasKowloonInfillDrive(Main.ChoiWanInfillIndex))
+            yield return ("CHOI WAN",new Vector3(4287,0,-4465),new Vector2(-35,-50));
         if(Game.HasShamShuiPoWaterfront)
             yield return ("STONECUTTERS ISLAND",new Vector3(-3550,0,-3550),new Vector2(-218,65));
     }
@@ -190,9 +199,9 @@ public partial class Hud : Control
         Text("10:24 AM     •     HONG KONG",1135,73,12,_muted);
         if(Game.HarbourDrive)
         {
-            var guide=Game.ActiveKwunTongGuide;
+            var guide=Game.ActiveFreeDriveGuide;
             Panel(30,121,382,95);
-            Text(guide==null?"FREE DRIVE  /  REAL-SCALE ALIGNMENT":$"{guide.Shortcut}  /  {guide.Title}",48,149,12,_mint);
+            Text(guide==null?"FREE DRIVE  /  REAL-SCALE ALIGNMENT":FreeDriveCabLabel(guide),48,149,12,_mint);
             Text(street,48,178,15);
             Text(guide==null?$"Follow signs • M map • R returns to {Game.Route.Number}":$"M Route guide • R returns to {Game.Route.Number}",48,200,14,_muted);
         }
@@ -227,9 +236,12 @@ public partial class Hud : Control
         }
         Text($"{bus.Kmh:00}",48,800,57);
         Text("km/h",140,798,17,_muted);
-        DrawCircle(new(262,770),23,_paper);
-        DrawArc(new(262,770),23,0,Mathf.Tau,48,new Color("c75236"),4,true);
-        Text("50",247,778,20,new Color("253735"));
+        if(ShowsSpeedLimitBadge)
+        {
+            DrawCircle(new(262,770),23,_paper);
+            DrawArc(new(262,770),23,0,Mathf.Tau,48,new Color("c75236"),4,true);
+            Text("50",247,778,20,new Color("253735"));
+        }
         Text(bus.Reverse?"R":"D",51,837,23,_mint);
         Text(bus.DoorsOpen?"DOORS OPEN":"DOORS CLOSED",87,834,12,bus.DoorsOpen?_mint:_muted);
         Text($"{Game.Passengers} passengers",87,852,12,_muted);
@@ -270,6 +282,7 @@ public partial class Hud : Control
 
     // Free drives have no stops or scoring, so the map leaves the last previewed service off.
     public bool MapShowsService=>!Game.HarbourDrive;
+    internal bool ShowsSpeedLimitBadge=>Game.ActiveFreeDriveGuide is not {IsInfill:true};
 
     private string RouteSelectFirstShortcuts()=>"T Tunnel   I Island   J Central   K Nathan   L West"+
         (Game.HasKwunTongTownCentreDrive?"   7 Town Centre":"");
@@ -296,10 +309,21 @@ public partial class Hud : Control
             "O Coast • P East • Y Wong Tai Sin"+kaiTak+diamondHill+choiHung+stonecutters+connections+" (stopped)");
     }
 
+    private string KowloonInfillShortcutRow(string separator)
+    {
+        var shortcuts=new List<string>(4);
+        if(Game.HasKowloonInfillDrive(Main.WestKowloonInfillIndex))shortcuts.Add("8 West Kowloon Station");
+        if(Game.HasKowloonInfillDrive(Main.TszWanShanInfillIndex))shortcuts.Add("9 Tsz Wan Shan");
+        if(Game.HasKowloonInfillDrive(Main.EastKowloonInfillIndex))shortcuts.Add("0 Kowloon Bay");
+        if(Game.HasKowloonInfillDrive(Main.ChoiWanInfillIndex))shortcuts.Add("- Choi Wan");
+        return string.Join(separator,shortcuts);
+    }
+
     internal void CheckExpandedMapFooter()
     {
         var (first,second)=ExpandedMapShortcuts();
         var connections=DistrictConnectionShortcuts("   ");
+        var infill=KowloonInfillShortcutRow(" • ");
         float available=ExpandedMapPanel.End.X-MapShortcutLeft-(MapShortcutLeft-ExpandedMapPanel.Position.X);
         void CheckFont(Font font)
         {
@@ -326,6 +350,15 @@ public partial class Hud : Control
                     throw new InvalidOperationException($"Town Centre shortcut does not fit the route select card in {font.GetFontName()}");
                 GD.Print($"ANTILA_TOWN_CENTRE_SHORTCUT_CARD_OK: {font.GetFontName()}, {firstMenuRow:0.#}/{menuWidth} px");
             }
+            if(infill.Length>0)
+            {
+                float extraRow=Width(infill);
+                float menuRow=font.GetStringSize(KowloonInfillShortcutRow("   "),HorizontalAlignment.Left,-1,11).X;
+                if(extraRow>available || menuRow>412 || MapShortcutSecondBaseline+descent>MapInfillShortcutBaseline-ascent ||
+                    MapInfillShortcutBaseline+descent>ExpandedMapPanel.End.Y+20 || 139+font.GetDescent(11)>152)
+                    throw new InvalidOperationException($"Kowloon infill shortcuts do not fit the route select card or expanded map in {font.GetFontName()}");
+                GD.Print($"ANTILA_KOWLOON_INFILL_SHORTCUTS_OK: {font.GetFontName()}, map {extraRow:0.#}/{available:0.#} px and menu {menuRow:0.#}/412 px");
+            }
         }
         CheckFont(_font);
         using var fallback=new SystemFont {FontNames=new[]{"DejaVu Sans","sans-serif"}};
@@ -334,17 +367,18 @@ public partial class Hud : Control
 
     private void DrawMap(float distance,string street,bool expanded=false)
     {
-        if(expanded && Game.ActiveKwunTongGuide is {} guide)
+        if(expanded && !Game.FreeDriveOverview && Game.ActiveFreeDriveGuide is {} guide)
         {
-            DrawKwunTongGuide(guide);
+            DrawFreeDriveGuide(guide);
             return;
         }
         if(expanded)
         {
             DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
-            Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
+            Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y+(Game.HasKowloonInfill?20:0));
             Text("KOWLOON · TSUEN WAN · WEST COAST · HONG KONG ISLAND",112,147,24,_paper);
             Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
+            if(Game.FreeDriveOverview)Text("Shift+M  Route guide",995,169,13,_mint);
         }
         else
         {
@@ -397,6 +431,7 @@ public partial class Hud : Control
             var (first,second)=ExpandedMapShortcuts();
             Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize,_mint);
             Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize,_mint);
+            if(Game.HasKowloonInfill)Text(KowloonInfillShortcutRow(" • "),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize,_mint);
         }
         var bus=Point(Game.Bus.GlobalPosition);
         DrawMapBus(bus);

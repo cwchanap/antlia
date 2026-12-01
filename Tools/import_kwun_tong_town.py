@@ -42,6 +42,9 @@ def require_predecessor(source, harbour):
 
 def town_baseline(source, harbour):
     """Recover the exact first Kwun Tong edition for earlier district checks and rebuilds."""
+    from import_kowloon_infill import infill_baseline
+
+    source, harbour = infill_baseline(source, harbour)
     source_metadata = dict(source['metadata'])
     map_metadata = dict(harbour['metadata'])
     if TOWN_KEY not in source_metadata and TOWN_KEY not in map_metadata and LAND_KEY not in harbour:

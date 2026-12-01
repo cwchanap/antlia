@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from pyproj import Transformer
-from shapely import constrained_delaunay_triangles, make_valid, union_all
+from shapely import STRtree, constrained_delaunay_triangles, make_valid, union_all
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import nearest_points, polylabel
 
@@ -34,6 +34,7 @@ KWUN_TONG_BOUNDARY = ROOT / 'Data/kwun-tong-district-boundary.geojson'
 SHAM_SHUI_PO_SOURCE = ROOT / 'Data/sham-shui-po-open-spaces-source.geojson'
 SHAM_SHUI_PO_DISTRICT_BOUNDARY = ROOT / 'Data/sham-shui-po-district-boundary.geojson'
 TARGET = ROOT / 'Data/east-kowloon-open-spaces.json'
+KOWLOON_INFILL_BUILDING_INPUT = 'Data/kowloon-infill-layout.json'
 # Nonmetadata content of the reviewed 88-site release before the waterfront append.
 STONECUTTERS_RECREATION_BODY_SHA256 = '9ef16905b8d1a54d10ab32e697b5d418f03796f13542ca8ecc01c52f65a579a0'
 # The approved waterfront release uses this survey content and clearance geometry.
@@ -1071,6 +1072,11 @@ def recreation_building_layout_paths():
         path = directory / name
         if path.is_file():
             paths.append(path)
+    infill = ROOT / KOWLOON_INFILL_BUILDING_INPUT
+    if 'kowloon_infill' in json.loads((directory / 'cross-harbour.json').read_bytes())['metadata']:
+        if not infill.is_file():
+            raise FileNotFoundError('Compile the Kowloon infill building layout before refreshing recreation')
+        paths.append(infill)
     return sorted(paths)
 
 
@@ -1157,7 +1163,7 @@ def safe_site_polygons(*, include_southwest_landmarks=True, kwun_tong_predecesso
     inputs = {}
     for path in layout_paths:
         inputs[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
-        if kwun_tong_predecessor and path.name == 'kwun-tong-town-layout.json':
+        if kwun_tong_predecessor and path.name in ('kwun-tong-town-layout.json', 'kowloon-infill-layout.json'):
             continue
         data = json.loads(path.read_text())
         buildings.extend(Polygon(b['rings'][0], b['rings'][1:]) for b in data['buildings']
@@ -2070,6 +2076,8 @@ def validate_layout(source, target):
 
     raw = combined_source(source)
     data = json.loads(target)
+    if data['metadata'].get('source_sha256') != hashlib.sha256(source).hexdigest():
+        raise AssertionError('Derived open spaces do not match the primary government survey')
     if data['metadata'].get('source_manifests') != raw['metadata']['source_manifests']:
         raise AssertionError('Derived open spaces do not match their supplemental survey provenance')
     if (data['metadata'].get('source_revisions') != raw['metadata']['site_revisions'] or
@@ -2101,7 +2109,7 @@ def validate_layout(source, target):
     clearance = data['metadata'].get('clearance_inputs_sha256')
     actual_clearance = clearance_inputs_sha256(inputs)
     require_reviewed_kwun_tong_inputs(actual_clearance)
-    if clearance is not None and clearance != actual_clearance:
+    if (clearance is not None or KOWLOON_INFILL_BUILDING_INPUT in actual_clearance) and clearance != actual_clearance:
         raise AssertionError('Derived open spaces do not match their clearance geometry inputs')
     if not data['metadata'].get('known_wip_annotations'):
         raise AssertionError('Known Carpenter Road WIP annotation was lost')
@@ -2448,6 +2456,22 @@ def require_reviewed_kwun_tong_baseline(layout):
 
 def validate_reviewed_stonecutters_content(source, data, actual_clearance):
     metadata = data['metadata']
+    if KOWLOON_INFILL_BUILDING_INPUT in (actual_clearance or {}):
+        network = kowloon_infill_network()
+        predecessor = reviewed_recreation_clearance_digest(actual_clearance, network=network)
+        if predecessor == KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256 and matches_reviewed_stonecutters_survey(source):
+            retained = require_infill_recreation_baseline(data)
+            if original_town_recreation_survey():
+                if recreation_body_sha256(data) != KWUN_TONG_TOWN_RECREATION_BODY_SHA256:
+                    raise AssertionError('Kowloon infill changed the reviewed town-centre recreation body')
+            else:
+                validate_followup_append(data, retained)
+            provenance = reviewed_source_provenance(source)
+            if (metadata.get(STONECUTTERS_BASELINE_CLEARANCE_KEY) != STONECUTTERS_BASELINE_CLEARANCE_SHA256 or
+                    any(metadata.get(key) != value for key, value in provenance.items())):
+                raise AssertionError('Kowloon infill recreation has stale survey provenance')
+        validate_kowloon_infill_clearance(data, network)
+        return
     reviewed = (actual_clearance is not None and matches_reviewed_stonecutters_clearance(actual_clearance)
                 and matches_reviewed_stonecutters_survey(source))
     if reviewed or STONECUTTERS_BASELINE_CLEARANCE_KEY in metadata:
@@ -2478,14 +2502,18 @@ def reviewed_stonecutters_provenance(source):
     require_reviewed_kwun_tong_inputs(clearance)
     if not matches_reviewed_stonecutters_clearance(clearance):
         return None
+    return {**reviewed_source_provenance(source), 'inputs_sha256': inputs,
+            'clearance_inputs_sha256': clearance,
+            STONECUTTERS_BASELINE_CLEARANCE_KEY: STONECUTTERS_BASELINE_CLEARANCE_SHA256}
+
+
+def reviewed_source_provenance(source):
     metadata = combined_source(source)['metadata']
     return {'source_sha256': hashlib.sha256(source).hexdigest(),
             'retrieved_utc': metadata['retrieved_utc'], 'index_sources': metadata['index_sources'],
             'source_revisions': metadata['site_revisions'], 'sports_revisions': metadata['sports_revisions'],
             'tile_manifest_sha256': metadata['tile_manifest_sha256'], 'source_tiles': metadata['tiles'],
-            'source_manifests': metadata['source_manifests'],
-            'inputs_sha256': inputs, 'clearance_inputs_sha256': clearance,
-            STONECUTTERS_BASELINE_CLEARANCE_KEY: STONECUTTERS_BASELINE_CLEARANCE_SHA256}
+            'source_manifests': metadata['source_manifests']}
 
 
 def preserve_stonecutters_waterfront_layout(source, previous):
@@ -2551,13 +2579,110 @@ def preserve_stonecutters_waterfront_layout(source, previous):
     return encoded(previous)
 
 
+def kowloon_infill_network():
+    from import_kowloon_infill import EDITION_KEY
+
+    network = json.loads((ROOT / 'Data/cross-harbour.json').read_bytes())
+    if EDITION_KEY not in network['metadata']:
+        return None
+    if not (ROOT / KOWLOON_INFILL_BUILDING_INPUT).is_file():
+        raise FileNotFoundError('Compile the Kowloon infill building layout before refreshing recreation')
+    return network
+
+
+def reviewed_recreation_clearance_digest(clearance, *, network=None):
+    if KOWLOON_INFILL_BUILDING_INPUT not in clearance:
+        return recreation_clearance_sha256(clearance)
+
+    from import_kowloon_infill import infill_baseline
+
+    if network is None:
+        network = kowloon_infill_network()
+    if network is None:
+        raise ValueError('Kowloon infill building clearance requires the reviewed infill road network')
+    raw_roads = json.loads((ROOT / 'Data/cross-harbour-source.geojson').read_bytes())
+    _, predecessor = infill_baseline(raw_roads, network)
+    earlier = {name: digest for name, digest in clearance.items() if name != KOWLOON_INFILL_BUILDING_INPUT}
+    road_path = 'Data/cross-harbour.json'
+    earlier[road_path] = clearance_input_sha256(road_path, encoded(predecessor))
+    require_reviewed_kwun_tong_inputs(earlier)
+    return recreation_clearance_sha256(earlier)
+
+
+def original_town_recreation_survey():
+    return (supplemental_site_geometry_sha256(WONG_TAI_SIN_FOLLOWUP_SOURCE) == WONG_TAI_SIN_FOLLOWUP_SITE_GEOMETRY_SHA256 and
+            supplemental_site_geometry_sha256(KWUN_TONG_SOURCE) == KWUN_TONG_SITE_GEOMETRY_SHA256)
+
+
+def require_infill_recreation_baseline(previous):
+    if not previous:
+        raise ValueError('Kowloon infill requires a saved reviewed recreation layout')
+    if supplemental_site_geometry_sha256(WONG_TAI_SIN_FOLLOWUP_SOURCE) == WONG_TAI_SIN_FOLLOWUP_SITE_GEOMETRY_SHA256:
+        return require_reviewed_kwun_tong_baseline(previous)
+    baseline = reviewed_stonecutters_base(previous, tai_hom=True)
+    if not matches_reviewed_stonecutters_layout(baseline, tai_hom=True):
+        raise ValueError('Saved recreation before the Wong Tai Sin follow-up is damaged; restore the reviewed layout')
+    return baseline
+
+
+def validate_kowloon_infill_clearance(layout, network):
+    from import_kowloon_infill import BASE_ROAD_COUNT, BASE_SURFACE_COUNT
+
+    buildings = json.loads((ROOT / KOWLOON_INFILL_BUILDING_INPUT).read_bytes())
+    new_roads = [(LineString([(x, z) for x, _, z in road['points']]), max(12, road['width']) / 2)
+                 for road in network['roads'][BASE_ROAD_COUNT:] if not road['tunnel'] or road.get('ramp', False)]
+    new_asphalt = union_all([Polygon(triangle) for triangle in network['surface_triangles'][BASE_SURFACE_COUNT:]] +
+                            [line.buffer(width, join_style='mitre') for line, width in new_roads])
+    new_lots = union_all([Polygon(part['rings'][0], part['rings'][1:]) for part in buildings['buildings']] +
+                         [Polygon(patch['polygon']) for patch in buildings['pavement_patches']])
+    cover = geometry_polygons(union_all([new_asphalt, new_lots]))
+    cover_index = STRtree(cover)
+
+    def enters_cover(polygon):
+        return sum(polygon.intersection(cover[index]).area
+                   for index in cover_index.query(polygon, predicate='intersects')) > .01
+
+    for row in layout['surfaces']:
+        surface = Polygon(row['rings'][0], row['rings'][1:])
+        if enters_cover(surface):
+            raise ValueError('Kowloon infill enters a reviewed recreation surface: ' + row['source_id'])
+    prop_cover = new_lots.union(union_all([line.buffer(width + 8, join_style='mitre') for line, width in new_roads]))
+    props_index = STRtree(geometry_polygons(prop_cover))
+    for fixture in layout['fixtures']:
+        if len(props_index.query(Point(fixture['position']), predicate='dwithin', distance=fixture['radius'] - .01)):
+            raise ValueError('Kowloon infill enters a reviewed recreation fixture: ' + fixture['site'])
+    for triangle in layout['paving']:
+        if enters_cover(Polygon(triangle)):
+            raise ValueError('Kowloon infill enters reviewed recreation paving')
+
+
+def retain_kowloon_infill_layout(source, previous):
+    """Keep reviewed authored content during an infill or survey provenance refresh."""
+    network = kowloon_infill_network()
+    if network is None or not matches_reviewed_stonecutters_survey(source):
+        return None
+    inputs = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+              for name in recreation_input_names()}
+    clearance = clearance_inputs_sha256(inputs)
+    if reviewed_recreation_clearance_digest(clearance, network=network) != KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256:
+        return None
+    baseline = require_infill_recreation_baseline(previous)
+    original = original_town_recreation_survey()
+    if not original or recreation_body_sha256(previous) != KWUN_TONG_TOWN_RECREATION_BODY_SHA256:
+        return build(source, retained=baseline, kwun_tong_predecessor=original)
+    metadata = {**previous['metadata'], **reviewed_source_provenance(source), 'inputs_sha256': inputs,
+                'clearance_inputs_sha256': clearance,
+                STONECUTTERS_BASELINE_CLEARANCE_KEY: STONECUTTERS_BASELINE_CLEARANCE_SHA256}
+    return encoded({**previous, 'metadata': metadata})
+
+
 def refresh(cache=None, manifest=None, source_path=SOURCE, target_path=TARGET):
     source = extract(cache, manifest) if cache is not None else source_path.read_bytes()
     validate_source_fragments(source)
     previous = target_path.read_bytes() if target_path.is_file() else None
     previous_data = json.loads(previous) if previous is not None else None
-    provenance = reviewed_stonecutters_provenance(source)
-    layout = None
+    layout = retain_kowloon_infill_layout(source, previous_data)
+    provenance = reviewed_stonecutters_provenance(source) if layout is None else None
     if provenance is not None:
         if previous_data is None:
             raise ValueError('Saved Stonecutters recreation is missing or damaged; restore the reviewed layout')
@@ -2584,7 +2709,7 @@ def refresh(cache=None, manifest=None, source_path=SOURCE, target_path=TARGET):
             if not matches_reviewed_stonecutters_layout(baseline, tai_hom=tai_hom):
                 raise ValueError('Saved Stonecutters recreation is damaged; restore the reviewed layout')
             layout = build(source, retained=baseline)
-    elif previous_data is not None:
+    elif layout is None and previous_data is not None:
         layout = preserve_stonecutters_waterfront_layout(source, previous_data)
     if layout is None:
         layout = build(source)

@@ -94,7 +94,8 @@ public partial class Hud
                 Text(card.Summary,r.Position.X+96,r.Position.Y+99,12,_muted);
             }
             var connections=DistrictConnectionShortcuts("   ");
-            var free=new Rect2(60,190+Game.Routes.Count*124,520,connections.Length>0?136:120);
+            var infill=KowloonInfillShortcutRow("   ");
+            var free=new Rect2(60,190+Game.Routes.Count*124,520,(connections.Length>0?136:120)+(infill.Length>0?16:0));
             Card(free,false);
             DrawRect(new(free.Position,new(76,free.Size.Y)),new Color("41504b"));
             Text("HK",free.Position.X+16,free.Position.Y+64,26);
@@ -108,6 +109,7 @@ public partial class Hud
             string choiHung=Game.HasChoiHungDrive?"   X Choi Hung":"";
             Text("O Coast   P East   Y Wong Tai Sin"+kaiTak+diamondHill+choiHung,free.Position.X+96,free.Position.Y+108,11,_paper);
             if(connections.Length>0)Text(connections,free.Position.X+96,free.Position.Y+123,11,_paper);
+            if(infill.Length>0)Text(infill,free.Position.X+96,free.Position.Y+139,11,_paper);
         }
         Panel(620,64,760,756);
         Text($"{route.Number}   {route.Name}",640,98,18);

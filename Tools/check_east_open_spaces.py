@@ -665,7 +665,7 @@ def check_preservation(baseline_dir,raw,data):
                      len(old_layout['fixtures']),len(old_layout['paving']))
     uncut_baselines=(WONG_TAI_SIN_BASELINE_COUNTS,SHAM_SHUI_PO_BASELINE_COUNTS,BEFORE_TAI_HOM_BASELINE_COUNTS)
     exact_baselines=(*uncut_baselines,BEFORE_KWUN_TONG_BASELINE_COUNTS,BEFORE_KWUN_TONG_TOWN_BASELINE_COUNTS)
-    tai_hom=(importer.recreation_clearance_sha256(data['metadata'].get('clearance_inputs_sha256',{})) in
+    tai_hom=(importer.reviewed_recreation_clearance_digest(data['metadata'].get('clearance_inputs_sha256',{})) in
              {importer.TAI_HOM_RECREATION_CLEARANCE_SHA256,importer.KWUN_TONG_RECREATION_CLEARANCE_SHA256,
               importer.KWUN_TONG_TOWN_RECREATION_CLEARANCE_SHA256})
     tai_hom_removed=0

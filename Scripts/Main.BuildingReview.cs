@@ -12,6 +12,8 @@ public partial class Main
         IEnumerable<string> layouts=new[]{"building-layout","island-building-layout","kowloon-north-layout","west-kowloon-layout","lai-chi-kok-layout","kwai-chung-layout","tsuen-wan-layout","west-coast-layout","east-kowloon-layout"};
         if(HasKwunTongStarter)layouts=layouts.Append("kwun-tong-layout");
         if(HasKwunTongTownCentre)layouts=layouts.Append("kwun-tong-town-layout");
+        if(HasKowloonInfill)layouts=layouts.Append("kowloon-infill-layout");
+        var infillCells=new HashSet<string>(StringComparer.Ordinal);
         foreach(var layout in layouts)
         {
         using var data=System.Text.Json.JsonDocument.Parse(FileAccess.GetFileAsString($"res://Data/{layout}.json"));
@@ -23,17 +25,19 @@ public partial class Main
         }
         foreach(var b in data.RootElement.GetProperty("buildings").EnumerateArray())
         {
+            var center=b.GetProperty("center");
+            if(layout=="kowloon-infill-layout")
+                infillCells.Add(FormattableString.Invariant($"{Math.Floor(center[0].GetDouble()/128)}_{Math.Floor(center[1].GetDouble()/128)}"));
             if(b.TryGetProperty("open_top_support",out var openTopSupport)&&openTopSupport.GetBoolean())continue;
             var polygon=b.GetProperty("rings")[0].EnumerateArray()
                 .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
-            var center=b.GetProperty("center");
             var bounds=new Rect2(polygon[0],Vector2.Zero);
             foreach(var point in polygon)bounds=bounds.Expand(point);
             // Courtyards remain paved; street furniture conservatively avoids the outer ring.
             _lots.Add((new(center[0].GetSingle(),0,center[1].GetSingle()),b.GetProperty("height").GetSingle(),polygon,bounds));
         }
         }
-        BuildBuildingStreaming();
+        BuildBuildingStreaming(infillCells);
         GD.Print($"ANTILA_SCENERY: {_lots.Count} CSDI building parts; surveyed footprints and roof heights; generated facade atlas");
     }
 
