@@ -118,7 +118,7 @@
     },
     {
       "path": "res://Assets/Models/wong-tai-sin-buildings.glb",
-      "sha256": "ac3840e320df1cde384d090884598c06e5ad9f15830e63fd9f10890a3203c0a4",
+      "sha256": "30757db3cf4d2754b74c124b97815751b202c5f8ea0fa3cb27a18d26bb797d75",
       "proxy": "res://Assets/Models/BuildingChunks/wong-tai-sin-buildings-proxy.glb"
     },
     {
@@ -57707,8 +57707,8 @@
         32.3499984741211,
         -5001.230644226073
       ],
-      "visual_vertices": 3325,
-      "collision_vertices": 373
+      "visual_vertices": 4060,
+      "collision_vertices": 1108
     },
     {
       "id": "wong-tai-sin-buildings-District_23_-41",

@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -7,11 +8,37 @@ public partial class Main
 {
     private const int ChoiHungDriveIndex=16;
     private const string ChoiHungDriveName="Choi Hung → Hammer Hill";
+    private const int DiamondHillInterchangeDriveIndex=18,PrinceEdwardRoadEastDriveIndex=19;
+    private const string DiamondHillInterchangeDriveName="Diamond Hill Station interchange";
+    private const string PrinceEdwardRoadEastDriveName="Choi Hung → Prince Edward Road East";
     private const string WongTaiSinReliefPath="res://Data/wong-tai-sin-relief.json";
     private bool _fullWongTaiSinDistrict;
     public bool HasChoiHungDrive=>HasHarbourDrive(ChoiHungDriveIndex);
     public Vector3 ChoiHungDriveStart=>_harbourRoutes[ChoiHungDriveIndex].Points[0];
+    public bool HasWongTaiSinConnections {get;private set;}
+    public bool HasDiamondHillInterchangeDrive=>HasHarbourDrive(DiamondHillInterchangeDriveIndex);
+    public bool HasPrinceEdwardRoadEastDrive=>HasHarbourDrive(PrinceEdwardRoadEastDriveIndex);
     private static bool HasWongTaiSinRelief=>FileAccess.FileExists(WongTaiSinReliefPath);
+
+    private static List<Vector3> DiamondHillInterchangeTestPath(List<Vector3> points)
+    {
+        var source=new RoutePath();
+        foreach(var point in points)source.Add(point,0,"");
+        var samples=new List<Vector3>();
+        for(float metre=0;metre<source.Length;metre++)samples.Add(source.At(metre));
+        samples.Add(source.At(source.Length));
+
+        var guidance=new List<Vector3>(samples.Count);
+        for(int i=0;i<samples.Count;i++)
+        {
+            var tangent=(samples[Math.Min(i+1,samples.Count-1)]-samples[Math.Max(i-1,0)]).Normalized();
+            // Use the outside of both one-way lanes through the covered bus turn.
+            float outward=Mathf.Clamp(Mathf.Min(Mathf.InverseLerp(130.82f,182.68f,i),
+                Mathf.InverseLerp(269.31f,222.07f,i)),0,1);
+            guidance.Add(samples[i]+tangent.Cross(Vector3.Up)*Mathf.Lerp(-1.8f,4f,outward));
+        }
+        return guidance;
+    }
 
     private static void RequireWongTaiSinRelief()
     {
@@ -41,13 +68,95 @@ public partial class Main
         return ChoiHungDriveIndex;
     }
 
+    private void CheckWongTaiSinConnectionDrives()
+    {
+        if(!HasWongTaiSinConnections && _harbourRoutes.Count<=DiamondHillInterchangeDriveIndex)return;
+        if(!HasDiamondHillInterchangeDrive || !HasPrinceEdwardRoadEastDrive)
+            throw new Exception("Wong Tai Sin connections require the Diamond Hill interchange and Prince Edward Road East drives");
+
+        int selected=RouteIndex,pending=_pendingRoute;
+        foreach(var (index,key) in new[]{(DiamondHillInterchangeDriveIndex,Key.Key4),(PrinceEdwardRoadEastDriveIndex,Key.Key5)})
+        {
+            var (name,points)=_harbourRoutes[index];
+            int support=CheckSourceDriveLanes(index);
+            using var shortcut=new InputEventKey {Keycode=Key.Key1,PhysicalKeycode=key,Pressed=true};
+            using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
+            bool Started()=>!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(points[0])<3 &&
+                _frontBlind!.Text=="NOT IN SERVICE" && !Hud.MapShowsService;
+
+            ShowRouteSelect();_UnhandledInput(shortcut);
+            if(!Started())throw new Exception($"Physical {key} must start {name} from route select");
+            _UnhandledInput(tab);
+            if(!Menu || RouteIndex!=selected || !Hud.MapShowsService)
+                throw new Exception($"Tab from {name} must return to the selected service");
+            BeginRoute(selected);_UnhandledInput(shortcut);
+            if(!Started())throw new Exception($"Physical {key} must start {name} while stopped");
+            BeginRoute(selected);_pendingRoute=pending;
+            GD.Print($"ANTILA_WONG_TAI_SIN_CONNECTION_READY_OK: {name}; physical {key} from menu and stopped driving; {_harbourRouteSources[index].Length} signed sections; {support} lane-support probes");
+        }
+    }
+
+    private async Task CheckDiamondHillInterchangePodium()
+    {
+        // TD_104067 runs below the surveyed Plaza Hollywood outline.
+        var at=new Vector3(3077.0058f,0,-5104.4257f);
+        bool previous=_buildingStreamingCheck;_buildingStreamingCheck=true;
+        try
+        {
+            if(PrepareBuildingProbe(at))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            var space=GetWorld3D().DirectSpaceState;
+            using var floorRay=PhysicsRayQueryParameters3D.Create(at+Vector3.Up,at+Vector3.Down,1);
+            using var soffitRay=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*4.25f,at+Vector3.Up*9,1);
+            using var roofRay=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*42,at+Vector3.Up*24,1);
+            using var floor=space.IntersectRay(floorRay);
+            using var soffit=space.IntersectRay(soffitRay);
+            using var roof=space.IntersectRay(roofRay);
+            bool MeetsHeight(Godot.Collections.Dictionary hit,float height,string mesh)=>hit.Count>0 &&
+                Mathf.Abs(hit["position"].AsVector3().Y-height)<.1f &&
+                (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name==mesh;
+            if(!MeetsHeight(floor,0,"HarbourGround") || !MeetsHeight(soffit,5.8f,"Collision_23_-40") ||
+                !MeetsHeight(roof,31.8f,"Collision_23_-40"))
+                throw new Exception("Diamond Hill interchange needs street-level ground, 5.8 m headroom and the retained Plaza Hollywood roof");
+
+            using var shape=new BoxShape3D {Size=new(1,4.2f,1)};
+            using var opening=new PhysicsShapeQueryParameters3D {Shape=shape,CollisionMask=1};
+            foreach(var portal in new[]{new Vector3(2990.9572f,2.12f,-5160.1261f),new Vector3(2995.6874f,2.12f,-5167.6293f)})
+            {
+                opening.Transform=new Transform3D(Basis.Identity,portal);
+                if(space.IntersectShape(opening,1).Count!=0)
+                    throw new Exception($"Diamond Hill interchange portal blocks the bus at {portal}");
+            }
+        }
+        finally{EnsureBuildingsAt(Bus.Position);_buildingStreamingCheck=previous;}
+        GD.Print("ANTILA_DIAMOND_HILL_INTERCHANGE_PODIUM_OK: two open portals, supported ground, 5.8 m soffit and 31.8 m retained roof");
+    }
+
+    private void CheckWongTaiSinNorthBackdrop()
+    {
+        var backdrop=_harbour.FindChild("WongTaiSinNorthBackdrop",true,false) as MeshInstance3D;
+        if(backdrop?.Mesh==null || !backdrop.IsVisibleInTree() || (backdrop.Layers&Camera.CullMask)==0)
+            throw new Exception("Wong Tai Sin requires the visible surveyed northern backdrop");
+        var start=new Vector3(3900,1,-7150);var end=new Vector3(3900,-1,-7150);
+        var faces=backdrop.Mesh.GetFaces();
+        var localStart=backdrop.ToLocal(start);var localEnd=backdrop.ToLocal(end);
+        if(!Enumerable.Range(0,faces.Length/3).Any(i=>Geometry3D.SegmentIntersectsTriangle(localStart,localEnd,
+            faces[3*i],faces[3*i+1],faces[3*i+2]).VariantType!=Variant.Type.Nil))
+            throw new Exception("Surveyed Wong Tai Sin backdrop does not cover the reviewed northern viewpoint");
+        using var ray=PhysicsRayQueryParameters3D.Create(start,end,1);
+        if(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count!=0)
+            throw new Exception("The Wong Tai Sin northern backdrop must stay outside the playable collision surface");
+        GD.Print("ANTILA_WONG_TAI_SIN_BACKDROP_OK: visible northern mesh coverage and no ground collider at (3900, -7150)");
+    }
+
     private async Task CheckWongTaiSinDistrictScenery()
     {
         RequireWongTaiSinRelief();
         var space=GetWorld3D().DirectSpaceState;
-        if(_harbourRoadIndex.ContainsKey("TD_103871") && _harbourRoadIndex.ContainsKey("TD_103672"))
+        foreach(var id in new[]{"TD_103871","TD_103672"})
+            if(!_harbourRoadIndex.ContainsKey(id))
+                throw new Exception($"Hammer Hill grade check requires district road {id}");
+        using(var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage())
         {
-            using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
             foreach(var at in new[]{new Vector3(3353.723f,0,-4768.874f),new Vector3(3364.130f,0,-4762.624f)})
             {
                 using var upper=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*9,at+Vector3.Up*5,1);
@@ -91,6 +200,12 @@ public partial class Main
             }
             finally{EnsureBuildingsAt(Bus.Position);_buildingStreamingCheck=previous;}
             GD.Print("ANTILA_MA_CHAI_HANG_ROOF_OK: 10 m roof collider on the expanded footprint");
+        }
+        CheckWongTaiSinConnectionDrives();
+        if(HasWongTaiSinConnections)
+        {
+            await CheckDiamondHillInterchangePodium();
+            CheckWongTaiSinNorthBackdrop();
         }
     }
 

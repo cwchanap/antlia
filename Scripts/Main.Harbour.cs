@@ -121,6 +121,8 @@ public partial class Main
             _harbourRoutes.Add((route.GetProperty("name").GetString()!,Points(route)));
             _harbourRouteSources.Add(route.GetProperty("source_ids").EnumerateArray().Select(id=>id.GetString()!).ToArray());
         }
+        HasShamShuiPoWaterfront=root.GetProperty("metadata").TryGetProperty("sham_shui_po_waterfront",out _);
+        HasWongTaiSinConnections=root.GetProperty("metadata").TryGetProperty("wong_tai_sin_connections",out _);
         _fullWongTaiSinDistrict=IsFullWongTaiSinDistrict(root) || HasChoiHungDrive;
         if(SelfTest && _fullWongTaiSinDistrict)RequireWongTaiSinRelief();
         _harbour=Asset("cross-harbour",Vector3.Zero);_harbour.Name="CrossHarbour";
@@ -141,7 +143,7 @@ public partial class Main
             if(name=="HarbourWater")mesh.MaterialOverride=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-water.gdshader")};
             if(name.StartsWith("Paint") && mesh.Layers==1)mesh.MaterialOverride=_harbourPaint;
             if(name.StartsWith("Exterior") || name.StartsWith("Portal") || name.StartsWith("Deck") || name.EndsWith("Seawall") || name.EndsWith("Boundary"))mesh.MaterialOverride=exterior;
-            if(name=="RoadSurface" || name=="HarbourWater" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
+            if(name is "RoadSurface" or "HarbourWater" or "WongTaiSinNorthBackdrop" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
             var body=new StaticBody3D {Name="Solid",Position=name.StartsWith("Road_") || name.StartsWith("Deck")?Vector3.Down*.035f:Vector3.Zero};mesh.AddChild(body);
             body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
         }
@@ -395,6 +397,12 @@ public partial class Main
             KaiTakDriveIndex=>_harbourRoutes[route].Name==KaiTakDriveName,
             DiamondHillDriveIndex=>_harbourRoutes[route].Name==DiamondHillDriveName,
             ChoiHungDriveIndex=>_harbourRoutes[route].Name==ChoiHungDriveName,
+            StonecuttersDriveIndex=>HasShamShuiPoWaterfront && _harbourRoutes[route].Name==StonecuttersDriveName &&
+                _harbourRoutes[route].Points.Count>StonecuttersStartSample+1,
+            DiamondHillInterchangeDriveIndex=>HasWongTaiSinConnections && _harbourRoutes[route].Name==DiamondHillInterchangeDriveName &&
+                _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
+            PrinceEdwardRoadEastDriveIndex=>HasWongTaiSinConnections && _harbourRoutes[route].Name==PrinceEdwardRoadEastDriveName &&
+                _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             _=>true
         };
     }
@@ -403,11 +411,14 @@ public partial class Main
     {
         if(!HasHarbourDrive(route) || Paused || Complete || MapOpen || Bus.Kmh>.5f)return;
         HarbourDrive=true;Complete=false;SetBlinds();
-        var p=_harbourRoutes[route].Points;var f=p[1]-p[0];
+        // Start Stonecutters beyond the Lin Cheung Road branch at the shared source node.
+        int start=route==StonecuttersDriveIndex?StonecuttersStartSample:0;
+        var p=_harbourRoutes[route].Points;var f=p[start+1]-p[start];
         var first=HarbourRoads[_harbourRoadIndex[_harbourRouteSources[route][0].TrimStart('-')]];
-        Bus.ResetAt(p[0]+f.Normalized().Cross(Vector3.Up)*(route>=3?-1:1)*BusLaneCenterOffset(first.Width,first.Elevated),Mathf.Atan2(-f.X,-f.Z));
+        Bus.ResetAt(p[start]+f.Normalized().Cross(Vector3.Up)*(route>=3?-1:1)*BusLaneCenterOffset(first.Width,first.Elevated),Mathf.Atan2(-f.X,-f.Z));
         Bus.SetPaused(false);SetCab(true);
-        if(route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex)
+        if(route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
+            DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex)
         {
             ShowNotice($"{_harbourRoutes[route].Name} • M map • R returns to {Route.Number}");
             return;
@@ -732,13 +743,17 @@ public partial class Main
         await CheckKwaiChung();
         await CheckGovernmentMap();
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
-        Check(_harbourRoutes.Count==(HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14) &&
+        int expectedRoutes=HasWongTaiSinConnections?20:HasShamShuiPoWaterfront?18:HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14;
+        Check(_harbourRoutes.Count==expectedRoutes &&
+            (!HasWongTaiSinConnections || (HasStonecuttersDrive && HasDiamondHillInterchangeDrive && HasPrinceEdwardRoadEastDrive)) &&
+            (!HasShamShuiPoWaterfront || (HasStonecuttersDrive && HasChoiHungDrive)) &&
             (!HasChoiHungDrive || HasDiamondHillDrive) && (!HasDiamondHillDrive || HasKaiTakDrive),
             "Harbour route count or optional route identity changed");
         await CheckWongTaiSin();
         if(HasKaiTakDrive)await CheckKaiTak();
         if(HasDiamondHillDrive)await CheckDiamondHill();
         if(_fullWongTaiSinDistrict){await CheckWongTaiSinDistrictScenery();CheckChoiHungDistrictDrive();}
+        if(HasShamShuiPoWaterfront){CheckShamShuiPoWaterfront();await CheckStonecuttersDrive();}
         await CheckNorthwest();
         Check(HarbourBounds.Size.Y>3500 && IslandBounds.Size.X==4450 && HarbourBounds.Position.X<=IslandBounds.Position.X-80,"expanded harbour world extent");
         Check(_harbourRoutes[3].Points.Min(p=>p.X)<-190 && _harbourRoutes[3].Points.Max(p=>p.X)>1750,"Scenic drive must reach both expanded districts");
@@ -896,7 +911,9 @@ public partial class Main
             var path=new List<Vector3>();
             foreach(var id in ids)
             {
-                var points=HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]].Points;
+                if(!_harbourRoadIndex.TryGetValue(id.TrimStart('-'),out int road))
+                    throw new Exception($"Physical test path requires source road {id}");
+                var points=HarbourRoads[road].Points;
                 var directed=id.StartsWith('-')?points.AsEnumerable().Reverse().ToList():points;
                 Check(path.Count==0 || path[^1].DistanceTo(directed[0])<.12f,$"Physical test path is open at {id}");
                 path.AddRange(directed.Skip(path.Count==0?0:1));
@@ -914,7 +931,8 @@ public partial class Main
         const string hammerHillEastbound="Hammer Hill eastbound flyover";
         const string choiHungSideLoop="Choi Hung eastern return";
         const string lungCheungUnderpass="Lung Cheung Road underpass";
-        bool DistrictApproach(string name)=>name is hammerHillWestbound or hammerHillEastbound or choiHungSideLoop or lungCheungUnderpass;
+        bool DistrictApproach(string name)=>name is hammerHillWestbound or hammerHillEastbound or choiHungSideLoop or lungCheungUnderpass
+            or DiamondHillInterchangeDriveName or PrinceEdwardRoadEastDriveName;
         var drives=flyovers.Concat(new[]{(Name:"Hung Hing ramp bend",Points:_harbourRoutes[3].Points.Skip(130).Take(90).ToList()),(Name:"Wan Chai ramp bend",Points:_harbourRoutes[1].Points.Skip(130).Take(90).ToList()),(Name:"Lin Cheung ramp entry",Points:_harbourRoutes[6].Points.Skip(730).Take(200).ToList()),(Name:"South portal ramp",Points:ramp),(Name:"Hung Hom exit bend",Points:_harbourRoutes[2].Points.Skip(780).ToList())}).Concat(singleLaneApproaches).Concat(kwaiJunctionDrives).Append(kingsParkDrive).Concat(_harbourRoutes.AsEnumerable().Reverse());
         if(HasDiamondHillDrive && driveIndex is null or DiamondHillDriveIndex)
             drives=drives.Append((hammerHillDetour,SourcePath("TD_103385","TD_103384","TD_115588","TD_103942","TD_115590","-TD_103848",
@@ -922,17 +940,12 @@ public partial class Main
                 "TD_109837","TD_103305","TD_103308","TD_272463","TD_103306","TD_103322","TD_103311","TD_103344","TD_103343","-TD_103335","-TD_103336")));
         if(HasChoiHungDrive && driveIndex is null or ChoiHungDriveIndex)
         {
-            if(_harbourRoadIndex.ContainsKey("TD_102858"))
-            {
-                drives=drives.Append((hammerHillWestbound,SourcePath("TD_103024","TD_103021","TD_104039","TD_103672","TD_104037",
-                    "TD_102858","TD_102857","TD_102926","TD_102871","TD_283007")));
-                drives=drives.Append((hammerHillEastbound,SourcePath("TD_102872","TD_102843","-TD_102857","-TD_102858","TD_103844",
-                    "TD_104036","TD_103671","TD_104038","TD_103022","TD_103027")));
-            }
-            if(_harbourRoadIndex.ContainsKey("TD_103827"))
-                drives=drives.Append((choiHungSideLoop,SourcePath("TD_103017","TD_103862","TD_103827","TD_103828","TD_103863","TD_103009","TD_103017","TD_273265")));
-            if(_harbourRoadIndex.ContainsKey("TD_103871"))
-                drives=drives.Append((lungCheungUnderpass,SourcePath("TD_103832","TD_103841","TD_102964","TD_103871","TD_103429")));
+            drives=drives.Append((hammerHillWestbound,SourcePath("TD_103024","TD_103021","TD_104039","TD_103672","TD_104037",
+                "TD_102858","TD_102857","TD_102926","TD_102871","TD_283007")));
+            drives=drives.Append((hammerHillEastbound,SourcePath("TD_102872","TD_102843","-TD_102857","-TD_102858","TD_103844",
+                "TD_104036","TD_103671","TD_104038","TD_103022","TD_103027")));
+            drives=drives.Append((choiHungSideLoop,SourcePath("TD_103017","TD_103862","TD_103827","TD_103828","TD_103863","TD_103009","TD_103017","TD_273265")));
+            drives=drives.Append((lungCheungUnderpass,SourcePath("TD_103832","TD_103841","TD_102964","TD_103871","TD_103429")));
         }
         int driveCount=0;
         foreach(var route in drives
@@ -949,8 +962,12 @@ public partial class Main
                 (!OS.GetCmdlineUserArgs().Contains("--east-kowloon-check") || r.Name==_harbourRoutes[12].Name) &&
                 (!OS.GetCmdlineUserArgs().Contains("--wong-tai-sin-check") || r.Name==_harbourRoutes[13].Name)))
         {
-            var path=route.Points;var f=(path[1]-path[0]).Normalized();
-            bool scenic=_harbourRoutes.Skip(3).Any(r=>r.Name==route.Name) || route.Name is "Lin Cheung ramp entry" or "Hung Hing ramp bend" or hammerHillDetour || DistrictApproach(route.Name) || route.Name==kingsParkDrive.Name || route.Name.StartsWith("Fung Mo single-lane approach",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Chung ",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Yue ",StringComparison.Ordinal);float side=scenic?-1:1;
+            bool interchange=route.Name==DiamondHillInterchangeDriveName;
+            var path=interchange?DiamondHillInterchangeTestPath(route.Points):route.Points;
+            var f=(path[1]-path[0]).Normalized();
+            bool scenic=_harbourRoutes.Skip(3).Any(r=>r.Name==route.Name) || route.Name is "Lin Cheung ramp entry" or "Hung Hing ramp bend" or hammerHillDetour || DistrictApproach(route.Name) || route.Name==kingsParkDrive.Name || route.Name.StartsWith("Fung Mo single-lane approach",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Chung ",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Yue ",StringComparison.Ordinal);
+            float side=interchange?0:scenic?-1:1;
+            float pursuitStrength=interchange?15f:12f,minimumTargetDistance=interchange?4f:6f;
             driveCount++;
             int routeIndex=_harbourRoutes.FindIndex(r=>r.Name==route.Name);
             var routeLaneData=routeIndex>=0?RouteLaneData(routeIndex):null;
@@ -977,12 +994,12 @@ public partial class Main
                         if((path[i]-path[i-1]).Normalized().Dot((path[i+1]-path[i]).Normalized())<.7f){tightTurn=true;break;}
                 // Anticipate sharp source junctions before the steering-error threshold
                 // reacts. The long bus needs time to unwind between staggered turns.
-                int index=Mathf.Min(path.Count-2,closest+(tightTurn?5:underground?4:scenic?3:2));
+                int index=Mathf.Min(path.Count-2,closest+(interchange?9:tightTurn?5:underground?4:scenic?3:2));
                 var direction=(path[index+1]-path[index]).Normalized();
                 var target=path[index]+direction.Cross(Vector3.Up)*side*LaneWidth(path[index]);
                 var delta=target-Bus.Position;float error=Mathf.AngleDifference(Bus.Rotation.Y,Mathf.Atan2(-delta.X,-delta.Z));
-                Bus.TestSteer=Mathf.Clamp(Mathf.Atan(12*Mathf.Sin(error)/Mathf.Max(6,delta.Length()))/Mathf.DegToRad(32),-1,1);
-                float speed=tightTurn?3:Mathf.Abs(error)>.22f?4.5f:underground?11:6;
+                Bus.TestSteer=Mathf.Clamp(Mathf.Atan(pursuitStrength*Mathf.Sin(error)/Mathf.Max(minimumTargetDistance,delta.Length()))/Mathf.DegToRad(32),-1,1);
+                float speed=interchange?2.5f:tightTurn?3:Mathf.Abs(error)>.22f?4.5f:underground?11:6;
                 Bus.TestBrake=Bus.Speed>speed?1:0;Bus.TestThrottle=Bus.TestBrake==0?1:0;
                 minY=Mathf.Min(minY,Bus.Position.Y);
                 if(tick%1500==0)GD.Print($"ANTILA_HARBOUR_PROGRESS: {route.Name} {closest}/{path.Count}, speed {Bus.Kmh:0} km/h");
@@ -994,6 +1011,8 @@ public partial class Main
             if(route.Name==_harbourRoutes[0].Name || route.Name==_harbourRoutes[2].Name)Check(minY<-30,"bus must descend through the harbour tunnel");
             GD.Print($"ANTILA_HARBOUR_DRIVE_OK: {route.Name}; {Bus.DistanceDriven-driven:0} m; minimum y={minY:0.0}; no contacts");
         }
+        if(driveIndex==ChoiHungDriveIndex)
+            Check(driveCount==(HasWongTaiSinConnections?7:5),$"Wong Tai Sin district physical test ran an incomplete suite: {driveCount} paths");
         GD.Print($"ANTILA_HARBOUR_DRIVE_SUITE_OK: {driveCount} physical drive paths");
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;HarbourDrive=false;Engine.TimeScale=1;
         Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));SetPhysicsProcess(true);

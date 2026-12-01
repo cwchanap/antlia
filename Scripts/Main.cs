@@ -57,6 +57,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--kai-tak-check");
         SelfTest |= args.Contains("--diamond-hill-check");
         SelfTest |= args.Contains("--wong-tai-sin-district-check");
+        SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
         Map = new RoadMap();
@@ -858,6 +859,13 @@ public partial class Main : Node3D
                 await CheckHarbourDrives(CheckChoiHungDistrictDrive());
                 QuitGame();return;
             }
+            if(OS.GetCmdlineUserArgs().Contains("--sham-shui-po-waterfront-check"))
+            {
+                CheckShamShuiPoWaterfront();
+                await CheckStonecuttersDrive();
+                await CheckHarbourDrives(StonecuttersDriveIndex);
+                QuitGame();return;
+            }
             CheckHarbourSceneryFiltering();
             if(OS.GetCmdlineUserArgs().Contains("--self-test"))await CheckBuildingStreaming();
             if(OS.GetCmdlineUserArgs().Contains("--streaming-check")){await CheckBuildingStreaming();QuitGame();return;}
@@ -981,6 +989,7 @@ public partial class Main : Node3D
 
     private void CheckHud()
     {
+        Hud.CheckExpandedMapFooter();
         var failures=new List<string>();
         void Check(bool ok,string message){if(!ok)failures.Add(message);}
         var saved=Bus.GlobalTransform;float notice=NoticeTime;bool harbour=HarbourDrive;
@@ -1050,6 +1059,7 @@ public partial class Main : Node3D
         var unnamedSources=new List<string>{"TD_110626","TD_110628","TD_107211","TD_107575","TD_107576","TD_107598",
             "TD_107601","TD_107564","TD_107580","TD_107235","TD_8457","TD_9137","TD_9138"};
         if(HasDiamondHillDrive)unnamedSources.AddRange(new[]{"TD_103019","TD_103025","TD_103024","TD_103020","TD_103027","TD_103026"});
+        if(HasShamShuiPoWaterfront)unnamedSources.AddRange(new[]{"TD_112035","TD_8013","TD_9036","TD_9667","TD_8022"});
         Check(unnamed.Count(r=>r.Name=="&lt;Null&gt;")==unnamedSources.Count,"Unnamed Transport Department connector count changed");
         foreach(var id in unnamedSources)
             Check(_harbourRoadIndex.TryGetValue(id,out int index) && HarbourRoads[index].Name=="&lt;Null&gt;","Missing unnamed Transport Department connector "+id);

@@ -18,9 +18,39 @@ The full Lands Department query returned 2,568 active building identities inters
 
 The recreation layout adds 12 surveyed sites, including Lok Fu Recreation Ground, Wong Tai Sin Cultural Garden and Square, three Tsz Wan Shan playgrounds, and Ngau Chi Wan Park. The additions bring the layout to 80 sites and add 22 sports surfaces. Authored paths connect the new sites to public paving. The Ngau Chi Wan western terraces retain the surveyed pond and pavilions while the east platform carries a fitted court. [Recreation sources, site list and access checks](EAST_KOWLOON_OPEN_SPACES.md#wong-tai-sin-district-recreation)
 
+## Diamond Hill interchange and Choi Hung connections
+
+Press **4** from route select or while stopped to follow Lung Poon Street through the Diamond Hill Station Public Transport Interchange. Three Transport Department sections supply the alignment through Plaza Hollywood. The surveyed upper footprint and roof stay in place above an authored lower level with 5.8 m of clearance. The exit narrows to 11 m beside the adjoining building. The drive follows 426 m of centreline including the approach and departure. [Transport Department interchange notice](https://www.td.gov.hk/en/traffic_notices/index_id_84259.html) · [84M route notice](https://www.td.gov.hk/en/traffic_notices/index_id_82335.html)
+
+Press **5** to take the westbound connection from Choi Hung Interchange to Prince Edward Road East. Nine Transport Department sections add 694 m of alignment, and the full drive spans 930 m including the existing approaches. Both drives retain the earlier 18 itineraries and the Stonecutters waterfront. [Transport Department Road Network](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2) · [District review](../evidence/wong-tai-sin-district-review-2026-11-28/review.md)
+
+Two surveyed Sze Mei Street sections add 307 m of alignment. Section `TD_263422` uses an authored 6 m carriageway and a 0.5 m setback at the adjoining surveyed lot. Four more sections add 517 m through Tai Hom Road and its Lung Cheung approaches. The narrow Tai Hom section beside Diamond Hill Station uses an authored 7 m carriageway. The Nan Lian Garden entrance now connects to the new roadside paving while the surveyed boundary, ponds and internal paths remain intact. The 18 added sections bring district coverage to 749 of 1,053 surveyed sections and 59.824 of 90.113 km in the reviewed archive. [Sze Mei drive](../evidence/wong-tai-sin-follow-up-2026-11-30/engine-sze-mei-guided-preflight.log) · [Tai Hom drive](../evidence/wong-tai-sin-follow-up-2026-11-30/engine-tai-hom-guided-preflight.log)
+
+The northern backdrop covers 4.50 km² of surveyed mainland outside the playable boundary. The existing terrain, walls and collisions continue to define the driving area. [Northern backdrop check](../evidence/diamond-hill-interchange-2026-12-01/wts-north-backdrop-asset.log)
+
+Yan Oi Street Playground, King Fuk Street Sitting-out Area and Po Kong Village Road / Shung Wah Street Sitting-out Area use surveyed boundaries and paths linked to existing paved streets. The combined recreation layout retains all 4,752 earlier fixtures and adds ten. Kai Tak East Park awaits a verified as-built boundary. [LCSD venue inventory](https://www.lcsd.gov.hk/clpss/en/webApp/ContactAccessDetails.do?lsb=WTS&type=lsb&value=WTS) · [At-grade access checks](../evidence/wong-tai-sin-follow-up-2026-11-30/recreation-at-grade-access.log)
+
+### Rebuild the combined map
+
+Use the reviewed WGS84 Transport Department archives and the saved recreation layout. Rebuild the interchange clearance before exporting the Wong Tai Sin building asset. [Reviewed archives](DIAMOND_HILL_EXPANSION.md)
+
+```sh
+.venv-geodata/bin/python Tools/import_tunnel.py /path/to/CENTERLINE.kmz --wong-tai-sin-connections
+.venv-geodata/bin/python Tools/import_diamond_hill_interchange.py
+.venv-geodata/bin/python Tools/import_east_open_spaces.py
+.venv-geodata/bin/python Tools/import_wong_tai_sin_relief.py
+.venv-geodata/bin/python Tools/import_wong_tai_sin_backdrop.py
+.venv-geodata/bin/python Tools/check_wong_tai_sin_district.py --turn-archive /path/to/TURN.kmz
+.venv-geodata/bin/python Tools/check_east_open_spaces.py --bundled
+```
+
+Run the harbour and Wong Tai Sin building blocks below with the combined checkout. Regenerate the building chunks and bake the terrain masks. The existing recreation model contains the surveyed sports geometry. This park addition uses data-driven paving and fixtures.
+
+Fresh and repeated road imports produced identical source, authoring and runtime files. Godot completed seven district drives without contacts and verified the two shortcuts, the interchange openings and the backdrop’s separation from the driving surface. The recreation rebuild reproduced the saved layout byte for byte from the pre-cut and current versions. [Road replay](../evidence/wong-tai-sin-follow-up-2026-11-30/release-road-replay.log) · [Godot district check](../evidence/wong-tai-sin-follow-up-2026-11-30/engine-district.log) · [Recreation audit](../evidence/wong-tai-sin-follow-up-2026-11-30/recreation-tai-hom-bundled.log)
+
 ## Rebuild and verify
 
-Use the reviewed WGS84 Transport Department archives listed in the earlier district expansion. Update the geodata environment before compiling the relief. [Archive hashes and original terrain workflow](DIAMOND_HILL_EXPANSION.md)
+These commands reproduce the Wong Tai Sin District snapshot from a checkout of that edition. Use the reviewed WGS84 Transport Department archives listed in the earlier district expansion. Update the geodata environment before compiling the relief. [Archive hashes and original terrain workflow](DIAMOND_HILL_EXPANSION.md) · [Current map workflow](SHAM_SHUI_PO_DISTRICT.md#rebuild-and-verify)
 
 ```sh
 .venv-geodata/bin/pip install -r Tools/requirements-geodata.txt

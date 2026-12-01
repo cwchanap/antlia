@@ -22,6 +22,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import polylabel
 from pyproj import Transformer
 from import_map import local, BBOX, ORIGIN
+from import_diamond_hill_interchange import DIAMOND_HILL_PTI_ROADS, PLAZA_HOLLYWOOD_ID
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0/query"
@@ -261,8 +262,12 @@ def building_road_clearance(road):
     # The surveyed Chi Man Street centreline clears the SPCA wall by 2.646 m.
     if road['id']==CHI_MAN_STREET_ID and road['width']==5:
         return road['width']/2+.1
+    # The Sze Mei Street centreline keeps the retained surveyed wall 3.556 m away.
+    if road['id']=='TD_263422' and road['width']==6:
+        return road['width']/2+.5
     # The reviewed narrower links keep the standard setback beyond their pavement.
-    if road['width']==WONG_TAI_SIN_NARROW_CARRIAGEWAYS.get(road['id']):
+    narrow_width=7 if road['id']=='TD_271893' else WONG_TAI_SIN_NARROW_CARRIAGEWAYS.get(road['id'])
+    if road['width']==narrow_width:
         return road['width']/2+3.5
     return max(12,road['width'])/2+3.5
 
@@ -478,15 +483,20 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         width = 18 if road["name"] in WIDE else 12
         buffers.append(LineString(road["points"]).buffer(width/2+3.5, quad_segs=2, join_style="mitre"))
     harbour = json.loads((ROOT/'Data/cross-harbour.json').read_text())
+    interchange_buffers = []
     for road in harbour['roads']:
         if not road['tunnel'] or road.get('ramp',False):
-            buffers.append(LineString([(p[0],p[2]) for p in road['points']]).buffer(building_road_clearance(road),quad_segs=2,join_style='mitre').intersection(boundary))
-    road_zone = union_all(buffers)
+            clearance=LineString([(p[0],p[2]) for p in road['points']]).buffer(building_road_clearance(road),quad_segs=2,join_style='mitre').intersection(boundary)
+            (interchange_buffers if east_kowloon and road['id'] in DIAMOND_HILL_PTI_ROADS else buffers).append(clearance)
+    road_zone = union_all(buffers + interchange_buffers)
     # The prototype permits a bus turn into Granville: protect the long nose through that tight corner.
     turning_zone = LineString(roads["points"]).interpolate(503).buffer(32, quad_segs=8)
     turn_clearance = road_zone.buffer(2, quad_segs=2, join_style="mitre").intersection(turning_zone)
     street_exclusion = union_all([road_zone, turn_clearance])
     exclusion = union_all([PARK, road_zone, turn_clearance])
+    # The terminal runs below this surveyed footprint. The model exporter makes its ground-level openings.
+    plaza_road_zone = union_all(buffers) if interchange_buffers else road_zone
+    plaza_exclusion = union_all([PARK, turn_clearance, plaza_road_zone]) if interchange_buffers else exclusion
     source_polys = [local_geometry(f["geometry"]) for f in features]
     northwest_supplement_ids=[]
     kowloon_tong_source_ids=[]
@@ -683,7 +693,8 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         else:
             height = top - ground.get(roots[i], props.get("BaseHeight") or 4)
         source_id=f["properties"]["OBJECTID"]
-        clearance = Polygon() if landmarks or source_id in raised_bases else street_exclusion if source_id in PARK_FACILITIES else exclusion
+        clearance = Polygon() if landmarks or source_id in raised_bases else street_exclusion if source_id in PARK_FACILITIES else plaza_exclusion if source_id==PLAZA_HOLLYWOOD_ID else exclusion
+        frontage_zone = plaza_road_zone if source_id==PLAZA_HOLLYWOOD_ID else road_zone
         playable = poly.intersection(boundary).difference(clearance)
         if source_id==V_WALK_PODIUM_ID and west:
             playable=playable.difference(tower_footprints)
@@ -727,7 +738,7 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
                            "type": props["BuildingBlockType"], "height": height, "style": style,
                            "center": [round(point.x, 4), round(point.y, 4)],
                            "roof_clearance": point.distance(poly.boundary),
-                           "frontage": [LineString([a,b]).distance(road_zone)<1 for a,b in zip(list(poly.exterior.coords),list(poly.exterior.coords)[1:])],
+                           "frontage": [LineString([a,b]).distance(frontage_zone)<1 for a,b in zip(list(poly.exterior.coords),list(poly.exterior.coords)[1:])],
                            "rings": [coords(poly.exterior), *[coords(r) for r in poly.interiors]],
                            "roof": [coords(orient(t, sign=1).exterior) for t in triangles]}
             if base_height>0:
@@ -739,7 +750,7 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
     actual = [Polygon(b["rings"][0], b["rings"][1:]) for b in output]
     for footprint, building in zip(actual, output):
         podium_support = building['id']==V_WALK_PODIUM_ID and (building.get('base_height',0)>0 or building.get('open_top_support'))
-        clearance = Polygon() if building["id"] in raised_bases or podium_support else street_exclusion if building["id"] in PARK_FACILITIES else exclusion
+        clearance = Polygon() if building["id"] in raised_bases or podium_support else street_exclusion if building["id"] in PARK_FACILITIES else plaza_exclusion if building["id"]==PLAZA_HOLLYWOOD_ID else exclusion
         assert footprint.is_valid and footprint.difference(boundary).area < .1 and footprint.intersection(clearance).area < .1, "Invalid or obstructing footprint"
     if west:
         for ident,source_polygon in raised_source_polygons.items():

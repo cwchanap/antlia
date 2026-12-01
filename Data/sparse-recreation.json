@@ -9,19 +9,19 @@
   "width": 8192,
   "height": 7051,
   "mipLevels": 14,
-  "sourceSha256": "A8CB9DB876C6ACC3D880776AA2D5308DE290975792B42565999AD21521217F7F",
-  "sourceDataSha256": "7AF3B2AA297778B91682BB3DD27D0227C6299554444ADA551C3AB809F6A6F482",
-  "authoredMipSha256": "A8CB9DB876C6ACC3D880776AA2D5308DE290975792B42565999AD21521217F7F",
+  "sourceSha256": "B3CE047294C6A4BA9AC7A0F5C35D471AF201CAF146CDD1EBBA85A8937666DB66",
+  "sourceDataSha256": "DCF2B31014EB386898AB3A05D4060CC333EE365D7F4667FC4FE6B543D8E96027",
+  "authoredMipSha256": "B3CE047294C6A4BA9AC7A0F5C35D471AF201CAF146CDD1EBBA85A8937666DB66",
   "atlasWidth": 4096,
   "atlasHeight": 2048,
-  "atlasColumns": 20,
+  "atlasColumns": 21,
   "atlasRows": 15,
   "lookupWidth": 64,
   "lookupHeight": 119,
-  "activePages": 292,
+  "activePages": 311,
   "texturePayloadBytes": 25254204,
-  "atlasSha256": "E5EC12EE6D35B91E13518C472D1E5D580F0941FF84C714CB7C578BBB586E8556",
-  "lookupSha256": "D0E64FF2AB9408A3694EA00BE852C11863D818DDF4C1BDDC26973F7B7939EB72",
+  "atlasSha256": "B4209C28452BA8DA537C81279EA3BA368952429A66F1B269A3B43B68E2CB0ADA",
+  "lookupSha256": "6F13BF462FCDD4E832C53019E03A7F2BE14A208B12A5FCFC2D1BD7A1F4B7588D",
   "lodRampSha256": "DD5E3D994AE6651773737D7E4E608C614AD849B5151A16921BD31B8CDBA425F8",
   "mips": [
     {
@@ -30,7 +30,7 @@
       "lookupOffset": 0,
       "pageColumns": 64,
       "pageRows": 56,
-      "activePages": 129
+      "activePages": 140
     },
     {
       "width": 4096,
@@ -38,7 +38,7 @@
       "lookupOffset": 56,
       "pageColumns": 32,
       "pageRows": 28,
-      "activePages": 80
+      "activePages": 85
     },
     {
       "width": 2048,
@@ -46,7 +46,7 @@
       "lookupOffset": 84,
       "pageColumns": 16,
       "pageRows": 14,
-      "activePages": 42
+      "activePages": 45
     },
     {
       "width": 1024,

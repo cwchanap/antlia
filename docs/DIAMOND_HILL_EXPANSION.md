@@ -22,7 +22,7 @@ The CEDD survey supplies the boundaries of Hammer Hill Road Sports Ground, Hamme
 
 ## Rebuild from the bundled sources
 
-These commands reproduce the Diamond Hill snapshot in a checkout of that edition. Run them from the repository root with the geodata dependencies installed. Use the whole-district workflow for the current checkout. [Current rebuild instructions](WONG_TAI_SIN_DISTRICT.md#rebuild-and-verify)
+These commands reproduce the Diamond Hill snapshot in a checkout of that edition. Run them from the repository root with the geodata dependencies installed. [Current map workflow](SHAM_SHUI_PO_DISTRICT.md#rebuild-and-verify)
 
 ```sh
 .venv-geodata/bin/python Tools/import_shoreline.py --east-kowloon --wong-tai-sin-district

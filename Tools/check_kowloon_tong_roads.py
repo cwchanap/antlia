@@ -17,6 +17,8 @@ PRIOR_SOURCE_FEATURES_SHA256 = 'c9e995a9f3c5d6a589a7c48b6185bf4f31a74833ce1339a1
 PRIOR_ROADS_SHA256 = '981f2c960b9c4b48a563c9d3f8afb86d614273e35a944e5306cffd55dcfb2584'
 PRIOR_ROUTES_SHA256 = '12cf83fdf66246566f2f1aafbea6014531770b2b8d111fc0d47540854fa3cb11'
 PRESERVED_REGIONAL_FIELDS_SHA256 = 'dd7fb635be12beeccd3e167e0dcb7dabd9d9b57f5e5954b81966c7f4b5f8b3f3'
+WATERFRONT_PRESERVED_REGIONAL_FIELDS_SHA256 = '565e757f8cc952ab5cc22169c7a0ee341b5a9698bbc78b255cb7dbc687b9e7ca'
+WATERFRONT_WEST_LAND_SHA256 = '6ed5913ac44d52bc05ba371db6bc79e591f275c29e65748bc62faa7b7f7397e7'
 
 EXPECTED_ROADS = {
     'TD_108064': ('CORNWALL STREET', '3'),
@@ -95,7 +97,14 @@ def check():
         'The previous 7,275 road objects changed or were reordered'
     assert set(EXPECTED_ROADS) <= set(source_by_id), 'A reviewed Kowloon Tong section is missing'
     assert digest(prior_routes) == PRIOR_ROUTES_SHA256, 'Existing drive route arrays changed'
-    assert digest({field: data[field] for field in PRESERVED_REGIONAL_FIELDS}) == PRESERVED_REGIONAL_FIELDS_SHA256, \
+    regions = {field: data[field] for field in PRESERVED_REGIONAL_FIELDS}
+    expected_regions = PRESERVED_REGIONAL_FIELDS_SHA256
+    if 'sham_shui_po_waterfront' in data['metadata']:
+        # The district verifier checks the surveyed append independently against the retained geometry.
+        assert digest(regions.pop('kowloon_west_land')) == WATERFRONT_WEST_LAND_SHA256, \
+            'The reviewed Stonecutters mainland extension changed'
+        expected_regions = WATERFRONT_PRESERVED_REGIONAL_FIELDS_SHA256
+    assert digest(regions) == expected_regions, \
         'Existing western or island regions or harbour tunnel tubes changed'
     assert runtime['roads'] == roads and runtime['routes'] == data['routes'], \
         'Runtime road or route data is stale'

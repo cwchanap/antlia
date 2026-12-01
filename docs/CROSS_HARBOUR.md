@@ -43,10 +43,10 @@ The built-in imagegen tool generated `Assets/Textures/tunnel-tiles.png`. Exact p
 
 ## Regeneration and verification
 
-The current map uses the reviewed November WGS84 centreline archive and the whole Wong Tai Sin district import mode. After regenerating the coastline, import the road archive with the following command. Rebuild the relief, harbour model, derived building and recreation assets, and terrain masks before running the engine checks below. [Current regeneration workflow](WONG_TAI_SIN_DISTRICT.md#rebuild-and-verify)
+The current map uses the reviewed November WGS84 centreline archive and the Sham Shui Po waterfront import mode. The importer builds the Stonecutters shoreline from the bundled survey. Rebuild the recreation clearance data, relief, harbour model and terrain masks before running the engine checks below. [Current regeneration workflow](SHAM_SHUI_PO_DISTRICT.md#rebuild-and-verify)
 
 ```sh
-.venv-geodata/bin/python Tools/import_tunnel.py /path/to/CENTERLINE.kmz --whole-wong-tai-sin-district
+.venv-geodata/bin/python Tools/import_tunnel.py /path/to/CENTERLINE.kmz --sham-shui-po-waterfront
 ```
 
 ```sh
@@ -98,7 +98,7 @@ The [13 October Mei Foo / Kwai Chung expansion](KWAI_CHUNG_EXPANSION.md) adds 1,
 
 Normal play reads `Data/cross-harbour-runtime.json`. It retains every field and provenance value from canonical `Data/cross-harbour.json` except `surface_triangles`, `ground_triangles` and `water_triangles`. Those arrays are used by offline modelling and geodata checks; the game constructs collision from the existing GLB and reads baked terrain masks. The canonical file and the original source attribution remain intact. No additional Python or network dependency is introduced at runtime.
 
-The runtime JSON preserves coordinates and road and route ordering from the canonical object. The current Wong Tai Sin District map uses **6,159,224 bytes** for the runtime file and **43,863,211 bytes** for the authoring file.
+The runtime JSON preserves coordinates and road and route ordering from the canonical object. The edition with the Wong Tai Sin connections uses **6,295,678 bytes** for the runtime file and **44,527,463 bytes** for the authoring file.
 
 ```sh
 python3 Tools/export_runtime_harbour.py          # regenerate the derivative only
@@ -106,6 +106,6 @@ python3 Tools/export_runtime_harbour.py --check  # verify all retained values an
 ./run.command --headless -- --harbour-data-check
 ```
 
-`Tools/import_tunnel.py` stages both JSON files alongside its source GeoJSON during normal geodata regeneration. Modelling and existing source checks keep using the canonical file. `--harbour-data-check` compares every retained root value in the engine and rejects missing, changed or extra fields before constructing the world. The full `--self-test` includes this comparison. Ordinary play loads the derivative directly and has no fallback to the full authoring file. After changing canonical harbour data, regenerate the derivative and run these checks alongside the existing geometry/model/terrain regeneration gates.
+`Tools/import_tunnel.py` stages both JSON files alongside its source GeoJSON during normal geodata regeneration. It shares a POSIX publication lock with the standalone exporter and its `--check` mode, so each command reads a single canonical revision. Modelling and existing source checks keep using the canonical file. `--harbour-data-check` compares every retained root value in the engine and rejects missing, changed or extra fields before constructing the world. The full `--self-test` includes this comparison. Ordinary play loads the derivative directly and has no fallback to the full authoring file. After changing canonical harbour data, regenerate the derivative and run these checks alongside the existing geometry/model/terrain regeneration gates. [Concurrent publication check](../evidence/sham-shui-po-waterfront-publication-review-2026-11-28/shared-publication-concurrency.log)
 
 Native loading measurements and final verification are recorded in the [startup-performance follow-up](STARTUP_PERFORMANCE.md#runtime-harbour-data--7-november-2026).
