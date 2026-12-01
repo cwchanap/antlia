@@ -15,7 +15,8 @@ from shapely.ops import transform
 
 from check_kowloon_tong_roads import digest
 from check_wong_tai_sin_district import check_turns, drive_points
-from export_runtime_harbour import project as runtime_harbour
+from export_runtime_harbour import decode as decode_harbour, encode as encode_runtime_harbour, harbour_publication_lock
+from import_kwun_tong import kwun_tong_baseline
 from import_map import NS, SOURCE, local
 from import_sham_shui_po_waterfront import (
     build_waterfront, comparison_mainland_feature, district_boundary_feature, feature_digest,
@@ -152,7 +153,7 @@ def check_waterfront_ground(data_path, data, metadata, district, road_support, b
     assert marine_edge.difference(coast.buffer(.02)).length < .05, 'The new surveyed waterfront is missing its shore'
 
     if baseline_data is not None:
-        previous = json.loads((baseline_data / 'cross-harbour.json').read_text())
+        previous = decode_harbour((baseline_data / 'cross-harbour.json').read_bytes())
         assert previous['ground_triangles'] == previous_triangles, 'Ground changed from the supplied baseline'
         assert digest(previous['water_triangles']) == PRIOR_WATER_SHA256, 'The supplied earlier water changed'
         previous_water = triangle_union(previous['water_triangles'])
@@ -228,8 +229,13 @@ def check_waterfront_roads(data, source, metadata, ground, turn_archive):
 
 def check(data_path=DATA, centerline_archive=None, baseline_data=None, turn_archive=None):
     wgs84, district = district_boundary(data_path)
-    data = json.loads((data_path / 'cross-harbour.json').read_text())
-    source = json.loads((data_path / 'cross-harbour-source.geojson').read_text())
+    with harbour_publication_lock(data_path):
+        data = decode_harbour((data_path / 'cross-harbour.json').read_bytes())
+        source = decode_harbour((data_path / 'cross-harbour-source.geojson').read_bytes())
+        if WATERFRONT_KEY in data['metadata']:
+            runtime = (data_path / 'cross-harbour-runtime.json').read_bytes()
+            assert runtime == encode_runtime_harbour(data).encode('utf-8'), 'The in-game harbour data is stale'
+    source, data = kwun_tong_baseline(source, data)
     assert digest(data['roads'][:PRIOR_ROAD_COUNT]) == PRIOR_ROADS_SHA256, 'An earlier road changed'
     assert digest(source['features'][:PRIOR_ROAD_COUNT]) == PRIOR_SOURCE_SHA256, 'An earlier road source changed'
     assert digest(data['routes'][:PRIOR_ROUTE_COUNT]) == PRIOR_ROUTES_SHA256, 'An earlier drive changed'
@@ -270,8 +276,6 @@ def check(data_path=DATA, centerline_archive=None, baseline_data=None, turn_arch
         road_support = union_all([LineString([local(point) for point in feature['geometry']['coordinates']])
                                   .buffer(6.05) for feature in reviewed_features.values()])
         check_waterfront_ground(data_path, data, waterfront, district, road_support, baseline_data)
-        runtime = json.loads((data_path / 'cross-harbour-runtime.json').read_bytes())
-        assert runtime == runtime_harbour(data), 'The in-game harbour data is stale'
     else:
         assert digest(data['ground_triangles']) == PRIOR_GROUND_SHA256, 'The earlier ground changed without a waterfront marker'
         assert digest(data['kowloon_boundary']) == PRIOR_WALLS_SHA256, 'The earlier walls changed without a waterfront marker'

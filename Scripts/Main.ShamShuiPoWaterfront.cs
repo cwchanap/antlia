@@ -52,37 +52,54 @@ public partial class Main
             using var sea=Ray(at+Vector3.Up,at+Vector3.Down*3);
             Check(sea.Count==0,$"Surveyed water must have no ground or sea-surface collider at {at}");
         }
-        int retainedFixtures=_eastRecreationProps.Count(fixture=>WongTaiSinFollowUpSites.All(site=>site.Id!=fixture.Site));
+        int retainedFixtures=_eastRecreationProps.Count(fixture=>fixture.Site!=KwunTongSittingOutArea &&
+            WongTaiSinFollowUpSites.All(site=>site.Id!=fixture.Site));
         Check(_hasShamShuiPoRecreation && retainedFixtures==4752,
             "The waterfront expansion must retain the 4,752 approved recreation fixtures");
         GD.Print("ANTILA_SHAM_SHUI_PO_WATERFRONT_GROUND_OK: three district land probes, public road apron, two repaired dry pockets, two open former wall crossings, charted seawall, three visible collision-free water probes and 4752 retained recreation fixtures");
     }
 
-    private void CheckVisualWaterCoverage(Vector3[] probes)
+    private void CheckVisualWaterCoverage(Vector3[] probes,Vector3[]? inlandProbes=null)
     {
-        var water=_harbour.FindChild("HarbourWater",true,false) as MeshInstance3D;
-        if(water?.Mesh==null || !water.IsVisibleInTree() || (water.Layers&Camera.CullMask)==0 ||
-            water.MaterialOverride is not ShaderMaterial {Shader:not null})
-            throw new Exception("Sham Shui Po waterfront requires a visible HarbourWater mesh with its sea shader");
-
-        // Probe the imported render triangles at sea level without adding a water collider.
-        var transform=water.GlobalTransform;
-        var faces=water.Mesh.GetFaces();
-        for(int i=0;i<faces.Length;i++)faces[i]=transform*faces[i];
-        bool Covered(Vector3 at)
-        {
-            var start=at+Vector3.Down*1.9f;var end=at+Vector3.Down*2.1f;
-            for(int i=0;i<faces.Length;i+=3)
-            {
-                var a=faces[i];var b=faces[i+1];var c=faces[i+2];
-                // The sea shader uses Godot's clockwise, back-face-culled front faces.
-                if((b-a).Cross(c-a).Y<0 && Geometry3D.SegmentIntersectsTriangle(start,end,a,b,c).VariantType!=Variant.Type.Nil)
-                    return true;
-            }
-            return false;
-        }
+        var water=RequireVisibleHarbourSurface("HarbourWater");
+        if(water.MaterialOverride is not ShaderMaterial {Shader:not null})
+            throw new Exception("HarbourWater requires its sea shader");
+        var faces=WorldSurfaceFaces(water);
         foreach(var at in probes)
-            if(!Covered(at))throw new Exception($"Sham Shui Po waterfront has no visible HarbourWater coverage at {at}");
+            if(!CoversHorizontalSurface(faces,at+Vector3.Down*2))throw new Exception($"No visible HarbourWater coverage at {at}");
+        if(inlandProbes!=null)
+            foreach(var at in inlandProbes)
+                if(CoversHorizontalSurface(faces,at+Vector3.Down*2))throw new Exception($"HarbourWater covers surveyed dry ground at {at}");
+    }
+
+    private MeshInstance3D RequireVisibleHarbourSurface(string name)
+    {
+        var mesh=_harbour.FindChild(name,true,false) as MeshInstance3D;
+        if(mesh?.Mesh==null || !mesh.IsVisibleInTree() || (mesh.Layers&Camera.CullMask)==0)
+            throw new Exception($"Harbour requires a visible {name} mesh");
+        return mesh;
+    }
+
+    private static Vector3[] WorldSurfaceFaces(MeshInstance3D surface)
+    {
+        var transform=surface.GlobalTransform;
+        var faces=surface.Mesh.GetFaces();
+        for(int i=0;i<faces.Length;i++)faces[i]=transform*faces[i];
+        return faces;
+    }
+
+    // Inspect the imported render triangles without adding a surface collider.
+    private static bool CoversHorizontalSurface(Vector3[] faces,Vector3 at)
+    {
+        var start=at+Vector3.Up*.1f;var end=at+Vector3.Down*.1f;
+        for(int i=0;i<faces.Length;i+=3)
+        {
+            var a=faces[i];var b=faces[i+1];var c=faces[i+2];
+            // Godot uses clockwise front faces for visible surfaces.
+            if((b-a).Cross(c-a).Y<0 && Geometry3D.SegmentIntersectsTriangle(start,end,a,b,c).VariantType!=Variant.Type.Nil)
+                return true;
+        }
+        return false;
     }
 
     private async Task CheckStonecuttersDrive()

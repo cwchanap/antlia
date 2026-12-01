@@ -57,6 +57,8 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--kai-tak-check");
         SelfTest |= args.Contains("--diamond-hill-check");
         SelfTest |= args.Contains("--wong-tai-sin-district-check");
+        SelfTest |= args.Contains("--kwun-tong-check");
+        SelfTest |= args.Contains("--kwun-tong-town-centre-check");
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
@@ -499,7 +501,13 @@ public partial class Main : Node3D
             Bus.SetPaused(Paused || Complete);
             return;
         }
-        if(e.IsActionPressed("map")) { MapOpen=!MapOpen; Bus.SetPaused(Paused || Complete || MapOpen); return; }
+        if(e.IsActionPressed("map"))
+        {
+            MapOpen=!MapOpen;
+            Bus.SetPaused(Paused || Complete || MapOpen);
+            if(MapOpen && ActiveKwunTongGuide is {} guide)Hud.PrepareKwunTongGuide(guide);
+            return;
+        }
         if(TryFreeDriveShortcut(e))return;
         if(e.IsActionPressed("routes") && !MapOpen)
         {
@@ -857,6 +865,18 @@ public partial class Main : Node3D
             {
                 await CheckWongTaiSinDistrictScenery();
                 await CheckHarbourDrives(CheckChoiHungDistrictDrive());
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--kwun-tong-check"))
+            {
+                await CheckKwunTong();
+                await CheckHarbourDrives(KwunTongDriveIndex);
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--kwun-tong-town-centre-check"))
+            {
+                await CheckKwunTongTownCentre();
+                await CheckHarbourDrives(KwunTongTownCentreDriveIndex);
                 QuitGame();return;
             }
             if(OS.GetCmdlineUserArgs().Contains("--sham-shui-po-waterfront-check"))

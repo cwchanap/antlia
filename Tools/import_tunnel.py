@@ -28,7 +28,8 @@ from import_wong_tai_sin_connections import (
     CONNECTION_BASE_ROAD_COUNT, CONNECTION_DRIVES, CONNECTION_KEY, CONNECTION_ROADS, CONNECTION_WIDTHS,
     CONNECTION_THROUGH_PATHS, connection_baseline, connection_metadata,
 )
-from export_runtime_harbour import encode as encode_runtime_harbour, harbour_publication_lock
+from export_runtime_harbour import decode as decode_harbour, encode as encode_runtime_harbour, harbour_publication_lock
+from kwun_tong_roads import EDITION_KEY as KWUN_TONG_KEY
 
 # Explicit source routes make the chosen connections reviewable, including the return loop.
 SOUTH = ['ID_012620','ID_04550','ID_021392','ID_034845','ID_034844',
@@ -503,7 +504,9 @@ def _build(source, *, retain_road_inventory, complete_kowloon_city, complete_won
     complete_kowloon_city = complete_kowloon_city or complete_wong_tai_sin
     if retain_road_inventory and complete_kowloon_city:
         raise ValueError('Select either the retained road inventory or the Kowloon City district refresh')
-    previous = json.loads((ROOT/'Data/cross-harbour-source.geojson').read_text())
+    previous = decode_harbour((ROOT/'Data/cross-harbour-source.geojson').read_bytes())
+    if KWUN_TONG_KEY in previous['metadata']:
+        raise ValueError('Use Tools/import_kwun_tong.py to rebuild the Kwun Tong corridor')
     if CONNECTION_KEY in previous['metadata'] and not wong_tai_sin_connections:
         raise ValueError('Use --wong-tai-sin-connections to rebuild the Diamond Hill and Choi Hung connections')
     connection_roads = CONNECTION_ROADS if wong_tai_sin_connections else set()
@@ -513,7 +516,7 @@ def _build(source, *, retain_road_inventory, complete_kowloon_city, complete_won
     if sham_shui_po_waterfront:
         if 'wong_tai_sin_network_sections' not in previous['metadata']:
             raise ValueError('Sham Shui Po waterfront requires the reviewed whole Wong Tai Sin map')
-        previous_map=json.loads((ROOT/'Data/cross-harbour.json').read_text())
+        previous_map=decode_harbour((ROOT/'Data/cross-harbour.json').read_bytes())
         shoreline_source, shoreline_map = previous, previous_map
         if wong_tai_sin_connections:
             if prior_waterfront is None or previous_map['metadata'].get('sham_shui_po_waterfront') is None:
@@ -839,7 +842,7 @@ def _build(source, *, retain_road_inventory, complete_kowloon_city, complete_won
     if complete_kowloon_city:
         # New branches must not refit the geometry or authored grades of earlier drives.
         if not sham_shui_po_waterfront:
-            previous_map=json.loads((ROOT/'Data/cross-harbour.json').read_text())
+            previous_map=decode_harbour((ROOT/'Data/cross-harbour.json').read_bytes())
         prior_roads={r['id']:r for r in previous_map['roads']}
         if sham_shui_po_waterfront and previous_map['metadata'].get('sham_shui_po_waterfront') is not None:
             for road in roads:

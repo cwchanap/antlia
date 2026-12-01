@@ -43,10 +43,10 @@ The built-in imagegen tool generated `Assets/Textures/tunnel-tiles.png`. Exact p
 
 ## Regeneration and verification
 
-The current map uses the reviewed November WGS84 centreline archive and the Sham Shui Po waterfront import mode. The importer builds the Stonecutters shoreline from the bundled survey. Rebuild the recreation clearance data, relief, harbour model and terrain masks before running the engine checks below. [Current regeneration workflow](SHAM_SHUI_PO_DISTRICT.md#rebuild-and-verify)
+The current map uses the reviewed November WGS84 centreline and turn archives. The Kwun Tong town centre importer accepts the Lai Yip Street edition and the installed town centre edition. Rebuild the recreation clearance data, relief, visual backdrops, harbour model and terrain masks before running the engine checks below. [Current regeneration workflow](KWUN_TONG_EXPANSION.md#rebuild-the-town-centre-edition)
 
 ```sh
-.venv-geodata/bin/python Tools/import_tunnel.py /path/to/CENTERLINE.kmz --sham-shui-po-waterfront
+.venv-geodata/bin/python Tools/import_kwun_tong_town.py /path/to/CENTERLINE.kmz --turn-archive /path/to/TURN.kmz
 ```
 
 ```sh
@@ -56,7 +56,7 @@ The current map uses the reviewed November WGS84 centreline archive and the Sham
 ./run.command -- --harbour
 ```
 
-The importer asserts source IDs, travel direction at reversed two-way connectors, route continuity, tunnel plan lengths, portal opening clearance, continuous ground beneath all original street corridors and ground triangulation area. The in-engine check first repeats all 3,110 original-road clearance probes, exercises the T and I shortcuts and their map/pause guards, tests chase-camera clearance below both tunnel roofs, 8,358 full-bus clearance envelopes across lane centres and road centrelines and drives the portal ramp, the Kowloon exit bend, both crossing directions, the island loop and the expanded scenic route through the same steering/collision system used by the player. It rejects contacts and departures from the road. The full self-test includes the crossing and the original city/service checks.
+The original tunnel importer checked source IDs, travel directions, route continuity, tunnel plan lengths, portal clearance, ground beneath the original streets and ground triangulation area. The in-engine check repeats all 3,110 original-road clearance probes, exercises the T and I shortcuts and their map/pause guards, tests chase-camera clearance below both tunnel roofs and runs 8,358 full-bus clearance envelopes across lane centres and road centrelines. It drives the portal ramp, the Kowloon exit bend, both crossing directions, the island loop and the expanded scenic route through the same steering and collision system used by the player. It rejects contacts and departures from the road. The full self-test includes the crossing and the original city and service checks.
 
 Verified on 13 September 2026 with Godot 4.6.2 .NET and a C# build of **0 warnings / 0 errors**:
 
@@ -98,7 +98,7 @@ The [13 October Mei Foo / Kwai Chung expansion](KWAI_CHUNG_EXPANSION.md) adds 1,
 
 Normal play reads `Data/cross-harbour-runtime.json`. It retains every field and provenance value from canonical `Data/cross-harbour.json` except `surface_triangles`, `ground_triangles` and `water_triangles`. Those arrays are used by offline modelling and geodata checks; the game constructs collision from the existing GLB and reads baked terrain masks. The canonical file and the original source attribution remain intact. No additional Python or network dependency is introduced at runtime.
 
-The runtime JSON preserves coordinates and road and route ordering from the canonical object. The edition with the Wong Tai Sin connections uses **6,295,678 bytes** for the runtime file and **44,527,463 bytes** for the authoring file.
+The runtime JSON preserves coordinates and road and route ordering from the canonical object. The Kwun Tong town centre edition uses **6,406,019 bytes** for the runtime file and **45,213,570 bytes** for the authoring file.
 
 ```sh
 python3 Tools/export_runtime_harbour.py          # regenerate the derivative only

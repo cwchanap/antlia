@@ -11,6 +11,7 @@ public partial class Main
     public Vector2[] KowloonEastLand = Array.Empty<Vector2>();
     public Vector2[] KowloonWestLand = Array.Empty<Vector2>();
     public Vector2[] IslandLand = Array.Empty<Vector2>();
+    private Vector2[] _kwunTongTownLand=Array.Empty<Vector2>();
     public readonly List<Vector2[]> KowloonCoastline = new();
     public readonly List<Vector2[]> IslandCoastline = new();
     private readonly List<Vector2[]> _kowloonBoundary = new();
@@ -53,9 +54,12 @@ public partial class Main
     {var lane=BusLaneCenterOffset(width,elevated);return new[]{-lane,0,lane};}
 
     private Dictionary<Vector3,(float Width,bool Elevated)> RouteLaneData(int routeIndex)
+        =>SourceLaneData(_harbourRouteSources[routeIndex]);
+
+    private Dictionary<Vector3,(float Width,bool Elevated)> SourceLaneData(string[] ids)
     {
         var result=new Dictionary<Vector3,(float,bool)>();
-        foreach(var signedId in _harbourRouteSources[routeIndex])
+        foreach(var signedId in ids)
         {
             var road=HarbourRoads[_harbourRoadIndex[signedId.TrimStart('-')]];
             var points=signedId.StartsWith('-')?road.Points.AsEnumerable().Reverse():road.Points;
@@ -74,11 +78,16 @@ public partial class Main
         if(!FileAccess.FileExists(RuntimeHarbourPath))throw new Exception("Missing harbour runtime export; run Tools/export_runtime_harbour.py");
         using var source=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/cross-harbour.json"));
         using var runtime=JsonDocument.Parse(FileAccess.GetFileAsString(RuntimeHarbourPath));
+        var names=new HashSet<string>(StringComparer.Ordinal);
         int fields=0;
         foreach(var property in source.RootElement.EnumerateObject())
         {
+            if(!names.Add(property.Name))
+                throw new Exception("Canonical harbour data repeats field: "+property.Name);
             if(property.Name is "surface_triangles" or "ground_triangles" or "water_triangles")continue;
-            if(!runtime.RootElement.TryGetProperty(property.Name,out var actual) || actual.GetRawText()!=property.Value.GetRawText())
+            if(!runtime.RootElement.TryGetProperty(property.Name,out var actual) ||
+                (actual.GetRawText()!=property.Value.GetRawText() &&
+                 JsonSerializer.Serialize(actual)!=JsonSerializer.Serialize(property.Value)))
                 throw new Exception("Harbour runtime export differs from canonical field: "+property.Name);
             fields++;
         }
@@ -123,6 +132,13 @@ public partial class Main
         }
         HasShamShuiPoWaterfront=root.GetProperty("metadata").TryGetProperty("sham_shui_po_waterfront",out _);
         HasWongTaiSinConnections=root.GetProperty("metadata").TryGetProperty("wong_tai_sin_connections",out _);
+        HasKwunTongStarter=root.GetProperty("metadata").TryGetProperty("kwun_tong_corridor",out var kwunTong);
+        if(HasKwunTongStarter && kwunTong.ValueKind==JsonValueKind.Object &&
+            kwunTong.TryGetProperty("return_source_ids",out var returnIds) && returnIds.ValueKind==JsonValueKind.Array)
+            _kwunTongReturnSourceIds=returnIds.EnumerateArray().Select(id=>id.GetString()!).ToArray();
+        HasKwunTongTownCentre=root.GetProperty("metadata").TryGetProperty("kwun_tong_town_centre",out _);
+        if(HasKwunTongTownCentre)
+            _kwunTongTownLand=FlatPoints(root.GetProperty("kwun_tong_town_land").GetProperty("coordinates")[0]);
         _fullWongTaiSinDistrict=IsFullWongTaiSinDistrict(root) || HasChoiHungDrive;
         if(SelfTest && _fullWongTaiSinDistrict)RequireWongTaiSinRelief();
         _harbour=Asset("cross-harbour",Vector3.Zero);_harbour.Name="CrossHarbour";
@@ -143,7 +159,7 @@ public partial class Main
             if(name=="HarbourWater")mesh.MaterialOverride=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-water.gdshader")};
             if(name.StartsWith("Paint") && mesh.Layers==1)mesh.MaterialOverride=_harbourPaint;
             if(name.StartsWith("Exterior") || name.StartsWith("Portal") || name.StartsWith("Deck") || name.EndsWith("Seawall") || name.EndsWith("Boundary"))mesh.MaterialOverride=exterior;
-            if(name is "RoadSurface" or "HarbourWater" or "WongTaiSinNorthBackdrop" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
+            if(name is "RoadSurface" or "HarbourWater" or "WongTaiSinNorthBackdrop" or "KwunTongTownBackdrop" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
             var body=new StaticBody3D {Name="Solid",Position=name.StartsWith("Road_") || name.StartsWith("Deck")?Vector3.Down*.035f:Vector3.Zero};mesh.AddChild(body);
             body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
         }
@@ -248,8 +264,19 @@ public partial class Main
         }
         bool West(Vector3 p,float margin)=>!Map.Bounds.Grow(margin+2).HasPoint(new(p.X,p.Z)) && Geometry2D.IsPointInPolygon(new(p.X,p.Z),KowloonWestLand) &&
             CoastClear(new(p.X,p.Z),margin+2,kowloonCoastSegments,kowloonCoastByCell);
-        bool East(Vector3 p,float margin)=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),KowloonEastLand) &&
-            CoastClear(new(p.X,p.Z),margin+2,kowloonCoastSegments,kowloonCoastByCell);
+        bool TownCentre(Vector2 p,float clearance)
+        {
+            if(_kwunTongTownLand.Length==0 || !Geometry2D.IsPointInPolygon(p,_kwunTongTownLand))return false;
+            for(int i=1;i<_kwunTongTownLand.Length;i++)
+                if(p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,_kwunTongTownLand[i-1],_kwunTongTownLand[i]))<clearance)return false;
+            return true;
+        }
+        bool East(Vector3 p,float margin)
+        {
+            var at=new Vector2(p.X,p.Z);
+            return (Geometry2D.IsPointInPolygon(at,KowloonEastLand) || TownCentre(at,margin+1)) &&
+                CoastClear(at,margin+2,kowloonCoastSegments,kowloonCoastByCell);
+        }
         bool Island(Vector3 p,float margin)=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),IslandLand) &&
             CoastClear(new(p.X,p.Z),margin+2,islandCoastSegments,islandCoastByCell);
         bool Clear(Vector3 p,float margin)=>((p.Z<0?KowloonNorthBounds.Grow(-margin-1).HasPoint(new(p.X,p.Z)):Island(p,margin)) || West(p,margin) || East(p,margin)) &&
@@ -269,7 +296,8 @@ public partial class Main
                 body.AddChild(new CollisionShape3D {Position=new(0,1.2f,0),Shape=new BoxShape3D {Size=new(3,2.4f,2.1f)}});
             }
         }
-        var rng=new Random(1972);int trees=0,lamps=0,people=0,kiosks=0;
+        var rng=new Random(1972);var townRng=new Random(1972);
+        int trees=0,lamps=0,people=0,kiosks=0,townTrees=0,townLamps=0;
         var kioskSites=new List<Vector3>();var districtKiosks=new int[11];
         bool KioskSpacingClear(Vector3 p)
         {foreach(var site in kioskSites)if(site.DistanceTo(p)<160)return false;return true;}
@@ -285,23 +313,34 @@ public partial class Main
                     int side=sideIndex==0?-1:1;
                     var at=p+right*side*8;
                     if(!Clear(at,.6f))continue;
+                    var lampGround=new Vector2(at.X,at.Z);
+                    bool town=TownCentre(lampGround,0);
+                    // The lamp arm extends past the pole, so keep it clear of the full station footprint.
+                    if(town && !ClearLots(lampGround,2.1f))continue;
                     int district=at.X>=550 && at.X<3150 && at.Z<=-4864?10:at.X>650 && at.Z<0?9:at.X < -8500 || at.Z < -11000?8:at.X < -6500 || at.Z < -8500?7:at.X < -4600 || at.Z < -6000?6:at.X < -2700 || at.Z < -4800?5:at.Z<0?(KowloonNorthBounds.HasPoint(new(at.X,at.Z))?2:at.Z < -3350?4:3):at.X < -300?1:0;
                     var lamp=new Node3D {Name="IslandStreetLamp",Position=at,Rotation=new(0,yaw,0)};AddChild(lamp);
                     Box(lamp,new(0,4.2f,0),new(.12f,8.4f,.12f),"89918a");
                     Box(lamp,new(-.9f*side,8.3f,0),new(1.9f,.10f,.10f),"89918a");
                     Box(lamp,new(-1.75f*side,8.25f,0),new(.55f,.12f,.35f),"e7d6ad");
-                    RegisterDetail(at,.3f);lamps++;_harbourDistrictLamps[district]++;
-                    if(lamps%3==0 && !road.Name.StartsWith("&"))
+                    RegisterDetail(at,.3f);_harbourDistrictLamps[district]++;
+                    int lampNumber=town?++townLamps:++lamps;
+                    if(lampNumber%3==(town?1:0) && !road.Name.StartsWith("&"))
                     {
                         Box(lamp,new(0,5.4f,0),new(3.4f,.5f,.06f),"e2e3d1");
                         var label=Label(lamp,road.Name,new(0,5.4f,.04f),.006f,30);label.Modulate=new("203631");
                     }
                     var tree=p+right*side*12;
                     if(Clear(tree,2.7f))
-                    {Detail(trees%2==0?"street-tree":"banyan",tree,rng.NextSingle()*Mathf.Tau,2.7f,trees%2==0?1:.7f);trees++;_harbourDistrictTrees[district]++;}
+                    {
+                        bool townTree=TownCentre(new(tree.X,tree.Z),0);
+                        bool streetTree=(townTree?townTrees++:trees++)%2==0;
+                        float angle=(townTree?townRng:rng).NextSingle()*Mathf.Tau;
+                        Detail(streetTree?"street-tree":"banyan",tree,angle,2.7f,streetTree?1:.7f);
+                        _harbourDistrictTrees[district]++;
+                    }
                     else if(Clear(at+f*4,1))Detail("planter",at+f*4,yaw,1);
                     var pedestrian=at-f*5;
-                    if(_harbourDistrictPeople[district]<(district==0?64:48) && lamps%2==0 && Clear(pedestrian,.45f))
+                    if(_harbourDistrictPeople[district]<(district==0?64:48) && lampNumber%2==0 && Clear(pedestrian,.45f))
                     {Detail(people%3==0?"passenger_mei":people%3==1?"passenger_dennis":"passenger_headphones",pedestrian,yaw+.4f,.45f);people++;_harbourDistrictPeople[district]++;}
                     var kiosk=at+right*side*3+f*12;
                     if(districtKiosks[district]<(district==0?18:12) && Clear(kiosk,2.2f) && KioskSpacingClear(kiosk))
@@ -338,6 +377,7 @@ public partial class Main
                 }
                 nextBench=(nextBench-length)%48;if(nextBench<0)nextBench+=48;
             }
+        trees+=townTrees;lamps+=townLamps;
         _harbourSceneryCounts=(trees,lamps,people,kiosks);
         // Outer north/east barriers and the sourced coastline are batched in the harbour GLB.
         GD.Print($"ANTILA_WEST_KOWLOON_SCENERY: {_harbourDistrictPeople[3]+_harbourDistrictPeople[4]} pedestrians; {districtKiosks[3]+districtKiosks[4]} kiosks; government western shore");
@@ -403,6 +443,10 @@ public partial class Main
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             PrinceEdwardRoadEastDriveIndex=>HasWongTaiSinConnections && _harbourRoutes[route].Name==PrinceEdwardRoadEastDriveName &&
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
+            KwunTongDriveIndex=>HasKwunTongStarter && _harbourRoutes[route].Name==KwunTongDriveName &&
+                _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
+            KwunTongTownCentreDriveIndex=>HasKwunTongTownCentre && _harbourRoutes[route].Name==KwunTongTownCentreDriveName &&
+                _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             _=>true
         };
     }
@@ -410,6 +454,8 @@ public partial class Main
     private void StartHarbourDrive(int route=0)
     {
         if(!HasHarbourDrive(route) || Paused || Complete || MapOpen || Bus.Kmh>.5f)return;
+        _kwunTongGuide=BuildKwunTongGuide(route);
+        Passengers=0;Boarding=0;_arrivedAt=null;
         HarbourDrive=true;Complete=false;SetBlinds();
         // Start Stonecutters beyond the Lin Cheung Road branch at the shared source node.
         int start=route==StonecuttersDriveIndex?StonecuttersStartSample:0;
@@ -418,7 +464,7 @@ public partial class Main
         Bus.ResetAt(p[start]+f.Normalized().Cross(Vector3.Up)*(route>=3?-1:1)*BusLaneCenterOffset(first.Width,first.Elevated),Mathf.Atan2(-f.X,-f.Z));
         Bus.SetPaused(false);SetCab(true);
         if(route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
-            DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex)
+            DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex or KwunTongDriveIndex or KwunTongTownCentreDriveIndex)
         {
             ShowNotice($"{_harbourRoutes[route].Name} • M map • R returns to {Route.Number}");
             return;
@@ -668,12 +714,15 @@ public partial class Main
     }
 
     private int CheckSourceDriveLanes(int routeIndex)
+        =>CheckSourceDriveLanes(_harbourRoutes[routeIndex],_harbourRouteSources[routeIndex]);
+
+    private int CheckSourceDriveLanes((string Name,List<Vector3> Points) itinerary,string[] ids)
     {
-        var (name,points)=_harbourRoutes[routeIndex];
+        var (name,points)=itinerary;
         void Check(bool valid,string message){if(!valid)throw new Exception($"{name}: {message}");}
         int position=0;
         Vector3? previousEnd=null;
-        foreach(string id in _harbourRouteSources[routeIndex])
+        foreach(string id in ids)
         {
             Check(_harbourRoadIndex.TryGetValue(id.TrimStart('-'),out int roadIndex),"missing source section "+id);
             var road=HarbourRoads[roadIndex].Points;
@@ -689,7 +738,7 @@ public partial class Main
         Check(position==points.Count,"drive contains points outside the directed itinerary");
 
         using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
-        var laneData=RouteLaneData(routeIndex);
+        var laneData=SourceLaneData(ids);
         int support=0;
         for(int i=0;i<points.Count-1;i+=10)
         {
@@ -743,8 +792,10 @@ public partial class Main
         await CheckKwaiChung();
         await CheckGovernmentMap();
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
-        int expectedRoutes=HasWongTaiSinConnections?20:HasShamShuiPoWaterfront?18:HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14;
+        int expectedRoutes=HasKwunTongTownCentre?22:HasKwunTongStarter?21:HasWongTaiSinConnections?20:HasShamShuiPoWaterfront?18:HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14;
         Check(_harbourRoutes.Count==expectedRoutes &&
+            (!HasKwunTongTownCentre || (HasKwunTongTownCentreDrive && HasKwunTongStarter)) &&
+            (!HasKwunTongStarter || (HasKwunTongDrive && HasWongTaiSinConnections)) &&
             (!HasWongTaiSinConnections || (HasStonecuttersDrive && HasDiamondHillInterchangeDrive && HasPrinceEdwardRoadEastDrive)) &&
             (!HasShamShuiPoWaterfront || (HasStonecuttersDrive && HasChoiHungDrive)) &&
             (!HasChoiHungDrive || HasDiamondHillDrive) && (!HasDiamondHillDrive || HasKaiTakDrive),
@@ -754,6 +805,8 @@ public partial class Main
         if(HasDiamondHillDrive)await CheckDiamondHill();
         if(_fullWongTaiSinDistrict){await CheckWongTaiSinDistrictScenery();CheckChoiHungDistrictDrive();}
         if(HasShamShuiPoWaterfront){CheckShamShuiPoWaterfront();await CheckStonecuttersDrive();}
+        if(HasKwunTongStarter)await CheckKwunTong();
+        if(HasKwunTongTownCentre)await CheckKwunTongTownCentre();
         await CheckNorthwest();
         Check(HarbourBounds.Size.Y>3500 && IslandBounds.Size.X==4450 && HarbourBounds.Position.X<=IslandBounds.Position.X-80,"expanded harbour world extent");
         Check(_harbourRoutes[3].Points.Min(p=>p.X)<-190 && _harbourRoutes[3].Points.Max(p=>p.X)>1750,"Scenic drive must reach both expanded districts");
@@ -889,6 +942,22 @@ public partial class Main
         await CheckHarbourDrives();
     }
 
+    private List<Vector3> SourcePath(params string[] ids)
+    {
+        var path=new List<Vector3>();
+        foreach(var id in ids)
+        {
+            if(!_harbourRoadIndex.TryGetValue(id.TrimStart('-'),out int road))
+                throw new Exception($"Physical test path requires source road {id}");
+            var points=HarbourRoads[road].Points;
+            var directed=id.StartsWith('-')?points.AsEnumerable().Reverse().ToList():points;
+            if(path.Count>0 && path[^1].DistanceTo(directed[0])>=.12f)
+                throw new Exception($"Physical test path is open at {id}");
+            path.AddRange(directed.Skip(path.Count==0?0:1));
+        }
+        return path;
+    }
+
     private async Task CheckHarbourDrives(int? driveIndex=null)
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
@@ -906,20 +975,6 @@ public partial class Main
             (Name:"Fung Mo single-lane approach TD_103438",Points:HarbourRoads[_harbourRoadIndex["TD_103438"]].Points),
             (Name:"Fung Mo single-lane approach TD_103954",Points:HarbourRoads[_harbourRoadIndex["TD_103954"]].Points)
         };
-        List<Vector3> SourcePath(params string[] ids)
-        {
-            var path=new List<Vector3>();
-            foreach(var id in ids)
-            {
-                if(!_harbourRoadIndex.TryGetValue(id.TrimStart('-'),out int road))
-                    throw new Exception($"Physical test path requires source road {id}");
-                var points=HarbourRoads[road].Points;
-                var directed=id.StartsWith('-')?points.AsEnumerable().Reverse().ToList():points;
-                Check(path.Count==0 || path[^1].DistanceTo(directed[0])<.12f,$"Physical test path is open at {id}");
-                path.AddRange(directed.Skip(path.Count==0?0:1));
-            }
-            return path;
-        }
         var kwaiJunctionDrives=new[]{
             (Name:"Kwai Chung roundabout and Wing Shun approach",Points:SourcePath("TD_9138","TD_8457","TD_9137","TD_57333")),
             (Name:"Kwai Yue to Kwai Hei roundabout approach",Points:SourcePath("TD_9097","TD_8457","TD_57784"))
@@ -947,10 +1002,13 @@ public partial class Main
             drives=drives.Append((choiHungSideLoop,SourcePath("TD_103017","TD_103862","TD_103827","TD_103828","TD_103863","TD_103009","TD_103017","TD_273265")));
             drives=drives.Append((lungCheungUnderpass,SourcePath("TD_103832","TD_103841","TD_102964","TD_103871","TD_103429")));
         }
+        if(HasKwunTongStarter && driveIndex is null or KwunTongDriveIndex)
+            drives=drives.Append((KwunTongReturnName,SourcePath(_kwunTongReturnSourceIds)));
         int driveCount=0;
         foreach(var route in drives
             .Where(r=>(driveIndex==null || r.Name==_harbourRoutes[driveIndex.Value].Name ||
-                (driveIndex==DiamondHillDriveIndex && r.Name==hammerHillDetour) || (driveIndex==ChoiHungDriveIndex && DistrictApproach(r.Name))) &&
+                (driveIndex==DiamondHillDriveIndex && r.Name==hammerHillDetour) || (driveIndex==ChoiHungDriveIndex && DistrictApproach(r.Name)) ||
+                (driveIndex==KwunTongDriveIndex && r.Name==KwunTongReturnName)) &&
                 (!OS.GetCmdlineUserArgs().Contains("--island-check") || r.Name==_harbourRoutes[3].Name) &&
                 (!OS.GetCmdlineUserArgs().Contains("--central-check") || r.Name==_harbourRoutes[4].Name) &&
                 (!OS.GetCmdlineUserArgs().Contains("--kowloon-check") || r.Name==_harbourRoutes[5].Name || r.Name==kingsParkDrive.Name) &&
@@ -963,14 +1021,17 @@ public partial class Main
                 (!OS.GetCmdlineUserArgs().Contains("--wong-tai-sin-check") || r.Name==_harbourRoutes[13].Name)))
         {
             bool interchange=route.Name==DiamondHillInterchangeDriveName;
+            bool townCentre=route.Name==KwunTongTownCentreDriveName;
             var path=interchange?DiamondHillInterchangeTestPath(route.Points):route.Points;
+            if(townCentre)
+                path=path.Concat(SourcePath(KwunTongTownCentreRejoin).Skip(1)).ToList();
             var f=(path[1]-path[0]).Normalized();
-            bool scenic=_harbourRoutes.Skip(3).Any(r=>r.Name==route.Name) || route.Name is "Lin Cheung ramp entry" or "Hung Hing ramp bend" or hammerHillDetour || DistrictApproach(route.Name) || route.Name==kingsParkDrive.Name || route.Name.StartsWith("Fung Mo single-lane approach",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Chung ",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Yue ",StringComparison.Ordinal);
+            bool scenic=_harbourRoutes.Skip(3).Any(r=>r.Name==route.Name) || route.Name is "Lin Cheung ramp entry" or "Hung Hing ramp bend" or hammerHillDetour or KwunTongReturnName || DistrictApproach(route.Name) || route.Name==kingsParkDrive.Name || route.Name.StartsWith("Fung Mo single-lane approach",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Chung ",StringComparison.Ordinal) || route.Name.StartsWith("Kwai Yue ",StringComparison.Ordinal);
             float side=interchange?0:scenic?-1:1;
             float pursuitStrength=interchange?15f:12f,minimumTargetDistance=interchange?4f:6f;
             driveCount++;
             int routeIndex=_harbourRoutes.FindIndex(r=>r.Name==route.Name);
-            var routeLaneData=routeIndex>=0?RouteLaneData(routeIndex):null;
+            var routeLaneData=routeIndex>=0?RouteLaneData(routeIndex):route.Name==KwunTongReturnName?SourceLaneData(_kwunTongReturnSourceIds):null;
             (float Width,bool Elevated) LaneInfo(Vector3 p)
                 =>routeLaneData!=null && routeLaneData.TryGetValue(p,out var routeInfo)?routeInfo:
                     pointLaneData.TryGetValue(p,out var pointInfo)?pointInfo:(12,false);
@@ -1009,10 +1070,19 @@ public partial class Main
             }
             Check(Bus.Position.DistanceTo(path[^1])<18 && Bus.Collisions==contacts,$"Harbour drive failed {route.Name}: {Bus.Position}, {closest}/{path.Count}, contacts {Bus.Collisions-contacts}");
             if(route.Name==_harbourRoutes[0].Name || route.Name==_harbourRoutes[2].Name)Check(minY<-30,"bus must descend through the harbour tunnel");
+            if(townCentre)
+            {
+                Check(closest>=route.Points.Count,"Kwun Tong Town Centre must physically rejoin the retained Kwun Tong Road carriageway");
+                GD.Print($"ANTILA_KWUN_TONG_TOWN_CENTRE_REJOIN_OK: bus reached retained {KwunTongTownCentreRejoin}");
+            }
             GD.Print($"ANTILA_HARBOUR_DRIVE_OK: {route.Name}; {Bus.DistanceDriven-driven:0} m; minimum y={minY:0.0}; no contacts");
         }
         if(driveIndex==ChoiHungDriveIndex)
             Check(driveCount==(HasWongTaiSinConnections?7:5),$"Wong Tai Sin district physical test ran an incomplete suite: {driveCount} paths");
+        if(driveIndex==KwunTongDriveIndex)
+            Check(driveCount==2,$"Kwun Tong physical test requires both the outward route and Lai Yip return: {driveCount} paths");
+        if(driveIndex==KwunTongTownCentreDriveIndex)
+            Check(driveCount==1,$"Kwun Tong Town Centre physical test must drive the reviewed loop once: {driveCount} paths");
         GD.Print($"ANTILA_HARBOUR_DRIVE_SUITE_OK: {driveCount} physical drive paths");
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;HarbourDrive=false;Engine.TimeScale=1;
         Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));SetPhysicsProcess(true);

@@ -18,11 +18,16 @@ KWAI_CHUNG = globals().get('KWAI_CHUNG',False)
 TSUEN_WAN = globals().get('TSUEN_WAN',False)
 WEST_COAST = globals().get('WEST_COAST',False)
 EAST_KOWLOON = globals().get('EAST_KOWLOON',False)
-ASSET = 'hung-hom-buildings' if EAST_KOWLOON else 'west-coast-buildings' if WEST_COAST else 'tsuen-wan-buildings' if TSUEN_WAN else 'kwai-chung-buildings' if KWAI_CHUNG else 'lai-chi-kok-buildings' if NORTHWEST else 'west-kowloon-buildings' if WEST else 'kowloon-north-buildings' if NORTH else 'island-buildings' if ISLAND else 'kowloon-buildings'
+KWUN_TONG = globals().get('KWUN_TONG',False)
+KWUN_TONG_TOWN = globals().get('KWUN_TONG_TOWN',False)
+ASSET = 'kwun-tong-town-buildings' if KWUN_TONG_TOWN else 'kwun-tong-buildings' if KWUN_TONG else 'hung-hom-buildings' if EAST_KOWLOON else 'west-coast-buildings' if WEST_COAST else 'tsuen-wan-buildings' if TSUEN_WAN else 'kwai-chung-buildings' if KWAI_CHUNG else 'lai-chi-kok-buildings' if NORTHWEST else 'west-kowloon-buildings' if WEST else 'kowloon-north-buildings' if NORTH else 'island-buildings' if ISLAND else 'kowloon-buildings'
 EAST_ASSETS = ('hung-hom-buildings', 'to-kwa-wan-buildings', 'kowloon-city-buildings',
                'wong-tai-sin-buildings', 'kai-tak-buildings', 'diamond-hill-buildings')
 PLAZA_HOLLYWOOD_ID = 323260
 DIAMOND_HILL_PTI_ROADS = {'TD_165034', 'TD_104067', 'TD_104128'}
+KWUN_TONG_STATION_ID = 293134
+KWUN_TONG_STATION_GEOMETRY_FIELDS = ('center', 'rings', 'roof', 'height', 'base_height', 'underpass_supports')
+KWUN_TONG_STATION_GEOMETRY_SHA256 = 'a08fe9ad22361f77ddafe65b2a45e63de6b6da7561b8c018c97a93bd674fa6ac'
 
 
 def east_building_asset(x, northing):
@@ -39,6 +44,11 @@ def east_building_asset(x, northing):
     return 'kowloon-city-buildings'
 
 
+def checksum(value):
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
 def load_interchange_plan(buildings):
     plan_path = ROOT/'Data/diamond-hill-interchange.json'
     map_data = json.loads((ROOT/'Data/cross-harbour.json').read_bytes())
@@ -51,10 +61,6 @@ def load_interchange_plan(buildings):
     metadata = plan['metadata']
     plaza, = [b for b in buildings if b['id'] == PLAZA_HOLLYWOOD_ID]
 
-    def checksum(value):
-        payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
-        return hashlib.sha256(payload).hexdigest()
-
     if (metadata['building_object_id'] != PLAZA_HOLLYWOOD_ID or
             metadata['upper_layout_sha256'] != checksum([plaza['rings'], plaza['roof'], plaza['height']]) or
             metadata['roads_sha256'] != checksum(roads) or
@@ -63,12 +69,26 @@ def load_interchange_plan(buildings):
     return plan
 
 
+def validate_kwun_tong_station_supports(buildings):
+    error = 'Recompile the Kwun Tong town layout with the reviewed station shell and both supports'
+    stations = [building for building in buildings if building['id'] == KWUN_TONG_STATION_ID]
+    if len(stations) != 1:
+        raise ValueError(error)
+    station = stations[0]
+    geometry = [station.get(field) for field in KWUN_TONG_STATION_GEOMETRY_FIELDS]
+    # Use the reviewed layout so the rebuild retains the station's lower road openings.
+    if station.get('open_top_support') or checksum(geometry) != KWUN_TONG_STATION_GEOMETRY_SHA256:
+        raise ValueError(error)
+
+
 def build(*, material_suffix=''):
     global city_scene, previous_scene
-    buildings = json.loads((ROOT / ('Data/east-kowloon-layout.json' if EAST_KOWLOON else 'Data/west-coast-layout.json' if WEST_COAST else 'Data/tsuen-wan-layout.json' if TSUEN_WAN else 'Data/kwai-chung-layout.json' if KWAI_CHUNG else 'Data/lai-chi-kok-layout.json' if NORTHWEST else 'Data/west-kowloon-layout.json' if WEST else 'Data/kowloon-north-layout.json' if NORTH else 'Data/island-building-layout.json' if ISLAND else 'Data/building-layout.json')).read_text())['buildings']
+    buildings = json.loads((ROOT / ('Data/kwun-tong-town-layout.json' if KWUN_TONG_TOWN else 'Data/kwun-tong-layout.json' if KWUN_TONG else 'Data/east-kowloon-layout.json' if EAST_KOWLOON else 'Data/west-coast-layout.json' if WEST_COAST else 'Data/tsuen-wan-layout.json' if TSUEN_WAN else 'Data/kwai-chung-layout.json' if KWAI_CHUNG else 'Data/lai-chi-kok-layout.json' if NORTHWEST else 'Data/west-kowloon-layout.json' if WEST else 'Data/kowloon-north-layout.json' if NORTH else 'Data/island-building-layout.json' if ISLAND else 'Data/building-layout.json')).read_text())['buildings']
+    if KWUN_TONG_TOWN:
+        validate_kwun_tong_station_supports(buildings)
     interchange_plan = load_interchange_plan(buildings) if EAST_KOWLOON else None
     previous_scene = bpy.context.window.scene
-    scene_name = 'CSDI_EastKowloon' if EAST_KOWLOON else 'CSDI_WestCoast' if WEST_COAST else 'CSDI_TsuenWan' if TSUEN_WAN else 'CSDI_KwaiChung' if KWAI_CHUNG else 'CSDI_LaiChiKok' if NORTHWEST else 'CSDI_KowloonWest' if WEST else 'CSDI_KowloonNorth' if NORTH else 'CSDI_Island' if ISLAND else 'CSDI_Kowloon'
+    scene_name = 'CSDI_KwunTongTown' if KWUN_TONG_TOWN else 'CSDI_KwunTong' if KWUN_TONG else 'CSDI_EastKowloon' if EAST_KOWLOON else 'CSDI_WestCoast' if WEST_COAST else 'CSDI_TsuenWan' if TSUEN_WAN else 'CSDI_KwaiChung' if KWAI_CHUNG else 'CSDI_LaiChiKok' if NORTHWEST else 'CSDI_KowloonWest' if WEST else 'CSDI_KowloonNorth' if NORTH else 'CSDI_Island' if ISLAND else 'CSDI_Kowloon'
     city_scene = bpy.data.scenes.get(scene_name) or bpy.data.scenes.new(scene_name)
     assert all(o.name.startswith(('District','Collision')) for o in city_scene.objects)
     for obj in list(city_scene.objects):
@@ -118,6 +138,7 @@ def build(*, material_suffix=''):
         ox, oz = key[0]*128, key[1]*128
         roof_height = b['height']
         interchange = interchange_plan if b['id'] == PLAZA_HOLLYWOOD_ID else None
+        support_rings = interchange['support_rings'] if interchange else b.get('underpass_supports', ())
         base_height = interchange['metadata']['clear_height_m'] if interchange else b.get('base_height',0.0)
         height = roof_height-base_height
         assert height>0, f"Building {b['id']} must rise above its supported base"
@@ -135,7 +156,7 @@ def build(*, material_suffix=''):
                 width = math.dist(a,end)
                 if width < .015: continue
                 collision([vertex(end,0), vertex(a,0), vertex(a,height), vertex(end,height)])
-                base = 3.3 if not interchange and ring_index==0 and b['frontage'][edge_index] and height>8 and b['id']%3!=1 else 0
+                base = 3.3 if not support_rings and ring_index==0 and b['frontage'][edge_index] and height>8 and b['id']%3!=1 else 0
                 if base:
                     for col in range(max(1,math.ceil(width/10))):
                         start, finish = col*10, min(width,(col+1)*10)
@@ -169,9 +190,9 @@ def build(*, material_suffix=''):
                 if not b.get('open_top_support',False):
                     face([vertex(end,height),vertex(a,height),vertex(a,height+.55),vertex(end,height+.55)], [(0,0)]*4, 4)
                     face([vertex(a,height),vertex(end,height),vertex(end,height+.55),vertex(a,height+.55)], [(0,0)]*4, 4)
-        if interchange:
+        if support_rings:
             # Keep the original upper envelope and support it on walls outside the surveyed lanes.
-            for support in interchange['support_rings']:
+            for support in support_rings:
                 for ring in support:
                     for a, end in zip(ring, ring[1:]+ring[:1]):
                         if math.dist(a,end)<.015:continue
@@ -221,7 +242,7 @@ def export(only_assets=None):
             occupied_assets = set(eastern_assets.values())
             assets = [asset for asset in EAST_ASSETS if asset in occupied_assets]
         else:
-            assets = ([ASSET] if WEST_COAST else ['tsuen-wan-buildings','tsuen-wan-west-buildings','kwai-chung-north-buildings'] if TSUEN_WAN else ['kwai-chung-buildings','kwai-chung-east-buildings','lai-king-buildings'] if KWAI_CHUNG else ['lai-chi-kok-west-buildings','lai-chi-kok-buildings','cheung-sha-wan-buildings'] if NORTHWEST else ['west-kowloon-buildings','tai-kok-tsui-buildings','sham-shui-po-west-buildings','sham-shui-po-east-buildings'] if WEST else ['yau-ma-tei-buildings','mong-kok-buildings'] if NORTH else [ASSET,'central-buildings'] if ISLAND else [ASSET])
+            assets = ([ASSET] if KWUN_TONG or KWUN_TONG_TOWN or WEST_COAST else ['tsuen-wan-buildings','tsuen-wan-west-buildings','kwai-chung-north-buildings'] if TSUEN_WAN else ['kwai-chung-buildings','kwai-chung-east-buildings','lai-king-buildings'] if KWAI_CHUNG else ['lai-chi-kok-west-buildings','lai-chi-kok-buildings','cheung-sha-wan-buildings'] if NORTHWEST else ['west-kowloon-buildings','tai-kok-tsui-buildings','sham-shui-po-west-buildings','sham-shui-po-east-buildings'] if WEST else ['yau-ma-tei-buildings','mong-kok-buildings'] if NORTH else [ASSET,'central-buildings'] if ISLAND else [ASSET])
         if only_assets is not None:
             selected_assets = set(only_assets)
             if selected_assets.difference(assets):

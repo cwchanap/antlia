@@ -158,9 +158,53 @@ def load_north_backdrop(data):
     return triangles
 
 
-# Check the compiled relief before changing the Blender scene or any output.
+def load_town_backdrop(data):
+    water = data['water_triangles']
+    edition = data['metadata'].get('kwun_tong_town_centre')
+    if edition is None:
+        return (), water
+    path = ROOT/'Data/kwun-tong-town-backdrop.json'
+    instruction = 'Rebuild the Kwun Tong town backdrop with Tools/import_kwun_tong_town_backdrop.py'
+    if not path.is_file():
+        raise FileNotFoundError(instruction)
+    backdrop = json.loads(path.read_bytes())
+    metadata = backdrop['metadata']
+    for key in ('ground_triangles', 'water_triangles'):
+        payload = json.dumps(data[key], separators=(',', ':'), allow_nan=False).encode()
+        if hashlib.sha256(payload).hexdigest() != metadata.get(f'{key}_sha256'):
+            raise ValueError(instruction)
+    sea_archive = (ROOT/'Data/kwun-tong-town-ground-source.json.gz').read_bytes()
+    if (metadata['mainland_feature_sha256'] != edition['terrain']['mainland_feature_sha256']
+            or metadata['sea_fill_archive_sha256'] != hashlib.sha256(sea_archive).hexdigest()
+            or metadata.get('southeast_seawall_objectid') != 189674):
+        raise ValueError(instruction)
+
+    geometry_fields = ('triangles', 'removed_water_indices', 'replacement_water_triangles')
+    geometry = {key: backdrop[key] for key in geometry_fields}
+    payload = json.dumps(geometry, separators=(',', ':'), allow_nan=False).encode()
+    if hashlib.sha256(payload).hexdigest() != metadata.get('render_geometry_sha256'):
+        raise ValueError(instruction)
+    land, indices, replacements = (geometry[key] for key in geometry_fields)
+    if (not indices or not land or any(type(i) is not int or not 0 <= i < len(water) for i in indices)
+            or indices != sorted(set(indices))):
+        raise ValueError('Invalid Kwun Tong backdrop water replacement')
+    for triangle in land + replacements:
+        if (len(triangle) != 3 or any(len(point) != 2 or not all(math.isfinite(v) for v in point) for point in triangle)
+                or projected_area(*triangle) == 0):
+            raise ValueError('Invalid Kwun Tong backdrop triangle')
+    land_areas = [projected_area(*triangle) for triangle in land]
+    cut_area = math.fsum(abs(projected_area(*water[i])) for i in indices)
+    retained_area = math.fsum(abs(projected_area(*triangle)) for triangle in replacements)
+    if min(land_areas) <= 0 or abs(cut_area - retained_area - math.fsum(land_areas)) > .01:
+        raise ValueError('The Kwun Tong backdrop does not replace the reviewed water faces')
+    removed = set(indices)
+    return land, [triangle for i, triangle in enumerate(water) if i not in removed] + replacements
+
+
+# Check the compiled terrain before changing the Blender scene or any output.
 relief, replaced = load_ground_relief(data)
 north_backdrop = load_north_backdrop(data)
+town_backdrop, render_water = load_town_backdrop(data)
 previous = bpy.context.window.scene
 if previous.name.startswith('Antila_CrossHarbour'):
     previous=bpy.data.scenes.get(previous.get('antila_previous_scene','')) or next(s for s in bpy.data.scenes if not s.name.startswith('Antila_CrossHarbour'))
@@ -233,18 +277,21 @@ try:
             face.use_smooth=True
     water = material('CHT_water',(.045,.16,.20))
     next(n for n in water.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Roughness'].default_value = .3
-    vertices = [Vector((p[0],-2,p[1])) for tri in data['water_triangles'] for p in tri]
+    vertices = [Vector((p[0],-2,p[1])) for tri in render_water for p in tri]
     water_faces=[]
     for i in range(0,len(vertices),3):
         a,b,c=vertices[i:i+3]
         water_faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
     mesh('HarbourWater',vertices,water_faces,water)
-    if north_backdrop:
-        # Show surveyed inland terrain beyond the drivable boundary without adding a collider.
-        backdrop = material('CHT_north_backdrop',(.17,.22,.14))
-        vertices = [Vector((x,-.15,z)) for triangle in north_backdrop for x,z in triangle]
-        faces = [(i,i+1,i+2) for i in range(0,len(vertices),3)]
-        mesh('WongTaiSinNorthBackdrop',vertices,faces,backdrop)
+    # These decorative meshes show dry land beyond the drivable boundary.
+    for name, material_name, color, triangles in (
+            ('WongTaiSinNorthBackdrop', 'CHT_north_backdrop', (.17,.22,.14), north_backdrop),
+            ('KwunTongTownBackdrop', 'CHT_kwun_tong_backdrop', (.23,.24,.21), town_backdrop)):
+        if triangles:
+            backdrop = material(material_name,color)
+            vertices = [Vector((x,-.15,z)) for triangle in triangles for x,z in triangle]
+            faces = [(i,i+1,i+2) for i in range(0,len(vertices),3)]
+            mesh(name,vertices,faces,backdrop)
     # Coast XY comes from LandsD iB1000; wall height and rectangular map cuts are authored.
     for tag,key in [('KowloonSeawall','kowloon_coastline'),('KowloonBoundary','kowloon_boundary'),('IslandSeawall','island_coastline'),('IslandBoundary','island_boundary')]:
         vs,fs=[],[]

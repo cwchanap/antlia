@@ -1,0 +1,102 @@
+{
+  "file": "kwun-tong-town-ground-source.json.gz",
+  "archive_sha256": "7fc47fb72c81ebc7c69ad87e7fc4a46f5cb0e78a7e49902a0d85660fda2c88c3",
+  "payload_sha256": "7e704b40717d0fbbd3d8a31524bf8e1d20c0f89002d89256d7711ab386a26d8e",
+  "records": {
+    "sea_fill": 1,
+    "native_hydrography_by_type": {
+      "SW": 20,
+      "HW": 5,
+      "RV": 19
+    },
+    "native_spot_height_samples": 6
+  },
+  "provider": "Civil Engineering and Development Department, HKSAR Government",
+  "terms": "https://portal.csdi.gov.hk/csdi-webpage/doc/TNC",
+  "retrieved_utc": "2026-12-01",
+  "local_check_scope_xz": [
+    4900,
+    -2350,
+    5670,
+    -1825
+  ],
+  "sources": {
+    "mainland": {
+      "url": "https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=cedd_rcd_1636520962284_7237&format=geojson&layer_name=Coastline",
+      "feature_sha256": "7cf801cace96e957576d9afa7fe5adfffc4504fea34d75aab8d7900925ea8519",
+      "source_crs": "EPSG:4326",
+      "map_scale": "1:100,000"
+    },
+    "district": {
+      "url": "https://www.had.gov.hk/psi/hong-kong-administrative-boundaries/hksar_18_district_boundary.json",
+      "feature_sha256": "a021888fe8933b20b5b094012cf5795c9ecd719fdbf9309ed94d4e8e21516f4e",
+      "source_crs": "EPSG:4326",
+      "district_id": "J"
+    },
+    "sea_fill": {
+      "source_crs": "EPSG:4326",
+      "map_scale": "1:5,000",
+      "receipt": {
+        "name": "cedd-411-sef-geo",
+        "url": "https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/411/query?f=geojson&where=FEATURECODE%3D%27SEF%27&geometry=114.214%2C22.3025%2C114.236%2C22.3215&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=%2A&returnGeometry=true&orderByFields=OBJECTID",
+        "response_sha256": "f6921a282f0f246b5b0906c61e26796d00d6c203a7071245b9239ee86ce7a26a"
+      },
+      "objectid": 9179
+    },
+    "hydrography": {
+      "source_crs": "EPSG:2326",
+      "receipt": {
+        "name": "cedd-390-bbox-page-0",
+        "url": "https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/390/query?f=json&geometry=840092.975%2C818173.0464%2C842360.4131%2C820277.7275&geometryType=esriGeometryEnvelope&inSR=2326&outSR=2326&spatialRel=esriSpatialRelIntersects&where=1%3D1&returnGeometry=true&orderByFields=OBJECTID+ASC&outFields=OBJECTID%2CCARTOHYDROLINEID%2CCARTOHYDROLINETYPE%2CDATASOURCE%2CDISPLAYSTATUS%2CLASTUPDATEDATE&resultOffset=0&resultRecordCount=600",
+        "response_sha256": "b6a7bf44c8d547569152e53b6583bf9994b2ae80b28a04e9ebf5f0bf5112c9f0"
+      },
+      "ids_receipt": {
+        "name": "cedd-390-ids",
+        "url": "https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/390/query?f=json&where=1%3D1&geometry=840092.975%2C818173.0464%2C842360.4131%2C820277.7275&geometryType=esriGeometryEnvelope&inSR=2326&spatialRel=esriSpatialRelIntersects&returnIdsOnly=true",
+        "response_sha256": "9bebbb3f5bc75de57f629c6a78c6a90e9fc55e753fb8d958c736d18700290b22"
+      },
+      "complete_query_feature_count": 285,
+      "selection": "All surveyed HW/SW in survey envelope and RV within 250 m of reviewed patch."
+    },
+    "spot_heights": {
+      "source_crs": "EPSG:2326",
+      "sample_selection": "Existing SHG near selected route members only. Vertical observations are evidence, and do not determine authored planar road height.",
+      "receipts": [
+        {
+          "name": "cedd-382-bbox-page-0",
+          "url": "https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/382/query?f=json&geometry=840092.975%2C818173.0464%2C842360.4131%2C820277.7275&geometryType=esriGeometryEnvelope&inSR=2326&outSR=2326&spatialRel=esriSpatialRelIntersects&where=1%3D1&returnGeometry=true&orderByFields=OBJECTID+ASC&outFields=OBJECTID%2CSPOTHEIGHTID%2CHEIGHTVALUE%2CLASTUPDATEDATE%2CFEATURETYPE%2CDISPLAYSTATUS%2CSPOTHEIGHTSTATUS%2CZPRECISION&resultOffset=0&resultRecordCount=600",
+          "response_sha256": "4a1f5182bbc9cd111438f5d013d7af4e7c4721d17dae2ee72784844b2cdc2c57"
+        },
+        {
+          "name": "cedd-382-bbox-page-600",
+          "url": "https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/382/query?f=json&geometry=840092.975%2C818173.0464%2C842360.4131%2C820277.7275&geometryType=esriGeometryEnvelope&inSR=2326&outSR=2326&spatialRel=esriSpatialRelIntersects&where=1%3D1&returnGeometry=true&orderByFields=OBJECTID+ASC&outFields=OBJECTID%2CSPOTHEIGHTID%2CHEIGHTVALUE%2CLASTUPDATEDATE%2CFEATURETYPE%2CDISPLAYSTATUS%2CSPOTHEIGHTSTATUS%2CZPRECISION&resultOffset=600&resultRecordCount=600",
+          "response_sha256": "eec92de79b0e571874065dd27e4d1d63d931ba1d20fcceab02c8a79337467b23"
+        },
+        {
+          "name": "cedd-382-bbox-page-2400",
+          "url": "https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/382/query?f=json&geometry=840092.975%2C818173.0464%2C842360.4131%2C820277.7275&geometryType=esriGeometryEnvelope&inSR=2326&outSR=2326&spatialRel=esriSpatialRelIntersects&where=1%3D1&returnGeometry=true&orderByFields=OBJECTID+ASC&outFields=OBJECTID%2CSPOTHEIGHTID%2CHEIGHTVALUE%2CLASTUPDATEDATE%2CFEATURETYPE%2CDISPLAYSTATUS%2CSPOTHEIGHTSTATUS%2CZPRECISION&resultOffset=2400&resultRecordCount=600",
+          "response_sha256": "6eb9cd16fb90d53cde4bff6521761df249606678b8d4fa6996dd7e5810a9d2d8"
+        }
+      ]
+    }
+  },
+  "verified": {
+    "marine_overlap_m2": 0.0,
+    "marine_distance_m": 185.809,
+    "coarse_mainland_edge_distance_m": 200.734,
+    "hydrography": {
+      "SW": {
+        "nearest_objectid": 191634,
+        "distance_m": 186.041
+      },
+      "HW": {
+        "nearest_objectid": 142389,
+        "distance_m": 403.457
+      },
+      "RV": {
+        "nearest_objectid": 26856,
+        "distance_m": 57.934
+      }
+    }
+  }
+}

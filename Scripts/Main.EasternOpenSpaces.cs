@@ -11,6 +11,7 @@ public partial class Main
     private const string NgauChiWanPark="1503006061";
     private const string WongTaiSinSquare="1810008693";
     private const string ShungLingPlayground="1503005949";
+    private const string KwunTongSittingOutArea="1503006072";
     private static readonly (string Id,string Name)[] WongTaiSinFollowUpSites={
         ("1503005930","Yan Oi Street Playground"),
         ("1503005947","King Fuk Street Sitting-out Area"),
@@ -234,6 +235,16 @@ public partial class Main
             addedSites+=WongTaiSinFollowUpSites.Length;
             foreach(var (id,name) in WongTaiSinFollowUpSites)
                 Check(sites.TryGetValue(id,out var site) && site.GetProperty("name").GetString()==name,"Missing surveyed recreation site: "+name);
+        }
+        bool hasKwunTongSite=sourcePaths.Contains("Data/kwun-tong-open-spaces-source.geojson");
+        Check(hasKwunTongSite==HasKwunTongStarter,"Kwun Tong paving must match the surveyed corridor edition");
+        if(hasKwunTongSite)
+        {
+            expected=expected.Append(KwunTongSittingOutArea).ToArray();
+            sittingOutAreas=sittingOutAreas.Append(KwunTongSittingOutArea).ToArray();
+            addedSites++;
+            Check(sites.TryGetValue(KwunTongSittingOutArea,out var site) && site.GetProperty("name").GetString()=="Kwun Tong Road Sitting-out Area",
+                "Missing surveyed Kwun Tong Road Sitting-out Area");
         }
         Check(sites.Keys.Order().SequenceEqual(expected.Order()),$"All {expected.Length} reviewed open spaces must be present");
         Check(sourceOutlines==152+addedSports,"Every reviewed source sports outline must have a rendered recreation surface");

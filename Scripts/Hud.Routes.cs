@@ -46,14 +46,14 @@ public partial class Hud
         return new((low+high)/2-size/2,size);
     }
 
-    private MapGeometryBatch[] BuildRouteMapGeometry(Rect2 bounds,Vector2I size)
+    private MapGeometryBatch[] BuildRouteMapGeometry(Rect2 bounds,Vector2I size,Vector2? mapSize=null)
     {
         EnsureRawMapLines();
-        var pixels=(Vector2)size/RouteMapArea.Size;
-        float scale=RouteMapArea.Size.X/bounds.Size.X*pixels.X;
+        var scale=mapSize.HasValue?(Vector2)size/bounds.Size:Vector2.One*(size.X/bounds.Size.X);
+        float pixelsPerUnit=size.X/(mapSize??RouteMapArea.Size).X;
         var presentation=MapPresentationScale;
         var widths=new[]{1.8f,2.2f,1.6f,2.6f};
-        return _rawMapLines.Select((lines,i)=>BuildMapGeometry(lines,Vector2.One*scale,bounds.Position*scale,(Vector2)size,widths[i]*pixels.X,presentation)).ToArray();
+        return _rawMapLines.Select((lines,i)=>BuildMapGeometry(lines,scale,bounds.Position*scale,(Vector2)size,widths[i]*pixelsPerUnit,presentation)).ToArray();
     }
 
     public void ShowRouteMap(ServiceRoute route)
@@ -100,7 +100,7 @@ public partial class Hud
             Text("HK",free.Position.X+16,free.Position.Y+64,26);
             Text("Free drive",free.Position.X+96,free.Position.Y+34,20);
             Text("No stops or scoring. Choose a shortcut below.",free.Position.X+96,free.Position.Y+57,13,_muted);
-            Text("T Tunnel   I Island   J Central   K Nathan   L West",free.Position.X+96,free.Position.Y+80,12,_paper);
+            Text(RouteSelectFirstShortcuts(),free.Position.X+96,free.Position.Y+80,12,_paper);
             string stonecutters=Game.HasStonecuttersDrive?"   Z Stonecutters":"";
             Text("N Lai Chi Kok   B Kwai Chung   U Tsuen Wan"+stonecutters,free.Position.X+96,free.Position.Y+95,11,_paper);
             string kaiTak=Game.HasKaiTakDrive?"   F Kai Tak":"";
