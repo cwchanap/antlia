@@ -37,7 +37,8 @@ public partial class Main
 
     private bool LanePaintClear(Vector3 p,Vector3 f,float width,float length,int road)
     {
-        if(!ClearOfCrossingPaint(p,f,width,length) || !PaintOnRoad(p,f,width,length))return false;
+        if(PaintCrossesKowloonAreaOpening(p,f.Cross(Vector3.Up)*width/2,f*length/2) ||
+            !ClearOfCrossingPaint(p,f,width,length) || !PaintOnRoad(p,f,width,length))return false;
         foreach(var stop in Map.Stops)
             if(MarkingOverlaps(p,f,width,length,Map.At(stop.Distance,-7.3f),Map.Forward(stop.Distance),2.6f,-9,9))return false;
         return Map.CanPaintLane(p,f,road) && Map.CanPaintLane(p-f*length/2,f,road) && Map.CanPaintLane(p+f*length/2,f,road);

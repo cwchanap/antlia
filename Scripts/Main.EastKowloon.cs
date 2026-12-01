@@ -58,7 +58,8 @@ public partial class Main
                 var start=point-Vector3.Right*15;
                 using var ray=PhysicsRayQueryParameters3D.Create(start+Vector3.Up*.2f,start+Vector3.Down*.2f,1);
                 var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
-                if(hit.Count>0 && (hit["collider"].AsGodotObject() as Node)?.GetParent().Name=="HarbourGround")return point;
+                if(hit.Count>0 && (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name is { } support &&
+                    (support=="HarbourGround" || support=="KowloonAreaGround"))return point;
             }
         }
         throw new Exception("No clear inward approach to an eastern map boundary segment");

@@ -138,30 +138,45 @@ def nearby_triangles(triangles, bounds):
                       and min(p[1] for p in points) <= south and max(p[1] for p in points) >= north])
 
 
+def sample_surface_road(feature, width, *, profiled=False):
+    props = feature['properties']
+    ident = props['source_id']
+    levels = ('-1', '0', '1') if profiled else ('0',)
+    if props['ELEVATION'] not in levels or props['TRAVEL_DIRECTION'] not in ('1', '2', '3'):
+        raise ValueError(f'{ident} has an unsupported surveyed road level or direction')
+    line = LineString([local(point) for point in feature['geometry']['coordinates']])
+    stops = [min(i * 4, line.length) for i in range(math.ceil(line.length / 4) + 1)]
+    points = [[round(x, 4), 0, round(z, 4),] for x, z in (line.interpolate(d).coords[0] for d in stops)]
+    road = {'id': ident, 'name': props['STREET_ENAME'], 'tunnel': False, 'ramp': False,
+            'elevated': False, 'source_level': int(props['ELEVATION']), 'width': width, 'points': points}
+    return road, line
+
+
 def assemble_corridor(source, harbour, features, edition_key, marker, turns=None, *,
-                      turn_label='ANTILA_KWUN_TONG_TURN_SOURCE_OK', connecting_paths=()):
+                      turn_label='ANTILA_KWUN_TONG_TURN_SOURCE_OK', connecting_paths=(), deck_roads=None,
+                      underpass_roads=None):
     from check_wong_tai_sin_district import check_turns, drive_points
 
     added_roads = []
+    surface_roads = []
     raw_corridors = []
     sampled_corridors = []
+    profiled_roads = {**(deck_roads or {}), **(underpass_roads or {})}
     for feature in features:
-        props = feature['properties']
-        ident = props['source_id']
-        if props['ELEVATION'] != '0' or props['TRAVEL_DIRECTION'] not in ('1', '2', '3'):
-            raise ValueError(f'{ident} must be a reviewed at-grade, drivable road')
-        line = LineString([local(point) for point in feature['geometry']['coordinates']])
-        stops = [min(i * 4, line.length) for i in range(math.ceil(line.length / 4) + 1)]
-        points = [[round(x, 4), 0, round(z, 4)] for x, z in (line.interpolate(d).coords[0] for d in stops)]
+        ident = feature['properties']['source_id']
+        if ident in profiled_roads:
+            added_roads.append(profiled_roads[ident])
+            continue
         width = marker['carriageway_widths_m'].get(ident, DEFAULT_WIDTH_M)
+        road, line = sample_surface_road(feature, width)
         raw_corridors.append(line.buffer(width / 2 + .05))
-        sampled_corridors.append(LineString([(x, z) for x, _, z in points]).buffer(width / 2))
-        added_roads.append({'id': ident, 'name': props['STREET_ENAME'], 'tunnel': False, 'ramp': False,
-                            'elevated': False, 'source_level': 0, 'width': width, 'points': points})
+        sampled_corridors.append(LineString([(x, z) for x, _, z in road['points']]).buffer(width / 2))
+        added_roads.append(road)
+        surface_roads.append(road)
 
     asphalt = union_all(sampled_corridors)
     ground = nearby_triangles(harbour['ground_triangles'], union_all(raw_corridors).bounds)
-    for road, raw, sampled in zip(added_roads, raw_corridors, sampled_corridors):
+    for road, raw, sampled in zip(surface_roads, raw_corridors, sampled_corridors):
         if raw.difference(ground).area > .01 or sampled.difference(ground).area > .01:
             raise ValueError(f"{road['id']} does not fit the existing surveyed ground")
     existing_surface = nearby_triangles(harbour['surface_triangles'], asphalt.bounds)
@@ -190,7 +205,9 @@ def assemble_corridor(source, harbour, features, edition_key, marker, turns=None
         # Check restrictions that span the point where the outward drive meets the return.
         turn_paths[0].extend(return_turn_ids[1:])
     for members in connecting_paths:
-        _, turn_ids = drive_points(roads_by_id, features_by_id, members)
+        uses_deck = deck_roads and any(member.lstrip('-') in deck_roads for member in members)
+        _, turn_ids = drive_points(roads_by_id, features_by_id, members, surface_only=not uses_deck,
+                                   reviewed_tunnels=underpass_roads or ())
         turn_paths.append(turn_ids)
     if turns:
         check_turns(turns, *turn_paths, label=turn_label)

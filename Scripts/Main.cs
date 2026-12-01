@@ -60,6 +60,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--kwun-tong-check");
         SelfTest |= args.Contains("--kwun-tong-town-centre-check");
         SelfTest |= args.Contains("--kowloon-infill-check");
+        SelfTest |= args.Contains("--kowloon-area-check");
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
@@ -71,6 +72,7 @@ public partial class Main : Node3D
         LoadRoutes(); // Reserve service stop space before placing decorative street furniture.
         BuildMongKokOpenSpaces();
         BuildEasternOpenSpaces();
+        BuildKowloonAreaParks();
         BuildHarbourScenery();
         BuildStreet();
         BuildNeighborhoods();
@@ -79,6 +81,7 @@ public partial class Main : Node3D
         BuildRoads();
         BuildRoadDetails();
         BuildFootpaths();
+        BuildKowloonAreaRoadPaint();
         FinishStreetMeshes();
         if(FinishTerrainMasks())return;
         Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
@@ -229,6 +232,7 @@ public partial class Main : Node3D
         var ground=BuildHarbour();
         _terrain=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/terrain.gdshader")};
         ground.MaterialOverride=_terrain;
+        if(_kowloonAreaGround!=null)_kowloonAreaGround.MaterialOverride=_terrain;
         _terrain.SetShaderParameter("map_origin",bounds.Position);_terrain.SetShaderParameter("map_size",bounds.Size);
         _terrain.SetShaderParameter("asphalt",GD.Load<Texture2D>("res://Assets/Textures/asphalt.png"));
         _terrain.SetShaderParameter("paving",GD.Load<Texture2D>("res://Assets/Textures/paving.png"));
@@ -245,15 +249,18 @@ public partial class Main : Node3D
         }
     }
 
-    private void Stripe(Vector3 p,Vector3 forward,float width,float length,string color)
+    private bool Stripe(Vector3 p,Vector3 forward,float width,float length,string color)
     {
+        var r=forward.Cross(Vector3.Up)*width/2;var f=forward*length/2;
+        if(PaintCrossesKowloonAreaOpening(p,r,f))return false;
         if(!_paint.TryGetValue(color,out var surface))
         {
             surface=new SurfaceTool();surface.Begin(Mesh.PrimitiveType.Triangles);_paint[color]=surface;
         }
-        var r=forward.Cross(Vector3.Up)*width/2;var f=forward*length/2;p.Y=.072f;
+        p.Y=.072f;
         // Godot front faces wind clockwise; reversed paint faces get lit from below.
         Triangle(surface,p-r-f,p-r+f,p+r-f);Triangle(surface,p+r-f,p-r+f,p+r+f);
+        return true;
     }
 
     private void Mark(float distance,float lane,float width,float length,string color)
@@ -408,8 +415,9 @@ public partial class Main : Node3D
         var pads=_lots.SelectMany(l=>Geometry2D.OffsetPolygon(l.Polygon,3)).Concat(_pavementPatches.Select(p=>p.Polygon));
         var texture=TerrainMask("surface_mask",Map.Bounds,()=>Map.CreateSurfaceMask(_park,ParkPaths(),pads));
         _terrain.SetShaderParameter("surface_mask",texture);_harbourPaint.SetShaderParameter("district_mask",texture);
-        var harbourRoads=HarbourRoads.Where(r=>!r.Tunnel).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1)
-            .Where(i=>Mathf.Max(r.Points[i-1].Y,r.Points[i].Y)<.05f)
+        var surfaceApproaches=_kowloonAreaUnderpassIds.Select(id=>HarbourRoads[_harbourRoadIndex[id]]);
+        var harbourRoads=HarbourRoads.Where(r=>!r.Tunnel).Concat(surfaceApproaches).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1)
+            .Where(i=>Mathf.Max(r.Points[i-1].Y,r.Points[i].Y)<.05f && Mathf.Min(r.Points[i-1].Y,r.Points[i].Y)>-.05f)
             .Select(i=>(new Vector2(r.Points[i-1].X,r.Points[i-1].Z),new Vector2(r.Points[i].X,r.Points[i].Z),r.Elevated?6f:r.Width/2)));
         _terrain.SetShaderParameter("harbour_mask",TerrainMask("harbour_mask",HarbourBounds,
             ()=>Map.CreateSurfaceMask(Array.Empty<Vector2>(),Array.Empty<(Vector3,Vector3)>(),pads.Concat(_harbourPaving),HarbourBounds,
@@ -895,6 +903,17 @@ public partial class Main : Node3D
                 await RunKowloonInfillCheck(OS.GetCmdlineUserArgs());
                 QuitGame();return;
             }
+            if(OS.GetCmdlineUserArgs().Contains("--kowloon-area-check"))
+            {
+                CheckKowloonAreaParks();
+                await CheckKowloonArea();
+                QuitGame();return;
+            }
+            if(HasKowloonArea && OS.GetCmdlineUserArgs().Contains("--self-test"))
+            {
+                CheckKowloonAreaParks();
+                await CheckKowloonArea();
+            }
             if(OS.GetCmdlineUserArgs().Contains("--sham-shui-po-waterfront-check"))
             {
                 CheckShamShuiPoWaterfront();
@@ -1091,7 +1110,7 @@ public partial class Main : Node3D
         Bus.Position+=Vector3.Down;
         CurrentStreet();
         Check(_streetLookupPosition==Bus.Position,"Crossing the below-ground cutoff must bypass the movement threshold");
-        var unnamed=HarbourRoads.Where(r=>r.Name is "-99" or "&lt;Null&gt;").ToArray();
+        var unnamed=HarbourRoads.Take(_kowloonAreaRoadStart).Where(r=>r.Name is "-99" or "&lt;Null&gt;").ToArray();
         var unnamedSources=new List<string>{"TD_110626","TD_110628","TD_107211","TD_107575","TD_107576","TD_107598",
             "TD_107601","TD_107564","TD_107580","TD_107235","TD_8457","TD_9137","TD_9138"};
         if(HasDiamondHillDrive)unnamedSources.AddRange(new[]{"TD_103019","TD_103025","TD_103024","TD_103020","TD_103027","TD_103026"});
@@ -1104,6 +1123,11 @@ public partial class Main : Node3D
         {
             Bus.Position=road.Points[road.Points.Count/2];
             Check(CurrentStreet()=="UNNAMED CONNECTION",$"Missing source street name leaked into HUD at {Bus.Position}");
+        }
+        foreach(var road in HarbourRoads.Skip(_kowloonAreaRoadStart).Where(r=>r.Name is "-99" or "<Null>" or "&lt;Null&gt;"))
+        {
+            Bus.Position=road.Points[road.Points.Count/2];
+            Check(CurrentStreet() is not ("-99" or "<Null>" or "&lt;Null&gt;"),"Area connection placeholder leaked into HUD");
         }
         Bus.Position=Map.At(220);
         Check(CurrentStreet()=="NATHAN ROAD","Named street must restore after an unnamed connector");

@@ -95,11 +95,18 @@ public partial class Main
     }
 
     // The parks have their own fitted planting; later roadside decoration must leave their interiors and entrances clear.
-    private bool ClearOfEasternParks(Vector3 position,float margin)
+    private static bool ClearOfParkReservations(Vector2 position,float margin,
+        IEnumerable<(Rect2 Bounds,Vector2[] Polygon)> reservations)
     {
-        var p=new Vector2(position.X,position.Z);
-        return !_eastParkReservations.Any(a=>a.Bounds.Grow(margin).HasPoint(p) &&
-            (Geometry2D.IsPointInPolygon(p,a.Polygon) || a.Polygon.Select((v,i)=>p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,v,a.Polygon[(i+1)%a.Polygon.Length]))).Min()<margin));
+        foreach(var reservation in reservations)
+        {
+            if(!reservation.Bounds.Grow(margin).HasPoint(position))continue;
+            if(Geometry2D.IsPointInPolygon(position,reservation.Polygon))return false;
+            for(int i=0;i<reservation.Polygon.Length;i++)
+                if(position.DistanceTo(Geometry2D.GetClosestPointToSegment(position,reservation.Polygon[i],
+                    reservation.Polygon[(i+1)%reservation.Polygon.Length]))<margin)return false;
+        }
+        return true;
     }
 
     private void CheckEasternOpenSpaces()
@@ -385,7 +392,9 @@ public partial class Main
         var collision=model.FindChildren("Collision*","MeshInstance3D",true,false).Cast<MeshInstance3D>().ToArray();
         Check(collision.Length==root.GetProperty("sports").GetArrayLength() && collision.All(m=>!m.Visible && m.FindChildren("*","CollisionShape3D",true,false).Count==1),"Eastern sports fittings need matching hidden collision meshes");
         var ownPositions=_eastRecreationProps.Select(p=>p.Position).ToHashSet();
-        Check(_islandDetails.Where(d=>!ownPositions.Contains(d.Position)).All(d=>ClearOfEasternParks(d.Position,d.Radius)),"Later roadside decoration must leave eastern park interiors and entrances clear");
+        Check(_islandDetails.Where(d=>!ownPositions.Contains(d.Position)).All(d=>
+            ClearOfParkReservations(new(d.Position.X,d.Position.Z),d.Radius,_eastParkReservations)),
+            "Later roadside decoration must leave eastern park interiors and entrances clear");
         GD.Print($"ANTILA_EAST_OPEN_SPACES_OK: {root.GetProperty("sites").GetArrayLength()} sourced sites; {sourceOutlines} source sports outlines; {paths} paving, {surfaces} sport, {support} support and {infields} clear infield probes; {_eastRecreationProps.Count} clear fixtures; {_eastParkReservations.Count} reservations; {collision.Length} court colliders; recreation mask {recreation.GetWidth()}x{recreation.GetHeight()} / {recreationBytes} bytes");
     }
 

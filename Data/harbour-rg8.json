@@ -3,19 +3,19 @@
   "bounds": [
     -13880,
     -11280,
-    19630,
+    19870,
     13430
   ],
-  "width": 9903,
-  "height": 6776,
+  "width": 9964,
+  "height": 6734,
   "sourcePath": "res://Assets/Textures/TerrainMasks/harbour_mask.png",
   "sourceFormat": "Rgb8",
-  "sourceRgbSha256": "639F4E72CAC44E4AC3F047D722D7D46364400A34D6293CC078AAF2E162DCD699",
+  "sourceRgbSha256": "6C3C93ED4F09D5488152D160BBC723AEFA0DFA651E2999E72CBD2B16B7F98B77",
   "format": "Rg8",
   "mipLevels": 14,
-  "payloadBytes": 178930392,
-  "compactMipSha256": "BAB963473CA19E65AF1BD66D9E659213DDCBE1B81376D83FFF28D069BB9F1DF2",
+  "payloadBytes": 178919002,
+  "compactMipSha256": "87E7366CC5561512655F1E6C985B0CBAF26FC4E7609BADD50FC9C69EE6F88E01",
   "resourcePath": "res://Assets/Textures/TerrainMasks/harbour-rg8.res",
-  "resourceBytes": 6646349,
-  "resourceSha256": "8A60E49184FB3439C6A2CC1D4499DEB0804EDD1E41550DC8A22796097434A9BB"
+  "resourceBytes": 6873809,
+  "resourceSha256": "F7825926C14BC829AC421AC5735A555263558BCCA2B62B109C67D07945C1B4F5"
 }

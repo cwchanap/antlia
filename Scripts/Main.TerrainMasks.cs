@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FileAccess=Godot.FileAccess;
 
 public partial class Main
@@ -13,7 +14,11 @@ public partial class Main
     private const string TerrainMaskAssetPath="res://Assets/Textures/TerrainMasks/";
     private static readonly string[] TerrainMaskNames={"surface_mask","harbour_mask","recreation_mask"};
     private static readonly JsonSerializerOptions TerrainMaskJsonOptions=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase,WriteIndented=true};
-    private sealed record TerrainMaskMetadata(float[] Bounds,int Width,int Height,string Format,int MipLevels,string Sha256);
+    private sealed record TerrainMaskMetadata(float[] Bounds,int Width,int Height,string Format,int MipLevels,string Sha256)
+    {
+        [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+        public string? KowloonAreaRoadsSha256 {get;init;}
+    }
     private enum TerrainMaskMode { Runtime,Bake,Check }
     private readonly HashSet<string> _terrainMasksUsed=new(StringComparer.Ordinal);
     private readonly Dictionary<string,TerrainMaskMetadata> _terrainMasksBaked=new(StringComparer.Ordinal);
@@ -40,7 +45,7 @@ public partial class Main
         {
             SaveTerrainMask(image,path);
             WriteTerrainMaskImport(path+".import");
-            _terrainMasksBaked.Add(name,generated);
+            _terrainMasksBaked.Add(name,name=="harbour_mask"?generated with {KowloonAreaRoadsSha256=_kowloonAreaRoadSha256}:generated);
             return ImageTexture.CreateFromImage(image);
         }
 
@@ -148,6 +153,8 @@ public partial class Main
         if(!_terrainMaskManifest.TryGetValue(name,out var metadata))throw new Exception($"Terrain mask metadata is missing '{name}'");
         var expected=new[]{bounds.Position.X,bounds.Position.Y,bounds.Size.X,bounds.Size.Y};
         if(!metadata.Bounds.SequenceEqual(expected))throw new Exception($"Terrain mask '{name}' bounds differ from the current source; run `./run.command --headless -- --bake-terrain`");
+        if(name=="harbour_mask" && !string.Equals(metadata.KowloonAreaRoadsSha256,_kowloonAreaRoadSha256,StringComparison.OrdinalIgnoreCase))
+            throw new Exception("The baked harbour mask belongs to a different Kowloon road map; run `./run.command --headless -- --bake-terrain` and reimport");
         return metadata;
     }
 

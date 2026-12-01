@@ -26,10 +26,11 @@ from export_runtime_harbour import decode as decode_harbour, encode as encode_ru
 from import_map import local, BBOX, ORIGIN
 from import_diamond_hill_interchange import DIAMOND_HILL_PTI_ROADS, PLAZA_HOLLYWOOD_ID
 from kowloon_infill_building_inputs import (
+    AREA_LAYOUT_NAME, AREA_ROADS_NAME, AREA_SOURCE_SHA256, AREA_TERRAIN_NAME,
     KWUN_TONG_HEIGHT_SOURCES, LAYOUT_NAME as KOWLOON_INFILL_BUILDING_LAYOUT,
     LEGACY_LAYOUTS as INFILL_LEGACY_LAYOUTS, RECREATION_FIELDS as INFILL_RECREATION_FIELDS,
-    RECREATION_LAYOUTS as INFILL_RECREATION_LAYOUTS, REGIONAL_HEIGHT_SOURCES, RELIEF_PATH,
-    SOURCE_SHA256 as KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256, projected_digest, require_reviewed_body,
+    OPEN_SIDED_TYPE, RECREATION_LAYOUTS as INFILL_RECREATION_LAYOUTS, REGIONAL_HEIGHT_SOURCES, RELIEF_PATH,
+    SOURCE_SHA256 as KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256, projected_digest, read_area_ground, require_reviewed_body,
     source_receipt,
 )
 
@@ -277,7 +278,9 @@ def apply_ma_chai_hang_footprint(features):
             'BuildingCSUID':MA_CHAI_HANG_CSUID,'source_OBJECTID':props['OBJECTID'],'layout_OBJECTID':old['OBJECTID']}
 
 
-def building_road_clearance(road):
+def building_road_clearance(road, *, area_road=False):
+    if area_road:
+        return road['width']/2+3.5
     # The surveyed Chi Man Street centreline clears the SPCA wall by 2.646 m.
     if road['id']==CHI_MAN_STREET_ID and road['width']==5:
         return road['width']/2+.1
@@ -510,14 +513,16 @@ def kwun_tong_boundary(raw_data, harbour, *, town=False):
     return ground.difference(union_all([part for part in reserves if part.intersects(study)]))
 
 
-def read_infill_building_sources(names):
-    if set(names) != KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256.keys():
-        raise ValueError('Kowloon infill requires both reviewed Lands Department building archives')
+def read_infill_building_sources(names, *, area=False):
+    source_hashes = AREA_SOURCE_SHA256 if area else KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256
+    if set(names) != source_hashes.keys():
+        raise ValueError('Kowloon area requires the complete reviewed Lands Department building source set' if area
+                         else 'Kowloon infill requires both reviewed Lands Department building archives')
     snapshots, receipts, windows = {}, {}, []
     features, source_ids = {}, {}
-    for name in sorted(KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256):
+    for name in sorted(source_hashes):
         path = ROOT / 'Data' / name
-        snapshot, receipts[name] = source_receipt(path.read_bytes(), name)
+        snapshot, receipts[name] = source_receipt(path.read_bytes(), name, source_hashes)
         metadata, records = snapshot['metadata'], snapshot['features']
         if (snapshot['type'] != 'FeatureCollection' or metadata['source'] != SOURCE or
                 metadata['source_crs'] != 'EPSG:4326' or not records or
@@ -555,8 +560,7 @@ def read_infill_harbour(data):
     return payload, harbour
 
 
-def infill_building_boundary(study, harbour):
-    data = ROOT / 'Data'
+def infill_building_boundary(data, study, harbour, *, area=False):
     ground = union_all([triangle.intersection(study) for coords in harbour['ground_triangles']
                         if (triangle := Polygon(coords)).intersects(study)])
     reserves, clearance_inputs = [], {}
@@ -568,8 +572,11 @@ def infill_building_boundary(study, harbour):
         clearance_inputs[name] = projected_digest(value, fields) if fields else hashlib.sha256(payload).hexdigest()
         return value
 
-    for name in INFILL_LEGACY_LAYOUTS:
+    layouts = (*INFILL_LEGACY_LAYOUTS, KOWLOON_INFILL_BUILDING_LAYOUT) if area else INFILL_LEGACY_LAYOUTS
+    for name in layouts:
         layout = read(name)
+        if name == KOWLOON_INFILL_BUILDING_LAYOUT:
+            require_reviewed_body(layout)
         reserves.extend(Polygon(row['rings'][0], row['rings'][1:]) for row in layout['buildings'])
         reserves.extend(Polygon(row['polygon']) for row in layout['pavement_patches'])
     for name in INFILL_RECREATION_LAYOUTS:
@@ -591,12 +598,18 @@ def infill_building_boundary(study, harbour):
     return boundary, clearance_inputs
 
 
-def build(island=False, north=False, west=False, northwest=False, kwai_chung=False, tsuen_wan=False, west_coast=False, east_kowloon=False, landmarks=False, include_landmarks=True, write=True, *, kwun_tong=False, kwun_tong_town=False, kowloon_infill=()):
+def build(island=False, north=False, west=False, northwest=False, kwai_chung=False, tsuen_wan=False, west_coast=False, east_kowloon=False, landmarks=False, include_landmarks=True, write=True, *, kwun_tong=False, kwun_tong_town=False, kowloon_infill=(), kowloon_area=()):
     kwun_tong |= kwun_tong_town
-    if kowloon_infill:
-        if any((island, north, west, northwest, kwai_chung, tsuen_wan, west_coast, east_kowloon, landmarks, kwun_tong)):
-            raise ValueError('Kowloon infill must be compiled separately from the established layouts')
-        infill_sources, features, receipts, study = read_infill_building_sources(kowloon_infill)
+    infill = bool(kowloon_infill or kowloon_area)
+    area_cohort = bool(kowloon_area)
+    if infill:
+        if (kowloon_infill and area_cohort) or any((island, north, west, northwest, kwai_chung, tsuen_wan,
+                                           west_coast, east_kowloon, landmarks, kwun_tong)):
+            raise ValueError('Kowloon infill and area cohorts must each be compiled separately')
+        infill_sources, features, receipts, study = read_infill_building_sources(kowloon_area or kowloon_infill, area=area_cohort)
+        if area_cohort:
+            open_sided = {f['properties']['OBJECTID'] for f in features if f['properties']['BuildingBlockType'] == OPEN_SIDED_TYPE}
+            features = [f for f in features if f['properties']['OBJECTID'] not in open_sided]
         raw = next(iter(infill_sources))
         raw_data = infill_sources[raw]
     else:
@@ -607,8 +620,8 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
     if east_kowloon and raw_data.get('metadata',{}).get('wong_tai_sin_merge'):
         ma_chai_hang = apply_ma_chai_hang_footprint(features)
     nathan_path = ROOT / 'Data/nathan-road.json'
-    nathan_payload = nathan_path.read_bytes() if kowloon_infill else None
-    roads = json.loads(nathan_payload if kowloon_infill else nathan_path.read_text())
+    nathan_payload = nathan_path.read_bytes() if infill else None
+    roads = json.loads(nathan_payload if infill else nathan_path.read_text())
     boundary = box(*(KOWLOON_BOUNDS if north else ISLAND_BOUNDS if island else roads['bounds']))
     if island:boundary=shape(json.loads((ROOT/'Data/island-coast.json').read_text())['land'])
     if west:
@@ -636,7 +649,8 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         buffers.append(LineString(road["points"]).buffer(width/2+3.5, quad_segs=2, join_style="mitre"))
     harbour_path = ROOT/'Data/cross-harbour.json'
     source_map = None
-    if kowloon_infill:
+    area_road_ids = set()
+    if infill:
         harbour_payload, harbour = read_infill_harbour(harbour_path.parent)
     else:
         harbour = json.loads(harbour_path.read_text())
@@ -654,9 +668,23 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
     if kwun_tong:
         boundary = kwun_tong_boundary(raw_data, harbour, town=kwun_tong_town)
         road_study = box(*boundary.bounds).buffer(30)
-    if kowloon_infill:
-        boundary, clearance_inputs = infill_building_boundary(study, harbour)
+    if infill:
+        if area_cohort:
+            from import_kowloon_area import effective_area_roads, read_area_roads
+
+            area_payload, area_roads = read_area_roads(harbour_path.parent)
+            if area_roads['metadata'].get('building_layout') is not True:
+                raise ValueError('The installed Kowloon area edition has no reviewed building cohort')
+            area_road_ids = {road['id'] for road in area_roads['roads']}
+            terrain_checksum, extra_ground = read_area_ground(harbour_path.parent, area_roads['metadata'])
+            harbour = dict(harbour, roads=effective_area_roads(harbour['roads'], area_roads),
+                           ground_triangles=harbour['ground_triangles'] + extra_ground)
+        boundary, clearance_inputs = infill_building_boundary(harbour_path.parent, study, harbour, area=area_cohort)
         road_study = study.buffer(30)
+        if area_cohort:
+            clearance_inputs[AREA_ROADS_NAME] = hashlib.sha256(area_payload).hexdigest()
+            if terrain_checksum is not None:
+                clearance_inputs[AREA_TERRAIN_NAME] = terrain_checksum
     if kwun_tong_town:
         station, = [feature for feature in features if feature['properties']['OBJECTID']==KWUN_TONG_STATION_ID]
         if station['properties']['BuildingCSUID'] != '4137819262T20050430':
@@ -668,11 +696,12 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
     for road in harbour['roads']:
         if not road['tunnel'] or road.get('ramp',False):
             line = LineString([(p[0],p[2]) for p in road['points']])
-            if (kwun_tong or kowloon_infill) and not line.intersects(road_study):
+            if (kwun_tong or infill) and not line.intersects(road_study):
                 continue
             if kwun_tong_town and not road['elevated'] and line.intersects(station_window):
                 station_openings.append(line.buffer(road['width']/2+4.5))
-            clearance=line.buffer(building_road_clearance(road),quad_segs=2,join_style='mitre').intersection(boundary)
+            clearance=line.buffer(building_road_clearance(road, area_road=road['id'] in area_road_ids),
+                                  quad_segs=2,join_style='mitre').intersection(boundary)
             (interchange_buffers if east_kowloon and road['id'] in DIAMOND_HILL_PTI_ROADS else buffers).append(clearance)
     road_zone = union_all(buffers + interchange_buffers)
     # The prototype permits a bus turn into Granville: protect the long nose through that tight corner.
@@ -698,8 +727,10 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         base_sources.append(raw)
     if kwun_tong_town:
         base_sources.append(ROOT/'Data'/KWUN_TONG_BUILDING_SOURCE)
-    if kowloon_infill:
+    if infill:
         base_sources.extend(ROOT/'Data'/name for name in KWUN_TONG_HEIGHT_SOURCES)
+        if area_cohort:
+            base_sources.extend(ROOT/'Data'/name for name in KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256)
         base_sources.extend(infill_sources)
         snapshot_pairs = [(path, infill_sources[path] if path in infill_sources else read_building_source(path))
                           for path in base_sources]
@@ -889,7 +920,7 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
             height = top - ground.get(roots[i], props.get("BaseHeight") or 4)
         source_id=f["properties"]["OBJECTID"]
         station_shell = kwun_tong_town and source_id==KWUN_TONG_STATION_ID
-        clearance = exclusion if kowloon_infill else Polygon() if landmarks or source_id in raised_bases else street_exclusion if source_id in PARK_FACILITIES else plaza_exclusion if source_id==PLAZA_HOLLYWOOD_ID else exclusion
+        clearance = exclusion if infill else Polygon() if landmarks or source_id in raised_bases else street_exclusion if source_id in PARK_FACILITIES else plaza_exclusion if source_id==PLAZA_HOLLYWOOD_ID else exclusion
         frontage_zone = plaza_road_zone if source_id==PLAZA_HOLLYWOOD_ID else road_zone
         playable = poly.intersection(boundary)
         if not station_shell:
@@ -960,7 +991,7 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
     for footprint, building in zip(actual, output):
         podium_support = building['id']==V_WALK_PODIUM_ID and (building.get('base_height',0)>0 or building.get('open_top_support'))
         station_shell = kwun_tong_town and building["id"]==KWUN_TONG_STATION_ID
-        clearance = exclusion if kowloon_infill else Polygon() if building["id"] in raised_bases or podium_support or station_shell else street_exclusion if building["id"] in PARK_FACILITIES else plaza_exclusion if building["id"]==PLAZA_HOLLYWOOD_ID else exclusion
+        clearance = exclusion if infill else Polygon() if building["id"] in raised_bases or podium_support or station_shell else street_exclusion if building["id"] in PARK_FACILITIES else plaza_exclusion if building["id"]==PLAZA_HOLLYWOOD_ID else exclusion
         assert footprint.is_valid and footprint.difference(boundary).area < .1 and footprint.intersection(clearance).area < .1, "Invalid or obstructing footprint"
     if west:
         for ident,source_polygon in raised_source_polygons.items():
@@ -1017,14 +1048,14 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
                 continue
             point = patch.representative_point()
             pavement_patches.append({"center": [point.x,point.y], "polygon": list(patch.exterior.coords)[:-1]})
-    assert (landmarks or east_kowloon or kwun_tong or kowloon_infill or west_coast or tsuen_wan or kwai_chung or northwest or west or north or island or pavement_patches) and all(Polygon(p["polygon"]).is_valid for p in pavement_patches)
+    assert (landmarks or east_kowloon or kwun_tong or infill or west_coast or tsuen_wan or kwai_chung or northwest or west or north or island or pavement_patches) and all(Polygon(p["polygon"]).is_valid for p in pavement_patches)
     names = {b["name"] for b in output}
     if landmarks:
         assert {b["id"] for b in output}==LANDMARK_LAYOUT_IDS and len(output)>=13, 'Landmark layout lost a height-backed iB1000 source building'
         assert all(b['height']>0 for b in output) and area>15000, 'Southwest landmark massing is unexpectedly sparse'
-    elif kowloon_infill:
+    elif infill:
         if not output:
-            raise ValueError('No reviewed Kowloon infill buildings survived ground and clearance checks')
+            raise ValueError('No reviewed Kowloon buildings survived ground and clearance checks')
     elif not (island or north or west or northwest or kwai_chung or tsuen_wan or west_coast or east_kowloon or kwun_tong):
         assert len(features) == 1718 and len(output) > 900 and area > 650000
         assert PARK_FACILITIES <= {b["id"] for b in output}, "Kowloon Park facility footprints missing"
@@ -1097,7 +1128,7 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
                         'carriageway setbacks. Facades and pavement are authored.')
     if kwun_tong_town:
         meta['note'] += ' The exact surveyed MTR station upper outline uses an authored 5.8 m open lower clearance.'
-    if kowloon_infill:
+    if infill:
         meta['source_sha256'] = hashlib.sha256(json.dumps(receipts, separators=(',', ':')).encode()).hexdigest()
         meta['bbox_wgs84'] = bounds_wgs84(study.bounds)
         meta['retrieved_utc'] = max(receipt['retrieved_utc'] for receipt in receipts.values())
@@ -1108,6 +1139,11 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         meta['note'] = ('Active Lands Department building footprints and relative roof heights on supported Kowloon ground. '
                         'The infill respects existing building footprints, recreation and surveyed road clearances. '
                         'The game authors facade materials and paving.')
+        if area_cohort:
+            meta['unmodeled_open_sided_source_ids'] = sorted(open_sided)
+            meta['note'] = ('Active Lands Department building footprints and relative roof heights on supported Kowloon ground. '
+                            'The area cohort preserves all earlier building footprints and respects recreation and both road layers. '
+                            'The game authors facade materials and paving.')
     if ma_chai_hang:meta['ma_chai_hang_footprint']=ma_chai_hang
     if west_coast:meta['note']=meta['note'].replace('with recorded short gap repairs','plus connected CartoLandCoverLine rock outlines and pier outlines, with recorded authored gap repairs up to 115.34 m')
     if island:
@@ -1117,15 +1153,15 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         meta['base_sources_sha256'] = {str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest() for path in base_sources}
         if landmarks:
             meta['note']='Height-backed southwest landmark polygons from official iB1000 Building records; source base/roof levels are retained, touching podium/tower parts follow the established upper-envelope layout rule, and no road clearance or unsupported height fallback alters these named footprints.'
-        elif kowloon_infill:
+        elif infill:
             meta['note'] += (f' Touching parts share the lowest surveyed base across {len(base_sources)} building archives. '
                              'The newest available source supplies roof height and fallback storeys for each persistent BuildingCSUID.')
         else:
             meta['note'] += f' Base datums are reconciled across all {len(base_sources)} bundled Kowloon building sources before regional clipping; duplicate BuildingCSUID records share one group. TopHeight and fallback Storeys use the newest retrieved_utc record per BuildingCSUID (original undated extract: 2026-09-13 UTC; ties prefer east Kowloon, west coast, Tsuen Wan, Kwai Chung, northwest, west, north, original). Each region retains its own source footprint and OBJECTID.'
     result={"metadata":meta,"buildings":output,"pavement_patches":pavement_patches}
-    if kowloon_infill:
-        require_reviewed_body(result)
-    normal_layout=not (landmarks or island or north or west or northwest or kwai_chung or tsuen_wan or west_coast or east_kowloon or kwun_tong or kowloon_infill)
+    if infill:
+        require_reviewed_body(result, area_metadata=area_roads['metadata'] if area_cohort else None)
+    normal_layout=not (landmarks or island or north or west or northwest or kwai_chung or tsuen_wan or west_coast or east_kowloon or kwun_tong or infill)
     if normal_layout and include_landmarks:
         supplement_path=ROOT/'Data/southwest-landmarks-source.geojson'
         if not supplement_path.exists():raise FileNotFoundError('Missing cached southwest iB1000 landmark source')
@@ -1143,9 +1179,9 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         result['metadata']['footprint_area_m2']=round(union_all(all_polys).area)
         result['metadata']['volume_m3']=round(sum(poly.area*b['height'] for poly,b in zip(all_polys,result['buildings'])))
         result['metadata']['styles']=dict(Counter(b['style'] for b in result['buildings']))
-    target=ROOT/("Data/" + KOWLOON_INFILL_BUILDING_LAYOUT if kowloon_infill else "Data/" + KWUN_TONG_TOWN_BUILDING_LAYOUT if kwun_tong_town else "Data/" + KWUN_TONG_BUILDING_LAYOUT if kwun_tong else "Data/east-kowloon-layout.json" if east_kowloon else "Data/west-coast-layout.json" if west_coast else "Data/tsuen-wan-layout.json" if tsuen_wan else "Data/kwai-chung-layout.json" if kwai_chung else "Data/lai-chi-kok-layout.json" if northwest else "Data/west-kowloon-layout.json" if west else "Data/kowloon-north-layout.json" if north else "Data/island-building-layout.json" if island else "Data/building-layout.json")
+    target=ROOT/("Data/" + AREA_LAYOUT_NAME if area_cohort else "Data/" + KOWLOON_INFILL_BUILDING_LAYOUT if infill else "Data/" + KWUN_TONG_TOWN_BUILDING_LAYOUT if kwun_tong_town else "Data/" + KWUN_TONG_BUILDING_LAYOUT if kwun_tong else "Data/east-kowloon-layout.json" if east_kowloon else "Data/west-coast-layout.json" if west_coast else "Data/tsuen-wan-layout.json" if tsuen_wan else "Data/kwai-chung-layout.json" if kwai_chung else "Data/lai-chi-kok-layout.json" if northwest else "Data/west-kowloon-layout.json" if west else "Data/kowloon-north-layout.json" if north else "Data/island-building-layout.json" if island else "Data/building-layout.json")
     if write:
-        if kowloon_infill:
+        if infill:
             write_building_json(target, result)
         else:
             target.write_text(json.dumps(result,ensure_ascii=False,separators=(",",":")))
@@ -1154,14 +1190,17 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
 
 
 if __name__ == "__main__":
-    if '--kowloon-infill' in sys.argv:
+    if '--kowloon-infill' in sys.argv or '--kowloon-area' in sys.argv:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--root', type=Path, default=ROOT, help='Checkout or isolated project stage')
-        parser.add_argument('--kowloon-infill', nargs='+', metavar='ARCHIVE', required=True,
-                            help='Reviewed Lands Department building archives in the Data directory')
+        cohort = parser.add_mutually_exclusive_group(required=True)
+        cohort.add_argument('--kowloon-infill', nargs='+', metavar='ARCHIVE', default=(),
+                            help='Reviewed infill building archives in the Data directory')
+        cohort.add_argument('--kowloon-area', nargs='+', metavar='ARCHIVE', default=(),
+                            help='Reviewed area building archives in the Data directory')
         args = parser.parse_args()
         ROOT = args.root.resolve()
-        build(kowloon_infill=args.kowloon_infill)
+        build(kowloon_infill=args.kowloon_infill, kowloon_area=args.kowloon_area)
     elif '--kwun-tong-town' in sys.argv:
         build(kwun_tong_town=True)
     elif '--kwun-tong-corridor' in sys.argv:
