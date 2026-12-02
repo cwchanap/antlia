@@ -44,6 +44,7 @@ public partial class Main : Node3D
     private void BuildScene()
     {
         var args=OS.GetCmdlineUserArgs();
+        BeforeKowloonGradeReview=args.Contains("--kowloon-grade-review") && args.Contains("--before");
         if(args.Contains("--sparse-recreation-bake")){Map=new RoadMap();BakeSparseRecreation();QuitGame();return;}
         if(args.Contains("--sparse-recreation-check")){Map=new RoadMap();SelfTest=true;SetProcessUnhandledInput(false);CallDeferred(MethodName.RunSparseRecreationCheck);return;}
         if(args.Contains("--harbour-rg8-check")){SelfTest=true;SetProcessUnhandledInput(false);CallDeferred(MethodName.RunHarbourRg8Check);return;}
@@ -74,6 +75,7 @@ public partial class Main : Node3D
         BuildEasternOpenSpaces();
         BuildKowloonAreaParks();
         BuildHarbourScenery();
+        BuildKowloonAreaWayfinding();
         BuildStreet();
         BuildNeighborhoods();
         BuildStops();
@@ -108,6 +110,7 @@ public partial class Main : Node3D
         if(OS.GetCmdlineUserArgs().Contains("--harbour-review"))CallDeferred(MethodName.CaptureHarbour);
         if(args.Contains("--kai-tak-review"))CallDeferred(MethodName.CaptureKaiTak);
         if(args.Contains("--diamond-hill-review"))CallDeferred(MethodName.CaptureDiamondHill);
+        if(args.Contains("--kowloon-grade-review"))CallDeferred(MethodName.CaptureKowloonGrades);
         if (SelfTest) CallDeferred(MethodName.RunChecks);
         if (OS.GetCmdlineUserArgs().Contains("--capture")) CallDeferred(MethodName.CaptureViews);
         if (OS.GetCmdlineUserArgs().Contains("--audio-review")) CallDeferred(MethodName.ReviewAudio);
@@ -116,7 +119,7 @@ public partial class Main : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--building-review") || OS.GetCmdlineUserArgs().Contains("--footpath-review") || OS.GetCmdlineUserArgs().Contains("--road-review")) CallDeferred(MethodName.ReviewScenery);
         // A restart replays the chosen route; a fresh launch opens route select unless a check or capture drives it.
         if(_pendingRoute>=0)BeginRoute(_pendingRoute);
-        else if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
+        else if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
         GD.Print($"ANTILA_READY: government map loaded; {Routes.Count} routes, {Routes.Sum(r=>r.Stops.Count)} stops; Blender GLBs; C# driving");
     }
 

@@ -78,6 +78,14 @@ Shun Lee's westbound `TD_101781` crosses Shun On Road on K51 at an authored 5.8 
 
 The straight eastbound Austin crossing from Nga Cheung Road still needs a longer descent on `TD_105591` and a separately fitted depressed junction at `TD_260911`. Keeping the approach flat to the last 19 m before the upper road would require a grade above 25%. CEDD underground roadway 6608 marks the covered bore. The westbound K50 crossing `TD_101783` also remains deferred. Transport Department turn record `141279` prohibits the short Lee On Road exit, and the remaining candidate exits need tighter turns than the modeled bus can make or another raised span. The Shatin Pass through-road remains deferred because its signed southwest exit carries a 5.5-tonne restriction. [KU16 and CEDD survey](../Data/austin-road-underpass-survey.geojson) · [Transport Department road and turn archives](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2)
 
+## Driver cues on the ramps
+
+Bilingual advance signs identify the surveyed destinations on Austin Road West, Lin Cheung Road and the two Shun Lee approaches. An overhead board distinguishes Austin Road West from Lin Cheung Road northbound at the shared underground fork. The signs are authored for the game and use Lands Department street names. Ceiling fixtures sit above the existing Austin tunnel lights.
+
+Road-edge paint follows the modeled slopes and tapers, including the outside edges of the raised Shun Lee K51 fork. Approach marks pick out the transitions into covered roadway, and edge lines define the single-lane Shun Lee decks. The maps show open approaches in gold and use the compiled roof boundaries to show covered Austin sections in cyan. Covered sections use screen-sized dashes where they fit. The shortest sections remain solid cyan so they stay visible at overview scale.
+
+Capture matched driver-eye views in the native renderer with `./run.command -- --kowloon-grade-review --before` and `./run.command -- --kowloon-grade-review`. The commands write local PNGs under `evidence/kowloon-grade-polish/`, including views of the Austin tunnel fork and the Shun Lee K51 fork.
+
 ## Rebuild and verify
 
 Build from this checkout with the 19 November 2026 road archives recorded in the infill notes. The separately packaged area layers read the retained harbour and recreation data directly. [Archive hashes and predecessor rebuild](KOWLOON_INFILL.md#rebuild-and-verify)

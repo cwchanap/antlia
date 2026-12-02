@@ -335,13 +335,26 @@ public partial class Main
 
     private void BuildKowloonAreaTunnelLights()
     {
+        var fixtures=new List<Transform3D>();
         foreach(var (_,_,from,to,_) in _kowloonAreaCoveredSections)
         {
             var point=(from+to)/2+Vector3.Up*4.7f;
             point.Y=Mathf.Min(point.Y,KowloonAreaCeilingY-.4f);
             if(_kowloonAreaTunnelLights.Any(light=>light.Position.DistanceSquaredTo(point)<24*24))continue;
             _kowloonAreaTunnelLights.Add(AddHarbourTunnelLight(point));
+            if(!BeforeKowloonGradeReview)
+            {
+                var forward=new Vector3(to.X-from.X,0,to.Z-from.Z).Normalized();
+                fixtures.Add(new(Basis.LookingAt(forward,Vector3.Up),new(point.X,KowloonAreaCeilingY-.052f,point.Z)));
+            }
         }
+        if(fixtures.Count==0)return;
+        var mesh=new BoxMesh {Size=new(.29f,.10f,1.5f),Material=new StandardMaterial3D {
+            ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,AlbedoColor=new("e5f2ee")}};
+        var batch=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=mesh,InstanceCount=fixtures.Count};
+        for(int i=0;i<fixtures.Count;i++)batch.SetInstanceTransform(i,fixtures[i]);
+        AddChild(new MultiMeshInstance3D {Name="AustinCeilingFixtures",Multimesh=batch,Layers=2,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
     }
 
     private void CheckKowloonAreaLandDecks()
