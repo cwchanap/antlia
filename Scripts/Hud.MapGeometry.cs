@@ -6,7 +6,9 @@ using System.Linq;
 public partial class Hud
 {
     private const float MapSimplificationTolerance=.35f;
+    private const float CoveredRoadDashMinPixels=2f,CoveredRoadDashGapPixels=2.25f;
     private Vector2[][][] _rawMapLines=Array.Empty<Vector2[][]>();
+    private readonly HashSet<Vector2[]> _areaCoveredMapLines=new();
 
     private sealed class MapGeometryBatch
     {
@@ -25,38 +27,98 @@ public partial class Hud
     private void EnsureRawMapLines()
     {
         if(_rawMapLines.Length>0)return;
+        var coverage=Game.KowloonAreaMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
+        var streets=new List<Vector2[]>();var tunnels=new List<Vector2[]>();
+        for(int index=0;index<Game.HarbourRoads.Count;index++)
+        {
+            var road=Game.HarbourRoads[index];
+            var points=road.Points.Select(Flat).ToArray();
+            if(!coverage.TryGetValue(index,out var covered))
+            {
+                (road.Tunnel?tunnels:streets).Add(points);
+                continue;
+            }
+
+            // Keep the shared endpoint when the stroke changes at a portal.
+            int start=0;
+            for(int end=1;end<=covered.Length;end++)
+            {
+                if(end<covered.Length && covered[end]==covered[start])continue;
+                var run=points[start..(end+1)];
+                if(covered[start])_areaCoveredMapLines.Add(run);
+                (covered[start]?tunnels:streets).Add(run);
+                start=end;
+            }
+        }
         _rawMapLines=new[]{
             Game.KowloonCoastline.Concat(Game.IslandCoastline).Select(line=>line.ToArray()).ToArray(),
             Game.Map.SideRoads.Select(road=>road.Points.Select(Flat).ToArray()).ToArray(),
-            Game.HarbourRoads.Where(road=>!road.Tunnel).Select(road=>road.Points.Select(Flat).ToArray()).ToArray(),
-            Game.HarbourRoads.Where(road=>road.Tunnel).Select(road=>road.Points.Select(Flat).ToArray()).ToArray()
+            streets.ToArray(),tunnels.ToArray()
         };
     }
 
-    private Vector2[][] ProjectMapLines(int group,Vector2 origin,float scale,bool dashedTunnel=false)
+    private Vector2[][] ProjectMapLines(int group,Vector2 origin,float scale,Vector2 dashPixels)
     {
-        Vector2 Point(Vector2 p)=>origin+p*scale;
-        var projected=new List<Vector2[]>();
-        foreach(var line in _rawMapLines[group])
+        if(group==3)return _rawMapLines[group].SelectMany(line=>ProjectTunnelMapLine(line,origin,scale,dashPixels)).ToArray();
+        return _rawMapLines[group].Select(line=>line.Select(p=>origin+p*scale).ToArray()).ToArray();
+    }
+
+    private IEnumerable<Vector2[]> ProjectTunnelMapLine(Vector2[] line,Vector2 origin,float scale,Vector2 dashPixels)
+    {
+        var projected=line.Select(p=>origin+p*scale).ToArray();
+        return _areaCoveredMapLines.Contains(line)?DashCoveredMapLine(projected,dashPixels):DashLegacyMapLine(projected);
+    }
+
+    private static IEnumerable<Vector2[]> DashLegacyMapLine(Vector2[] line)
+    {
+        List<Vector2>? run=null;
+        for(int i=0;i<line.Length-1;i++)
         {
-            if(!dashedTunnel || group!=3){projected.Add(line.Select(Point).ToArray());continue;}
-            List<Vector2>? run=null;
-            for(int i=0;i<line.Length-1;i++)
+            if((i+1)%5>2)
             {
-                if((i+1)%5>2){if(run!=null){projected.Add(run.ToArray());run=null;}continue;}
-                run??=new(){Point(line[i])};run.Add(Point(line[i+1]));
+                if(run!=null){yield return run.ToArray();run=null;}
+                continue;
             }
-            if(run!=null)projected.Add(run.ToArray());
+            run??=new(){line[i]};run.Add(line[i+1]);
         }
-        return projected.ToArray();
+        if(run!=null)yield return run.ToArray();
+    }
+
+    private static IEnumerable<Vector2[]> DashCoveredMapLine(Vector2[] line,Vector2 pixels)
+    {
+        var along=new float[line.Length];
+        for(int i=1;i<line.Length;i++)along[i]=along[i-1]+((line[i]-line[i-1])*pixels).Length();
+        float total=along[^1];
+        int count=Mathf.FloorToInt((total+CoveredRoadDashGapPixels)/(CoveredRoadDashMinPixels+CoveredRoadDashGapPixels));
+        // Small overview strokes keep their full extent and tunnel color.
+        if(count<2){yield return line;yield break;}
+
+        Vector2 Sample(float distance)
+        {
+            int i=Array.BinarySearch(along,distance);
+            if(i>=0)return line[i];
+            i=~i;
+            return line[i-1].Lerp(line[i],(distance-along[i-1])/(along[i]-along[i-1]));
+        }
+
+        float dash=(total-(count-1)*CoveredRoadDashGapPixels)/count;
+        for(int i=0;i<count;i++)
+        {
+            float start=i*(dash+CoveredRoadDashGapPixels),end=i==count-1?total:start+dash;
+            var run=new List<Vector2>{i==0?line[0]:Sample(start)};
+            for(int j=1;j<along.Length-1;j++)if(along[j]>start && along[j]<end)run.Add(line[j]);
+            run.Add(i==count-1?line[^1]:Sample(end));
+            yield return run.ToArray();
+        }
     }
 
     private MapGeometryBatch[] BuildMapViewGeometry(bool expanded,Vector2I size)
     {
         EnsureRawMapLines();
         var area=MapArea(expanded);var (origin,scale)=MapTransform(expanded);
-        var lines=Enumerable.Range(0,4).Select(i=>ProjectMapLines(i,origin,scale,true)).ToArray();
         var pixels=(Vector2)size/area.Size;var offset=area.Position*pixels;var presentation=MapPresentationScale;
+        var dashPixels=new Vector2(Mathf.Min(pixels.X,presentation.X),Mathf.Min(pixels.Y,presentation.Y));
+        var lines=Enumerable.Range(0,4).Select(i=>ProjectMapLines(i,origin,scale,dashPixels)).ToArray();
         var widths=new[]{expanded?1.8f:1.2f,expanded?1.6f:1.5f,expanded?1.35f:1.3f,expanded?3f:2f};
         return lines.Select((line,i)=>BuildMapGeometry(line,pixels,offset,(Vector2)size,widths[i]*Mathf.Max(pixels.X,pixels.Y),presentation)).ToArray();
     }
@@ -208,10 +270,7 @@ public partial class Hud
             paddedEdge.RenderedSegments==1,"Physical-pixel scaling must tighten RDP and retain strokes at the padded viewport edge");
 
         EnsureRawMapLines();
-        int originalDashedTunnelSegments=_rawMapLines[3].Sum(line=>Enumerable.Range(1,line.Length-1).Count(i=>i%5<=2));
-        int preparedDashedTunnelSegments=ProjectMapLines(3,Vector2.Zero,1,true).Sum(line=>line.Length-1);
-        Check(preparedDashedTunnelSegments==originalDashedTunnelSegments,
-            $"Mini/full-map tunnel dash changed from {originalDashedTunnelSegments} to {preparedDashedTunnelSegments} segments");
+        CheckKowloonAreaMapCoverage();
         var mini=BuildMapViewGeometry(false,_miniMap.Size);var full=BuildMapViewGeometry(true,_fullMap.Size);
         Report("mini",mini);Report("full",full);
         foreach(var route in Game.Routes)
@@ -241,5 +300,62 @@ public partial class Hud
                 $"{name} map geometry failed its {MapSimplificationTolerance:0.00} px error budget: {before}/{visible}/{after}, max {error:0.000}");
             GD.Print($"ANTILA_MAP_GEOMETRY_{name.ToUpperInvariant()}: {visible}/{before} visible source segments; {after} drawn; max {error:0.000} px");
         }
+    }
+
+    private void CheckKowloonAreaMapCoverage()
+    {
+        var coverage=Game.KowloonAreaMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
+
+        IEnumerable<(Vector2,Vector2)> ExpectedSegments(bool covered,bool legacyDashes=false)
+        {
+            for(int index=0;index<Game.HarbourRoads.Count;index++)
+            {
+                var road=Game.HarbourRoads[index];
+                coverage.TryGetValue(index,out var segments);
+                if(legacyDashes && segments!=null)continue;
+                for(int i=0;i<road.Points.Count-1;i++)
+                    if((segments?[i]??road.Tunnel)==covered && (!legacyDashes || (i+1)%5<=2))
+                        yield return (Flat(road.Points[i]),Flat(road.Points[i+1]));
+            }
+        }
+
+        var legacyDashes=_rawMapLines[3].Where(line=>!_areaCoveredMapLines.Contains(line))
+            .SelectMany(line=>ProjectTunnelMapLine(line,Vector2.Zero,1,Vector2.One)).SelectMany(line=>line.Zip(line.Skip(1)));
+        if(!ExpectedSegments(true,true).SequenceEqual(legacyDashes))
+            throw new Exception("Harbour map must preserve the original tunnel dash endpoints");
+        if(coverage.Count==0)return;
+
+        for(int group=2;group<=3;group++)
+            if(!ExpectedSegments(group==3).SequenceEqual(_rawMapLines[group].SelectMany(line=>line.Zip(line.Skip(1)))))
+                throw new Exception("Harbour map must draw each road segment with its reviewed cover status");
+
+        CheckCoveredMapDashes(false);CheckCoveredMapDashes(true);
+        GD.Print($"ANTILA_KOWLOON_AREA_MAP_COVERAGE_OK: {coverage.Values.Sum(line=>line.Count(covered=>!covered))} exposed and "+
+            $"{coverage.Values.Sum(line=>line.Count(covered=>covered))} covered underpass segments");
+    }
+
+    private void CheckCoveredMapDashes(bool expanded)
+    {
+        var (origin,scale)=MapTransform(expanded);
+        int solid=0,dashed=0;
+        static float Length(Vector2[] run)=>run.Zip(run.Skip(1),(a,b)=>a.DistanceTo(b)).Sum();
+        foreach(var line in _areaCoveredMapLines)
+        {
+            var projected=line.Select(point=>origin+point*scale).ToArray();
+            var runs=ProjectTunnelMapLine(line,origin,scale,Vector2.One).ToArray();
+            if(Length(projected)<2*CoveredRoadDashMinPixels+CoveredRoadDashGapPixels)
+            {
+                if(runs.Length!=1 || !runs[0].SequenceEqual(projected))
+                    throw new Exception("Short covered roads must keep a full map stroke");
+                solid++;
+                continue;
+            }
+            if(runs.Length<2 || runs[0][0]!=projected[0] || runs[^1][^1]!=projected[^1] ||
+                runs.Any(run=>Length(run)<CoveredRoadDashMinPixels-.001f) ||
+                runs.Zip(runs.Skip(1),(a,b)=>a[^1].DistanceTo(b[0])).Any(gap=>gap<2))
+                throw new Exception("Covered roads must preserve the portals and show readable map dash gaps");
+            dashed++;
+        }
+        GD.Print($"ANTILA_KOWLOON_AREA_MAP_DASHES_OK: {(expanded?"expanded":"mini")}, {dashed} dashed and {solid} short solid tunnel strokes at 1×");
     }
 }

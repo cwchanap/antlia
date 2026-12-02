@@ -45,6 +45,9 @@ public partial class Main
         HasKowloonAreaBuildings=metadata.GetProperty("building_layout").GetBoolean();
         LoadKowloonAreaTerrain(metadata);
         LoadKowloonAreaGradeSeparation(metadata);
+        LoadAreaRoadIds(metadata,"land_deck_ids",_kowloonAreaLandDeckIds);
+        if(!_kowloonAreaLandDeckIds.IsSubsetOf(_kowloonAreaDeckIds))
+            throw new Exception("Kowloon area road markings require the reviewed land decks");
 
         var remaining=new HashSet<string>(StringComparer.Ordinal);
         var modeledRemaining=new HashSet<string>(_kowloonAreaDeckIds.Concat(_kowloonAreaUnderpassIds),StringComparer.Ordinal);
@@ -247,6 +250,7 @@ public partial class Main
     private void BuildKowloonAreaRoadPaint()
     {
         if(!HasKowloonArea)return;
+        BuildKowloonAreaGradeMarkings();
         var segments=new List<(int Road,Vector2 Start,Vector2 End,float Clearance)>();
         var byCell=new Dictionary<long,List<int>>();
         foreach(var (areaName,ids,_) in _kowloonAreas)
