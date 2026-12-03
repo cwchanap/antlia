@@ -6,6 +6,8 @@ from pathlib import Path
 from shapely import STRtree, union_all
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from import_buildings import building_road_clearance
+from import_diamond_hill_interchange import DIAMOND_HILL_PTI_ROADS, PLAN_PATH, compile_plan, encode
+from import_kowloon_infill import infill_baseline
 from import_map import local
 from import_tunnel import EAST_KOWLOON, KOWLOON_BOUNDS, SOUTHWEST_EDIT_BOUNDS, WEST_BOUNDS
 
@@ -58,7 +60,8 @@ def check():
     # Hung Hom, Whampoa, To Kwa Wan and Kowloon City land; harbour and Kowloon Bay water.
     for p in [(1300,-1400),(1800,-1300),(1800,-2600),(1750,-3900)]:assert land.contains(Point(p)),p
     for p in [(1800,-300),(2500,-1500),(2600,-2400)]:assert not land.contains(Point(p)),p
-    sources={f['properties']['source_id']:f for f in read('cross-harbour-source.geojson')['features']}
+    source_package=read('cross-harbour-source.geojson')
+    sources={f['properties']['source_id']:f for f in source_package['features']}
     roads={r['id']:r for r in data['roads']};route=data['routes'][12]
     assert len(roads)==len(data['roads']) and roads.keys()==sources.keys(), 'Expected a road for each source section'
     check_roundabouts(roads,sources)
@@ -87,8 +90,25 @@ def check():
     polys=[Polygon(b['rings'][0],b['rings'][1:]) for b in lots]
     tree=STRtree(polys)
     assert all(p.is_valid and p.difference(land).area<.1 and p.intersection(prior).area<.1 for p in polys)
-    road_zone=union_all([LineString([(p[0],p[2]) for p in r['points']]).buffer(building_road_clearance(r),quad_segs=2,join_style='mitre') for r in new_roads if not r['tunnel'] or r.get('ramp',False)])
-    assert all(p.intersection(road_zone).area<.1 for p in polys),'Buildings obstruct authored road clearance'
+    # The East layout's clearance inputs predate the separately checked infill.
+    _, baseline=infill_baseline(source_package,data)
+    clearance_ids={road['id'] for road in baseline['roads']}
+    if DIAMOND_HILL_PTI_ROADS <= clearance_ids:
+        folder=ROOT/'Data'
+        plan=compile_plan(folder/'cross-harbour.json',folder/'cross-harbour-source.geojson',
+                          folder/'east-kowloon-layout.json',folder/'east-kowloon-buildings.geojson')
+        assert encode(plan)==(folder/PLAN_PATH).read_bytes(),'Diamond Hill interchange support openings are stale'
+        # Its plan verifies pavement clearance under Plaza Hollywood and beside neighboring lots.
+        clearance_ids-=DIAMOND_HILL_PTI_ROADS
+    road_buffers=STRtree([
+        LineString([p[::2] for p in road['points']]).buffer(building_road_clearance(road),quad_segs=2,join_style='mitre')
+        for road in new_roads if road['id'] in clearance_ids and (not road['tunnel'] or road.get('ramp',False))
+    ])
+    for lot,poly in zip(lots,polys):
+        overlaps=road_buffers.query(poly,predicate='intersects')
+        if len(overlaps):
+            obstruction = poly.intersection(union_all(road_buffers.geometries[overlaps]))
+            assert obstruction.area < .1, f'Building {lot["id"]} obstructs authored road clearance'
     for i,p in enumerate(polys):assert all(p.intersection(polys[int(j)]).area<.1 for j in tree.query(p) if j<i)
     assert all(sum(Point(b['center']).within(box(*bounds)) for b in lots)>100 for bounds in [(900,-2000,2100,-650),(1400,-3200,2350,-2000),(1400,-4200,2200,-3300)])
     print(f'ANTILA_EAST_SOURCE_OK: {len(raw["features"])} shoreline fragments; {len(new_roads)} eastern roads; {distance:.1f} m directed drive; {len(lots)} building parts; land/sea, clearance, overlap and source checks')

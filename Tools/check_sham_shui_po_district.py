@@ -16,17 +16,21 @@ from shapely.ops import transform
 from check_kowloon_tong_roads import digest
 from check_wong_tai_sin_district import check_turns, drive_points
 from export_runtime_harbour import decode as decode_harbour, encode as encode_runtime_harbour, harbour_publication_lock
-from import_kwun_tong import kwun_tong_baseline
+import import_kowloon_area as area_roads
+import import_kowloon_area_public_spaces as area_parks
+from import_kwun_tong import encode, kwun_tong_baseline
 from import_map import NS, SOURCE, local
+import import_sha_tin_roads as sha_tin_roads
 from import_sham_shui_po_waterfront import (
-    build_waterfront, comparison_mainland_feature, district_boundary_feature, feature_digest,
+    STONECUTTERS_ROUTE_INDEX, STONECUTTERS_ROUTE_NAME, build_waterfront, check_stonecutters_route,
+    comparison_mainland_feature, district_boundary_feature, feature_digest,
 )
 from import_wong_tai_sin_connections import CONNECTION_KEY, connection_baseline
 
 DATA = Path(__file__).resolve().parents[1] / 'Data'
 CENTERLINE_SHA256 = 'ebdc7052bbd07fbc3f6f068012ba8354e62c9f3c21c080d6cd43f334b1169adf'
 PRIOR_ROAD_COUNT = 7606
-PRIOR_ROUTE_COUNT = 17
+PRIOR_ROUTE_COUNT = STONECUTTERS_ROUTE_INDEX
 PRIOR_ROADS_SHA256 = 'dce9ebf35db3cf60e6033e889549c58a7e7da76812eb1546ceec68ddf7cb9ae4'
 PRIOR_SOURCE_SHA256 = '9dd9c4cde819dbf8c1f2035748a2cf8cd94b52ca25b65a9ae5d3e648a2f5d28c'
 PRIOR_ROUTES_SHA256 = '7904d9f95d1fcbd11e1e277b0d7f8267d3861be7d363bab2c29c0715fe331985'
@@ -36,7 +40,6 @@ PRIOR_WALLS_SHA256 = 'ce76277f529c68646c1ff1afcbcaeaf8b0ceeb0011e91c3b7ef792a811
 PRIOR_COAST_SHA256 = '3d6e6344bab492649e03c8230adeb75a62416d8ada8bfd1023d1a08d8829e734'
 PRIOR_WATER_SHA256 = '8c59a5d8b4b62e97395f3a863b04b957867d5a001ab6682bbc43b8affbb9267e'
 WATERFRONT_KEY = 'sham_shui_po_waterfront'
-WATERFRONT_ROUTE = 'Stonecutters Island return loop'
 WATERFRONT_ROAD_COUNT = 27
 WATERFRONT_ROAD_END = PRIOR_ROAD_COUNT + WATERFRONT_ROAD_COUNT
 WATERFRONT_ROADS_SHA256 = '6fc9dc8e41e16f061a5b69d1dcba2b53bbe2948f810c3acfc40b694685da1ba4'
@@ -59,6 +62,82 @@ def district_boundary(data_path):
     assert wgs84.geom_type == 'Polygon' and wgs84.is_valid
     assert len(wgs84.exterior.coords) == 393
     return wgs84, project(wgs84)
+
+
+def installed_road_features(data_path, harbour, source, turn_archive=None):
+    features = list(source['features'])
+    installed = [road['id'] for road in harbour['roads']]
+    assert installed == [f['properties']['source_id'] for f in features], 'Harbour road/source mismatch'
+    known = set(installed)
+
+    def add_compiled(package, survey):
+        ids = {road['id'] for road in package['roads']}
+        assert known.isdisjoint(ids), 'A new road duplicates an installed road ID'
+        known.update(ids)
+        features.extend(f for f in survey['features'] if f['properties']['source_id'] in ids)
+
+    if any((data_path / name).exists() for name in (area_roads.ROADS_NAME, area_roads.SOURCE_NAME,
+                                                     area_roads.TERRAIN_NAME)):
+        _, package, survey = area_roads.read_area_roads_locked(data_path)
+        add_compiled(package, survey)
+        if 'stonecutters_route' in package['metadata']:
+            from sham_shui_po_waterfront_roads import waterfront_reversed_digitization
+
+            members = package['metadata']['stonecutters_route']
+            reversed_ids = waterfront_reversed_digitization(data_path, features)
+            points = check_stonecutters_route(
+                harbour['routes'], {road['id']: road for road in harbour['roads']},
+                {f['properties']['source_id']: f for f in features}, members, reversed_ids, turn_archive)
+            metres = sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+            print(f'ANTILA_STONECUTTERS_NATIVE_ROUTE_OK: {len(members)} signed sections, {metres:,.1f} m '
+                  'from Lin Cheung Road to Lai Po Road, including native-direction checks at both joins')
+
+    roads_path, source_path = data_path / sha_tin_roads.ROADS_NAME, data_path / sha_tin_roads.SOURCE_NAME
+    if roads_path.exists() or source_path.exists():
+        assert (data_path / 'sha-tin-terrain.json').is_file(), 'Sha Tin roads need terrain to load in the game'
+        survey = decode_harbour(source_path.read_bytes())
+        expected_survey, package = sha_tin_roads.compile_roads(survey['features'], harbour['roads'])
+        assert encode(survey) == encode(expected_survey), 'Stale Sha Tin road survey'
+        assert encode(decode_harbour(roads_path.read_bytes())) == encode(package), 'Stale Sha Tin runtime roads'
+        add_compiled(package, survey)
+    return features
+
+
+def district_recreation_sites(data_path, district):
+    footprints = defaultdict(list)
+    recreation = json.loads((data_path / 'east-kowloon-open-spaces.json').read_bytes())
+    for garden in recreation['gardens']:
+        footprints[str(garden['site'])].extend(Polygon(r[0], r[1:]) for r in garden['rings'])
+
+    if (data_path / area_roads.ROADS_NAME).is_file():
+        parks = json.loads((data_path / area_parks.TARGET).read_bytes())
+        metadata = parks['metadata']
+        roads = (data_path / area_roads.ROADS_NAME).read_bytes()
+        layout = (data_path / area_parks.AREA_LAYOUT_NAME).read_bytes()
+        survey = (data_path / area_parks.SOURCE).read_bytes()
+        for key, payload in (('roads_sha256', roads), ('layout_sha256', layout), ('source_sha256', survey)):
+            assert hashlib.sha256(payload).hexdigest() == metadata[key], f'Stale Kowloon area park {key}'
+        expected = set(json.loads(survey)['metadata']['sites'])
+        if json.loads(roads)['metadata'].get('lung_cheung_lung_kui'):
+            assert metadata.get('lookout_sources_sha256') == area_parks.LOOKOUT_SOURCES
+            for name, expected_hash in area_parks.LOOKOUT_SOURCES.items():
+                assert hashlib.sha256((data_path / name).read_bytes()).hexdigest() == expected_hash, name
+            expected.add(area_parks.LOOKOUT_ID)
+        ids = [park['id'] for park in parks['parks']]
+        assert len(ids) == len(expected) and set(ids) == expected, 'Area parks must match their surveyed site IDs'
+        for park in parks['parks']:
+            # Use fitted surfaces: the area layer's reservation rings omit interior holes.
+            footprints[park['id']].extend(Polygon(triangle) for triangle in park['green'])
+            if 'apron' in park:
+                footprints[park['id']].extend(Polygon(triangle) for triangle in park['apron']['surface'])
+
+    places = set()
+    for ident, polygons in footprints.items():
+        footprint = union_all(polygons)
+        assert not footprint.is_empty and footprint.area > 0, f'Empty recreation site {ident}'
+        if district.intersection(footprint).area > footprint.area / 2:
+            places.add(ident)
+    return places
 
 
 def missing_roads(archive_path, mapped_ids, wgs84, district, ground, reviewed_features):
@@ -102,7 +181,8 @@ def missing_roads(archive_path, mapped_ids, wgs84, district, ground, reviewed_fe
                             support.append(distance)
             element.clear()
     assert records == 36583
-    assert verified == reviewed_features.keys(), 'Missing reviewed waterfront features in the TD archive'
+    assert verified == reviewed_features.keys(), 'Installed source rows are missing from their TD archive'
+    print(f'ANTILA_SHAM_SHUI_PO_ROAD_SOURCE_OK: {len(verified):,} installed rows from the reviewed TD archive matched')
     return levels, surface_supported, surface_unsupported
 
 
@@ -190,7 +270,7 @@ def check_waterfront_roads(data, source, metadata, ground, turn_archive):
     assert metadata['previous_source_count'] == PRIOR_ROAD_COUNT
     assert metadata['previous_route_count'] == PRIOR_ROUTE_COUNT
     route = data['routes'][PRIOR_ROUTE_COUNT]
-    assert route['name'] == WATERFRONT_ROUTE
+    assert route['name'] == STONECUTTERS_ROUTE_NAME
     members = route['source_ids']
     assert digest(members) == WATERFRONT_ITINERARY_SHA256, 'The reviewed signed waterfront itinerary changed'
     roads = {road['id']: road for road in data['roads']}
@@ -219,10 +299,10 @@ def check_waterfront_roads(data, source, metadata, ground, turn_archive):
     assert math.dist(points[-1], [-2402.7942, 0, -3776.3562]) < .002
     _, connected_official_ids = drive_points(roads, features, ('TD_9002', *members, 'TD_7415'))
     if turn_archive is not None:
-        check_turns(turn_archive, connected_official_ids, label='ANTILA_SHAM_SHUI_PO_WATERFRONT_TURN_SOURCE_OK')
+        check_turns(turn_archive, connected_official_ids, label='ANTILA_STONECUTTERS_ARCHIVE_TURNS_OK')
     length = sum(math.dist(a, b) for a, b in zip(points, points[1:]))
-    print(f'ANTILA_SHAM_SHUI_PO_WATERFRONT_DRIVE_OK: {len(added_ids)} appended official roads; '
-          f'{len(official_ids)} directed sections and {length:,.1f} m')
+    print(f'ANTILA_STONECUTTERS_ARCHIVE_OK: {len(added_ids)} appended official roads; '
+          f'{len(official_ids)} archived harbour itinerary sections and {length:,.1f} m')
     return {feature['properties']['ROUTE_ID']: feature for feature in source['features']
             if feature['properties']['source_id'] in added_ids}
 
@@ -232,9 +312,11 @@ def check(data_path=DATA, centerline_archive=None, baseline_data=None, turn_arch
     with harbour_publication_lock(data_path):
         data = decode_harbour((data_path / 'cross-harbour.json').read_bytes())
         source = decode_harbour((data_path / 'cross-harbour-source.geojson').read_bytes())
-        if WATERFRONT_KEY in data['metadata']:
-            runtime = (data_path / 'cross-harbour-runtime.json').read_bytes()
-            assert runtime == encode_runtime_harbour(data).encode('utf-8'), 'The in-game harbour data is stale'
+        runtime = data_path / 'cross-harbour-runtime.json'
+        if runtime.exists() or WATERFRONT_KEY in data['metadata']:
+            assert runtime.read_bytes() == encode_runtime_harbour(data).encode('utf-8'), 'The in-game harbour data is stale'
+        installed_features = installed_road_features(data_path, data, source, turn_archive)
+        places = district_recreation_sites(data_path, district)
     source, data = kwun_tong_baseline(source, data)
     assert digest(data['roads'][:PRIOR_ROAD_COUNT]) == PRIOR_ROADS_SHA256, 'An earlier road changed'
     assert digest(source['features'][:PRIOR_ROAD_COUNT]) == PRIOR_SOURCE_SHA256, 'An earlier road source changed'
@@ -268,7 +350,6 @@ def check(data_path=DATA, centerline_archive=None, baseline_data=None, turn_arch
           f'{mapped_area / 1e6:.6f} km² modeled ground; '
           f'{mainland.area / 1e6:.6f} km² CEDD mainland; '
           f'{unmapped_mainland.area / 1e6:.6f} km² unmapped CEDD mainland')
-    reviewed_features = {}
     if waterfront is not None:
         assert digest(data['roads'][PRIOR_ROAD_COUNT:WATERFRONT_ROAD_END]) == WATERFRONT_ROADS_SHA256, 'The reviewed sampled roads changed'
         assert digest(source['features'][PRIOR_ROAD_COUNT:WATERFRONT_ROAD_END]) == WATERFRONT_SOURCE_SHA256, 'The reviewed road sources changed'
@@ -283,27 +364,23 @@ def check(data_path=DATA, centerline_archive=None, baseline_data=None, turn_arch
 
     mapped_ids = set()
     road_lengths = []
-    for feature in source['features']:
+    for feature in installed_features:
         mapped_ids.add(feature['properties']['ROUTE_ID'])
         line = LineString([local(point) for point in feature['geometry']['coordinates']])
         distance = district.intersection(line).length
         if distance > .001:
             road_lengths.append(distance)
-    assert len(mapped_ids) == len(source['features']), 'A Transport Department road key is duplicated'
+    assert len(mapped_ids) == len(installed_features), 'A Transport Department road key is duplicated'
     print(f'ANTILA_SHAM_SHUI_PO_ROADS: {len(road_lengths):,} sections; '
           f'{sum(road_lengths) / 1000:.6f} km of modeled centerline inside the district')
 
-    recreation = json.loads((data_path / 'east-kowloon-open-spaces.json').read_text())
-    places = set()
-    for garden in recreation['gardens']:
-        footprint = union_all([Polygon(rings[0], rings[1:]) for rings in garden['rings']])
-        if district.intersection(footprint).area > footprint.area / 2:
-            places.add(garden['site'])
     print(f'ANTILA_SHAM_SHUI_PO_PUBLIC_SPACES: {len(places)} surveyed recreation sites mostly inside the district')
 
     if centerline_archive is not None:
+        archive_features = {feature['properties']['ROUTE_ID']: feature for feature in installed_features
+                            if feature['properties'].get('source_sha256') == CENTERLINE_SHA256}
         levels, supported, unsupported = missing_roads(centerline_archive, mapped_ids, wgs84, district, ground,
-                                                       reviewed_features)
+                                                       archive_features)
         print('ANTILA_SHAM_SHUI_PO_UNMAPPED_TD: ' + '; '.join(
             f'level {level}: {len(distances)} sections / {sum(distances) / 1000:.6f} km'
             for level, distances in sorted(levels.items())))

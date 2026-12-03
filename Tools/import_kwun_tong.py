@@ -154,7 +154,7 @@ def sample_surface_road(feature, width, *, profiled=False):
 
 def assemble_corridor(source, harbour, features, edition_key, marker, turns=None, *,
                       turn_label='ANTILA_KWUN_TONG_TURN_SOURCE_OK', connecting_paths=(), deck_roads=None,
-                      underpass_roads=None):
+                      underpass_roads=None, reversed_digitization=()):
     from check_wong_tai_sin_district import check_turns, drive_points
 
     added_roads = []
@@ -207,7 +207,7 @@ def assemble_corridor(source, harbour, features, edition_key, marker, turns=None
     for members in connecting_paths:
         uses_deck = deck_roads and any(member.lstrip('-') in deck_roads for member in members)
         _, turn_ids = drive_points(roads_by_id, features_by_id, members, surface_only=not uses_deck,
-                                   reviewed_tunnels=underpass_roads or ())
+                                   reviewed_tunnels=underpass_roads or (), reversed_digitization=reversed_digitization)
         turn_paths.append(turn_ids)
     if turns:
         check_turns(turns, *turn_paths, label=turn_label)
@@ -239,7 +239,8 @@ def read_harbour(data_path):
     return decode_harbour(source), harbour
 
 
-def replay_harbour(data_path, edition_key, prior_road_count, baseline, validate_predecessor, regenerate):
+def replay_harbour(data_path, edition_key, prior_road_count, baseline, validate_predecessor, regenerate,
+                   *, additional_outputs=None):
     with harbour_publication_lock(data_path):
         original_source, original_map, runtime = read_harbour_payloads(data_path)
         source = decode_harbour(original_source)
@@ -273,6 +274,11 @@ def replay_harbour(data_path, edition_key, prior_road_count, baseline, validate_
             (SOURCE, source_payload, original_source), (HARBOUR, map_payload, original_map),
             (RUNTIME, runtime_payload, runtime),
         ) if payload.encode('utf-8') != original]
+        if additional_outputs is not None:
+            for name, payload in additional_outputs(new_map):
+                path = data_path / name
+                if not path.is_file() or path.read_bytes() != payload.encode('utf-8'):
+                    pending.append((path, payload))
         if pending:
             publish_harbour(pending)
         return new_map

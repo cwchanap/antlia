@@ -1,4 +1,5 @@
 """Offline preservation and source-geometry checks for the Kwai Chung junction."""
+import argparse
 import json
 import math
 from collections import Counter
@@ -10,8 +11,7 @@ from shapely.geometry import LineString, Polygon, box
 from import_map import local
 
 
-ROOT = Path(__file__).resolve().parents[1]
-BASELINE = ROOT / 'evidence/western-map-fixes-2026-10-28/before/Data'
+DATA = Path(__file__).resolve().parents[1] / 'Data'
 SOURCE_SHA256 = '3df2c43b6f19bf7b34e0022d60d7cf5bd148ae0e0f001191879333d46ba66e52'
 ROUNDABOUT = ('TD_8457', 'TD_9137', 'TD_9138')
 ADDED_IDS = {*ROUNDABOUT, 'TD_57333'}
@@ -46,14 +46,10 @@ def point_segment_distance(point, a, b):
     return distance(point, (a[0] + t * dx, a[1] + t * dz))
 
 
-def check():
-    data = read(ROOT / 'Data/cross-harbour.json')
-    source = read(ROOT / 'Data/cross-harbour-source.geojson')
-    baseline = read(BASELINE / 'cross-harbour.json')
-    baseline_source = read(BASELINE / 'cross-harbour-source.geojson')
+def check_historical(data_path, baseline_path, data, source, roads, layout):
+    baseline = read(baseline_path / 'cross-harbour.json')
+    baseline_source = read(baseline_path / 'cross-harbour-source.geojson')
     source_features = source['features']
-    source_by_id = {feature['properties']['source_id']: feature for feature in source_features}
-    roads = {road['id']: road for road in data['roads']}
     baseline_roads = {road['id']: road for road in baseline['roads']}
     baseline_source_ids = {feature['properties']['source_id'] for feature in baseline_source['features']}
 
@@ -79,8 +75,7 @@ def check():
         'An existing road object changed'
     assert source_features[:len(baseline_source['features'])] == baseline_source['features'], \
         'Existing source records changed or were reordered'
-    assert baseline_source_ids <= source_by_id.keys(), 'An existing source record was removed'
-    assert set(roads) == set(source_by_id), 'Road and source sections must have one-to-one IDs'
+    assert baseline_source_ids <= roads.keys(), 'An existing source record was removed'
     additions = set(roads) - set(baseline_roads)
     assert ADDED_IDS <= additions, 'Expected all four reviewed junction and approach roads'
     assert Counter(roads[ident]['name'] for ident in additions - ADDED_IDS) == {
@@ -89,6 +84,36 @@ def check():
         'YORK ROAD': 1, 'NORFOLK ROAD': 1,
     }, 'Unexpected road additions outside the reviewed junction, King’s Park access and Kowloon Tong'
     assert len(data['roads']) == len(source_features) == 7275, 'Expected the complete current road/source set'
+
+    service_routes = read(data_path / 'routes.json')
+    assert service_routes == read(baseline_path / 'routes.json'), 'Scheduled service route data changed'
+
+    for previous in baseline_path.glob('*layout.json'):
+        if previous.name not in {'kwai-chung-layout.json','building-layout.json','kowloon-north-layout.json'}:
+            assert (data_path / previous.name).read_bytes() == previous.read_bytes(), \
+                f'Unrelated building layout changed: {previous.name}'
+    old_layout = read(baseline_path / 'kwai-chung-layout.json')
+    old_buildings = {building['id']: building for building in old_layout['buildings']}
+    buildings = {building['id']: building for building in layout['buildings']}
+    assert len(layout['buildings']) == len(old_layout['buildings']) == 3425
+    assert buildings.keys() == old_buildings.keys(), 'Road clearance rebuild changed the Kwai Chung building set'
+    assert layout['metadata']['source_sha256'] == old_layout['metadata']['source_sha256'], \
+        'Kwai Chung government building source changed during the offline clearance rebuild'
+    assert layout['metadata']['base_sources_sha256'] == old_layout['metadata']['base_sources_sha256'], \
+        'Kwai Chung shared building-height sources changed during the offline clearance rebuild'
+    print('ANTILA_WESTERN_JUNCTION_HISTORICAL_OK: 7,223 prior roads, 14 drives, shoreline and layouts preserved')
+
+
+def check(data_path=DATA, baseline_path=None):
+    data = read(data_path / 'cross-harbour.json')
+    source = read(data_path / 'cross-harbour-source.geojson')
+    layout = read(data_path / 'kwai-chung-layout.json')
+    source_by_id = {feature['properties']['source_id']: feature for feature in source['features']}
+    roads = {road['id']: road for road in data['roads']}
+    assert len(roads) == len(data['roads']) == len(source_by_id) == len(source['features'])
+    assert set(roads) == set(source_by_id), 'Road and source sections must have one-to-one IDs'
+    if baseline_path is not None:
+        check_historical(data_path, baseline_path, data, source, roads, layout)
 
     for metadata in (data['metadata'], source['metadata']):
         assert metadata['source_crs'] == 'EPSG:4326', 'The fresh WGS84 archive must not use HK1980 conversion'
@@ -133,23 +158,6 @@ def check():
     assert source_by_id['TD_57333']['properties']['TRAVEL_DIRECTION'] == '1', \
         'Wing Shun must retain its bidirectional source classification; sampled points follow source coordinate order'
 
-    service_routes = read(ROOT / 'Data/routes.json')
-    assert service_routes == read(BASELINE / 'routes.json'), 'Scheduled service route data changed'
-
-    for baseline_path in BASELINE.glob('*layout.json'):
-        if baseline_path.name not in {'kwai-chung-layout.json','building-layout.json','kowloon-north-layout.json'}:
-            assert (ROOT / 'Data' / baseline_path.name).read_bytes() == baseline_path.read_bytes(), \
-                f'Unrelated building layout changed: {baseline_path.name}'
-    old_layout = read(BASELINE / 'kwai-chung-layout.json')
-    layout = read(ROOT / 'Data/kwai-chung-layout.json')
-    old_buildings = {building['id']: building for building in old_layout['buildings']}
-    buildings = {building['id']: building for building in layout['buildings']}
-    assert len(layout['buildings']) == len(old_layout['buildings']) == 3425
-    assert buildings.keys() == old_buildings.keys(), 'Road clearance rebuild changed the Kwai Chung building set'
-    assert layout['metadata']['source_sha256'] == old_layout['metadata']['source_sha256'], \
-        'Kwai Chung government building source changed during the offline clearance rebuild'
-    assert layout['metadata']['base_sources_sha256'] == old_layout['metadata']['base_sources_sha256'], \
-        'Kwai Chung shared building-height sources changed during the offline clearance rebuild'
     clearance_checks = 0
     for ident in ADDED_IDS:
         road = roads[ident]
@@ -163,9 +171,12 @@ def check():
     assert all(Polygon(patch['polygon']).is_valid and Polygon(patch['polygon']).area > 0
                for patch in layout['pavement_patches']), 'Kwai Chung pavement patches must remain valid polygons'
     print('ANTILA_WESTERN_JUNCTION_OK: four reviewed roads; one-way ring and Wing Shun connectivity; '
-          f'7,223 old road/source objects, 14 route arrays, tunnel profiles and unrelated layouts preserved; '
           f'{clearance_checks} building-clearance probes retain the 3.5 m margin')
 
 
 if __name__ == '__main__':
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data', type=Path, default=DATA, help='Directory containing the map under review')
+    parser.add_argument('--baseline-data', type=Path, help='Compare the original junction repair against its predecessor')
+    args = parser.parse_args()
+    check(args.data, args.baseline_data)

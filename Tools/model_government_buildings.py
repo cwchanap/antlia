@@ -304,8 +304,12 @@ if __name__ == '__main__':
     only_assets=globals().get('BUILDING_ASSETS')
     if only_assets is not None:
         only_assets=set(only_assets)
-    # Keep the published labels on scoped Wong Tai Sin exports in a fresh session.
-    material_suffix='.001' if EAST_KOWLOON and only_assets=={'wong-tai-sin-buildings'} else ''
+    # Keep the published material labels when exporting just one eastern group.
+    material_suffix=''
+    if EAST_KOWLOON and only_assets=={'wong-tai-sin-buildings'}:
+        material_suffix='.001'
+    if EAST_KOWLOON and only_assets=={'kai-tak-buildings'}:
+        material_suffix='.007'
     try:
         build(material_suffix=material_suffix)
         export(only_assets)

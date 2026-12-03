@@ -310,8 +310,8 @@ public partial class Main
 
     private void UpdateKowloonAreaCameraFog()
     {
-        if(_kowloonAreaCoveredSections.Count==0)return;
-        if(InsideKowloonAreaCover(Camera.GlobalPosition))
+        if(_kowloonAreaCoveredSections.Count==0 && !HasShaTinRoads)return;
+        if(InsideKowloonAreaCover(Camera.GlobalPosition) || InsideShaTinTunnel(Camera.GlobalPosition))
         {
             if(_kowloonAreaCoveredEnvironment==null)
             {

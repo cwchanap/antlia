@@ -13,14 +13,19 @@ public partial class Main
     public bool HasKwunTongDrive=>HasHarbourDrive(KwunTongDriveIndex);
     public Vector3 KwunTongDriveEnd=>_harbourRoutes[KwunTongDriveIndex].Points[^1];
 
+    internal sealed record FreeDriveBranch(string Legend,string ForkLabel,Vector3[] Points);
     internal sealed record FreeDriveGuide(string Shortcut,string Title,Vector3[] Outward,Vector3[] Return,
-        string StartLabel,string FinishLabel,string? ReturnLabel=null,bool IsInfill=false,string? CabTitle=null);
+        string StartLabel,string FinishLabel,string? ReturnLabel=null,bool IsInfill=false,string? CabTitle=null,
+        bool OverviewOnly=false,string SecondaryLegend="Return",FreeDriveBranch? Branch=null,Vector3? SecondaryLandmark=null);
     private FreeDriveGuide? _freeDriveGuide;
     internal FreeDriveGuide? ActiveFreeDriveGuide=>HarbourDrive?_freeDriveGuide:null;
 
     private FreeDriveGuide? BuildFreeDriveGuide(int drive)
     {
-        if(drive is not (KwunTongDriveIndex or KwunTongTownCentreDriveIndex))return BuildKowloonInfillGuide(drive);
+        if(drive==ShaTinDriveIndex)return BuildShaTinGuide();
+        if(drive==StonecuttersDriveIndex)return BuildWaterfrontGuide();
+        if(drive is not (KwunTongDriveIndex or KwunTongTownCentreDriveIndex))
+            return BuildNorthwestDriveGuide(drive)??BuildKowloonInfillGuide(drive);
         var (title,points)=_harbourRoutes[drive];
         if(drive==KwunTongDriveIndex)
         {

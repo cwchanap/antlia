@@ -86,11 +86,12 @@ public partial class Main
         using var overview=new InputEventKey {Keycode=Key.M,PhysicalKeycode=Key.M,ShiftPressed=true,Pressed=true};
         int selected=RouteIndex,pending=_pendingRoute;
 
-        ShowRouteSelect();_UnhandledInput(shortcut);
+        ShowRouteSelect();
+        int? serviceLimit=Hud.SpeedLimitBadge;
+        _UnhandledInput(shortcut);
         Check(Started(),$"physical {key} must start the declared free drive from route select");
         var guide=ActiveFreeDriveGuide;
         Check(guide!=null && guide.Title==name && guide.Outward.SequenceEqual(points),"the guide must use the launched signed route");
-        Check(!Hud.ShowsSpeedLimitBadge,"the infill HUD must omit the placeholder speed-limit badge");
         _UnhandledInput(map);
         Check(MapOpen && !FreeDriveOverview && !Bus.IsPhysicsProcessing(),"M must open the local guide and pause driving");
         Hud.CheckFreeDriveGuideMap(guide!);
@@ -105,7 +106,7 @@ public partial class Main
         Check(FreeDriveOverview && !Bus.IsPhysicsProcessing(),"Shift+M must open the world map while driving");
         _UnhandledInput(map);
         _UnhandledInput(tab);
-        Check(Menu && RouteIndex==selected && Hud.MapShowsService && ActiveFreeDriveGuide==null && !FreeDriveOverview && Hud.ShowsSpeedLimitBadge,
+        Check(Menu && RouteIndex==selected && Hud.MapShowsService && ActiveFreeDriveGuide==null && !FreeDriveOverview && Hud.SpeedLimitBadge==serviceLimit,
             "Tab must restore the selected scheduled service and discard the guide");
 
         BeginRoute(selected);
@@ -152,7 +153,7 @@ public partial class Main
                 var basis=Basis.LookingAt(forward,Vector3.Up);
                 var center=lane+basis.Y*2.12f+Vector3.Up*.04f;
                 var space=GetWorld3D().DirectSpaceState;
-                if(fitAreaProfile && (elevated || lane.Y<-.05f))
+                if(fitAreaProfile && (elevated || Mathf.Abs(lane.Y)>.05f))
                 {
                     float rise=MeasureAreaProfileBodyFit(space,center,basis,envelope.Size);
                     if(rise>.12f)throw new Exception($"{name} requires {rise:0.000} m of body lift above its floor at {lane}");
@@ -184,7 +185,7 @@ public partial class Main
                 using var hit=space.IntersectRay(ray);
                 if(hit.Count==0)continue;
                 string? floor=(hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString();
-                if(IsKowloonAreaRoadFloor(floor))
+                if(IsKowloonAreaRoadFloor(floor) || IsShaTinRoadFloor(floor))
                     rise=Mathf.Max(rise,hit["position"].AsVector3().Y-at.Y+.01f);
             }
         return rise;

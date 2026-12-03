@@ -1,6 +1,6 @@
 # Ting Kau / Sham Tseng coastal expansion
 
-**O while stopped** starts an **8.317 km exploration drive** from the existing Tsuen Wan endpoint through Tsuen King Circuit, On Yin Street and Castle Peak Road to Ting Kau and Sham Tseng. The initial circuit preserves the incoming direction of the preceding drive. **M** opens the map; **R** returns to H1. This adds exploration, with no new passenger service or turn-by-turn navigation.
+**O while stopped** starts the **8.386 km exploration drive** from the existing Tsuen Wan endpoint through Tsuen King Circuit to Ting Kau and Sham Tseng. **M** shows the route on the map and **R** returns to the selected service. The current itinerary approaches Castle Peak Road via Lai Shun Road and Hoi On Road and bypasses the prohibited Ting Kau movement in the original snapshot. [Northwest itinerary replay](KOWLOON_INFILL.md#government-data-and-game-geometry)
 
 Loaded bounds are **16.01 km east–west × 13.43 km north–south**, `[-13880,-11280,2130,2150]` in world X/Z. The selection rectangle is `[-13800,-11200,-6400,-6900]`, adding 18,742,880 m² of mainland outside previous regions. Bounds include undeveloped land and water; they do not imply continuous road coverage. The established approximate metre projection retains about 0.53% north–south stretch.
 

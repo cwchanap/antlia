@@ -1,0 +1,684 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using FileAccess=Godot.FileAccess;
+
+public partial class Main
+{
+    private const float ShaTinMaximumGrade=.085f,ShaTinTunnelHeight=5.6f;
+    private const string ShaTinRoadPath="res://Data/sha-tin-roads.json";
+    private sealed record ShaTinRoad(string Id,string Name,float Width,int SourceLevel,Vector2[] Alignment)
+    {
+        public bool Tunnel=>SourceLevel<0;
+        public bool Elevated=>SourceLevel>0;
+        public List<Vector3> Points {get;set;}=new();
+    }
+
+    private readonly List<ShaTinRoad> _shaTinRoads=new();
+    private readonly List<(Vector3 From,Vector3 To,float Width)> _shaTinSurfaceSpans=new();
+    private readonly List<(Vector3 From,Vector3 To,float Width)> _shaTinTunnelSpans=new();
+    private readonly List<(Vector3 From,Vector3 To,float Width)> _shaTinPortalSpans=new();
+    private readonly List<(Vector3 From,Vector3 To,float Width)> _shaTinDeckSpans=new();
+    private readonly List<(string Deck,Vector3 Upper,Vector3 Lower)> _shaTinDeckCrossings=new();
+    private string[][] _shaTinPhysicalDrivePaths=Array.Empty<string[]>();
+    private string[] _shaTinOutwardIds=>_shaTinPhysicalDrivePaths.Length==2?_shaTinPhysicalDrivePaths[0]:Array.Empty<string>();
+    private string[] _shaTinReturnIds=>_shaTinPhysicalDrivePaths.Length==2?_shaTinPhysicalDrivePaths[1]:Array.Empty<string>();
+    private bool HasShaTinRoads=>_shaTinRoads.Count>0;
+
+    private bool IsShaTinRoadFloor(string? name)
+    {
+        if(name==null || !name.StartsWith("Road_",StringComparison.Ordinal))return false;
+        string id=name[5..];
+        return _shaTinRoads.Any(road=>road.Id==id);
+    }
+
+    private void BuildShaTinRoads()
+    {
+        if(!FileAccess.FileExists(ShaTinRoadPath))return;
+        using var data=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinRoadPath));
+        var package=data.RootElement;
+        if(package.GetProperty("metadata").GetProperty("version").GetInt32()!=1)
+            throw new Exception("Unsupported Sha Tin roads edition");
+        var fresh=new Dictionary<string,ShaTinRoad>(StringComparer.Ordinal);
+        foreach(var row in package.GetProperty("roads").EnumerateArray())
+        {
+            var id=row.GetProperty("id").GetString()!;
+            var name=row.GetProperty("name").GetString()!;
+            var width=row.GetProperty("width").GetSingle();
+            int level=row.GetProperty("source_level").GetInt32();
+            bool tunnel=row.TryGetProperty("tunnel",out var flag) && flag.GetBoolean();
+            var points=row.GetProperty("points").EnumerateArray()
+                .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
+            var road=new ShaTinRoad(id,name,width,level,points);
+            if(!id.StartsWith("TD_",StringComparison.Ordinal) || id.Length<=3 || id.Skip(3).Any(c=>!char.IsAsciiDigit(c)) ||
+                string.IsNullOrWhiteSpace(name) || !float.IsFinite(width) || width<3.1f || width>30 ||
+                level is < -1 or > 1 || tunnel!=road.Tunnel ||
+                points.Length<2 || points.Any(p=>!p.IsFinite() || !HarbourBounds.HasPoint(p)) ||
+                points.Zip(points.Skip(1),(a,b)=>a.DistanceTo(b)).Any(distance=>distance<.003f) ||
+                _harbourRoadIndex.ContainsKey(id) || !fresh.TryAdd(id,road))
+                throw new Exception("Invalid or repeated Sha Tin road "+id);
+            _shaTinRoads.Add(road);
+        }
+        if(_shaTinRoads.Count(road=>road.Tunnel)!=2)
+            throw new Exception("Sha Tin requires both reviewed Lion Rock Tunnel bores");
+        _shaTinPhysicalDrivePaths=package.GetProperty("physical_drive_paths").EnumerateArray()
+            .Select(path=>path.EnumerateArray().Select(id=>id.GetString()!).ToArray()).ToArray();
+        if(_shaTinPhysicalDrivePaths.Length!=2)
+            throw new Exception("Sha Tin requires an outward and return itinerary");
+        var witnessedBores=new HashSet<string>(StringComparer.Ordinal);
+        var anchors=new Dictionary<Vector2,float>();
+        foreach(var path in _shaTinPhysicalDrivePaths)
+        {
+            if(path.Length<2 || path.Any(id=>string.IsNullOrWhiteSpace(id) || id.StartsWith("--",StringComparison.Ordinal)))
+                throw new Exception("Sha Tin physical witnesses require signed road sequences");
+            var members=path.Select(id=>id.TrimStart('-')).ToArray();
+            var bores=members.Where(id=>fresh.TryGetValue(id,out var road) && road.Tunnel).Distinct().ToArray();
+            if(bores.Length==1)witnessedBores.Add(bores[0]);
+            for(int i=1;i<members.Length;i++)
+            {
+                bool oldFrom=_harbourRoadIndex.TryGetValue(members[i-1],out int before);
+                bool oldTo=_harbourRoadIndex.TryGetValue(members[i],out int after);
+                if(oldFrom==oldTo)continue;
+                var retained=HarbourRoads[oldFrom?before:after].Points;
+                var road=fresh[oldFrom?members[i]:members[i-1]];
+                var oldPoint=oldFrom?(path[i-1].StartsWith('-')?retained[0]:retained[^1]):
+                    (path[i].StartsWith('-')?retained[^1]:retained[0]);
+                var newPoint=oldFrom?(path[i].StartsWith('-')?road.Alignment[^1]:road.Alignment[0]):
+                    (path[i-1].StartsWith('-')?road.Alignment[0]:road.Alignment[^1]);
+                if(road.Tunnel || newPoint.DistanceTo(new(oldPoint.X,oldPoint.Z))>=.12f ||
+                    anchors.TryGetValue(newPoint,out var prior) && Mathf.Abs(prior-oldPoint.Y)>.001f)
+                    throw new Exception("Sha Tin connection does not match its retained road endpoint: "+road.Id);
+                anchors[newPoint]=oldPoint.Y;
+            }
+        }
+        if(witnessedBores.Count!=2 || anchors.Count==0)
+            throw new Exception("Sha Tin roads require a signed drive through each bore and a retained access point");
+
+        FitShaTinRoadProfiles(anchors);
+        foreach(var road in _shaTinRoads)
+        {
+            _harbourRoadIndex.Add(road.Id,HarbourRoads.Count);
+            HarbourRoads.Add((road.Name,road.Tunnel,road.Elevated,road.Width,road.Points));
+        }
+        if(SourcePath(_shaTinOutwardIds)[^1].DistanceTo(SourcePath(_shaTinReturnIds)[0])>=.12f)
+            throw new Exception("The Sha Tin outward and return itineraries must meet in Tai Wai");
+        BuildShaTinRoadMeshes();
+        GD.Print($"ANTILA_SHA_TIN_ROADS: {_shaTinRoads.Count} official road sections, 2 covered bores, "+
+            $"{anchors.Count} retained connections and {_shaTinPhysicalDrivePaths.Length} signed witnesses");
+    }
+
+    private void FitShaTinRoadProfiles(Dictionary<Vector2,float> anchors)
+    {
+        var nodes=new Dictionary<Vector2,int>();
+        var adjacency=new List<List<(int Node,float Distance)>>();
+        var heights=new List<float>();
+        var fixedNodes=new HashSet<int>();
+        var gradePins=new HashSet<int>();
+        int Node(Vector2 point)
+        {
+            if(nodes.TryGetValue(point,out int index))return index;
+            index=nodes.Count;
+            nodes.Add(point,index);
+            adjacency.Add(new());
+            bool fixedHeight=anchors.TryGetValue(point,out float height);
+            if(fixedHeight)fixedNodes.Add(index);
+            else height=ShaTinSurveyHeight(point);
+            if(!float.IsFinite(height))throw new Exception("Missing Sha Tin height survey at "+point);
+            heights.Add(height);
+            return index;
+        }
+        foreach(var road in _shaTinRoads.Where(road=>!road.Tunnel))
+            for(int i=1;i<road.Alignment.Length;i++)
+            {
+                var p=road.Alignment[i-1];
+                var q=road.Alignment[i];
+                int a=Node(p),b=Node(q);
+                float distance=p.DistanceTo(q);
+                adjacency[a].Add((b,distance));
+                adjacency[b].Add((a,distance));
+            }
+
+        // Even nearby survey points can sample different levels of a cut or embankment.
+        // Smooth along the reviewed surface graph before fitting its maximum vehicle grade.
+        var smoothed=heights.ToArray();
+        for(int pass=0;pass<12;pass++)
+        {
+            for(int i=0;i<smoothed.Length;i++)
+            {
+                smoothed[i]=heights[i];
+                if(fixedNodes.Contains(i))continue;
+                float sum=0,weight=0;
+                foreach(var (neighbor,distance) in adjacency[i])
+                {
+                    sum+=heights[neighbor]/distance;
+                    weight+=1/distance;
+                }
+                smoothed[i]=Mathf.Lerp(heights[i],sum/weight,.6f);
+            }
+            for(int i=0;i<smoothed.Length;i++)heights[i]=smoothed[i];
+        }
+        const float retainedApproachEasing=18;
+        foreach(var road in _shaTinRoads.Where(road=>road.SourceLevel==0))
+            foreach(bool start in new[]{true,false})
+            {
+                var line=road.Alignment;
+                if(!anchors.TryGetValue(line[start?0:line.Length-1],out float anchor) || Mathf.Abs(anchor)>.001f)continue;
+                float distance=0;
+                for(int i=1;i<line.Length && distance<retainedApproachEasing;i++)
+                {
+                    int at=start?i:line.Length-1-i;
+                    distance+=line[at].DistanceTo(line[start?at-1:at+1]);
+                    float eased=Mathf.Min(distance,retainedApproachEasing);
+                    float rise=ShaTinMaximumGrade*(eased*eased/(2*retainedApproachEasing)+distance-eased);
+                    int node=nodes[line[at]];
+                    heights[node]=Mathf.Min(heights[node],anchor+rise);
+                    gradePins.Add(node);
+                }
+            }
+        var forks=_shaTinRoads.Where(road=>road.SourceLevel==0)
+            .SelectMany(road=>new[]{(Point:road.Alignment[0],Road:road,Start:true),
+                (Point:road.Alignment[^1],Road:road,Start:false)})
+            .GroupBy(ending=>ending.Point).Where(group=>group.Count()>=3).ToArray();
+        foreach(var fork in forks)
+        {
+            int center=nodes[fork.Key];
+            gradePins.Add(center);
+            foreach(var (_,road,start) in fork)
+            {
+                var line=road.Alignment;
+                float distance=0;
+                // Equalise the full shoulder span before the distinct grades diverge.
+                // Zero-length graph constraints also join the aprons of very short adjoining arms.
+                for(int i=1;i<line.Length && distance<road.Width/2+4;i++)
+                {
+                    int at=start?i:line.Length-1-i;
+                    distance+=line[at].DistanceTo(line[start?at-1:at+1]);
+                    int neighbor=nodes[line[at]];
+                    gradePins.Add(neighbor);
+                    adjacency[center].Add((neighbor,0));
+                    adjacency[neighbor].Add((center,0));
+                }
+            }
+        }
+        GD.Print($"ANTILA_SHA_TIN_JUNCTIONS: {forks.Length} level multiarm joins");
+        var lowPoints=new PriorityQueue<int,float>();
+        for(int i=0;i<heights.Count;i++)lowPoints.Enqueue(i,heights[i]);
+        while(lowPoints.TryDequeue(out int node,out float from))
+        {
+            if(from!=heights[node])continue;
+            foreach(var (neighbor,distance) in adjacency[node])
+            {
+                float ceiling=from+distance*ShaTinMaximumGrade;
+                if(ceiling>=heights[neighbor]-.0001f)continue;
+                if(fixedNodes.Contains(neighbor))throw new Exception("Sha Tin surface grade cannot reach a retained road");
+                heights[neighbor]=ceiling;
+                lowPoints.Enqueue(neighbor,ceiling);
+            }
+        }
+
+        // The centreline archive records structural level, not metric height. Keep
+        // existing flat approach anchors and fit sufficient clearance at real crossings.
+        var highPoints=new PriorityQueue<int,float>();
+        void Raise(int node,float height)
+        {
+            if(height<=heights[node]+.0001f)return;
+            if(fixedNodes.Contains(node))throw new Exception("Sha Tin deck grade cannot reach a retained road");
+            heights[node]=height;
+            highPoints.Enqueue(node,-height);
+        }
+        float HeightOn(ShaTinRoad road,int edge,Vector2 point)
+        {
+            var a=road.Alignment[edge-1];
+            var b=road.Alignment[edge];
+            float along=Mathf.Clamp((point-a).Dot(b-a)/(b-a).LengthSquared(),0,1);
+            return Mathf.Lerp(heights[nodes[a]],heights[nodes[b]],along);
+        }
+        var crossings=new List<(ShaTinRoad Upper,int DeckEdge,ShaTinRoad Lower,int LowerEdge,Vector2 Point)>();
+        var grounds=_shaTinRoads.Where(road=>road.SourceLevel==0).ToArray();
+        foreach(var bridge in _shaTinRoads.Where(road=>road.Elevated))
+        {
+            var at=bridge.Alignment[bridge.Alignment.Length/2];
+            gradePins.Add(nodes[at]);
+            Raise(nodes[at],ShaTinSurveyHeight(at)+5.6f);
+            foreach(var ground in grounds)
+                for(int i=1;i<bridge.Alignment.Length;i++)
+                    for(int j=1;j<ground.Alignment.Length;j++)
+                    {
+                        var upperA=bridge.Alignment[i-1];var upperB=bridge.Alignment[i];
+                        var lowerA=ground.Alignment[j-1];var lowerB=ground.Alignment[j];
+                        var result=Geometry2D.SegmentIntersectsSegment(upperA,upperB,lowerA,lowerB);
+                        if(result.VariantType==Variant.Type.Nil)continue;
+                        var point=result.AsVector2();
+                        bool upperJoin=point.DistanceTo(bridge.Alignment[0])<.12f || point.DistanceTo(bridge.Alignment[^1])<.12f;
+                        bool lowerJoin=point.DistanceTo(ground.Alignment[0])<.12f || point.DistanceTo(ground.Alignment[^1])<.12f;
+                        if(upperJoin && lowerJoin)continue;
+                        float required=HeightOn(ground,j,point)+6.3f;
+                        Raise(nodes[upperA],required);
+                        Raise(nodes[upperB],required);
+                        gradePins.Add(nodes[upperA]);gradePins.Add(nodes[upperB]);
+                        gradePins.Add(nodes[lowerA]);gradePins.Add(nodes[lowerB]);
+                        crossings.Add((bridge,i,ground,j,point));
+                    }
+        }
+        while(highPoints.TryDequeue(out int node,out float negativeHeight))
+        {
+            if(-negativeHeight!=heights[node])continue;
+            foreach(var (neighbor,distance) in adjacency[node])
+                Raise(neighbor,heights[node]-distance*ShaTinMaximumGrade);
+        }
+        gradePins.UnionWith(fixedNodes);
+        foreach(var road in _shaTinRoads.Where(road=>!road.Tunnel))
+        {
+            gradePins.Add(nodes[road.Alignment[0]]);
+            gradePins.Add(nodes[road.Alignment[^1]]);
+        }
+        // The slope cap still permits a steep descent immediately followed by a
+        // steep climb. Ease those short vertical bends for the rigid bus body.
+        // Keep the level junctions, exact joins and measured deck controls fixed.
+        for(int pass=0;pass<12;pass++)
+            for(int i=0;i<heights.Count;i++)
+            {
+                int node=pass%2==0?i:heights.Count-1-i;
+                if(gradePins.Contains(node))continue;
+                float lower=float.NegativeInfinity,upper=float.PositiveInfinity,sum=0,weight=0;
+                foreach(var (neighbor,distance) in adjacency[node])
+                {
+                    float height=heights[neighbor],limit=ShaTinMaximumGrade*distance;
+                    lower=Mathf.Max(lower,height-limit);
+                    upper=Mathf.Min(upper,height+limit);
+                    sum+=height/distance;
+                    weight+=1/distance;
+                }
+                if(lower<=upper)heights[node]=Mathf.Clamp(Mathf.Lerp(heights[node],sum/weight,.6f),lower,upper);
+            }
+        foreach(var (deck,deckEdge,ground,groundEdge,at) in crossings)
+        {
+            float upper=HeightOn(deck,deckEdge,at),lower=HeightOn(ground,groundEdge,at);
+            if(upper-lower-.5f<4.55f)throw new Exception("Sha Tin bridge lacks clearance over "+ground.Id);
+            _shaTinDeckCrossings.Add((deck.Id,new(at.X,upper,at.Y),new(at.X,lower,at.Y)));
+        }
+
+        float SurfaceHeight(Vector2 point)
+        {
+            if(nodes.TryGetValue(point,out int index))return heights[index];
+            float best=.12f;
+            float found=float.NaN;
+            foreach(var (location,node) in nodes)
+            {
+                float distance=location.DistanceTo(point);
+                if(distance>=best)continue;
+                best=distance;
+                found=heights[node];
+            }
+            if(!float.IsFinite(found))throw new Exception("Lion Rock portal has no reviewed surface approach at "+point);
+            return found;
+        }
+        float PortalGrade(Vector2 portal,bool entering)
+        {
+            foreach(var approach in grounds)
+            {
+                var line=approach.Alignment;
+                bool fromStart=line[0].DistanceTo(portal)<.12f;
+                if(!fromStart && line[^1].DistanceTo(portal)>=.12f)continue;
+                var at=fromStart?line[0]:line[^1];
+                var inside=fromStart?line[1]:line[^2];
+                float away=(heights[nodes[inside]]-heights[nodes[at]])/at.DistanceTo(inside);
+                return entering?-away:away;
+            }
+            throw new Exception("Lion Rock portal requires a signed ground approach to fit its grade");
+        }
+        foreach(var road in _shaTinRoads)
+        {
+            var points=road.Alignment;
+            if(!road.Tunnel)
+            {
+                road.Points=points.Select(point=>new Vector3(point.X,heights[nodes[point]],point.Y)).ToList();
+                continue;
+            }
+            var stations=new float[points.Length];
+            for(int i=1;i<points.Length;i++)stations[i]=stations[i-1]+points[i].DistanceTo(points[i-1]);
+            float start=SurfaceHeight(points[0]),finish=SurfaceHeight(points[^1]);
+            float length=stations[^1],blend=Mathf.Min(32,length/4);
+            float startGrade=PortalGrade(points[0],true),endGrade=PortalGrade(points[^1],false);
+            float grade=(finish-start-(startGrade+endGrade)*blend/2)/(length-blend);
+            if(Mathf.Abs(grade)>ShaTinMaximumGrade)
+                throw new Exception("Lion Rock Tunnel floor cannot meet its surveyed portals at the approved grade");
+            float firstBlend=start+(startGrade+grade)*blend/2;
+            float lastBlend=finish-(grade+endGrade)*blend/2;
+            float FloorAt(float station)
+            {
+                if(station<=blend)return start+startGrade*station+(grade-startGrade)*station*station/(2*blend);
+                if(station<length-blend)return firstBlend+grade*(station-blend);
+                float tail=station-(length-blend);
+                return lastBlend+grade*tail+(endGrade-grade)*tail*tail/(2*blend);
+            }
+            road.Points=points.Select((point,i)=>new Vector3(point.X,FloorAt(stations[i]),point.Y)).ToList();
+            // Use identically fitted endpoint values on both sides of each portal weld.
+            road.Points[0]=new(points[0].X,start,points[0].Y);
+            road.Points[^1]=new(points[^1].X,finish,points[^1].Y);
+        }
+    }
+
+    private static Vector3[] ShaTinRoadSides(List<Vector3> points)
+        =>points.Select((_,i)=>(points[Math.Min(i+1,points.Count-1)]-points[Math.Max(0,i-1)])
+            .Cross(Vector3.Up).Normalized()).ToArray();
+
+    private static List<Vector3> ShaTinMeshSamples(List<Vector3> source)
+    {
+        var distance=new float[source.Count];
+        for(int i=1;i<source.Count;i++)distance[i]=distance[i-1]+source[i-1].DistanceTo(source[i]);
+        int count=Mathf.CeilToInt(distance[^1]/4);
+        var points=new List<Vector3>(count+1){source[0]};
+        int segment=1;
+        for(int i=1;i<count;i++)
+        {
+            float at=distance[^1]*i/count;
+            while(at>distance[segment])segment++;
+            float t=(at-distance[segment-1])/(distance[segment]-distance[segment-1]);
+            points.Add(source[segment-1].Lerp(source[segment],t));
+        }
+        points.Add(source[^1]);
+        return points;
+    }
+
+    private static (float[] Left,float[] Right) ShaTinParallelInsets(ShaTinRoad road,List<Vector3> own,
+        Vector3[] sides,ShaTinRoad peer,List<Vector3> opposite)
+    {
+        var left=new float[own.Count];
+        var right=new float[own.Count];
+        float halfWidth=road.Width/2;
+        float needed=BusLaneCenterOffset(road.Width,road.Elevated)+BusEnvelopeWidth/2+.2f;
+        // Keep the opposing Hung Mui Kuk Road shoulders separate through the low approach and the graded fork.
+        bool wideDivider=road.Id is "TD_56942" or "TD_56943";
+        bool lowApproach=road.Id is "TD_57381" or "TD_59197";
+        bool gradedFork=road.Id is "TD_57201" or "TD_58094";
+        bool dividedCarriageway=wideDivider || lowApproach || gradedFork;
+        for(int i=0;i<own.Count;i++)
+        {
+            var at=new Vector2(own[i].X,own[i].Z);
+            var side=new Vector2(sides[i].X,sides[i].Z).Normalized();
+            var closest=at;
+            float best=float.PositiveInfinity;
+            float peerHeight=0,parallel=0;
+            for(int j=1;j<opposite.Count;j++)
+            {
+                var a=opposite[j-1];var b=opposite[j];
+                var origin=new Vector2(a.X,a.Z);
+                var axis=new Vector2(b.X-a.X,b.Z-a.Z);
+                float along=Mathf.Clamp((at-origin).Dot(axis)/axis.LengthSquared(),0,1);
+                var point=origin+axis*along;
+                float distance=at.DistanceSquaredTo(point);
+                if(distance>=best)continue;
+                best=distance;closest=point;
+                peerHeight=Mathf.Lerp(a.Y,b.Y,along);
+                parallel=Mathf.Abs(side.Dot(new Vector2(-axis.Y,axis.X).Normalized()));
+            }
+            float lateral=(closest-at).Dot(side);
+            float margin=Mathf.Abs(lateral)/2-(wideDivider?1.25f:.12f);
+            if(dividedCarriageway)margin=Mathf.Max(needed,margin);
+            if(parallel<(gradedFork?.75f:.94f) || margin<needed || margin>=halfWidth ||
+                (lowApproach || gradedFork) && Mathf.Abs(lateral)<.001f ||
+                !dividedCarriageway && (!road.Elevated || !peer.Elevated) && Mathf.Abs(peerHeight-own[i].Y)<.1f)continue;
+            if(lateral<0)left[i]=Mathf.Max(0,halfWidth-margin);
+            else right[i]=Mathf.Max(0,halfWidth-margin);
+        }
+        return (left,right);
+    }
+
+    private void BuildShaTinRoadMeshes()
+    {
+        var model=new Node3D {Name="ShaTinRoads"};
+        AddChild(model);
+        var asphalt=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/asphalt.png"),Roughness=.94f};
+        var tiles=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/tunnel-tiles.png"),Roughness=.82f};
+        var concrete=new StandardMaterial3D {AlbedoColor=new("a3a9a2"),Roughness=.96f};
+        var marking=Material("e4decb",.95f);
+        // Only surveyed opposing carriageways with overlapping modeled shoulders.
+        var parallelPairs=new (string A,string B)[]{
+            ("TD_285596","TD_285602"),("TD_56943","TD_56942"),("TD_56951","TD_61350"),("TD_57201","TD_58094"),
+            ("TD_57381","TD_59197"),("TD_59485","TD_60375"),("TD_59506","TD_56784"),("TD_59507","TD_58562")
+        };
+        var oppositeRoads=parallelPairs.SelectMany(pair=>new[]{pair,(A:pair.B,B:pair.A)})
+            .ToDictionary(pair=>pair.A,pair=>pair.B,StringComparer.Ordinal);
+        var roadsById=_shaTinRoads.ToDictionary(road=>road.Id,StringComparer.Ordinal);
+        // Even spacing keeps narrow final source samples from folding the full-width strip.
+        // The route and HUD continue to use the exact compact centreline samples.
+        var modeled=_shaTinRoads.ToDictionary(road=>road.Id,road=>ShaTinMeshSamples(road.Points),StringComparer.Ordinal);
+        var sides=modeled.ToDictionary(row=>row.Key,row=>ShaTinRoadSides(row.Value),StringComparer.Ordinal);
+        var joints=new Dictionary<Vector3,List<(ShaTinRoad Road,int Index,int Sign)>>();
+        foreach(var road in _shaTinRoads)
+        {
+            var points=modeled[road.Id];
+            foreach(var (index,sign) in new[]{(0,1),(points.Count-1,-1)})
+            {
+                var point=points[index];
+                if(!joints.TryGetValue(point,out var at))joints[point]=at=new();
+                at.Add((road,index,sign));
+            }
+        }
+        foreach(var arms in joints.Values)
+        {
+            if(arms.Count!=2 || arms[0].Road.Id==arms[1].Road.Id)continue;
+            var (a,i,asign)=arms[0];
+            var (b,j,bsign)=arms[1];
+            var left=sides[a.Id][i]*asign;
+            var right=sides[b.Id][j]*bsign;
+            var direction=(left-right).Normalized();
+            float projection=direction.Dot(left);
+            if(projection<=.5f)continue;
+            var miter=direction/projection;
+            sides[a.Id][i]=miter*asign;
+            sides[b.Id][j]=-miter*bsign;
+        }
+        foreach(var road in _shaTinRoads)
+        {
+            var points=modeled[road.Id];
+            var right=sides[road.Id];
+            var stations=new float[points.Count];
+            for(int i=1;i<points.Count;i++)
+            {
+                var a=points[i-1];var b=points[i];
+                stations[i]=stations[i-1]+a.DistanceTo(b);
+                if(road.Tunnel)_shaTinTunnelSpans.Add((a,b,road.Width));
+                else if(road.Elevated)_shaTinDeckSpans.Add((a,b,road.Width));
+                else _shaTinSurfaceSpans.Add((a,b,road.Width));
+            }
+            float edge=road.Width/2;
+            (float[] Left,float[] Right)? insets=oppositeRoads.TryGetValue(road.Id,out var opposite) &&
+                roadsById.TryGetValue(opposite,out var peer)?ShaTinParallelInsets(road,points,right,peer,modeled[peer.Id]):null;
+            uint layer=road.Tunnel?2u:1u;
+            BuildShaTinStrip(model,"Road_"+road.Id,points,right,stations,-edge,.035f,edge,.035f,asphalt,layer,insets:insets);
+            float trim=road.Tunnel?0:3.5f;
+            if(stations[^1]>trim*2+4)
+            {
+                BuildShaTinStrip(model,"ShaTinEdgeLeft_"+road.Id,points,right,stations,
+                    -edge+.46f,.06f,-edge+.62f,.06f,marking,layer,false,trim,insets);
+                BuildShaTinStrip(model,"ShaTinEdgeRight_"+road.Id,points,right,stations,
+                    edge-.62f,.06f,edge-.46f,.06f,marking,layer,false,trim,insets);
+            }
+            if(road.Elevated)
+            {
+                BuildShaTinStrip(model,"ShaTinSoffit_"+road.Id,points,right,stations,edge,-.5f,-edge,-.5f,concrete,1,insets:insets);
+                BuildShaTinStrip(model,"ShaTinDeckLeft_"+road.Id,points,right,stations,-edge,.035f,-edge,-.5f,concrete,1,insets:insets);
+                BuildShaTinStrip(model,"ShaTinDeckRight_"+road.Id,points,right,stations,edge,-.5f,edge,.035f,concrete,1,insets:insets);
+            }
+            if(!road.Tunnel)continue;
+            BuildShaTinStrip(model,"ShaTinWallLeft_"+road.Id,points,right,stations,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2);
+            BuildShaTinStrip(model,"ShaTinWallRight_"+road.Id,points,right,stations,edge,.035f,edge,ShaTinTunnelHeight,tiles,2);
+            BuildShaTinStrip(model,"ShaTinCeiling_"+road.Id,points,right,stations,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
+            void Portal(Vector3 at,Vector3 forward,string suffix)
+            {
+                var facade=new Node3D {
+                    Name="ShaTinPortal_"+road.Id+"_"+suffix,Position=at,
+                    Rotation=new(0,Mathf.Atan2(-forward.X,-forward.Z),0)
+                };
+                model.AddChild(facade);
+                Box(facade,new(0,ShaTinTunnelHeight+.35f,0),new(road.Width+1.4f,.7f,1.15f),"a3a9a2");
+                foreach(float sign in new[]{-1f,1f})
+                    Box(facade,new(sign*(edge+.35f),ShaTinTunnelHeight/2,0),new(.7f,ShaTinTunnelHeight,1.15f),"a3a9a2");
+            }
+            Portal(points[0],points[1]-points[0],"Entry");
+            Portal(points[^1],points[^2]-points[^1],"Exit");
+            for(int i=1;i<points.Count;i++)
+            {
+                if(stations[i-1]<20 || stations[^1]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],road.Width));
+                if((int)((stations[i]+15)/30)==(int)((stations[i-1]+15)/30))continue;
+                AddHarbourTunnelLight((points[i]+points[i-1])/2+Vector3.Up*4.7f);
+            }
+        }
+    }
+
+    private static void BuildShaTinStrip(Node3D parent,string name,List<Vector3> points,Vector3[] right,float[] stations,
+        float left,float leftHeight,float rightEdge,float rightHeight,Material material,uint layer,bool collidable=true,
+        float trim=0,(float[] Left,float[] Right)? insets=null)
+    {
+        using var surface=new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        bool floor=name.StartsWith("Road_",StringComparison.Ordinal);
+        float width=new Vector2(rightEdge-left,rightHeight-leftHeight).Length();
+        float At(float offset,int i)=>insets is { } fitted?(offset<0?offset+fitted.Left[i]:offset-fitted.Right[i]):offset;
+        for(int i=1;i<points.Count;i++)
+        {
+            if(stations[i-1]<trim || stations[^1]-stations[i]<trim)continue;
+            var a=points[i-1]+right[i-1]*At(left,i-1)+Vector3.Up*leftHeight;
+            var b=points[i]+right[i]*At(left,i)+Vector3.Up*leftHeight;
+            var c=points[i-1]+right[i-1]*At(rightEdge,i-1)+Vector3.Up*rightHeight;
+            var d=points[i]+right[i]*At(rightEdge,i)+Vector3.Up*rightHeight;
+            float first=stations[i-1]/3,last=stations[i]/3;
+            var normal=(c-a).Cross(b-a).Normalized();
+            if(normal.LengthSquared()<.5f || (floor && (normal.Y<=0 || (d-c).Cross(b-c).Y<=0)))
+                throw new Exception($"Folded or collapsed Sha Tin road geometry: {name} segment {i-1}");
+            void Vertex(Vector3 point,float along,float across)
+            {
+                surface.SetNormal(normal);
+                surface.SetUV(new(along,across));
+                surface.AddVertex(point);
+            }
+            Vertex(a,first,0);Vertex(b,last,0);Vertex(c,first,width/3);
+            Vertex(c,first,width/3);Vertex(b,last,0);Vertex(d,last,width/3);
+        }
+        var mesh=surface.Commit();
+        if(mesh==null || mesh.GetSurfaceCount()==0)return;
+        var instance=new MeshInstance3D {Name=name,Mesh=mesh,MaterialOverride=material,Layers=layer};
+        parent.AddChild(instance);
+        if(!collidable){instance.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;return;}
+        var shape=mesh.CreateTrimeshShape();
+        shape.BackfaceCollision=!floor;
+        var collision=new StaticBody3D {Name="Solid",Position=floor?Vector3.Down*.035f:Vector3.Zero};
+        instance.AddChild(collision);
+        collision.AddChild(new CollisionShape3D {Shape=shape});
+    }
+
+    private bool InsideShaTinTunnel(Vector3 position)
+    {
+        var at=new Vector2(position.X,position.Z);
+        foreach(var (from,to,width) in _shaTinTunnelSpans)
+        {
+            var start=new Vector2(from.X,from.Z);
+            var axis=new Vector2(to.X-from.X,to.Z-from.Z);
+            float along=(at-start).Dot(axis)/axis.LengthSquared();
+            if(along<0 || along>1 || at.DistanceSquaredTo(start+axis*along)>=width*width/4)continue;
+            float overFloor=position.Y-Mathf.Lerp(from.Y,to.Y,along);
+            if(overFloor>=0 && overFloor<ShaTinTunnelHeight)return true;
+        }
+        return false;
+    }
+
+    private bool ShaTinDriveBodySupported(float expectedY,Godot.Collections.Dictionary centreFloor,string[] sourceIds)
+    {
+        if(!Bus.IsOnFloor() || centreFloor.Count==0)return false;
+        bool SignedFloor(GodotObject? collider)
+        {
+            var name=(collider as Node)?.GetParent()?.Name.ToString();
+            if(!IsShaTinRoadFloor(name))return false;
+            string id=name![5..];
+            return sourceIds.Any(member=>member.TrimStart('-')==id);
+        }
+        var support=centreFloor["position"].AsVector3();
+        if(!SignedFloor(centreFloor["collider"].AsGodotObject()) || Mathf.Abs(support.Y-expectedY)>.15f)return false;
+
+        // The pitched bus may still sit on the adjacent signed strip at a join.
+        var transform=Bus.GlobalTransform;
+        var inverse=transform.AffineInverse();
+        for(int slide=0;slide<Bus.GetSlideCollisionCount();slide++)
+        {
+            var hit=Bus.GetSlideCollision(slide);
+            for(int contact=0;contact<hit.GetCollisionCount();contact++)
+            {
+                if(hit.GetNormal(contact).Y<=.6f || !SignedFloor(hit.GetCollider(contact)))continue;
+                var local=inverse*hit.GetPosition(contact);
+                if(Mathf.Abs(local.X)<=BusEnvelopeWidth/2+.12f && Mathf.Abs(local.Z)<=5.275f+.12f &&
+                    Mathf.Abs(local.Y-.02f)<=.12f)return true;
+            }
+        }
+
+        var space=GetWorld3D().DirectSpaceState;
+        for(int step=0;step<=10;step++)
+            foreach(float side in new[]{-1.2f,0,1.2f})
+            {
+                var underside=transform*new Vector3(side,.02f,10.55f*(step/10f-.5f));
+                using var ray=PhysicsRayQueryParameters3D.Create(underside+Vector3.Up*.035f,underside+Vector3.Down*.12f,1);
+                using var contact=space.IntersectRay(ray);
+                if(contact.Count>0 && SignedFloor(contact["collider"].AsGodotObject()) &&
+                    Mathf.Abs(contact["position"].AsVector3().Y-underside.Y)<=.12f)return true;
+            }
+        return false;
+    }
+
+    private async Task CheckShaTinRoads()
+    {
+        if(!HasShaTinRoads)throw new Exception("Sha Tin roads are missing");
+        var space=GetWorld3D().DirectSpaceState;
+        int floors=0,roofs=0;
+        foreach(var road in _shaTinRoads)
+            for(int i=1;i<road.Points.Count;i+=5)
+            {
+                var from=road.Points[i-1];
+                var to=road.Points[i];
+                var point=from.Lerp(to,.37f);
+                var side=(to-from).Cross(Vector3.Up).Normalized();
+                foreach(float offset in BusEnvelopeOffsets(road.Width,false))
+                {
+                    var lane=point+side*offset;
+                    using var query=PhysicsRayQueryParameters3D.Create(lane+Vector3.Up*.4f,lane+Vector3.Down*.4f,1);
+                    using var hit=space.IntersectRay(query);
+                    if(hit.Count==0)
+                        throw new Exception($"Sha Tin road {road.Id} lacks pavement under the bus at {lane}");
+                    var support=hit["position"].AsVector3();
+                    if(Mathf.Abs(support.Y-lane.Y)>.15f)
+                        throw new Exception($"Sha Tin road {road.Id} hits {(hit["collider"].AsGodotObject() as Node)?.GetPath()} at {support}, expected {lane}");
+                    floors++;
+                }
+                if(!road.Tunnel)continue;
+                using var up=PhysicsRayQueryParameters3D.Create(point+Vector3.Up*4.3f,
+                    point+Vector3.Up*(ShaTinTunnelHeight+.2f),1);
+                using var ceiling=space.IntersectRay(up);
+                if(ceiling.Count==0 || (ceiling["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="ShaTinCeiling_"+road.Id ||
+                    Mathf.Abs(ceiling["position"].AsVector3().Y-point.Y-ShaTinTunnelHeight)>.12f ||
+                    !InsideShaTinTunnel(point+Vector3.Up*2))
+                    throw new Exception($"Lion Rock Tunnel {road.Id} has invalid covered headroom at {point}");
+                roofs++;
+            }
+        GD.Print($"ANTILA_SHA_TIN_ROAD_GEOMETRY_OK: {floors} pavement probes and {roofs} covered headroom probes");
+        foreach(var (id,upper,lower) in _shaTinDeckCrossings)
+        {
+            using var ray=PhysicsRayQueryParameters3D.Create(lower+Vector3.Up*4.25f,upper+Vector3.Up*.2f,1);
+            using var hit=space.IntersectRay(ray);
+            if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="ShaTinSoffit_"+id ||
+                hit["position"].AsVector3().Y-lower.Y<4.55f)
+                throw new Exception("Sha Tin bridge has insufficient modeled clearance at "+lower);
+        }
+        GD.Print($"ANTILA_SHA_TIN_DECKS_OK: {_shaTinDeckCrossings.Count} separate lower-road crossings");
+        var drives=new Dictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)>();
+        foreach(var path in _shaTinPhysicalDrivePaths)
+        {
+            var route=(Name:$"Sha Tin signed connection {path[0]} to {path[^1]}",Points:SourcePath(path));
+            await CheckHarbourBusClearance(route,SourceLaneData(path),fitAreaProfile:true);
+            drives.Add(route.Name,(path,-1f,null));
+        }
+        await CheckHarbourDrives(signedDrives:drives,checkShaTinChassis:true);
+    }
+}

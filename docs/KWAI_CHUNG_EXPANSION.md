@@ -1,6 +1,6 @@
 # Mei Foo / Lai King / Kwai Chung expansion
 
-The connected map continues west and north from Mei Foo through Lai King into Kwai Chung. **B while stopped** starts a **5.358 km exploration drive** at the previous Lai Chi Kok route endpoint. **M** shows the map and **R** returns to H1. The authored itinerary follows Lai Wan Road, Lai King Hill Road, Kwai Chung Road, Kwai Yik Road, Hing Fong Road and Kwai Fuk Road. It adds no passenger service or turn-by-turn guidance.
+The connected map continues west and north from Mei Foo through Lai King into Kwai Chung. **B while stopped** starts the **5.573 km exploration drive** at the previous Lai Chi Kok route endpoint. **M** shows the route on the map and **R** returns to the selected service. The current itinerary bypasses the prohibited movement from Kwai Chung Road to Kwai Yik Road in the original snapshot. [Northwest itinerary replay](KOWLOON_INFILL.md#government-data-and-game-geometry)
 
 ## Kwai Yue / Kwai Hei junction restoration
 
@@ -62,6 +62,8 @@ The October 28 junction repair used its WGS84 CENTERLINE archive and rebuilt the
 Through Blender MCP execute `Tools/model_tunnel.py`, then `Tools/model_government_buildings.py` with `KWAI_CHUNG=True` and `NORTHWEST=True` separately. Keep each GLB below 100 MB and preserve `cross-harbour.glb.import`'s compression-disabled setting. Retain old exports for any other region whose rebuilt building/paving arrays are unchanged.
 
 ## Verification
+
+Run `.venv-geodata/bin/python Tools/check_western_junction.py` to verify the four restored junction sections and building clearance in the current map. To compare the original repair with its predecessor, pass `--data /path/to/original/Data --baseline-data /path/to/predecessor/Data`.
 
 Evidence is in `evidence/kwai-chung-expansion-2026-10-13/`. The baseline is `Art/before-kwai-chung-expansion-2026-10-13/`, including all earlier uncommitted expansions.
 

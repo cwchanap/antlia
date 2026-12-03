@@ -65,6 +65,8 @@ python3 Tools/split_building_chunks.py --check
 
 The audit reads the checked-in data and reports current coverage without hard-coding the baseline totals. Run `./run.command --headless -- --kai-tak-check` to check the shortcut, driving surface and physical route. Run `./run.command --headless -- --kowloon-city-north-check` to verify the ground and collision walls at the former northern gap. Clean checkouts render procedural passengers when the licensed scans are absent. [Passenger assets and installation](PASSENGER_ASSETS.md)
 
+The offline Kai Tak check verifies the retained 34-section drive in the current map. For an original edition-wide route count, pass `--data /path/to/original/Data --historical`. The East Kowloon check uses the retained layout's road inputs and verifies the surveyed Plaza Hollywood outline and its compiled lower support openings.
+
 To replay the Kowloon City snapshot in a checkout of that edition, regenerate the coastal geometry from the pinned sources and use the documented November TD archive. Reclip the four building regions touched by its roads, then rebuild the recreation layout with the updated input hashes. [Current map workflow](SHAM_SHUI_PO_DISTRICT.md#rebuild-and-verify)
 
 ```sh

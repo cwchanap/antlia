@@ -18,9 +18,12 @@ from import_kwun_tong import (
     nearby_triangles, payload_sha256, read_harbour, sample_surface_road,
 )
 from import_shoreline import project_polygon
+from import_sham_shui_po_waterfront import STONECUTTERS_NATIVE_ROUTE, check_stonecutters_route
 from import_tunnel import WONG_TAI_SIN_CENTERLINE_SHA256, local, publish_harbour
 from kowloon_area_terrain import TERRAIN_NAME, compile_area_terrain, cut_underpass_ramps
 from kowloon_infill_building_inputs import AREA_LAYOUT_NAME, LAYOUT_NAME, LEGACY_LAYOUTS
+import lung_cheung_lung_kui_roads
+import sham_shui_po_waterfront_roads as waterfront_roads
 
 SOURCE_NAME = 'kowloon-area-source.geojson'
 ROADS_NAME = 'kowloon-area-roads.json'
@@ -30,7 +33,12 @@ ENDPOINT_TOLERANCE_M = .12
 EDITION_KEY = 'kowloon_area'
 
 
-def area_specifications(*, full_coverage=True, grade_separation=False, return_connections=False):
+def area_specifications(*, full_coverage=True, grade_separation=False, return_connections=False, sham_shui_po=False,
+                        lung_cheung_lung_kui=False):
+    if lung_cheung_lung_kui and not sham_shui_po:
+        raise ValueError('The Beacon Hill roads require the preceding waterfront edition')
+    if sham_shui_po and not (full_coverage and grade_separation and return_connections):
+        raise ValueError('The Sham Shui Po waterfront requires the complete preceding Kowloon area edition')
     import kowloon_bay_area_extension
     import kowloon_bay_area_roads
     import kwun_tong_area_extension
@@ -78,14 +86,23 @@ def area_specifications(*, full_coverage=True, grade_separation=False, return_co
     import austin_road_westbound_roads
     import shun_lee_westbound_roads
 
-    return separated + (
+    returns = separated + (
         ('Lin Cheung Road southbound to Austin Road West', austin_road_southbound_roads),
         ('Austin Road West straight underpass', austin_road_westbound_roads),
         ('Westbound Shun Lee crossing', shun_lee_westbound_roads),
     )
+    if not sham_shui_po:
+        return returns
+    waterfront = returns + (('Sham Shui Po waterfront', waterfront_roads),)
+    if not lung_cheung_lung_kui:
+        return waterfront
+    return waterfront + (('Lung Cheung Road and Lung Kui Road', lung_cheung_lung_kui_roads),)
 
 
-def specification(features, terrain_sha256=None, *, grade_separation=False, return_connections=False):
+def specification(features, terrain_sha256=None, *, grade_separation=False, return_connections=False, sham_shui_po=False,
+                  lung_cheung_lung_kui=False, waterfront_native_directions=False):
+    if waterfront_native_directions and not lung_cheung_lung_kui:
+        raise ValueError('The native waterfront directions require the preceding Beacon Hill edition')
     rows = {feature['properties']['source_id']: feature for feature in features}
     found = set()
     widths = {}
@@ -102,7 +119,8 @@ def specification(features, terrain_sha256=None, *, grade_separation=False, retu
     shared_tunnel_walls = []
     areas = []
     for name, district in area_specifications(full_coverage=terrain_sha256 is not None, grade_separation=grade_separation,
-                                              return_connections=return_connections):
+                                              return_connections=return_connections, sham_shui_po=sham_shui_po,
+                                              lung_cheung_lung_kui=lung_cheung_lung_kui):
         ids = list(district.SOURCE_IDS)
         district_ids = set(ids)
         replacements = set(getattr(district, 'REPROFILED_IDS', ()))
@@ -114,7 +132,11 @@ def specification(features, terrain_sha256=None, *, grade_separation=False, retu
         official = [feature for feature in features if feature['properties']['source_id'] in official_ids]
         if payload_sha256(official) != district.SOURCE_FEATURES_SHA256:
             raise ValueError(f'{name} source rows differ from the reviewed Transport Department selection')
-        paths = [list(path) for path in district.CONNECTION_PATHS]
+        connections = district.CONNECTION_PATHS
+        physical = getattr(district, 'PHYSICAL_DRIVE_PATHS', ())
+        if district is waterfront_roads and not waterfront_native_directions:
+            connections = physical = waterfront_roads.LEGACY_CONNECTION_PATHS
+        paths = [list(path) for path in connections]
         if not paths or any(len(path) < 2 or not set(member.lstrip('-') for member in path).intersection(district_ids)
                             for path in paths):
             raise ValueError(f'{name} needs reviewed signed connections to its new streets')
@@ -132,7 +154,7 @@ def specification(features, terrain_sha256=None, *, grade_separation=False, retu
             crossings.update(district_crossings)
             land_deck_ids.update(district.DECK_PROFILES)
         survey_digests.update(getattr(district, 'SURVEY_SHA256', {}))
-        for path in getattr(district, 'PHYSICAL_DRIVE_PATHS', ()):
+        for path in physical:
             if list(path) not in paths:
                 raise ValueError(f'{name} needs a signed connection for each physical drive')
             physical_paths.append(list(path))
@@ -153,6 +175,16 @@ def specification(features, terrain_sha256=None, *, grade_separation=False, retu
         'carriageway_widths_m': widths,
         'areas': areas,
     }
+    if sham_shui_po:
+        metadata['sham_shui_po_waterfront'] = True
+    if lung_cheung_lung_kui:
+        metadata['lung_cheung_lung_kui'] = True
+        metadata['direction_surveys_sha256'] = {lung_cheung_lung_kui_roads.DIRECTION_SURVEY:
+                                               lung_cheung_lung_kui_roads.DIRECTION_SURVEY_SHA256}
+    if waterfront_native_directions:
+        metadata['waterfront_native_directions'] = True
+        metadata['stonecutters_route'] = list(STONECUTTERS_NATIVE_ROUTE)
+        metadata['direction_surveys_sha256'][waterfront_roads.DIRECTION_SURVEY] = waterfront_roads.DIRECTION_SURVEY_SHA256
     if terrain_sha256 is not None:
         import kai_tak_bridge_area_roads as bridge
 
@@ -194,7 +226,7 @@ def specification(features, terrain_sha256=None, *, grade_separation=False, retu
 
 
 def check_survey_hashes(data, metadata):
-    for key in ('bridge_surveys_sha256', 'grade_separation_surveys_sha256'):
+    for key in ('bridge_surveys_sha256', 'grade_separation_surveys_sha256', 'direction_surveys_sha256'):
         for name, expected in metadata.get(key, {}).items():
             if hashlib.sha256((data / name).read_bytes()).hexdigest() != expected:
                 raise ValueError(f'Kowloon road survey differs from the reviewed {name}')
@@ -237,28 +269,39 @@ def effective_area_roads(base, area):
 def read_area_roads(data):
     """Validate the independently packaged road rows for offline consumers."""
     with harbour_publication_lock(data):
-        require_base(data)
-        payload = (data / ROADS_NAME).read_bytes()
-        document = decode(payload)
-        source = decode((data / SOURCE_NAME).read_bytes())
-        terrain_hash = document['metadata'].get('terrain_sha256')
-        if terrain_hash is not None and hashlib.sha256((data / TERRAIN_NAME).read_bytes()).hexdigest() != terrain_hash:
-            raise ValueError('Kowloon area roads require their reviewed terrain geometry')
-        metadata, widths = specification(source['features'], terrain_hash,
-                                         grade_separation='underpass_ids' in document['metadata'],
-                                         return_connections='physical_drive_paths' in document['metadata'])
-        check_survey_hashes(data, metadata)
-        if source['type'] != 'FeatureCollection' or encode(source['metadata']) != encode(metadata):
-            raise ValueError('The Kowloon area source metadata differs from the reviewed selection')
-        revised = set(metadata.get('reprofiled_ids', ()))
-        roads, replacements = [], []
-        for feature in source['features']:
-            road = compiled_road(feature, widths, metadata.get('deck_profiles_m', {}),
-                                 metadata.get('underpass_profiles_m', {}), metadata.get('covered_ranges_m', {}))
-            (replacements if road['id'] in revised else roads).append(road)
-        if encode(document) != encode(area_package(metadata, roads, replacements)):
-            raise ValueError('The Kowloon area road package differs from the compiled source')
+        payload, document, _ = read_area_roads_locked(data)
     return payload, document
+
+
+def read_area_roads_locked(data):
+    """Return the verified runtime and survey from the caller's locked publication."""
+    require_base(data)
+    payload = (data / ROADS_NAME).read_bytes()
+    document = decode(payload)
+    source = decode((data / SOURCE_NAME).read_bytes())
+    terrain_hash = document['metadata'].get('terrain_sha256')
+    if (terrain_hash is not None) != (data / TERRAIN_NAME).is_file():
+        raise ValueError('Kowloon area terrain and its road metadata must belong to the same edition')
+    if terrain_hash is not None and hashlib.sha256((data / TERRAIN_NAME).read_bytes()).hexdigest() != terrain_hash:
+        raise ValueError('Kowloon area roads require their reviewed terrain geometry')
+    metadata, widths = specification(source['features'], terrain_hash,
+                                     grade_separation='underpass_ids' in document['metadata'],
+                                     return_connections='physical_drive_paths' in document['metadata'],
+                                     sham_shui_po='sham_shui_po_waterfront' in document['metadata'],
+                                     lung_cheung_lung_kui='lung_cheung_lung_kui' in document['metadata'],
+                                     waterfront_native_directions='waterfront_native_directions' in document['metadata'])
+    check_survey_hashes(data, metadata)
+    if source['type'] != 'FeatureCollection' or encode(source['metadata']) != encode(metadata):
+        raise ValueError('The Kowloon area source metadata differs from the reviewed selection')
+    revised = set(metadata.get('reprofiled_ids', ()))
+    roads, replacements = [], []
+    for feature in source['features']:
+        road = compiled_road(feature, widths, metadata.get('deck_profiles_m', {}),
+                             metadata.get('underpass_profiles_m', {}), metadata.get('covered_ranges_m', {}))
+        (replacements if road['id'] in revised else roads).append(road)
+    if encode(document) != encode(area_package(metadata, roads, replacements)):
+        raise ValueError('The Kowloon area road package differs from the compiled source')
+    return payload, document, source
 
 
 def compiled_road(feature, widths, profiles, underpasses=None, cover=None):
@@ -396,11 +439,13 @@ def check_network(previous, added):
 
 
 def check_clearance(data, roads, surface_patch):
+    import kai_tak_bridge_area_roads as bridge
+
     pavement = union_all([centreline(road).buffer(road['width'] / 2) for road in roads])
     new_surface = union_all([Polygon(triangle) for triangle in surface_patch])
     tree = STRtree(list(pavement.geoms) if pavement.geom_type == 'MultiPolygon' else [pavement])
     south_bridge = next((road for road in roads if road['id'] == 'TD_266684' and road['elevated']), None)
-    bridge_cover = centreline(south_bridge).buffer(south_bridge['width'] / 2) if south_bridge else Polygon()
+    checked_bridge_structure = False
     layouts = (*LEGACY_LAYOUTS, LAYOUT_NAME)
     if (data / AREA_LAYOUT_NAME).is_file():
         layouts += (AREA_LAYOUT_NAME,)
@@ -408,15 +453,23 @@ def check_clearance(data, roads, surface_patch):
         layout = json.loads((data / name).read_bytes())
         for part in layout.get('buildings', ()):
             footprints = part.get('underpass_supports', ()) if part.get('base_height', 0) > 4.3 else (part['rings'],)
+            if south_bridge and name == 'east-kowloon-layout.json' and part['id'] == bridge.OPEN_STRUCTURE_ID:
+                underside, roof = bridge.open_structure_elevations(data)
+                outline = Polygon(part['rings'][0], part['rings'][1:])
+                if (checked_bridge_structure or part['type'] != 'Open-sided Structure' or
+                        part.get('base_height') != underside or part['height'] != roof or
+                        footprints != bridge.open_structure_supports() or
+                        any(not outline.covers(Polygon(rings[0], rings[1:])) for rings in footprints) or
+                        underside - max(y for _, y, _ in south_bridge['points']) < 4.55):
+                    raise ValueError('Kai Tak Bridge Road needs surveyed overhead clearance and open-sided supports')
+                checked_bridge_structure = True
             for rings in footprints:
                 footprint = Polygon(rings[0], rings[1:])
-                # LandsD surveys this structure above the dry end of the southbound bridge. The
-                # retained model covers the left lane here, so the bus witness uses the right lane.
-                if name == 'east-kowloon-layout.json' and part['id'] == 274340 and part['type'] == 'Open-sided Structure':
-                    footprint = footprint.difference(bridge_cover)
                 if any(footprint.intersection(tree.geometries[index]).area > .05
                        for index in tree.query(footprint, predicate='intersects')):
                     raise ValueError(f'Area pavement enters building {part["id"]} in {name}')
+    if south_bridge and not checked_bridge_structure:
+        raise ValueError('Kai Tak Bridge Road needs its surveyed open-sided structure')
     recreation = json.loads((data / 'east-kowloon-open-spaces.json').read_bytes())
     for fixture in recreation['fixtures']:
         if len(tree.query(Point(fixture['position']), predicate='dwithin', distance=fixture['radius'] - .01)):
@@ -439,7 +492,8 @@ def check_clearance(data, roads, surface_patch):
 
 
 def build(centerline_archive, turn_archive, data, *, check):
-    districts = area_specifications(grade_separation=True, return_connections=True)
+    districts = area_specifications(grade_separation=True, return_connections=True, sham_shui_po=True,
+                                    lung_cheung_lung_kui=True)
     selected = {ident for _, district in districts
                 for ident in (*district.SOURCE_IDS, *getattr(district, 'REPROFILED_IDS', ()))}
     features = extract_td_features(centerline_archive, selected)
@@ -448,7 +502,8 @@ def build(centerline_archive, turn_archive, data, *, check):
         require_base(data, harbour)
         infill_baseline(source, harbour)
         terrain = compile_area_terrain(data, harbour)
-        metadata, widths = specification(features, '', grade_separation=True, return_connections=True)
+        metadata, widths = specification(features, '', grade_separation=True, return_connections=True, sham_shui_po=True,
+                                         lung_cheung_lung_kui=True, waterfront_native_directions=True)
         check_survey_hashes(data, metadata)
         profiles = metadata['deck_profiles_m']
         underpasses = metadata['underpass_profiles_m']
@@ -472,10 +527,18 @@ def build(centerline_archive, turn_archive, data, *, check):
         check_deck_support(harbour, (road for ident, road in deck_roads.items() if ident not in land_decks))
         check_land_decks(data, harbour, deck_roads.values(), land_decks, metadata['land_deck_crossings'])
         paths = [path for area in metadata['areas'] for path in area['connection_paths']]
+        # Check multi-section turn restrictions spanning a Stonecutters fork or its subsequent merge.
+        all_features = source['features'] + additions
+        reversed_ids = (lung_cheung_lung_kui_roads.reversed_digitization(data, all_features)
+                        | waterfront_roads.waterfront_reversed_digitization(data, all_features))
+        check_stonecutters_route(harbour['routes'], {r['id']: r for r in harbour['roads']},
+                                 {f['properties']['source_id']: f for f in source['features']},
+                                 metadata['stonecutters_route'], reversed_ids)
+        checks_from_start = waterfront_roads.stonecutters_itineraries(metadata['stonecutters_route'])
         _, expanded = assemble_corridor(
             source, harbour, additions, EDITION_KEY, {'carriageway_widths_m': widths, 'routes': []}, turn_archive,
-            turn_label='ANTILA_KOWLOON_AREA_TURNS_OK', connecting_paths=paths, deck_roads=deck_roads,
-            underpass_roads=underpass_roads,
+            turn_label='ANTILA_KOWLOON_AREA_TURNS_OK', connecting_paths=paths + checks_from_start, deck_roads=deck_roads,
+            underpass_roads=underpass_roads, reversed_digitization=reversed_ids,
         )
         roads = expanded['roads'][BASE_ROAD_COUNT:]
         check_network(harbour['roads'], roads)
