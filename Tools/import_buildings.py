@@ -203,6 +203,9 @@ def local_geometry(geometry):
 
 from import_tunnel import CHI_MAN_STREET_ID, ISLAND_BOUNDS, KOWLOON_BOUNDS, WEST_BOUNDS, NORTHWEST_BOUNDS, KWAI_CHUNG_BOUNDS, TSUEN_WAN_BOUNDS, WEST_COAST_BOUNDS, EAST_KOWLOON_BOUNDS
 from import_tunnel import WONG_TAI_SIN_NARROW_CARRIAGEWAYS
+from kai_tak_bridge_area_roads import (
+    OPEN_STRUCTURE_ID, OPEN_STRUCTURE_SOURCE_FILE, SPOT_HEIGHT_SOURCE_FILE, open_structure_elevations, open_structure_supports,
+)
 ISLAND_BBOX = (ORIGIN[0]+ISLAND_BOUNDS[0]/(111320*math.cos(math.radians(ORIGIN[1]))), ORIGIN[1]-ISLAND_BOUNDS[3]/111320,
                ORIGIN[0]+ISLAND_BOUNDS[2]/(111320*math.cos(math.radians(ORIGIN[1]))), ORIGIN[1]-ISLAND_BOUNDS[1]/111320)
 
@@ -598,6 +601,18 @@ def infill_building_boundary(data, study, harbour, *, area=False):
     return boundary, clearance_inputs
 
 
+def fit_kai_tak_bridge_structure(data, buildings):
+    if not any((data / filename).is_file() for filename in (OPEN_STRUCTURE_SOURCE_FILE, SPOT_HEIGHT_SOURCE_FILE)):
+        return
+    part, = (part for part in buildings if part['id'] == OPEN_STRUCTURE_ID)
+    underside, roof = open_structure_elevations(data)
+    supports = open_structure_supports()
+    outline = Polygon(part['rings'][0], part['rings'][1:])
+    if part['type'] != OPEN_SIDED_TYPE or any(not outline.covers(Polygon(rings[0])) for rings in supports):
+        raise ValueError('Kai Tak open structure supports must stay within its retained surveyed roof outline')
+    part.update(height=roof, base_height=underside, underpass_supports=supports)
+
+
 def build(island=False, north=False, west=False, northwest=False, kwai_chung=False, tsuen_wan=False, west_coast=False, east_kowloon=False, landmarks=False, include_landmarks=True, write=True, *, kwun_tong=False, kwun_tong_town=False, kowloon_infill=(), kowloon_area=()):
     kwun_tong |= kwun_tong_town
     infill = bool(kowloon_infill or kowloon_area)
@@ -987,6 +1002,8 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
                 building["open_top_support"]=True
             output.append(building)
 
+    if east_kowloon:
+        fit_kai_tak_bridge_structure(ROOT / 'Data', output)
     actual = [Polygon(b["rings"][0], b["rings"][1:]) for b in output]
     for footprint, building in zip(actual, output):
         podium_support = building['id']==V_WALK_PODIUM_ID and (building.get('base_height',0)>0 or building.get('open_top_support'))

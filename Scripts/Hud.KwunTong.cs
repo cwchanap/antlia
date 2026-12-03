@@ -8,10 +8,11 @@ public partial class Hud
     private static readonly Rect2 FreeDriveGuideArea=new(112,190,920,545);
     private static readonly Rect2 FreeDriveOverviewArea=new(1044,478,288,218);
     private static readonly Color FreeDriveReturnColor=new("a4caff");
+    private static readonly Color FreeDriveBranchColor=new("ffad98");
     private SubViewport _freeDriveGuideMap=null!;
     private Main.FreeDriveGuide? _plottedFreeDriveGuide;
     private Rect2 _freeDriveGuideBounds;
-    private GuideTrace _freeDriveOutward,_freeDriveReturn;
+    private GuideTrace _freeDriveOutward,_freeDriveReturn,_freeDriveBranch;
 
     private readonly record struct GuideTrace(Vector2[] Points,Vector2[] Arrows,Vector2[] Dashes);
 
@@ -51,12 +52,14 @@ public partial class Hud
         {
             var extents=new Rect2(Flat(guide.Outward[0]),Vector2.Zero);
             foreach(var at in guide.Outward.Concat(guide.Return))extents=extents.Expand(Flat(at));
+            if(guide.Branch is {} branch)foreach(var at in branch.Points)extents=extents.Expand(Flat(at));
             float aspect=FreeDriveGuideArea.Size.X/FreeDriveGuideArea.Size.Y;
             float width=Mathf.Max(600,Mathf.Max(extents.Size.X,extents.Size.Y*aspect))*1.22f;
             var size=new Vector2(width,width/aspect);
             _freeDriveGuideBounds=new(extents.GetCenter()-size/2,size);
             _freeDriveOutward=BuildGuideTrace(guide.Outward.Select(FreeDriveGuidePoint).ToArray(),false);
             _freeDriveReturn=BuildGuideTrace(guide.Return.Select(FreeDriveGuidePoint).ToArray(),true);
+            if(guide.Branch is {} fork)_freeDriveBranch=BuildGuideTrace(fork.Points.Select(FreeDriveGuidePoint).ToArray(),true);
             _plottedFreeDriveGuide=guide;
             RefreshFreeDriveGuideMap();
         }
@@ -117,12 +120,14 @@ public partial class Hud
 
         DrawPolyline(_freeDriveOutward.Points,_mint,3.8f,true);
         if(_freeDriveOutward.Arrows.Length>0)DrawMultiline(_freeDriveOutward.Arrows,_mint,2.1f,true);
-        if(_freeDriveReturn.Dashes.Length>0)DrawMultiline(_freeDriveReturn.Dashes,FreeDriveReturnColor,2.7f,true);
-        if(_freeDriveReturn.Arrows.Length>0)DrawMultiline(_freeDriveReturn.Arrows,FreeDriveReturnColor,2.1f,true);
-        DrawGuidePin(_freeDriveOutward.Points[0],"1");
-        DrawGuidePin(_freeDriveOutward.Points[^1],"2");
-        if(guide.Return.Length>1)DrawGuidePin(_freeDriveReturn.Points[^1],"3");
+        DrawGuideDashes(_freeDriveReturn,FreeDriveReturnColor);
+        if(guide.Branch!=null)DrawGuideDashes(_freeDriveBranch,FreeDriveBranchColor);
         var vehicle=FreeDriveGuidePoint(Game.Bus.GlobalPosition);
+        DrawGuidePin(_freeDriveOutward.Points[0],"1",vehicle);
+        DrawGuidePin(_freeDriveOutward.Points[^1],"2",vehicle);
+        if(guide.Return.Length>1)
+            DrawGuidePin(guide.SecondaryLandmark is {} landmark?FreeDriveGuidePoint(landmark):_freeDriveReturn.Points[^1],"3",vehicle);
+        if(guide.Branch!=null)DrawGuidePin(_freeDriveBranch.Points[0],"4",vehicle);
         if(FreeDriveGuideArea.HasPoint(vehicle))DrawMapBus(vehicle);
         else Text("Bus is outside the route map",1053,421,13,_paper);
 
@@ -132,11 +137,18 @@ public partial class Hud
         if(guide.Return.Length>1)
         {
             DrawDashedLine(new(1053,277),new(1082,277),FreeDriveReturnColor,2.7f,6,true,true);
-            Text("Return",1094,282,15,FreeDriveReturnColor);
+            Text(guide.SecondaryLegend,1094,282,15,FreeDriveReturnColor);
         }
-        Text($"1  {guide.StartLabel}",1053,324,15);
-        Text($"2  {guide.FinishLabel}",1053,350,15);
-        if(guide.Return.Length>1)Text($"3  {guide.ReturnLabel}",1053,376,15);
+        if(guide.Branch is {} branch)
+        {
+            DrawDashedLine(new(1053,303),new(1082,303),FreeDriveBranchColor,2.7f,6,true,true);
+            Text(branch.Legend,1094,308,15,FreeDriveBranchColor);
+        }
+        int labelTop=guide.Branch==null?324:335;
+        Text($"1  {guide.StartLabel}",1053,labelTop,15);
+        Text($"2  {guide.FinishLabel}",1053,labelTop+24,15);
+        if(guide.Return.Length>1)Text($"3  {guide.ReturnLabel}",1053,labelTop+48,15);
+        if(guide.Branch!=null)Text($"4  {guide.Branch.ForkLabel}",1053,labelTop+72,15);
 
         Text("HONG KONG OVERVIEW",1053,466,12,_muted);
         DrawRect(FreeDriveOverviewArea,new Color("0b181a"));
@@ -146,8 +158,21 @@ public partial class Hud
         if(FreeDriveOverviewArea.HasPoint(locator))DrawCircle(locator,4,new Color("ffd084"));
     }
 
-    private void DrawGuidePin(Vector2 at,string number)
+    private void DrawGuideDashes(GuideTrace trace,Color color)
     {
+        if(trace.Dashes.Length>0)DrawMultiline(trace.Dashes,color,2.7f,true);
+        if(trace.Arrows.Length>0)DrawMultiline(trace.Arrows,color,2.1f,true);
+    }
+
+    private void DrawGuidePin(Vector2 at,string number,Vector2 vehicle)
+    {
+        if(FreeDriveGuideArea.HasPoint(vehicle) && at.DistanceSquaredTo(vehicle)<20*20)
+        {
+            // Leave the bus arrow at its real position and connect the label to the landmark.
+            var label=at+new Vector2(0,at.Y-FreeDriveGuideArea.Position.Y>=52?-42:42);
+            DrawLine(at,label,_paper,1.5f,true);
+            at=label;
+        }
         DrawCircle(at,9,_panel);
         DrawArc(at,9,0,Mathf.Tau,24,_paper,1.5f,true);
         Text(number,at.X-3.6f,at.Y+4,11,_paper);
@@ -161,11 +186,16 @@ public partial class Hud
         if(_freeDriveOutward.Points.Any(at=>!FreeDriveGuideArea.HasPoint(at)) || _freeDriveReturn.Points.Any(at=>!FreeDriveGuideArea.HasPoint(at)) ||
             _freeDriveOutward.Arrows.Length<4 || (guide.Return.Length>1 && (_freeDriveReturn.Arrows.Length<4 || _freeDriveReturn.Dashes.Length<4)))
             throw new InvalidOperationException("The local map must fit the signed route and show its direction");
+        if(guide.Branch!=null && (_freeDriveBranch.Points.Any(at=>!FreeDriveGuideArea.HasPoint(at)) ||
+            _freeDriveBranch.Arrows.Length<4 || _freeDriveBranch.Dashes.Length<4))
+            throw new InvalidOperationException("The shipyard approach must fit the map with a visible trace and direction arrows");
         void CheckFont(Font font)
         {
             float Width(string label,int size)=>font.GetStringSize(label,HorizontalAlignment.Left,-1,size).X;
             if(Width(FreeDriveCabLabel(guide),12)>346 || Width($"{guide.Shortcut}   {guide.Title}",24)>867 ||
-                Width($"1  {guide.StartLabel}",15)>295 || Width($"2  {guide.FinishLabel}",15)>295 || Width($"3  {guide.ReturnLabel}",15)>295)
+                Width($"1  {guide.StartLabel}",15)>295 || Width($"2  {guide.FinishLabel}",15)>295 ||
+                Width($"3  {guide.ReturnLabel}",15)>295 || Width(guide.SecondaryLegend,15)>250 ||
+                guide.Branch is {} branch && (Width(branch.Legend,15)>250 || Width($"4  {branch.ForkLabel}",15)>295))
                 throw new InvalidOperationException($"The free-drive itinerary labels must fit in {font.GetFontName()}");
         }
         CheckFont(_font);

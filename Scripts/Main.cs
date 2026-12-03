@@ -65,6 +65,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
+        SelfTest |= args.Contains("--sha-tin-check");
         Map = new RoadMap();
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
         PrepareParkEntrances();
@@ -86,6 +87,7 @@ public partial class Main : Node3D
         BuildKowloonAreaRoadPaint();
         FinishStreetMeshes();
         if(FinishTerrainMasks())return;
+        _roadSpeedIndex=BuildRoadSpeedIndex();
         Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
         AddChild(Bus);
         // Load the replayed service directly; an H1 detour would evict chunks during construction.
@@ -111,6 +113,8 @@ public partial class Main : Node3D
         if(args.Contains("--kai-tak-review"))CallDeferred(MethodName.CaptureKaiTak);
         if(args.Contains("--diamond-hill-review"))CallDeferred(MethodName.CaptureDiamondHill);
         if(args.Contains("--kowloon-grade-review"))CallDeferred(MethodName.CaptureKowloonGrades);
+        if(args.Contains("--sha-tin-review"))CallDeferred(MethodName.CaptureShaTinCountryside);
+        if(args.Contains("--northwest-drive-routes-check"))CallDeferred(MethodName.RunNorthwestDriveRoutesCheck);
         if (SelfTest) CallDeferred(MethodName.RunChecks);
         if (OS.GetCmdlineUserArgs().Contains("--capture")) CallDeferred(MethodName.CaptureViews);
         if (OS.GetCmdlineUserArgs().Contains("--audio-review")) CallDeferred(MethodName.ReviewAudio);
@@ -119,7 +123,7 @@ public partial class Main : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--building-review") || OS.GetCmdlineUserArgs().Contains("--footpath-review") || OS.GetCmdlineUserArgs().Contains("--road-review")) CallDeferred(MethodName.ReviewScenery);
         // A restart replays the chosen route; a fresh launch opens route select unless a check or capture drives it.
         if(_pendingRoute>=0)BeginRoute(_pendingRoute);
-        else if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
+        else if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--sha-tin-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
         GD.Print($"ANTILA_READY: government map loaded; {Routes.Count} routes, {Routes.Sum(r=>r.Stops.Count)} stops; Blender GLBs; C# driving");
     }
 
@@ -129,7 +133,8 @@ public partial class Main : Node3D
             ("accelerate", Key.W), ("brake", Key.S), ("steer_left", Key.A), ("steer_right", Key.D),
             ("handbrake", Key.Space), ("doors", Key.E), ("camera", Key.C), ("reverse", Key.Q),
             ("restart", Key.R), ("horn", Key.H), ("pause", Key.Escape), ("map", Key.M), ("mute", Key.V),
-            ("routes", Key.Tab), ("confirm", Key.Enter), ("menu_up", Key.Up), ("menu_down", Key.Down) }
+            ("routes", Key.Tab), ("confirm", Key.Enter), ("menu_up", Key.Up), ("menu_down", Key.Down),
+            ("beacon_hill_east", Key.Bracketleft), ("beacon_hill_west", Key.Bracketright) }
             .Concat(FreeDriveShortcuts.Select(s=>(s.Action,s.Key))))
         {
             if (InputMap.HasAction(name)) continue;
@@ -241,7 +246,8 @@ public partial class Main : Node3D
         _terrain.SetShaderParameter("paving",GD.Load<Texture2D>("res://Assets/Textures/paving.png"));
         _terrain.SetShaderParameter("grass",GD.Load<Texture2D>("res://Assets/Textures/park-ground.png"));
         _terrain.SetShaderParameter("stone",GD.Load<Texture2D>("res://Assets/Textures/pavement-stone.png"));
-
+        BuildShaTinCountryside();
+        IndexStreetNames();
     }
 
     private static void Triangle(SurfaceTool surface,Vector3 a,Vector3 b,Vector3 c)
@@ -387,7 +393,7 @@ public partial class Main : Node3D
         }
         for(int i=0;i<7;i++)
         {
-            float distance=172+i*145;
+            float distance=TaxiSpawnDistance(i);
             var body=new StaticBody3D {CollisionMask=3,Position=Map.At(distance,7.35f),Rotation=new(0,Map.Heading(distance)+Mathf.Pi,0)};
             AddChild(body);
             var taxi=GD.Load<PackedScene>("res://Assets/Models/taxi.glb").Instantiate<Node3D>();
@@ -419,7 +425,8 @@ public partial class Main : Node3D
         var texture=TerrainMask("surface_mask",Map.Bounds,()=>Map.CreateSurfaceMask(_park,ParkPaths(),pads));
         _terrain.SetShaderParameter("surface_mask",texture);_harbourPaint.SetShaderParameter("district_mask",texture);
         var surfaceApproaches=_kowloonAreaUnderpassIds.Select(id=>HarbourRoads[_harbourRoadIndex[id]]);
-        var harbourRoads=HarbourRoads.Where(r=>!r.Tunnel).Concat(surfaceApproaches).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1)
+        // Sha Tin uses its own graded asphalt meshes and does not participate in the legacy surface atlas.
+        var harbourRoads=HarbourRoads.Take(RetainedHarbourRoadCount).Where(r=>!r.Tunnel).Concat(surfaceApproaches).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1)
             .Where(i=>Mathf.Max(r.Points[i-1].Y,r.Points[i].Y)<.05f && Mathf.Min(r.Points[i-1].Y,r.Points[i].Y)>-.05f)
             .Select(i=>(new Vector2(r.Points[i-1].X,r.Points[i-1].Z),new Vector2(r.Points[i].X,r.Points[i].Z),r.Elevated?6f:r.Width/2)));
         _terrain.SetShaderParameter("harbour_mask",TerrainMask("harbour_mask",HarbourBounds,
@@ -527,7 +534,7 @@ public partial class Main : Node3D
                 _showFreeDriveOverview=false;
             }
             Bus.SetPaused(Paused || Complete || MapOpen);
-            if(MapOpen && !_showFreeDriveOverview && guide!=null)Hud.PrepareFreeDriveGuide(guide);
+            if(MapOpen && !_showFreeDriveOverview && guide is {OverviewOnly:false})Hud.PrepareFreeDriveGuide(guide);
             return;
         }
         if(TryFreeDriveShortcut(e))return;
@@ -859,6 +866,15 @@ public partial class Main : Node3D
             void Check(bool ok,string message) { if(!ok)throw new Exception(message); }
             if(OS.GetCmdlineUserArgs().Contains("--map-buffer-check")){Hud.CheckMapGeometry();await CheckMapBufferBudget();QuitGame();return;}
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            if(OS.GetCmdlineUserArgs().Contains("--sha-tin-check"))
+            {
+                CheckShaTinTerrain();
+                await CheckShaTinBuildingSeats();
+                Hud.CheckMapGeometry();
+                Hud.CheckExpandedMapFooter();
+                await CheckShaTinRoads();
+                QuitGame();return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--kowloon-city-north-check")){CheckKowloonCityNorth();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--self-test"))CheckHarbourRuntimeData();
             CheckSurfaceMasks();
@@ -921,7 +937,7 @@ public partial class Main : Node3D
             {
                 CheckShamShuiPoWaterfront();
                 await CheckStonecuttersDrive();
-                await CheckHarbourDrives(StonecuttersDriveIndex);
+                await CheckWaterfrontDrives();
                 QuitGame();return;
             }
             CheckHarbourSceneryFiltering();
@@ -950,6 +966,12 @@ public partial class Main : Node3D
             await CheckTrafficSignals();
             if(OS.GetCmdlineUserArgs().Contains("--signal-check")) { QuitGame(); return; }
             await CheckHarbour();
+            if(HasShaTinDrive && OS.GetCmdlineUserArgs().Contains("--self-test"))
+            {
+                CheckShaTinTerrain();
+                await CheckShaTinBuildingSeats();
+                await CheckShaTinRoads();
+            }
             await CheckRoutes();
             Check(Map.Points.Count==231 && Map.Length==1150,"map geometry");
             Check(Map.Bounds.Size.X>2000 && Map.SourceSections==437,"expanded road extract");
@@ -1139,6 +1161,8 @@ public partial class Main : Node3D
         GD.Print($"ANTILA_HUD_CHECKS_OK: north/south correct and oncoming lanes in both modes; turning/junction guards; island, depth and endpoint exploration; H1 distance/boarding/missed-stop guidance; street cache movement and vertical/route jumps; {unnamed.Length} unnamed links and named-street restore");
     }
 
+    private static float TaxiSpawnDistance(int index)=>172+index*145;
+
     private async System.Threading.Tasks.Task CheckReviewRegressions()
     {
         var failures=new List<string>();
@@ -1175,6 +1199,15 @@ public partial class Main : Node3D
         SetCab(true);
         Check(Camera.Position.DistanceTo(Bus.ToGlobal(new(.73f,2.02f,-4.65f)))<.01f,"cab camera must stay in the driver seat");
         SetCab(false);
+        var savedClock=_signalClock;
+        _signalClock=0;UpdateSignals();
+        void PlaceTaxi(int index,float distance)
+        {
+            var body=_traffic[index].Body;
+            body.Transform=new Transform3D(new Basis(Vector3.Up,Map.Heading(distance)+Mathf.Pi),Map.At(distance,7.35f));
+            _traffic[index]=(body,distance);
+        }
+        for(int i=0;i<_traffic.Count;i++)PlaceTaxi(i,TaxiSpawnDistance(i));
         Bus.ResetAt(Map.At(120,7.35f),Map.Heading(120)+Mathf.Pi);
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         var taxiQuery=new PhysicsShapeQueryParameters3D {Shape=new BoxShape3D {Size=new(1.8f,1.6f,4.5f)},CollisionMask=2};
@@ -1211,11 +1244,8 @@ public partial class Main : Node3D
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         _PhysicsProcess(1.0/60);
         Check(_traffic[0].Distance>1100,"taxi must wrap after its destination clears");
-        for(int i=0;i<savedTraffic.Length;i++)
-        {
-            var (body,distance)=savedTraffic[i];_traffic[i]=savedTraffic[i];
-            body.Position=Map.At(distance,7.35f);body.Rotation=new(0,Map.Heading(distance)+Mathf.Pi,0);
-        }
+        for(int i=0;i<savedTraffic.Length;i++)PlaceTaxi(i,savedTraffic[i].Distance);
+        _signalClock=savedClock;UpdateSignals();
         Elapsed=savedElapsed;UpdateCamera(1,true);
         Bus.SetPaused(false);SetProcess(true);SetPhysicsProcess(true);
         if(failures.Count>0)throw new Exception(string.Join("; ",failures));

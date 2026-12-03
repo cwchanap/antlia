@@ -106,6 +106,8 @@ def assemble(source, harbour, features, turns):
 
 
 def build(centerline, turns, data_path=DATA, *, check=False):
+    from import_northwest_drive_routes import ROUTES_NAME, compile_routes
+
     selected, _, _ = reviewed_specification()
     features = extract_td_features(centerline, selected)
     if check:
@@ -117,9 +119,14 @@ def build(centerline, turns, data_path=DATA, *, check=False):
             verified_source, verified_map = assemble(earlier_source, earlier_map, features, turns)
             if encode(source) != encode(verified_source) or encode(harbour) != encode(verified_map):
                 raise ValueError('The installed Kowloon infill differs from the official replay')
+            correction = data_path / ROUTES_NAME
+            if not correction.is_file() or correction.read_bytes() != compile_routes(harbour, centerline, turns).encode():
+                raise ValueError('The installed northwest drive itineraries differ from the official replay')
     else:
         harbour = replay_harbour(data_path, EDITION_KEY, BASE_ROAD_COUNT, infill_baseline, require_predecessor,
-                                 lambda source, previous: assemble(source, previous, features, turns))
+                                 lambda source, previous: assemble(source, previous, features, turns),
+                                 additional_outputs=lambda compiled: [
+                                     (ROUTES_NAME, compile_routes(compiled, centerline, turns))])
 
     print(f'ANTILA_KOWLOON_INFILL_DATA_OK: {len(harbour["roads"]) - BASE_ROAD_COUNT:,} added road sections; '
           f'{len(harbour["routes"]) - BASE_ROUTE_COUNT} added drives')

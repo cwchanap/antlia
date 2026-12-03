@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
+import government_map_sources as government
 import import_shoreline as shore
 import import_map
 import import_open_spaces
@@ -119,11 +120,17 @@ def check_kai_tak_refresh():
                    for feature in sea_rows]
         reject(wrong_sea,mainland_rows,'harbour and approach channel')
 
-        narrowed=shape(mainland_rows[0]['geometry']).intersection(box(114.196,22.300,114.209,22.325))
-        reject(sea_rows,[mainland_rows[0]|{'geometry':mapping(narrowed)}],'northern fill')
+        def reject_narrowed_mainland(bounds, expected):
+            narrowed=shape(mainland_rows[0]['geometry']).intersection(bounds)
+            feature=mainland_rows[0]|{'geometry':mapping(narrowed)}
+            reject(sea_rows,[feature],'Invalid reviewed CEDD mainland source provenance')
+            # Substitute the synthetic feature's identity only to reach the geometry checks.
+            with patch.object(government,'CEDD_COASTLINE_FEATURE_SHA256',government.feature_digest(feature)):
+                reject(sea_rows,[feature],expected)
+
+        reject_narrowed_mainland(box(114.196,22.300,114.209,22.325),'northern fill')
         if wong_tai_sin:
-            narrowed=shape(mainland_rows[0]['geometry']).intersection(box(113,22,115,22.352))
-            reject(sea_rows,[mainland_rows[0]|{'geometry':mapping(narrowed)}],'Wong Tai Sin district and inland margin')
+            reject_narrowed_mainland(box(113,22,115,22.352),'Wong Tai Sin district and inland margin')
 
         replace=Path.replace
         def fail_coast_publish(path, destination):

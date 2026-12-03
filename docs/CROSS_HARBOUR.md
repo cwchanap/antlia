@@ -91,7 +91,7 @@ Cladding is omitted where its footprint could intersect the adjacent tube at the
 
 The island apron is now 2.35 km wide. There are 429 additional government-derived road sections and a fourth, 9.208 km scenic trip. The original 49 road sections, three trips and both tubes keep their existing coordinates. Press I while stopped for island free drive. [Source, regeneration, approximations and verification](ISLAND_EXPANSION.md).
 
-The [13 October Mei Foo / Kwai Chung expansion](KWAI_CHUNG_EXPANSION.md) adds 1,191 connected government road sections and a tenth exploration itinerary, retaining all earlier routes and both tunnel profiles. The loaded bounds are now 8.71 × 10.73 km. **B while stopped** enters the 5.358 km route from the prior Lai Chi Kok endpoint.
+The 13 October Mei Foo / Kwai Chung expansion adds 1,191 connected government road sections and a tenth exploration itinerary, retaining all earlier routes and both tunnel profiles. The expansion increased the loaded bounds to 8.71 × 10.73 km. **B while stopped** enters the current 5.573 km route from the prior Lai Chi Kok endpoint. [Kwai Chung expansion](KWAI_CHUNG_EXPANSION.md)
 
 
 ## Runtime data export — 7 November 2026

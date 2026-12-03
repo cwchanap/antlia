@@ -9,6 +9,32 @@ public partial class Main
     public bool HasKaiTakDrive=>HasHarbourDrive(KaiTakDriveIndex);
     public Vector3 KaiTakDriveEnd=>_harbourRoutes[KaiTakDriveIndex].Points[^1];
 
+    private async Task CheckKaiTakBridgeOpenStructure()
+    {
+        if(!_kowloonAreaDeckIds.Contains("TD_266684"))return;
+        var original=Bus.Position;
+        bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
+        try
+        {
+            var at=new Vector3(3438.0628f,0,-2208.9891f);
+            if(PrepareBuildingProbe(at))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            var space=GetWorld3D().DirectSpaceState;
+            foreach(var (from,to,expected) in new[]{(4.3f,9f,8.2f),(16f,14f,14.8f)})
+            {
+                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*from,at+Vector3.Up*to,1);
+                using var hit=space.IntersectRay(ray);
+                if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-expected)>.05f)
+                    throw new Exception($"Kai Tak Bridge Road open-sided structure needs streamed collision at {expected:0.0} m");
+            }
+            GD.Print("ANTILA_KAI_TAK_OPEN_STRUCTURE_OK: streamed underside 8.2 m, roof 14.8 m");
+        }
+        finally
+        {
+            try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
+            finally { _buildingStreamingCheck=priorStreamingCheck; }
+        }
+    }
+
     private async Task CheckKaiTak()
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}

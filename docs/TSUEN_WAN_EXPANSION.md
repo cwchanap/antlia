@@ -1,6 +1,6 @@
 # Kwai Chung / Tsuen Wan expansion
 
-**U while stopped** starts a **3.530 km exploration drive** from the existing Kwai Chung endpoint through Kwai Fuk Road, Texaco Road, Sha Tsui Road, Tai Ho Road, Castle Peak Road (Tsuen Wan) and Tsuen King Circuit. **M** opens the map; **R** returns to H1. There is no additional passenger service or turn-by-turn navigation.
+**U while stopped** starts the **3.644 km exploration drive** from the existing Kwai Chung endpoint to Tsuen King Circuit. **M** shows the route on the map and **R** returns to the selected service. The current itinerary bypasses the prohibited movement from Tai Ho Road to Castle Peak Road in the original snapshot. [Northwest itinerary replay](KOWLOON_INFILL.md#government-data-and-game-geometry)
 
 Loaded bounds are **10.71 km east–west × 13.23 km north–south**, `[-8580,-11080,2130,2150]` in world X/Z. The selection rectangle is `[-8500,-11000,-3900,-6900]`, adding 11,981,990 m² of mainland beyond the preceding regions. These bounds include undeveloped areas; they do not imply continuous road coverage. The established approximate metre projection retains about 0.53% north–south stretch.
 

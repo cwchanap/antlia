@@ -57,7 +57,8 @@ public partial class Main
         ("diamond_hill_interchange",Key.Key4,DiamondHillInterchangeDriveIndex),("prince_edward_road_east",Key.Key5,PrinceEdwardRoadEastDriveIndex),
         ("kwun_tong",Key.Key6,KwunTongDriveIndex),("kwun_tong_town_centre",Key.Key7,KwunTongTownCentreDriveIndex),
         ("west_kowloon_infill",Key.Key8,WestKowloonInfillIndex),("tsz_wan_shan",Key.Key9,TszWanShanInfillIndex),
-        ("east_kowloon_infill",Key.Key0,EastKowloonInfillIndex),("choi_wan",Key.Minus,ChoiWanInfillIndex)};
+        ("east_kowloon_infill",Key.Key0,EastKowloonInfillIndex),("choi_wan",Key.Minus,ChoiWanInfillIndex),
+        ("sha_tin",Key.Equal,ShaTinDriveIndex)};
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 
@@ -328,21 +329,26 @@ public partial class Main
         ShowNotice(abandoned?$"{Route.Number} ended before the terminus.":$"Service complete. Thank you for driving {Route.Number}.");
     }
 
-    private void StartFreeDrive(int drive)
+    private void StartFreeDrive(int drive,bool linCheung=false)
     {
-        if(!HasHarbourDrive(drive))return;
-        if(Menu){Menu=Briefing=false;Bus.SetPaused(false);Bus.RestartAudio();}
-        StartHarbourDrive(drive);
+        if(!HasHarbourDrive(drive) || (linCheung && !HasLinCheungWaterfrontDrive))return;
+        StartHarbourDrive(drive,linCheung);
     }
 
     private bool TryFreeDriveShortcut(InputEvent e)
     {
         // A synthetic key event can omit the physical key; real input uses the registered action.
         var fallback=e is InputEventKey {Pressed:true,Echo:false,PhysicalKeycode:Key.None} keyEvent?keyEvent.Keycode:Key.None;
+        bool east=e.IsActionPressed("beacon_hill_east") || fallback==Key.Bracketleft;
+        if(east || e.IsActionPressed("beacon_hill_west") || fallback==Key.Bracketright)
+        {
+            StartBeaconHillDrive(east);
+            return true;
+        }
         foreach(var (action,key,drive) in FreeDriveShortcuts)
             if(e.IsActionPressed(action) || fallback==key)
             {
-                StartFreeDrive(drive);
+                StartFreeDrive(drive,drive==StonecuttersDriveIndex && e is InputEventKey {ShiftPressed:true});
                 return true;
             }
         return false;

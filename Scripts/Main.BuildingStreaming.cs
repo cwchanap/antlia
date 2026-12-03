@@ -89,6 +89,7 @@ public partial class Main
                 Bounds=new Rect2(new Vector2(min[0].GetSingle(),min[2].GetSingle()),new Vector2(max[0].GetSingle()-min[0].GetSingle(),max[2].GetSingle()-min[2].GetSingle()))};
             // Godot's glTF importer replaces Blender's .001 suffix separator with an underscore.
             chunk.Proxy=proxies[chunk.Source][row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
+            SeatShaTinBuildingMesh(chunk.Id,chunk.Proxy);
             _buildingChunks.Add(chunk);
         }
         int expected=rows.Length;
@@ -104,6 +105,7 @@ public partial class Main
         chunk.Instance=model;_city.AddChild(model);
         foreach(var mesh in model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
+            SeatShaTinBuildingMesh(chunk.Id,mesh);
             var geometry=mesh.Mesh;
             if(mesh.Name.ToString().StartsWith("Collision"))
             {

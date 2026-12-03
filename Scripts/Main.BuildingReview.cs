@@ -41,9 +41,15 @@ public partial class Main
             var bounds=new Rect2(polygon[0],Vector2.Zero);
             foreach(var point in polygon)bounds=bounds.Expand(point);
             // Courtyards remain paved; street furniture conservatively avoids the outer ring.
-            _lots.Add((new(center[0].GetSingle(),0,center[1].GetSingle()),b.GetProperty("height").GetSingle(),polygon,bounds));
+            var at=new Vector2(center[0].GetSingle(),center[1].GetSingle());
+            float height=b.GetProperty("height").GetSingle();
+            _lots.Add((new(at.X,0,at.Y),height,polygon,bounds));
+            if(layout=="east-kowloon-layout" && HasShaTinCountryside &&
+                at.X is >4100 and <5000 && at.Y is > -7150 and < -6610)
+                RegisterShaTinBuildingSeat(b.GetProperty("id").GetInt32(),at,height,polygon,bounds);
         }
         }
+        BuildShaTinBuildingFoundations();
         BuildBuildingStreaming(infillCells,areaCells);
         GD.Print($"ANTILA_SCENERY: {_lots.Count} CSDI building parts; surveyed footprints and roof heights; generated facade atlas");
     }
@@ -138,10 +144,11 @@ public partial class Main
                 .ThenBy(l=>l.Center.X).ThenBy(l=>l.Center.Z))
             {
                 if(PrepareBuildingProbe(lot.Center))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                using var ray=PhysicsRayQueryParameters3D.Create(lot.Center+Vector3.Up*(lot.Height+2),lot.Center+Vector3.Up*(lot.Height-1),1);
+                float roof=lot.Height+ShaTinBuildingBase(new(lot.Center.X,lot.Center.Z));
+                using var ray=PhysicsRayQueryParameters3D.Create(lot.Center+Vector3.Up*(roof+2),lot.Center+Vector3.Up*(roof-1),1);
                 var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
-                if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-lot.Height)>.05f)
-                    throw new Exception($"Surveyed roof collision mismatch at {lot.Center}, height={lot.Height}");
+                if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-roof)>.05f)
+                    throw new Exception($"Surveyed roof collision mismatch at {lot.Center}, roof={roof}");
                 checkedRoofs++;
             }
         }

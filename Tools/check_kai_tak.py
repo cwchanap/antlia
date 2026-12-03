@@ -1,4 +1,5 @@
 """Offline source and geometry checks for the Kai Tak Cruise Terminal drive."""
+import argparse
 import json
 import math
 from pathlib import Path
@@ -15,7 +16,7 @@ ROUTE_START = (2279.2831, 0, -3017.2665)
 ROUTE_FINISH = (4051.1208, 0, -1510.4505)
 
 
-def check(data_path=DATA):
+def check(data_path=DATA, *, historical=False):
     data = json.loads((data_path / 'cross-harbour.json').read_text())
     source = json.loads((data_path / 'cross-harbour-source.geojson').read_text())
     metadata = source['metadata']
@@ -26,7 +27,10 @@ def check(data_path=DATA):
     has_diamond_hill = 'wong_tai_sin_district_boundary_sha256' in metadata
     has_choi_hung = 'wong_tai_sin_network_sections' in metadata
     has_waterfront = 'sham_shui_po_waterfront' in metadata
-    assert len(routes) == 15 + has_diamond_hill + has_choi_hung + has_waterfront
+    expected_routes = 15 + has_diamond_hill + has_choi_hung + has_waterfront
+    assert len(routes) >= expected_routes, 'The retained Kai Tak route inventory is incomplete'
+    if historical:
+        assert len(routes) == expected_routes, 'Expected the historical Kai Tak route inventory'
     route = routes[14]
     assert route['name'] == 'Kai Tak → Kai Tak Cruise Terminal'
     assert route['source_ids'] == KAI_TAK and len(KAI_TAK) == 34
@@ -96,4 +100,8 @@ def check(data_path=DATA):
 
 
 if __name__ == '__main__':
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data', type=Path, default=DATA, help='Directory containing the installed harbour package')
+    parser.add_argument('--historical', action='store_true', help='Require the original edition-wide route count')
+    args = parser.parse_args()
+    check(args.data, historical=args.historical)

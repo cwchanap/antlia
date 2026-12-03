@@ -2,12 +2,14 @@
 import gzip
 import hashlib
 import json
+import math
 
 from shapely import get_parts, make_valid, union_all
 from shapely.geometry import Point, Polygon, box, shape
 from shapely.ops import transform
 
 from import_map import ROOT, local
+from import_tunnel import STONECUTTERS_RETURN_LOOP
 
 SOURCE_NAME = 'sham-shui-po-waterfront-source.geojson.gz'
 SOURCE_SHA256 = 'ec84eba53f836ef5aa7a72a89ed68dca8d40886eb61f7285521fa53d5e07c72e'
@@ -27,6 +29,38 @@ SEA_FILL_IDS = {1210018209, 1210018214, 1210018219, 1210018227}
 PUBLIC_ROAD_SUPPORT_WINDOW = (-3600, -3910, -3140, -3500)
 PUBLIC_ROAD_SUPPORT_MARGIN_M = 3
 PUBLIC_ROAD_DRY_POCKET_PROBES = (Point(-3294.716, -3744.594), Point(-3473.409, -3625.920))
+STONECUTTERS_ROUTE_NAME = 'Stonecutters Island return loop'
+STONECUTTERS_ROUTE_INDEX = 17
+# The original harbour snapshot stored this trip in reverse native digitization.
+STONECUTTERS_NATIVE_ROUTE = tuple(member[1:] if member.startswith('-') else '-' + member
+                                 for member in reversed(STONECUTTERS_RETURN_LOOP))
+
+
+def corrected_stonecutters_route(routes):
+    if len(routes) <= STONECUTTERS_ROUTE_INDEX:
+        raise ValueError('Stonecutters correction requires its retained harbour route')
+    route = routes[STONECUTTERS_ROUTE_INDEX]
+    if (route['name'] != STONECUTTERS_ROUTE_NAME
+            or tuple(route['source_ids']) not in (tuple(STONECUTTERS_RETURN_LOOP), STONECUTTERS_NATIVE_ROUTE)):
+        raise ValueError('Stonecutters correction requires its reviewed 31-section harbour itinerary')
+    return list(STONECUTTERS_NATIVE_ROUTE)
+
+
+def check_stonecutters_route(routes, roads, features, members, reversed_digitization, turn_archive=None):
+    from check_wong_tai_sin_district import check_turns, drive_points
+
+    if list(members) != corrected_stonecutters_route(routes):
+        raise ValueError('Stonecutters route differs from the surveyed Lin Cheung to Lai Po itinerary')
+    points, _ = drive_points(roads, features, members, reversed_digitization=reversed_digitization)
+    original = routes[STONECUTTERS_ROUTE_INDEX]
+    expected = original['points'] if tuple(original['source_ids']) == STONECUTTERS_NATIVE_ROUTE else original['points'][::-1]
+    if len(points) != len(expected) or any(math.dist(a, b) > .001 for a, b in zip(points, expected)):
+        raise ValueError('Corrected Stonecutters route does not follow the existing paved loop')
+    _, joined_ids = drive_points(roads, features, ('-TD_7415', *members, '-TD_9002'),
+                                 reversed_digitization=reversed_digitization)
+    if turn_archive is not None:
+        check_turns(turn_archive, joined_ids, label='ANTILA_STONECUTTERS_NATIVE_TURNS_OK')
+    return points
 
 
 def feature_digest(feature):

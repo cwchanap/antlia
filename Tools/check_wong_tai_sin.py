@@ -1,4 +1,5 @@
 """Offline source/preservation checks for the Wong Tai Sin extension."""
+import argparse
 import hashlib
 import json
 import math
@@ -9,8 +10,7 @@ from shapely.geometry import LineString, Point, Polygon, box, shape
 
 from import_map import local
 
-ROOT = Path(__file__).resolve().parents[1]
-BASELINE = ROOT / 'evidence/wong-tai-sin-expansion-2026-10-24/baseline/Data'
+DATA = Path(__file__).resolve().parents[1] / 'Data'
 
 
 def read(root, name):
@@ -163,13 +163,10 @@ def check_wong_tai_sin_bus_envelope(data, roads):
           'single-lane branches and TD_103801 low crossing remain supported')
 
 
-def check():
-    data = read(ROOT / 'Data', 'cross-harbour.json')
-    source = read(ROOT / 'Data', 'cross-harbour-source.geojson')
-    coast = read(ROOT / 'Data', 'east-kowloon-coast.json')
-    baseline = read(BASELINE, 'cross-harbour.json')
-    baseline_source = read(BASELINE, 'cross-harbour-source.geojson')
-    baseline_coast = read(BASELINE, 'east-kowloon-coast.json')
+def check_historical(data_path, baseline_path, data, source, coast, roads):
+    baseline = read(baseline_path, 'cross-harbour.json')
+    baseline_source = read(baseline_path, 'cross-harbour-source.geojson')
+    baseline_coast = read(baseline_path, 'east-kowloon-coast.json')
 
     assert len(data['routes']) == 14, 'Expected route index 13 for Kowloon City → Wong Tai Sin'
 
@@ -179,18 +176,14 @@ def check():
     assert source['features'][:len(baseline_source['features'])] == baseline_source['features'], \
         'Existing source records changed or were reordered'
     old_roads = {road['id']: road for road in baseline['roads']}
-    roads = {road['id']: road for road in data['roads']}
     assert len(roads) == len(data['roads']) == len(source['features']) == 7275, \
         'Expected the complete road/source set, including the reviewed Kowloon Tong links'
     assert old_roads.keys() <= roads.keys(), 'An existing road record was removed'
     assert all(roads[ident] == road for ident, road in old_roads.items()), \
         'An existing road geometry or property changed'
 
-    raw_path = ROOT / 'Data/east-kowloon-shoreline.geojson'
-    baseline_raw_path = BASELINE / 'east-kowloon-shoreline.geojson'
-    raw_bytes = raw_path.read_bytes()
-    assert raw_bytes == baseline_raw_path.read_bytes(), 'Government shoreline source changed'
-    assert coast['metadata']['source_sha256'] == hashlib.sha256(raw_bytes).hexdigest()
+    raw = 'east-kowloon-shoreline.geojson'
+    assert (data_path/raw).read_bytes() == (baseline_path/raw).read_bytes(), 'Government shoreline source changed'
     assert coast['bounds'] == [550, -6400, 3150, -100], 'Eastern land cut has the wrong bounds'
     land = shape(coast['land'])
     previous_land = shape(baseline_coast['land'])
@@ -199,6 +192,19 @@ def check():
     assert land.intersection(old_clip).symmetric_difference(previous_land).area < .01, \
         'Land inside the old eastern cut changed'
     assert coast['coastline'] == baseline_coast['coastline'], 'Existing shoreline fragments changed'
+    print('ANTILA_WONG_TAI_SIN_HISTORICAL_OK: older routes, road/source records, tubes and shoreline preserved')
+
+
+def check(data_path=DATA, baseline_path=None):
+    data = read(data_path, 'cross-harbour.json')
+    source = read(data_path, 'cross-harbour-source.geojson')
+    coast = read(data_path, 'east-kowloon-coast.json')
+    raw_bytes = (data_path/'east-kowloon-shoreline.geojson').read_bytes()
+    assert coast['metadata']['source_sha256'] == hashlib.sha256(raw_bytes).hexdigest()
+    roads = {road['id']: road for road in data['roads']}
+    if baseline_path is not None:
+        check_historical(data_path, baseline_path, data, source, coast, roads)
+    assert len(data['routes']) >= 14, 'Expected route index 13 for Kowloon City → Wong Tai Sin'
 
     route = data['routes'][13]
     assert route['name'] == 'Kowloon City → Wong Tai Sin'
@@ -287,8 +293,12 @@ def check():
     distance = sum(math.dist(a, b) for a, b in zip(route['points'], route['points'][1:]))
     print(f'ANTILA_WONG_TAI_SIN_SOURCE_OK: {len(roads)} roads; '
           f'{len(source["features"])} source records; {distance:.1f} m directed drive; '
-          f'{len(route["source_ids"])} source sections; old routes/roads/tubes/shoreline preserved')
+          f'{len(route["source_ids"])} source sections; source, pavement and bridge clearance verified')
 
 
 if __name__ == '__main__':
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data', type=Path, default=DATA, help='Directory containing the map under review')
+    parser.add_argument('--baseline-data', type=Path, help='Compare the original expansion against its predecessor')
+    args = parser.parse_args()
+    check(args.data, args.baseline_data)

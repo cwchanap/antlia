@@ -41,6 +41,7 @@ AREA_SOURCE_SHA256 = {
 AREA_BODY_SHA256 = 'c9d497e4b6918c11c15593b94598f50ea9b4617a35c2d23f6ef7a483136d1dc9'
 AREA_GRADE_SEPARATED_BODY_SHA256 = '99d55111e1c16c0208ce6051510b8e200ed1911fe1ed4ccf8a333c15e184628b'
 AREA_RETURN_CONNECTIONS_BODY_SHA256 = '1f02bf9d9885b4b3504ffa986314252d8cd65733b6c672d5707c674c70238578'
+AREA_SHAM_SHUI_PO_BODY_SHA256 = 'a266254bc5819181c5f28629b8fc04d59ca0223bd8383c1d6a8a2e8c649d9dd4'
 OPEN_SIDED_TYPE = 'Open-sided Structure'
 
 
@@ -68,7 +69,9 @@ def require_reviewed_body(layout, *, area_metadata=None):
     expected = REVIEWED_BODY_SHA256
     if area_metadata is not None:
         label = 'Kowloon area'
-        if 'reprofiled_ids' in area_metadata:
+        if area_metadata.get('sham_shui_po_waterfront') is True:
+            expected = AREA_SHAM_SHUI_PO_BODY_SHA256
+        elif 'reprofiled_ids' in area_metadata:
             expected = AREA_RETURN_CONNECTIONS_BODY_SHA256
         elif 'underpass_ids' in area_metadata:
             expected = AREA_GRADE_SEPARATED_BODY_SHA256

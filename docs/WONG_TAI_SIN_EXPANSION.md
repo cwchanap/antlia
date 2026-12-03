@@ -36,6 +36,8 @@ The northern park fill extends the eastern recreation dataset to 16 government-b
 
 ## Verification — 25 October 2026
 
+Run `.venv-geodata/bin/python Tools/check_wong_tai_sin.py` to verify the retained Wong Tai Sin drive, both Fung Mo Street decks and their approaches against the installed data. To compare the original expansion with its predecessor, pass `--data /path/to/original/Data --baseline-data /path/to/predecessor/Data`.
+
 The final fixed-60 full engine self-test passed with exit 0 and `ANTILA_SELF_TEST_OK`. It includes 133,581 full bus-envelope queries, all 23 physical exploration/approach drives, the new WTS support/shortcut guards, and H1/H2/H3 terminus-to-terminus: 15 stops and 119 passengers, without route contacts or red-light crossings. Six fitted-lane samples and all 12 H2/H3 stop centers protect the original combined-carriageway service fit. The original 1.08 km steering/boarding loop also passes. The deliberate boundary-contact check remains active.
 
 | Check | Recorded result |

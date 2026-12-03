@@ -5,13 +5,14 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from shapely import STRtree, union_all
+from shapely import STRtree, line_merge, union_all
 from shapely.geometry import LineString, Point, Polygon, shape
-from shapely.ops import nearest_points, polylabel
+from shapely.ops import nearest_points, polylabel, split
 
 from import_east_open_spaces import geometry_polygons, geometry_rings, polygon_triangles, source_local
 from import_kowloon_area import centreline, effective_area_roads, read_area_roads
 from import_kwun_tong import DATA, encode, nearby_triangles, read_harbour
+from import_map import local
 from import_tunnel import publish_harbour
 from kowloon_area_terrain import TERRAIN_NAME
 from kowloon_infill_building_inputs import AREA_LAYOUT_NAME, LAYOUT_NAME, LEGACY_LAYOUTS, read_reviewed_layout
@@ -19,6 +20,30 @@ from kowloon_infill_building_inputs import AREA_LAYOUT_NAME, LAYOUT_NAME, LEGACY
 SOURCE = 'kowloon-area-public-spaces-source.geojson'
 TARGET = 'kowloon-area-public-spaces.json'
 SOURCE_SHA256 = '2974f18f61e6164db42689816df1d7df179ad0a6013913bd1c7fb03626cc9daa'
+LOOKOUT_ID = '1503005454'
+LOOKOUT_SOURCES = {
+    'lung-cheung-lookout-site.geojson': 'ea0a3f60d78487f5df0462749db1f87b5e1c48c827ed4dc1db349289eaf2fa76',
+    'lung-cheung-lookout-road-margins.geojson': '64b9a845c863af68be3ab2fec5e79a036bb0f34762b0e48ff9c01e04158e1275',
+}
+
+
+def lookout_survey(data, road):
+    def features(name):
+        raw = (data / name).read_bytes()
+        if sha256(raw).hexdigest() != LOOKOUT_SOURCES[name]:
+            raise ValueError(f'Lung Cheung Road Lookout survey differs for {name}')
+        return json.loads(raw)['features']
+
+    site, = features('lung-cheung-lookout-site.geojson')
+    margin_parts = [LineString([local(point) for point in row['geometry']['coordinates']])
+                    for row in features('lung-cheung-lookout-road-margins.geojson')
+                    if row['properties']['CARTOTRANSPORTATIONLINEID'] in (1100906707, 1810170182)]
+    # These adjoining CEDD road margins separate the pedestrian terrace from the turnaround.
+    parcels = list(split(source_local(site), line_merge(union_all(margin_parts))).geoms)
+    vehicle_side = [part for part in parcels if part.intersection(road).length > 1]
+    if len(parcels) != 2 or len(vehicle_side) != 1:
+        raise ValueError('The surveyed lookout requires a distinct pedestrian terrace and turning apron')
+    return site, vehicle_side[0]
 
 
 def polygons(geometry, minimum_area):
@@ -73,6 +98,12 @@ def build(data, check):
     metadata = source['metadata']
     _, harbour = read_harbour(data)
     road_bytes, area = read_area_roads(data)
+    lookout_apron = None
+    if area['metadata'].get('lung_cheung_lung_kui') is True:
+        loop, = [road for road in area['roads'] if road['id'] == 'TD_163988']
+        lookout, lookout_apron = lookout_survey(data, centreline(loop))
+        source['features'].append(lookout)
+        metadata['sites'][LOOKOUT_ID] = 'Lung Cheung Road Lookout'
     ground_triangles = harbour['ground_triangles']
     if 'terrain_sha256' in area['metadata']:
         ground_triangles += json.loads((data / TERRAIN_NAME).read_bytes())['ground_triangles']
@@ -112,6 +143,9 @@ def build(data, check):
         reserved = union_all([asphalt.buffer(.7), streets.buffer(.7), relief,
                               *(lot.buffer(.7) for lot in nearby(lots, site, .7)),
                               *(park.buffer(.15) for park in nearby(old_parks, site, .15))])
+        if ident == LOOKOUT_ID:
+            approaches = lookout_apron
+            reserved = reserved.union(lookout_apron)
         safe = site.intersection(ground).difference(reserved)
         parts = polygons(safe, 6)
         if not parts:
@@ -142,12 +176,28 @@ def build(data, check):
                       'green': [tri for part in parts for tri in polygon_triangles(part)],
                       'walks': pads, 'benches': benches, 'trees': trees, 'sports': sport_faces,
                       'sample': list(max(parts, key=lambda item: item.area).representative_point().coords[0])})
+        if ident == LOOKOUT_ID:
+            if area['metadata'].get('waterfront_native_directions'):
+                # The terrain mask feathers the carriageway edges, including those inside the paved apron.
+                if lookout_apron.difference(ground).area > .01:
+                    raise ValueError('The surveyed lookout apron requires continuous ground support')
+                parks[-1]['apron'] = {'version': 2, 'ring': geometry_rings(lookout_apron)[0],
+                                      'surface': polygon_triangles(lookout_apron),
+                                      'sample': list(polylabel(lookout_apron, tolerance=.1).coords[0])}
+            else:
+                # The first Beacon Hill edition filled only the gaps beside the road mask.
+                infill = lookout_apron.intersection(ground).difference(union_all([streets, asphalt]))
+                parks[-1]['apron'] = {'ring': geometry_rings(lookout_apron)[0],
+                                      'surface': [tri for part in polygons(infill, .01) for tri in polygon_triangles(part)],
+                                      'sample': list(polylabel(max(geometry_polygons(infill), key=lambda p: p.area),
+                                                               tolerance=.1).coords[0])}
         print(f'{name}: {sum(part.area for part in parts):,.0f} m², {len(sport_faces)} sport outlines, {len(pads)} path triangles')
 
-    body = encode({'metadata': {'version': 1, 'source_sha256': SOURCE_SHA256,
-                                'roads_sha256': sha256(road_bytes).hexdigest(),
-                                'layout_sha256': sha256((data / AREA_LAYOUT_NAME).read_bytes()).hexdigest()},
-                   'parks': parks})
+    receipts = {'version': 1, 'source_sha256': SOURCE_SHA256, 'roads_sha256': sha256(road_bytes).hexdigest(),
+                'layout_sha256': sha256((data / AREA_LAYOUT_NAME).read_bytes()).hexdigest()}
+    if lookout_apron is not None:
+        receipts['lookout_sources_sha256'] = LOOKOUT_SOURCES
+    body = encode({'metadata': receipts, 'parks': parks})
     path = data / TARGET
     if not path.is_file() or path.read_bytes() != body.encode():
         if check:

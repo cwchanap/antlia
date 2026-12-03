@@ -27,7 +27,7 @@ public partial class Hud
     private void EnsureRawMapLines()
     {
         if(_rawMapLines.Length>0)return;
-        var coverage=Game.KowloonAreaMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
+        var coverage=Game.HarbourMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
         var streets=new List<Vector2[]>();var tunnels=new List<Vector2[]>();
         for(int index=0;index<Game.HarbourRoads.Count;index++)
         {
@@ -304,7 +304,7 @@ public partial class Hud
 
     private void CheckKowloonAreaMapCoverage()
     {
-        var coverage=Game.KowloonAreaMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
+        var coverage=Game.HarbourMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
 
         IEnumerable<(Vector2,Vector2)> ExpectedSegments(bool covered,bool legacyDashes=false)
         {

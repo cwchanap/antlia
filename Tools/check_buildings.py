@@ -466,7 +466,7 @@ def check():
     with tempfile.TemporaryDirectory(prefix='antila-building-check-') as directory:
         trial = Path(directory)
         (trial/'Data').mkdir()
-        for name in ('nathan-road.json','cross-harbour.json','west-kowloon-coast.json',
+        for name in ('nathan-road.json','cross-harbour.json','cross-harbour-source.geojson','west-kowloon-coast.json',
                      'island-coast.json','buildings.geojson','west-kowloon-buildings.geojson','lai-chi-kok-buildings.geojson','kwai-chung-buildings.geojson','tsuen-wan-buildings.geojson','west-coast-buildings.geojson','east-kowloon-buildings.geojson'):
             (trial/'Data'/name).symlink_to(root/'Data'/name)
         raw = json.loads((root/'Data/kowloon-north-buildings.geojson').read_text())
@@ -548,7 +548,7 @@ def check_southwest_landmarks():
         inputs=('southwest-landmarks-source.geojson','buildings.geojson','kowloon-north-buildings.geojson',
                 'west-kowloon-buildings.geojson','lai-chi-kok-buildings.geojson','kwai-chung-buildings.geojson',
                 'tsuen-wan-buildings.geojson','west-coast-buildings.geojson','east-kowloon-buildings.geojson',
-                'nathan-road.json','cross-harbour.json')
+                'nathan-road.json','cross-harbour.json','cross-harbour-source.geojson')
         for name in inputs:(data/name).symlink_to(root/'Data'/name)
         previous_root=importer.ROOT;importer.ROOT=trial
         try:

@@ -1,0 +1,281 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
+public partial class Main
+{
+    private const string RoadSpeedLimitPath="res://Data/sha-tin-speed-limits.json";
+    private readonly record struct RoadSpeedRange(float Start,float End,int? Limit);
+    private readonly record struct RoadSpeedSegment(Vector3 From,Vector3 To,float HalfWidth,
+        float Start,float End,RoadSpeedRange[] Ranges);
+    private List<RoadSpeedSegment> _roadSpeedSegments=new();
+    private Dictionary<long,List<int>> _roadSpeedIndex=null!;
+
+    private Dictionary<long,List<int>> BuildRoadSpeedIndex()
+    {
+        var index=new Dictionary<long,List<int>>();
+        if(!FileAccess.FileExists(RoadSpeedLimitPath))return index;
+        using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(RoadSpeedLimitPath));
+        var root=document.RootElement;
+        var metadata=root.GetProperty("metadata");
+        if(metadata.GetProperty("version").GetInt32()!=3 || metadata.GetProperty("nathan_road_limit_kmh").GetInt32()!=50)
+            throw new InvalidOperationException("Unsupported road speed limit package");
+        var segments=new List<RoadSpeedSegment>();
+
+        void AddRoad(string id,List<Vector3> points,float width,RoadSpeedRange[] ranges)
+        {
+            var stations=new float[points.Count];
+            for(int i=1;i<points.Count;i++)
+            {
+                var by=points[i]-points[i-1];
+                stations[i]=stations[i-1]+new Vector2(by.X,by.Z).Length();
+            }
+            float distance=stations[^1];
+            if(distance<=0)throw new InvalidOperationException($"Missing speed-limit centreline for {id}");
+            float halfWidth=width/2+.35f;
+            for(int i=1;i<points.Count;i++)
+            {
+                if(stations[i]==stations[i-1])continue;
+                var a=new Vector2(points[i-1].X,points[i-1].Z);
+                var b=new Vector2(points[i].X,points[i].Z);
+                var low=a.Min(b);
+                AddHarbourSceneryBounds(index,new Rect2(low,a.Max(b)-low).Grow(halfWidth),segments.Count);
+                segments.Add(new(points[i-1],points[i],halfWidth,stations[i-1]/distance,stations[i]/distance,ranges));
+            }
+        }
+        static RoadSpeedRange[] ReadRanges(JsonElement rows,string road)
+        {
+            var ranges=rows.EnumerateArray().Select(row=>
+                new RoadSpeedRange(row[0].GetSingle(),row[1].GetSingle(),
+                    row[2].ValueKind==JsonValueKind.Null?null:row[2].GetInt32())).ToArray();
+            float previous=0;
+            foreach(var range in ranges)
+            {
+                if(range.Start!=previous || !(range.End>range.Start && range.End<=1) ||
+                    range.Limit is not (null or 30 or 50 or 70 or 80 or 100 or 110))
+                    throw new InvalidOperationException($"Invalid posted speed intervals for {road}");
+                previous=range.End;
+            }
+            if(previous!=1)throw new InvalidOperationException($"Incomplete speed intervals for {road}");
+            return ranges;
+        }
+
+        var missing=new HashSet<string>(_harbourRoadIndex.Keys,StringComparer.Ordinal);
+        foreach(var entry in root.GetProperty("roads").EnumerateObject())
+        {
+            if(!_harbourRoadIndex.TryGetValue(entry.Name,out int roadIndex))continue;
+            if(!missing.Remove(entry.Name))
+                throw new InvalidOperationException($"Duplicate road speed limits for {entry.Name}");
+            var road=HarbourRoads[roadIndex];
+            AddRoad(entry.Name,road.Points,road.Width,ReadRanges(entry.Value,entry.Name));
+        }
+        if(missing.Count!=0)
+            throw new InvalidOperationException($"The speed-limit package omits {missing.Count} installed roads, including {missing.First()}. Rebuild it for this map.");
+        AddRoad("Nathan Road",Map.RoadPoints,RoadMap.Width("NATHAN ROAD"),new[]{new RoadSpeedRange(0,1,50)});
+
+        // RoadMap joins source lines for rendering. Postings apply to the original
+        // sections, so read the same runtime geometry before that join.
+        using var nathan=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/nathan-road.json"));
+        var sideRoads=nathan.RootElement.GetProperty("side_roads");
+        var canonical=new JsonSerializerOptions {Encoder=JavaScriptEncoder.UnsafeRelaxedJsonEscaping};
+        string geometryHash=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(sideRoads,canonical)));
+        if(!string.Equals(geometryHash,metadata.GetProperty("nathan_side_geometry_sha256").GetString(),StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Nathan side-road speed limits need the reviewed runtime geometry");
+        var sideRanges=root.GetProperty("nathan_side_roads");
+        if(sideRoads.GetArrayLength()!=sideRanges.GetArrayLength())
+            throw new InvalidOperationException("Nathan side-road speed limits omit part of the source network");
+        for(int i=0;i<sideRoads.GetArrayLength();i++)
+        {
+            var row=sideRoads[i];
+            string name=row.GetProperty("name").GetString()!;
+            var points=row.GetProperty("points").EnumerateArray()
+                .Select(point=>new Vector3(point[0].GetSingle(),0,point[1].GetSingle())).ToList();
+            AddRoad(name,points,RoadMap.Width(name),ReadRanges(sideRanges[i],name));
+        }
+        _roadSpeedSegments=segments;
+        return index;
+    }
+
+    internal int? PostedRoadLimit(Vector3 position,Vector3 forward)
+    {
+        var at=new Vector2(position.X,position.Z);
+        if(!_roadSpeedIndex.TryGetValue(HarbourSceneryCellKey(at),out var candidates))return null;
+        var heading=new Vector2(forward.X,forward.Z).Normalized();
+
+        (float Score,float Fraction) Match(RoadSpeedSegment segment)
+        {
+            var from=new Vector2(segment.From.X,segment.From.Z);
+            var axis=new Vector2(segment.To.X,segment.To.Z)-from;
+            float t=Mathf.Clamp((at-from).Dot(axis)/axis.LengthSquared(),0,1);
+            float lateral=at.DistanceSquaredTo(from+axis*t);
+            float vertical=position.Y-Mathf.Lerp(segment.From.Y,segment.To.Y,t);
+            float halfWidthSquared=segment.HalfWidth*segment.HalfWidth;
+            if(lateral>halfWidthSquared || Mathf.Abs(vertical)>1.65f)return (float.PositiveInfinity,0);
+            // The sine distinguishes gently diverging carriageways before centreline
+            // distance alone can pull the match onto the wrong road.
+            float alignment=Mathf.Abs(axis.Normalized().Cross(heading));
+            return (lateral/halfWidthSquared+4*vertical*vertical+1.5f*alignment,Mathf.Lerp(segment.Start,segment.End,t));
+        }
+
+        static int? LimitAt(RoadSpeedSegment segment,float fraction)
+        {
+            foreach(var range in segment.Ranges)
+            {
+                if(fraction>=range.End && range.End<1)continue;
+                return range.Limit;
+            }
+            return null;
+        }
+
+        int closest=-1;
+        float best=float.PositiveInfinity,fraction=0;
+        foreach(int candidate in candidates)
+        {
+            var match=Match(_roadSpeedSegments[candidate]);
+            if(match.Score>=best)continue;
+            (best,fraction)=match;
+            closest=candidate;
+        }
+        if(closest<0)return null;
+        var nearest=_roadSpeedSegments[closest];
+        int? limit=LimitAt(nearest,fraction);
+        if(!limit.HasValue)return null;
+
+        // Matching neighbouring segments of one road must not hide a posting
+        // transition. Only competing roads with different limits are ambiguous.
+        const float ambiguityMargin=.035f;
+        foreach(int candidate in candidates)
+        {
+            var segment=_roadSpeedSegments[candidate];
+            if(ReferenceEquals(segment.Ranges,nearest.Ranges))continue;
+            var match=Match(segment);
+            if(match.Score<=best+ambiguityMargin && LimitAt(segment,match.Fraction)!=limit)return null;
+        }
+        return limit;
+    }
+
+    private void CheckWaterfrontStreetPostings()
+    {
+        var probes=_hasNativeWaterfrontDirections
+            ? new (string,float,int)[]{
+                ("-TD_7415",105,50),("-TD_7415",127,80),("-TD_8627",115,80),("-TD_8627",127,50),
+                ("-TD_9648",125,50),("-TD_9622",155,50),
+                ("-TD_8691",110,80),("-TD_8316",76,80),("-TD_8316",87,50),
+                ("-TD_8659",96,80),("-TD_9619",180,80)}
+            : new (string,float,int)[]{
+                ("TD_9648",125,50),("TD_9622",155,50),("TD_8316",270,50),("TD_8316",299,80),
+                ("TD_8659",96,80)};
+        CheckSignedCabPostings(probes,true);
+        GD.Print($"ANTILA_SHAM_SHUI_PO_POSTINGS_OK: {probes.Length} signed left-lane street and speed readings on the Stonecutters and Lin Cheung drives");
+    }
+
+    private void CheckBeaconHillSpeedLimits()
+    {
+        // Stations are metres from the start of each signed drive, in the native TD travel direction.
+        var probes=new (string SignedId,float Station,int Limit)[]{
+            ("-TD_108074",150,70),("-TD_260867",60,70),("-TD_260864",150,70),
+            ("-TD_260863",24,70),("-TD_108073",14,70),("-TD_260859",40,70),
+            ("-TD_260866",29,50),("-TD_260866",40,70),("-TD_260865",55,70),("-TD_260865",64,50),
+            ("TD_260840",48,50),("-TD_260840",48,50),("TD_108069",15,50),("-TD_108069",15,50),
+            ("-TD_163988",40,50)
+        };
+        CheckSignedCabPostings(probes);
+        GD.Print($"ANTILA_BEACON_HILL_SPEED_LIMITS_OK: {probes.Length} signed left-lane cab postings, including both Lung Kui Road transitions and the lookout return");
+    }
+
+    private void CheckSignedCabPostings((string SignedId,float Station,int Limit)[] probes,bool checkStreetNames=false)
+    {
+        var original=Bus.GlobalTransform;
+        try
+        {
+            foreach(var (signedId,station,limit) in probes)
+            {
+                var road=HarbourRoads[_harbourRoadIndex[signedId.TrimStart('-')]];
+                var path=SourcePath(signedId);
+                var centre=GradeReviewPoint(path,station);
+                var forward=(GradeReviewPoint(path,station+1)-centre).Normalized();
+                var lane=centre-forward.Cross(Vector3.Up)*BusLaneCenterOffset(road.Width,road.Elevated);
+                Bus.GlobalTransform=new(Basis.LookingAt(forward,Vector3.Up),lane);
+                if(Hud.SpeedLimitBadge!=limit || checkStreetNames && CurrentStreet()!=road.Name)
+                    throw new InvalidOperationException($"Expected {road.Name} and {limit} km/h on {signedId} at {station} m, got {CurrentStreet()} and {Hud.SpeedLimitBadge}");
+            }
+        }
+        finally{Bus.GlobalTransform=original;}
+    }
+
+    private void CheckShaTinSpeedLimits()
+    {
+        if(Hud.SpeedLimitBadge!=70)throw new InvalidOperationException("The Sha Tin drive must start with a 70 km/h badge");
+        var shaTinGuide=ActiveFreeDriveGuide;
+        var infillGuide=BuildKowloonInfillGuide(WestKowloonInfillIndex);
+        var contexts=new (bool FreeDrive,FreeDriveGuide? Guide)[]{
+            (false,null),(true,null),(true,shaTinGuide),(true,infillGuide)
+        };
+        var original=Bus.GlobalTransform;
+        bool wasFreeDrive=HarbourDrive;
+        var originalGuide=_freeDriveGuide;
+
+        void CheckBadge(Vector3 position,Vector3 heading,int? expected,string road)
+        {
+            Bus.GlobalTransform=new(Basis.LookingAt(heading,Vector3.Up),position);
+            foreach(var (freeDrive,guide) in contexts)
+            {
+                HarbourDrive=freeDrive;
+                _freeDriveGuide=guide;
+                if(Hud.SpeedLimitBadge!=expected)
+                    throw new InvalidOperationException($"Wrong speed badge on {road} with guide {guide?.Shortcut}: expected {expected}, got {Hud.SpeedLimitBadge}");
+            }
+        }
+
+        try
+        {
+            CheckBadge(Map.At(22,-7.3f),Map.Forward(22),50,"Nathan Road");
+            CheckBadge(new Vector3(357.514f,.03f,-396.255f),Vector3.Forward,50,"Chatham Road South in the Nathan map");
+            CheckBadge(new Vector3(915.18709f,.03f,-1022.21401f),new Vector3(.16177f,0,-.98683f),70,"signed Salisbury Road approach in the Nathan map");
+            CheckBadge(new Vector3(1500,430,-6400),Vector3.Forward,null,"off-road hillside");
+            CheckBadge(new Vector3(521.828f,.03f,-2272.303f),new Vector3(-.44965f,0,.89320f),70,"Princess Margaret Road beside Chung Man Street");
+            CheckBadge(new Vector3(2843.722f,.03f,-5121.597f),new Vector3(-.92006f,0,-.39178f),70,"Tai Hom Road at the diverging carriageways");
+            CheckBadge(new Vector3(2096.19f,.03f,-5203.531f),new Vector3(1,0,-.00137f),70,"Lung Cheung Road at the diverging carriageways");
+            CheckBadge(new Vector3(3661.094f,.03f,-2699.08f),new Vector3(-.84485f,0,-.535f),null,"overlapping Sheung Yee Road sections");
+            foreach(var (id,station,limit) in new (string,float,int?)[]{
+                ("TD_106247",.5f,30),("TD_107448",.5f,30),("TD_7668",.35f,100),
+                ("TD_107776",.35f,70),("TD_107936",.5f,70),("TD_107937",.5f,70),
+                ("TD_107772",.125f,70),("TD_107772",.155f,null),("TD_107772",.3f,null),
+                ("TD_107772",.44f,null),("TD_107772",.48f,50),
+                ("TD_164284",.19f,70),("TD_164284",.58f,50),
+                ("TD_59485",.012f,50),("TD_59485",.48f,80),
+                ("TD_60375",.5f,80),("TD_56951",.45f,50)})
+            {
+                var points=HarbourRoads[_harbourRoadIndex[id]].Points;
+                float length=0;
+                for(int i=1;i<points.Count;i++)
+                    length+=new Vector2(points[i].X-points[i-1].X,points[i].Z-points[i-1].Z).Length();
+                float left=length*station;
+                for(int i=1;i<points.Count;i++)
+                {
+                    var a=points[i-1];var b=points[i];
+                    var delta=b-a;
+                    float step=new Vector2(delta.X,delta.Z).Length();
+                    if(left>step){left-=step;continue;}
+                    var sample=a.Lerp(b,left/step);
+                    CheckBadge(sample,delta,limit,$"{id} at {station}");
+                    CheckBadge(sample+Vector3.Up*60,delta,null,$"above {id} at {station}");
+                    if(id=="TD_107772" && station==.3f)
+                        CheckBadge(sample-delta.Cross(Vector3.Up).Normalized()*1.8f,delta,null,"left lane in the unverified interval");
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            HarbourDrive=wasFreeDrive;
+            _freeDriveGuide=originalGuide;
+            Bus.GlobalTransform=original;
+        }
+        GD.Print("ANTILA_SHA_TIN_SPEED_BADGE_OK: 30/50/70/80/100 km/h, off-road and unverified sections across guides and service");
+    }
+}

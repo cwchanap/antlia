@@ -74,7 +74,7 @@ def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK
     print(f'{label}: {records:,} official turn records checked')
 
 
-def drive_points(roads, features, members, *, surface_only=True, reviewed_tunnels=()):
+def drive_points(roads, features, members, *, surface_only=True, reviewed_tunnels=(), reversed_digitization=()):
     points = []
     route_ids = []
     for member in members:
@@ -83,7 +83,9 @@ def drive_points(roads, features, members, *, surface_only=True, reviewed_tunnel
         road = roads[ident]
         feature = features[ident]
         properties = feature['properties']
-        if properties['TRAVEL_DIRECTION'] not in (('1', '2') if reverse else ('1', '3')):
+        # TD direction codes refer to the native network. Some KMZ lines are serialized in reverse.
+        against_native_direction = reverse != (ident in reversed_digitization)
+        if properties['TRAVEL_DIRECTION'] not in (('1', '2') if against_native_direction else ('1', '3')):
             raise ValueError(f'The itinerary uses {member} against its official travel direction')
         if (road['tunnel'] and ident not in reviewed_tunnels) or (surface_only and road['elevated']):
             raise ValueError(f'The itinerary uses {member} outside its supported road level')

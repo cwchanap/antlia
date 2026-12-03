@@ -23,7 +23,9 @@ The compiler appends 134 level-zero Transport Department centreline sections and
 
 The 19 November 2026 WGS84 centreline archive SHA-256 is `ebdc7052bbd07fbc3f6f068012ba8354e62c9f3c21c080d6cd43f334b1169adf`. The TURN archive SHA-256 is `b6911192e9cfc9c719ec317d3a5c2a7e6db01fc27d751af952546203ac7a9bc4`.
 
-The infill HUD shows the bus's measured speed. Posted limits vary by section, including Transport Department records for 70 km/h on parts of the Choi Wan drive. [Transport Department speed-limit archive](https://static.data.gov.hk/td/road-network-v2/SPEED_LIMIT.kmz)
+The checked northwest itineraries use existing mapped roads to bypass three prohibited turns in the original route snapshots. **B** covers 5.573 km to Kwai Chung, **U** covers 3.644 km to Tsuen Wan, and **O** covers 8.386 km to Sham Tseng. The launches and destinations match the original drives. Press **M** to see the active itinerary on the Hong Kong overview. The infill compiler publishes the signed itinerary file alongside its historical harbour snapshot and checks both during replay. [Transport Department TURN archive](https://static.data.gov.hk/td/road-network-v2/TURN.kmz) · [Signed northwest routes](../Data/northwest-drive-routes.json)
+
+The infill HUD shows the bus's measured speed and displays the speed limit for its current road when covered by the reviewed data. Parts of the Choi Wan drive carry a 70 km/h limit. [Transport Department speed-limit archive](https://static.data.gov.hk/td/road-network-v2/SPEED_LIMIT.kmz)
 
 ## Rebuild and verify
 
@@ -46,6 +48,7 @@ python3 Tools/split_building_chunks.py
 ./run.command --headless -- --bake-terrain
 ./run.command --headless --editor --import --quit
 ./run.command --headless --disable-render-loop --fixed-fps 60 -- --kowloon-infill-check
+./run.command --headless --disable-render-loop --fixed-fps 60 -- --northwest-drive-routes-check
 ./run.command --headless -- --terrain-mask-check
 python3 Tools/export_runtime_harbour.py --check
 python3 Tools/split_building_chunks.py --check

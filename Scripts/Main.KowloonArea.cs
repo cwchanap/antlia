@@ -137,9 +137,11 @@ public partial class Main
                 signedConnections.Add(string.Join(' ',path));
             }
             _kowloonAreas.Add((name,ids,paths));
+            if(name==BeaconHillAreaName)_beaconHillConnections=paths;
         }
         if(!HasKowloonArea || remaining.Count!=0)
             throw new Exception("Kowloon area road groups do not account for every added road");
+        LoadWaterfrontDirections(metadata);
         if(metadata.TryGetProperty("physical_drive_paths",out var physicalPaths))
         {
             foreach(var row in physicalPaths.EnumerateArray())
@@ -315,9 +317,11 @@ public partial class Main
     private async Task CheckKowloonArea()
     {
         if(!HasKowloonArea)throw new Exception("Kowloon area data is missing; import the reviewed area roads first");
+        if(HasBeaconHillDrives)CheckBeaconHillDrives();
         CheckKowloonAreaGround();
         CheckKowloonAreaUnderpass();
         CheckKowloonAreaLandDecks();
+        await CheckKaiTakBridgeOpenStructure();
         using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
         var space=GetWorld3D().DirectSpaceState;
         var checkedStructures=new HashSet<string>(StringComparer.Ordinal);
@@ -407,10 +411,9 @@ public partial class Main
             foreach(var path in connections)
             {
                 var connection=(Name:$"{name} connection {path[0]} to {path[^1]}",Points:SourcePath(path));
-                // The right lane clears the retained Shing Fung Road structure on the southbound approach.
                 // The westbound K51 fork serves the centre of each one-lane carriageway.
                 bool onSingleLaneFork=westboundK51 && path.Any(id=>id.TrimStart('-') is "TD_99993" or "TD_100012" or "TD_101781");
-                float laneSide=path.Contains("TD_266684")?1:onSingleLaneFork?0:-1;
+                float laneSide=onSingleLaneFork?0:-1;
                 var structures=path.Select(id=>id.TrimStart('-')).Where(IsKowloonAreaModeledRoad).ToArray();
                 lanes+=CheckSourceDriveLanes(connection,path,mask,laneSide);
                 envelopes+=await CheckHarbourBusClearance(connection,SourceLaneData(path),laneSide,structures.Length>0);

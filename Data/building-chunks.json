@@ -28,12 +28,12 @@
     },
     {
       "path": "res://Assets/Models/kai-tak-buildings.glb",
-      "sha256": "910f8bfb2522383c544a4e0f3937b8cda972d9205b99176165c9e914e4e0ab1a",
+      "sha256": "033eacda57d8971261222397a6416e033a684e80849d261076ce39ffe860c474",
       "proxy": "res://Assets/Models/BuildingChunks/kai-tak-buildings-proxy.glb"
     },
     {
       "path": "res://Assets/Models/kowloon-area-buildings.glb",
-      "sha256": "49c387fe43bba8e5825ce01fa59521a762342c0abcd10db82dd95075848ebf64",
+      "sha256": "59e2e71e2a79cb2578962466eb4ddf8f6006ad15ff2e50c61b66a107bb69f0c6",
       "proxy": "res://Assets/Models/BuildingChunks/kowloon-area-buildings-proxy.glb"
     },
     {
@@ -12673,8 +12673,8 @@
         107.00000000000001,
         -2178.1162261962886
       ],
-      "visual_vertices": 5797,
-      "collision_vertices": 405
+      "visual_vertices": 5898,
+      "collision_vertices": 506
     },
     {
       "id": "kai-tak-buildings-District_26_-21",
@@ -13591,7 +13591,7 @@
         30.79999923706055,
         -3735.850044250488
       ],
-      "visual_vertices": 1503,
+      "visual_vertices": 1623,
       "collision_vertices": 87
     },
     {
@@ -13645,7 +13645,7 @@
         22.35000038146973,
         -3612.8355941772456
       ],
-      "visual_vertices": 780,
+      "visual_vertices": 944,
       "collision_vertices": 36
     },
     {
@@ -13663,7 +13663,7 @@
         28.000000000000004,
         -3689.3173828124995
       ],
-      "visual_vertices": 3208,
+      "visual_vertices": 3400,
       "collision_vertices": 232
     },
     {

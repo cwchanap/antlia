@@ -71,7 +71,10 @@ public partial class Main
             Check(expected==actual,"Harbour dynamic detail index must retain negative-coordinate and cell-edge collision hits");
         }
         // The survey road and park layout reserves space before roadside placement.
-        var expectedCounts=_kowloonAreaPhysicalPaths.Count>0?(1541,5362,544,138):
+        var beaconIds=BeaconHillRoadIds;
+        var expectedCounts=beaconIds.Length>0?(1553,5385,544,138):
+            HasShamShuiPoWaterfrontStreets?(1554,5379,544,138):
+            _kowloonAreaPhysicalPaths.Count>0?(1541,5362,544,138):
             _hasKowloonAreaTerrain?(1541,5365,544,138):
             HasKowloonArea?(1489,5238,544,138):HasKowloonInfill?(1431,5038,544,138):
             HasKwunTongTownCentre?(1404,4962,544,138):HasKwunTongStarter?(1390,4944,544,138):
@@ -81,6 +84,60 @@ public partial class Main
             HasKaiTakDrive?(1345,4739,544,138):(1268,4531,544,138);
         Check(_harbourSceneryCounts==expectedCounts,
             $"Harbour scenery placement changed: {_harbourSceneryCounts.Trees} trees, {_harbourSceneryCounts.Lamps} lamps, {_harbourSceneryCounts.People} pedestrians, {_harbourSceneryCounts.Kiosks} kiosks");
+        void CheckRoadsideClearance(string[] ids)
+        {
+            foreach(string id in ids)
+            {
+                var road=HarbourRoads[_harbourRoadIndex[id]];
+                var line=road.Points.Select(at=>new Vector2(at.X,at.Z)).ToArray();
+                var bounds=new Rect2(line[0],Vector2.Zero);
+                foreach(var at in line)bounds=bounds.Expand(at);
+                foreach(var (position,radius) in _islandDetails)
+                {
+                    var at=new Vector2(position.X,position.Z);
+                    float clearance=road.Width/2+radius;
+                    if(!bounds.Grow(clearance).HasPoint(at))continue;
+                    for(int i=1;i<line.Length;i++)
+                        Check(at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,line[i-1],line[i]))+.02f>=clearance,
+                            $"Roadside scenery at {position} obstructs the carriageway on {id}");
+                }
+            }
+        }
+        void CheckStreetNameBoard(Vector3 site,string name,Vector3 travel)
+        {
+            var pole=GetChildren().OfType<Node3D>().Single(node=>node.Position.DistanceSquaredTo(site)<.001f &&
+                node.GetChildren().OfType<Label3D>().Any(label=>label.Text==name));
+            var center=pole.ToGlobal(new(0,5.4f,0));
+            var boxes=pole.GetChildren().OfType<MeshInstance3D>().Where(node=>node.Mesh is BoxMesh);
+            var board=(BoxMesh)boxes.Single(node=>Mathf.IsEqualApprox(node.Position.Y,5.4f)).Mesh;
+            var post=(BoxMesh)boxes.Single(node=>Mathf.IsEqualApprox(node.Position.Y,4.2f)).Mesh;
+            Check(board.Size.Z>post.Size.Z,$"The lamp post must not protrude through the {name} board at {site}");
+            var labels=pole.GetChildren().OfType<Label3D>().Where(label=>label.Text==name && !label.DoubleSided && label.IsVisibleInTree()).ToArray();
+            foreach(var viewer in new[]{-travel,travel})
+                Check(labels.Any(label=>label.GlobalBasis.Z.Dot(viewer)>.99f &&
+                    (label.GlobalPosition-center).Dot(viewer)>board.Size.Z/2),
+                    $"The {name} nameplate must be readable on both faces of the board at {site}");
+        }
+        if(HasShamShuiPoWaterfrontStreets)
+        {
+            CheckStreetNameBoard(new(-2873.641f,0,-3922.8013f),"LAI PO ROAD",new(-.999662f,0,.026000f));
+            var signSite=new Vector3(3529.1677f,0,-3607.3215f);
+            Check(GetChildren().OfType<Node3D>().Any(node=>node.Position.DistanceSquaredTo(signSite)<.001f &&
+                node.GetChildren().OfType<Label3D>().Any(label=>label.Text=="KAI LAI ROAD")),
+                "Adding Sham Shui Po streets must preserve the existing Kai Lai Road sign in Kowloon Bay");
+            var treeSite=new Vector3(1748.0592f,0,1149.8582f);
+            Check(_islandDetails.Any(detail=>detail.Radius==3 && detail.Position.DistanceSquaredTo(treeSite)<.001f),
+                "Adding Sham Shui Po streets must preserve the Hong Kong Island promenade grove");
+            var waterfrontIds=ShamShuiPoWaterfrontArea.SourceIds;
+            CheckRoadsideClearance(waterfrontIds);
+            GD.Print($"ANTILA_SHAM_SHUI_PO_SCENERY_OK: {waterfrontIds.Length} waterfront streets clear of props, retained Kowloon Bay sign and Hong Kong Island grove");
+        }
+        if(beaconIds.Length>0)
+        {
+            CheckStreetNameBoard(new(27.2966f,0,-5341.782f),"LUNG CHEUNG ROAD",new(.825460f,0,.564460f));
+            CheckRoadsideClearance(beaconIds);
+            GD.Print($"ANTILA_BEACON_HILL_SCENERY_OK: {beaconIds.Length} streets clear of scenery at Lung Cheung Road and Lung Kui Road");
+        }
         GD.Print("ANTILA_HARBOUR_SCENERY_FILTER_OK: negative coordinates, cell edges, exact road/lot/detail matches and deterministic source ordering");
     }
 }
