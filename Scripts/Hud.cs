@@ -334,8 +334,10 @@ public partial class Hud : Control
         return string.Join(separator,shortcuts);
     }
 
+    private string ChingCheungShortcut()=>Game.HasChingCheungDrive?"/ Ching Cheung":string.Empty;
+
     private string ExpandedMapNorthernShortcuts()=>string.Join(" • ",
-        new[]{KowloonInfillShortcutRow(" • "),RegionalDriveShortcuts(" • ")}.Where(row=>row.Length>0));
+        new[]{KowloonInfillShortcutRow(" • "),RegionalDriveShortcuts(" • "),ChingCheungShortcut()}.Where(row=>row.Length>0));
 
     internal void CheckExpandedMapFooter()
     {
@@ -385,6 +387,9 @@ public partial class Hud : Control
                     throw new InvalidOperationException($"Regional shortcuts do not fit the route select card in {font.GetFontName()}");
                 GD.Print($"ANTILA_REGIONAL_SHORTCUT_CARD_OK: {font.GetFontName()}, {regional}, {menuRow:0.#}/412 px");
             }
+            if(Game.HasChingCheungDrive && (font.GetStringSize(ChingCheungShortcut(),HorizontalAlignment.Left,-1,11).X>412 ||
+                font.GetDescent(11)>13))
+                throw new InvalidOperationException($"The Ching Cheung shortcut does not fit the route select card in {font.GetFontName()}");
         }
         CheckFont(_font);
         using var fallback=new SystemFont {FontNames=new[]{"DejaVu Sans","sans-serif"}};

@@ -587,16 +587,10 @@ public partial class Main
         return false;
     }
 
-    private bool ShaTinDriveBodySupported(float expectedY,Godot.Collections.Dictionary centreFloor,string[] sourceIds)
+    private bool SignedDriveBodySupported(float expectedY,Godot.Collections.Dictionary centreFloor,Func<string?,bool> signedFloor)
     {
         if(!Bus.IsOnFloor() || centreFloor.Count==0)return false;
-        bool SignedFloor(GodotObject? collider)
-        {
-            var name=(collider as Node)?.GetParent()?.Name.ToString();
-            if(!IsShaTinRoadFloor(name))return false;
-            string id=name![5..];
-            return sourceIds.Any(member=>member.TrimStart('-')==id);
-        }
+        bool SignedFloor(GodotObject? collider)=>signedFloor((collider as Node)?.GetParent()?.Name.ToString());
         var support=centreFloor["position"].AsVector3();
         if(!SignedFloor(centreFloor["collider"].AsGodotObject()) || Mathf.Abs(support.Y-expectedY)>.15f)return false;
 
@@ -610,7 +604,7 @@ public partial class Main
             {
                 if(hit.GetNormal(contact).Y<=.6f || !SignedFloor(hit.GetCollider(contact)))continue;
                 var local=inverse*hit.GetPosition(contact);
-                if(Mathf.Abs(local.X)<=BusEnvelopeWidth/2+.12f && Mathf.Abs(local.Z)<=5.275f+.12f &&
+                if(Mathf.Abs(local.X)<=BusEnvelopeWidth/2+.12f && Mathf.Abs(local.Z)<=BusEnvelopeLength/2+.12f &&
                     Mathf.Abs(local.Y-.02f)<=.12f)return true;
             }
         }
@@ -619,7 +613,7 @@ public partial class Main
         for(int step=0;step<=10;step++)
             foreach(float side in new[]{-1.2f,0,1.2f})
             {
-                var underside=transform*new Vector3(side,.02f,10.55f*(step/10f-.5f));
+                var underside=transform*new Vector3(side,.02f,BusEnvelopeLength*(step/10f-.5f));
                 using var ray=PhysicsRayQueryParameters3D.Create(underside+Vector3.Up*.035f,underside+Vector3.Down*.12f,1);
                 using var contact=space.IntersectRay(ray);
                 if(contact.Count>0 && SignedFloor(contact["collider"].AsGodotObject()) &&

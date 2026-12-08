@@ -14,6 +14,7 @@ const REQUIRED_MATERIALS := {
 	"planter": ["Antila_banyan leaf cutout"],
 	"tactile-paver": ["Antila_tactile_ochre"],
 	"cross-harbour": ["CHT_exterior_stone", "CHT_asphalt"],
+	"ching-cheung-road": ["CHT_exterior_stone", "CHT_asphalt"],
 }
 
 func _post_import(scene: Node) -> Object:

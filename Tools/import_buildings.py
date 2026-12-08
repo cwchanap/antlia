@@ -31,7 +31,7 @@ from kowloon_infill_building_inputs import (
     LEGACY_LAYOUTS as INFILL_LEGACY_LAYOUTS, RECREATION_FIELDS as INFILL_RECREATION_FIELDS,
     OPEN_SIDED_TYPE, RECREATION_LAYOUTS as INFILL_RECREATION_LAYOUTS, REGIONAL_HEIGHT_SOURCES, RELIEF_PATH,
     SOURCE_SHA256 as KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256, projected_digest, read_area_ground, require_reviewed_body,
-    source_receipt,
+    source_receipt, verify_reviewed_layout,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -478,8 +478,9 @@ def download_island(north=False, west=False, northwest=False, kwai_chung=False, 
     print('EAST_KOWLOON_BUILDINGS_DOWNLOADED:' if east_kowloon else 'WEST_COAST_BUILDINGS_DOWNLOADED:' if west_coast else 'TSUEN_WAN_BUILDINGS_DOWNLOADED:' if tsuen_wan else 'KWAI_CHUNG_BUILDINGS_DOWNLOADED:' if kwai_chung else 'NORTHWEST_BUILDINGS_DOWNLOADED:' if northwest else 'WEST_BUILDINGS_DOWNLOADED:' if west else 'NORTH_BUILDINGS_DOWNLOADED:' if north else 'ISLAND_BUILDINGS_DOWNLOADED:',count,flush=True)
 
 
-def read_building_source(path):
-    contents = path.read_bytes()
+def read_building_source(path, *, contents=None):
+    if contents is None:
+        contents = path.read_bytes()
     expected = KWUN_TONG_BUILDING_ARCHIVE_SHA256.get(path.name)
     if expected is not None and hashlib.sha256(contents).hexdigest() != expected:
         raise ValueError(f'Invalid reviewed Kwun Tong building archive: {path.name}')
@@ -549,11 +550,15 @@ def read_infill_building_sources(names, *, area=False):
 
 
 def read_infill_harbour(data):
+    with harbour_publication_lock(data):
+        return read_infill_harbour_locked(data)
+
+
+def read_infill_harbour_locked(data):
     from import_kowloon_infill import EDITION_KEY, infill_baseline
     from import_kwun_tong import read_harbour_payloads
 
-    with harbour_publication_lock(data):
-        source, payload, compact = read_harbour_payloads(data)
+    source, payload, compact = read_harbour_payloads(data)
     harbour = decode_harbour(payload)
     if EDITION_KEY not in harbour['metadata']:
         raise ValueError('Compile the reviewed Kowloon infill roads before its buildings')
@@ -685,7 +690,7 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         road_study = box(*boundary.bounds).buffer(30)
     if infill:
         if area_cohort:
-            from import_kowloon_area import effective_area_roads, read_area_roads
+            from import_kowloon_area import effective_area_roads, read_area_roads, read_area_roads_locked
 
             area_payload, area_roads = read_area_roads(harbour_path.parent)
             if area_roads['metadata'].get('building_layout') is not True:
@@ -747,8 +752,18 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         if area_cohort:
             base_sources.extend(ROOT/'Data'/name for name in KOWLOON_INFILL_BUILDING_ARCHIVE_SHA256)
         base_sources.extend(infill_sources)
-        snapshot_pairs = [(path, infill_sources[path] if path in infill_sources else read_building_source(path))
-                          for path in base_sources]
+        snapshot_pairs = []
+        height_source_checksums = {}
+        for path in base_sources:
+            if path in infill_sources:
+                snapshot = infill_sources[path]
+                checksum = receipts[path.name]['sha256']
+            else:
+                contents = path.read_bytes()
+                snapshot = read_building_source(path, contents=contents)
+                checksum = hashlib.sha256(contents).hexdigest()
+            snapshot_pairs.append((path, snapshot))
+            height_source_checksums[str(path.relative_to(ROOT))] = checksum
     else:
         snapshot_pairs=[(path,raw_data if path==raw else read_building_source(path)) for path in base_sources]
     snapshot_pairs.sort(key=lambda pair: datetime.datetime.fromisoformat(pair[1].get('metadata',{}).get('retrieved_utc','2026-09-13T00:00:00+00:00')))
@@ -1167,7 +1182,9 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         meta['note']=meta['note'].replace('authored land apron','government-derived land boundary').replace('the coastline remains authored','the island shoreline comes from LandsD iB1000 with recorded authored ferry-terminal and tunnel-mouth joins')
         meta['coast_sha256']=hashlib.sha256((ROOT/'Data/island-coast.json').read_bytes()).hexdigest()
     else:
-        meta['base_sources_sha256'] = {str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest() for path in base_sources}
+        meta['base_sources_sha256'] = height_source_checksums if infill else {
+            str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in base_sources
+        }
         if landmarks:
             meta['note']='Height-backed southwest landmark polygons from official iB1000 Building records; source base/roof levels are retained, touching podium/tower parts follow the established upper-envelope layout rule, and no road clearance or unsupported height fallback alters these named footprints.'
         elif infill:
@@ -1200,9 +1217,8 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
     if write:
         if area_cohort:
             with harbour_publication_lock(target.parent):
-                if (harbour_path.read_bytes() != harbour_payload or
-                        (target.parent / AREA_ROADS_NAME).read_bytes() != area_payload):
-                    raise ValueError('Road data changed during the Kowloon area building compile. Run the build again.')
+                read_area_roads_locked(target.parent)
+                verify_reviewed_layout(target.parent, result, area=True)
                 write_building_json(target, result)
         elif infill:
             write_building_json(target, result)

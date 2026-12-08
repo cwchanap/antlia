@@ -1,5 +1,31 @@
 # Sham Shui Po District
 
+## Ching Cheung Road westbound
+
+Press **`/`** from route select or while stopped to drive from Lung Cheung Road near So Uk to Butterfly Valley Road. Press **M** for the local guide and **Shift+M** for the Hong Kong overview. The surveyed route is about **2.96 km** and adds **15 sections covering 2.38 km**. The Transport Department's native centreline direction and the official turn archive establish the signed route. Published KMB route 40 follows the same corridor. [Native direction survey](../Data/ching-cheung-road-directions.json) · [Franchised bus route comparison](../evidence/next-expansion-ching-cheung/franchised-bus-routes.log)
+
+Highways Department bridge outlines and CEDD iB1000 road polygons identify the decks. Three spot heights identify the upper roadway at Tai Po Road, where the survey records a westbound fall from **79.3 to 70.7 mPD**. The game uses authored deck and ramp profiles fitted to the surrounding flat streets. The approach climbs before the Nam Cheong Street crossing, and a separate deck carries the route over Tai Po Road. Both crossings have about **5.1 m** of playable clearance below. The cab HUD follows the posted **70 km/h** limit through Ching Cheung Road, then drops to **50 km/h** on the approach to Butterfly Valley Road. [Bridge survey](../Data/ching-cheung-structure-survey.geojson) · [Spot heights](../Data/ching-cheung-height-survey.geojson) · [Transport Department speed archive](https://static.data.gov.hk/td/road-network-v2/SPEED_LIMIT.kmz)
+
+The new route passed the project's pinned turn archive and a separate replay against the 5 December government data. The current permit, prohibition and vehicle-restriction archives contain no record attached to its 17 sections. [Current turn replay](../evidence/ching-cheung-expansion/current-turns.log) · [Vehicle access checks](../evidence/ching-cheung-expansion/current-access.log) · [Rebuild the area roads](KOWLOON_AREA.md#rebuild-and-verify)
+
+The Tai Po ramp taper leaves at least **0.167 m** between the deck edge and the recorded upper-route bus poses. A full-width sweep of the retained Tai Po Road below found at least **0.017 m** of separation from the deck. The Butterfly Valley ramp edge follows the surveyed outline through the raised curve. Both fits preserve the source centrelines and deck joins. The launch starts about 11 m into the Lung Cheung Road approach to place the full bus past the Nam Cheong Street overlap. The local map still shows the route from its surveyed start. [Upper bus sweep](../evidence/ching-cheung-second-review/exact-candidate-upper.log) · [Lower road sweep](../evidence/ching-cheung-second-review/exact-continuous-lower.log)
+
+Godot confirmed clearance at four westbound bus positions on the lower Tai Po Road. The stock bus completed the **2,949 m** upper route without contact. [Reviewed drive and clearance](../evidence/ching-cheung-second-review/ching-cheung.log)
+
+The bridge survey locates the long western deck footprint, where pier locations remain unverified. [Deck footprints](../Data/ching-cheung-structure-survey.geojson)
+
+The westbound edition brought the district to **1,353 modeled road sections** and **121.741 km** of source centreline inside the district on the game's projection. The audit identified another **170** at-grade sections with terrain support for a full 12 m carriageway. [District coverage audit](../evidence/ching-cheung-expansion/district-audit.log)
+
+## So Uk and Tai Po crossings
+
+Nam Cheong Street is continuous in both directions via the **46 m** K34A bridge. The northern approach joins Lung Ping Road and Yin Ping Road on a shared raised apron. The southern split stays at the game's ground level. CEDD records 98.2 mPD at a point on the upper deck. Separate spots on the lower Lung Cheung Road bracket the crossing at 88.6 and 92.3 mPD. [Highways Department bridge outlines](../Data/so-uk-tai-po-structure-survey.geojson) · [CEDD spot heights](../Data/so-uk-tai-po-height-survey.geojson)
+
+The **97 m** K33A bridge restores westbound travel along Tai Po Road. CEDD records 78.0 and 84.1 mPD on the span. Beyond it, the modeled approach climbs to the raised merge with the existing Tai Po Road slip road. Both the bridge and the slip road exit onto the retained Tai Po Road alignment. The game fits the deck heights and grades to the existing terrain around five lower carriageways. [Native bridge directions](../Data/so-uk-tai-po-road-directions.json) · [Native feeder directions](../Data/so-uk-tai-po-feeder-directions.json) · [Official turn and access replay](../evidence/so-uk-tai-po-crossings/government-signed-approaches.log)
+
+Godot drove both directions over Nam Cheong Street, the westbound Tai Po bridge and both feeder connections without contact at the normal physics step. The five lower crossing centerlines have **4.66–4.67 m** under the Nam Cheong deck and **4.92 m** under the Tai Po deck. The stock bus cleared all five lower roads and the three driving positions across each deck. [Driving and clearance checks](../evidence/so-uk-tai-po-crossings/crossings-engine.log)
+
+Guardrails now protect the outside edges of both raised junctions. The Tai Po ramp tapers fit beside the surveyed lower pavement, where the westbound exit narrows to one modeled lane at least **4.70 m** wide. The review checks nine additional stock-bus positions at pavement edges beside the three ramps and verifies the street and speed display above and below the bridges. [CEDD lower pavement](../Data/so-uk-tai-po-lower-road-surface.geojson) · [Review engine checks](../evidence/so-uk-tai-po-review/crossings-engine.log)
+
 ## Western connections and bus termini
 
 Five Transport Department sections add **802 m** of road, including **770 m** inside the official district boundary, measured on the Hong Kong 1980 Grid. The new roads use the existing game ground. The terminal lanes use authored widths of 8 m at So Uk and 6 m at Mei Foo, fitted to the surveyed centrelines and nearby buildings. [Native directions and turns](../evidence/sham-shui-po-western-connections/native-directions-and-turns.log) · [Bundled native road geometry](../Data/sham-shui-po-western-links-directions.json)
@@ -11,7 +37,7 @@ Five Transport Department sections add **802 m** of road, including **770 m** in
 
 The **N** shortcut uses a signed route through the existing Cheung Sha Wan street network. The compiler matches the itinerary to the Transport Department's native road geometry before applying direction and turn restrictions. **M** shows the route on the Hong Kong overview. [Native direction survey](../Data/northwest-drive-road-directions.json) · [Signed northwest routes](../Data/northwest-drive-routes.json)
 
-The district audit counts **1,338 modeled road sections** and **119.361 km** of source centreline within Sham Shui Po on the game's projection. It identifies 179 remaining at-grade sections with terrain support for a full 12 m carriageway. [Previous district audit](../evidence/sham-shui-po-western-connections/district-before.log) · [Current district audit](../evidence/sham-shui-po-western-connections/district-after.log)
+That edition brought the district to **1,338 modeled road sections** and **119.361 km** of source centreline within Sham Shui Po on the game's projection. Its audit identified 179 remaining at-grade sections with terrain support for a full 12 m carriageway. [Previous district audit](../evidence/sham-shui-po-western-connections/district-before.log) · [Western connections audit](../evidence/sham-shui-po-western-connections/district-after.log)
 
 Matched in-game cameras show each paved connection. [Lai Po Road before](../evidence/sham-shui-po-western-connections/before-hing-wah-lai-po.png) · [Lai Po Road after](../evidence/sham-shui-po-western-connections/after-hing-wah-lai-po.png) · [So Uk](../evidence/sham-shui-po-western-connections/after-so-uk.png) · [Mei Foo](../evidence/sham-shui-po-western-connections/after-mei-foo.png) · [Stonecutters](../evidence/sham-shui-po-western-connections/after-stonecutters-junction.png)
 

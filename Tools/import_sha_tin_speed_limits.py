@@ -13,6 +13,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point
 
 from export_runtime_harbour import harbour_publication_lock
+from import_kowloon_area import effective_area_roads, read_area_roads_locked
 from import_kwun_tong import DATA, RUNTIME, encode, payload_sha256
 from import_map import NS, local
 from import_sha_tin_roads import CENTERLINE_SHA256, SOURCE, SOURCE_FEATURES_SHA256, SOURCE_IDS, SOURCE_NAME
@@ -26,6 +27,7 @@ SHA_TIN_EVENTS_SHA256 = '861f7e3ebfd44ef2777d6b544fc4392e57c92724cf2b9656724da6f
 MAP_EVENTS_SHA256 = '039aa6a6d2afcc2f0c3b1438706aca1cfca6ebb377823a15ee7552a58bf9fb09'
 SHAM_SHUI_PO_MAP_EVENTS_SHA256 = '9e0451602cfb9d89f0cfb04f9e49c3daa58ad45e39de7df9b9e7b95961e5a387'
 BEACON_HILL_MAP_EVENTS_SHA256 = 'a74e4d3f972f91f3b77880f217438c0283b011f3d8853ace552dc6558449eba3'
+CHING_CHEUNG_MAP_EVENTS_SHA256 = 'c19de55dc4789fb34c175d19701949c047b9d8eb1f2c45951297550ce905d671'
 DEFAULT_LIMIT = 50
 DEFAULT_LIMIT_SOURCE = 'https://www.tlb.gov.hk/eng/legislative/transport/replies/land/2008/200804172.htm'
 SOUTH_OUTLET = 'TD_107772'
@@ -40,13 +42,12 @@ NATHAN_SIDE_GEOMETRY_SHA256 = '1355ad2de42a6e3d06950d4a5906964d978813c542ddb486c
 NATHAN_SIDE_IDS_SHA256 = 'a6f9b51f61c894d2781b839b7da0271154be727ca5686f99d543715af12c8740'
 
 
-def road_inventory(data_dir):
+def road_inventory(data_dir, area):
     harbour = json.loads((data_dir / RUNTIME).read_bytes())['roads']
-    area = json.loads((data_dir / 'kowloon-area-roads.json').read_bytes())
     sha_tin = json.loads((data_dir / 'sha-tin-roads.json').read_bytes())['roads']
     aliases = {row['properties']['source_id']: row['properties']['ROUTE_ID'] for row in
                json.loads((data_dir / 'cross-harbour-source.geojson').read_bytes())['features']}
-    roads = {row['id']: row for row in harbour + area['roads'] + area.get('reprofiled_roads', []) + sha_tin}
+    roads = {row['id']: row for row in effective_area_roads(harbour, area) + sha_tin}
     inventory = {}
     for ident, row in sorted(roads.items()):
         route_id = aliases[ident] if ident in aliases else ident.removeprefix('TD_')
@@ -147,9 +148,11 @@ def limit_ranges(events):
     return segments
 
 
-def compiled_speed_limits(features, records, inventory, side_ids, side_lines):
+def compiled_speed_limits(features, records, inventory, side_ids, side_lines, *, ching_cheung):
     # Pin the full government extract for each road edition, including offline rebuilds.
-    if any(ident.removeprefix('TD_') in inventory for ident in BEACON_HILL_ROADS):
+    if ching_cheung:
+        events_sha256 = CHING_CHEUNG_MAP_EVENTS_SHA256
+    elif any(ident.removeprefix('TD_') in inventory for ident in BEACON_HILL_ROADS):
         events_sha256 = BEACON_HILL_MAP_EVENTS_SHA256
     elif {'8316', '8659'}.intersection(inventory):
         events_sha256 = SHAM_SHUI_PO_MAP_EVENTS_SHA256
@@ -243,11 +246,13 @@ def main():
             parser.error('An official CENTERLINE.kmz is required to initialize the Nathan side-road matches')
         if len(side_ids) != len(side_lines) or payload_sha256(side_ids) != NATHAN_SIDE_IDS_SHA256:
             raise ValueError('The Nathan side-road government IDs differ from the reviewed extract')
-        inventory = road_inventory(args.data_dir)
+        _, area, _ = read_area_roads_locked(args.data_dir)
+        inventory = road_inventory(args.data_dir, area)
         route_ids = set(inventory) | {str(route_id) for route_id in side_ids}
         records = official_events(args.archive, route_ids, LineString(nathan['road_points'])) if args.archive else previous['official_events']
         features = json.loads((args.data_dir / SOURCE_NAME).read_bytes())['features']
-        compiled = compiled_speed_limits(features, records, inventory, side_ids, side_lines)
+        compiled = compiled_speed_limits(features, records, inventory, side_ids, side_lines,
+                                         ching_cheung=area['metadata'].get('ching_cheung_westbound') is True)
         output = encode(compiled)
         if current != output.encode():
             if args.check:

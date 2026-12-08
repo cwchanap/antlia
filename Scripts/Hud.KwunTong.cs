@@ -178,7 +178,11 @@ public partial class Hud
         Text(number,at.X-3.6f,at.Y+4,11,_paper);
     }
 
-    private static string FreeDriveCabLabel(Main.FreeDriveGuide guide)=>$"{guide.Shortcut}  /  {guide.CabTitle??guide.Title}";
+    private static string FreeDriveCabLabel(Main.FreeDriveGuide guide)
+    {
+        string separator=guide.Shortcut=="/"?"•":"/";
+        return $"{guide.Shortcut}  {separator}  {guide.CabTitle??guide.Title}";
+    }
 
     internal void CheckFreeDriveGuideMap(Main.FreeDriveGuide guide)
     {

@@ -5,6 +5,57 @@ using System.Linq;
 
 public partial class Main
 {
+    private sealed class ChingDeckScenerySpan
+    {
+        private const float SlabDepth=.65f,BusHeight=4.2f;
+        public Rect2 Bounds {get;}
+        private readonly Vector3 _from,_axis,_right;
+        private readonly float _slope,_low,_high;
+        private readonly Plane[] _planes;
+
+        public ChingDeckScenerySpan(Vector3 from,Vector3 to,float halfWidth)
+        {
+            _from=from;
+            var delta=to-from;
+            var horizontal=new Vector3(delta.X,0,delta.Z);
+            float length=horizontal.Length();
+            _axis=horizontal/length;_right=_axis.Cross(Vector3.Up);_slope=delta.Y/length;
+            _low=Mathf.Min(from.Y,to.Y)-SlabDepth;_high=Mathf.Max(from.Y,to.Y)+BusHeight;
+            // The modeled ramp sides flare out below the first 65 cm of rise.
+            float width=halfWidth+Mathf.Clamp(-_low/SlabDepth,0,1);
+            Bounds=new Rect2(new(from.X,from.Z),Vector2.Zero).Expand(new(to.X,to.Z)).Grow(width);
+            _planes=new Plane[]{new(Vector3.Left,0),new(Vector3.Right,length),new(Vector3.Down,SlabDepth),
+                new(Vector3.Up,BusHeight),new(Vector3.Forward,width),new(Vector3.Back,width)};
+        }
+
+        public bool Intersects(MeshInstance3D mesh)
+        {
+            if(mesh.Mesh==null)return false;
+            var transform=mesh.GlobalTransform;
+            var bounds=transform*mesh.GetAabb();
+            if(bounds.End.Y<_low || bounds.Position.Y>_high ||
+                !Bounds.Intersects(new Rect2(new(bounds.Position.X,bounds.Position.Z),new(bounds.Size.X,bounds.Size.Z))))
+                return false;
+            var faces=mesh.Mesh.GetFaces();
+            for(int i=0;i<faces.Length;i++)
+            {
+                var at=transform*faces[i]-_from;
+                float along=at.Dot(_axis);
+                faces[i]=new(along,at.Y-along*_slope,at.Dot(_right));
+            }
+            // Clip each visible face to the sloping slab and the driving space above it.
+            for(int i=0;i<faces.Length;i+=3)
+            {
+                var part=Geometry3D.ClipPolygon(faces.AsSpan(i,3),_planes[0]);
+                for(int p=1;p<_planes.Length && part.Length>=3;p++)part=Geometry3D.ClipPolygon(part,_planes[p]);
+                if(part.Length>=3)return true;
+            }
+            return false;
+        }
+    }
+
+    private static bool ChingLampNameBoard(MeshInstance3D mesh)=>Mathf.IsEqualApprox(mesh.Position.Y,5.4f);
+
     private void CheckSharedBoxMeshes()
     {
         var root=new Node3D();AddChild(root);
@@ -125,6 +176,19 @@ public partial class Main
         {
             CheckRoadsideClearance(localIds);
             GD.Print($"ANTILA_SHAM_SHUI_PO_LOCAL_SCENERY_OK: {localIds.Length} new streets clear of scenery");
+        }
+        if(HasChingCheungDrive)
+        {
+            CheckRoadsideClearance(ChingCheungSceneryRoadIds.Where(id=>!_chingCheungModelDeckIds.Contains(id)).ToArray());
+            var rampPlanter=new Vector3(-1303.9064f,0,-5244.939f);
+            Check(_islandDetails.Any(detail=>detail.Radius==1 && detail.Position.DistanceSquaredTo(rampPlanter)<.001f),
+                "Ching Cheung must preserve the planter below the Lung Cheung Road ramp");
+            var deckLamp=new Vector3(-2554.2578f,0,-5024.433f);
+            var lamp=GetChildren().OfType<Node3D>().SingleOrDefault(node=>node.Position.DistanceSquaredTo(deckLamp)<.001f &&
+                node.GetChildren().OfType<MeshInstance3D>().Any(mesh=>mesh.Mesh is BoxMesh post && Mathf.IsEqualApprox(post.Size.Y,8.4f)));
+            Check(lamp!=null && !lamp.GetChildren().OfType<MeshInstance3D>().Any(ChingLampNameBoard) &&
+                !lamp.GetChildren().OfType<Label3D>().Any(),"Ching Cheung must clear the flyover nameboard and preserve its lamp");
+            GD.Print("ANTILA_CHING_CHEUNG_SCENERY_OK: clear grade-level roads, retained under-ramp planter, and clear flyover nameboard");
         }
         GD.Print("ANTILA_HARBOUR_SCENERY_FILTER_OK: negative coordinates, cell edges, exact road/lot/detail matches and deterministic source ordering");
     }
