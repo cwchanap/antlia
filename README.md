@@ -30,7 +30,7 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 | Q | Drive / reverse, while stopped |
 | C | Chase / right-hand cab camera |
 | M | Open or close the map, or the local guide on a supported free drive |
-| Shift+M | Switch between the local guide and Hong Kong overview on drives 8, 9, 0, Minus, Z, Shift+Z, the two Beacon Hill drives and the Hing Wah link |
+| Shift+M | Switch between the local guide and Hong Kong overview on drives 8, 9, 0, Minus, Z, Shift+Z, the two Beacon Hill drives, the Hing Wah link and Ching Cheung Road |
 | I | Start island free drive through Wan Chai / Causeway Bay while stopped |
 | J | Start the Admiralty / Central loop while stopped |
 | K | Start the Jordan / Yau Ma Tei / Mong Kok drive while stopped |
@@ -47,6 +47,7 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 | Shift+Z | Start the westbound Lin Cheung Road waterfront drive from route select or while stopped |
 | `[` / `]` | Start Beacon Hill eastbound / westbound from route select or while stopped |
 | `\` | Start the Lai Po Road to Hing Wah Street West link from route select or while stopped |
+| `/` | Start the westbound Ching Cheung Road drive from route select or while stopped |
 | 4 | Start the Diamond Hill Station interchange drive from route select or while stopped |
 | 5 | Start the Choi Hung → Prince Edward Road East drive from route select or while stopped |
 | 6 | Start the Choi Hung → Kowloon Bay → Ngau Tau Kok drive from route select or while stopped |
@@ -75,7 +76,7 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 
 ## What is built
 
-- Four free drives fill gaps around West Kowloon Station, Tsz Wan Shan North, Kai Tak and Kowloon Bay, and the Choi Wan side of Kwun Tong. The free drives introduced 134 surveyed road sections. The area layer adds 603 surveyed sections, 146 signed connections and 24 public spaces. At Austin Road West, the underpass includes the westbound through drive, the northbound turn onto Lin Cheung Road and the southbound connection from Lin Cheung Road to Austin Road West eastbound. The direct eastbound Shun Lee approach crosses the K50 and K51 flyovers, and a standalone westbound connection crosses K51. [Kowloon free drives](docs/KOWLOON_INFILL.md) · [Government sources, authored grades and focused checks](docs/KOWLOON_AREA.md)
+- Four free drives fill gaps around West Kowloon Station, Tsz Wan Shan North, Kai Tak and Kowloon Bay, and the Choi Wan side of Kwun Tong. The free drives introduced 134 surveyed road sections. The area layer adds 634 surveyed sections, 156 signed connections and 25 public spaces. At Austin Road West, the underpass includes the westbound through drive, the northbound turn onto Lin Cheung Road and the southbound connection from Lin Cheung Road to Austin Road West eastbound. The direct eastbound Shun Lee approach crosses the K50 and K51 flyovers, and a standalone westbound connection crosses K51. [Kowloon free drives](docs/KOWLOON_INFILL.md) · [Government sources, authored grades and focused checks](docs/KOWLOON_AREA.md)
 
 - Route select, briefing and results screens with three fictional services: the 1.15 km three-stop H1, the 3.88 km eight-stop H2 from Jordan to Sham Shui Po, and the 3.43 km four-stop H3 through the Cross-Harbour Tunnel. Stops on the new routes use shelters, or flag poles where the pavement is narrow; a banner warns of junction turns. See [routes, stops and checks](docs/ROUTES.md).
 - A **19.63 km east–west × 13.43 km north–south** harbour base map with 7,852 government road sections across Kowloon, the Cross-Harbour approaches and island streets, two driveable tubes, an island return loop, ceramic walls, lamps and portal signs. The original detailed Kowloon corridor covers **2.06 km east–west × 1.24 km north–south**. A connected network of 58 named side streets reaches Canton Road and Kowloon Park Drive to the west, and Chatham Road, Granville Road and Science Museum Road to the east.
@@ -93,6 +94,8 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - Drive both carriageways of Lung Cheung Road at Beacon Hill. Press **[** for the eastbound fork or **]** for the westbound drive past the public lookout. Press **M** to see the local route and its alternate. Eleven additional government road sections cover 1.302 km. [Beacon Hill directions and sources](docs/SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
 - Explore the Sham Shui Po waterfront with **Z** for the Stonecutters Island drive and its Lai Po Road and shipyard detours. Press **Shift+Z** to start on westbound Lin Cheung Road. Both launches follow the Transport Department’s one-way directions. [Waterfront driving directions](docs/SHAM_SHUI_PO_DISTRICT.md#hing-wah-street-west-and-lai-po-road)
 - Drive through the So Uk and Mei Foo Sun Chuen bus termini and two new Stonecutters connections. Press **`\`** for the eastbound link from Lai Po Road to Hing Wah Street West. [Sham Shui Po local connections](docs/SHAM_SHUI_PO_DISTRICT.md#western-connections-and-bus-termini)
+- Press **`/`** for the westbound Ching Cheung Road drive from Lung Cheung Road to Butterfly Valley Road. The signed corridor adds 15 Transport Department sections and restores the raised crossings and approaches. [Ching Cheung Road sources and driving guide](docs/SHAM_SHUI_PO_DISTRICT.md#ching-cheung-road-westbound)
+- Free-drive over the Nam Cheong Street bridge in both directions and over the Tai Po Road bridge westbound. The decks carry their streets above the Lung Cheung and Ching Cheung corridors. [So Uk and Tai Po crossings](docs/SHAM_SHUI_PO_DISTRICT.md#so-uk-and-tai-po-crossings)
 - The original 1.15 km Nathan Road H1 service, with markings, shopfronts, banyan trees, shelters, Chinese signs and ambient taxis.
 - Six restored flyover crossings with separate lower roads and connected ramps, plus the government-derived Central shoreline and restored Two IFC massing. See [map corrections and limits](docs/GOVERNMENT_MAP_FIXES.md); `--map-check` runs the focused crossing, IFC and island-coast collision checks.
 - 42,005 building parts derived from HK Government footprints and height datums, including 9,843 in the eastern layout across Kai Tak, eastern Kowloon, Wong Tai Sin and Diamond Hill. Irregular blocks, podiums, courtyards and towers use four facade styles, five recessed shopfront types and rooftop details. [Government building sources and limitations](docs/GOVERNMENT_BUILDINGS.md).

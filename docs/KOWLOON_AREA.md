@@ -96,9 +96,17 @@ Eleven more sections complete both Lung Cheung Road carriageways at the Lung Kui
 
 ## Western Sham Shui Po connections
 
-The current area layer contains **619 road sections and 155 in-game connections**. Five more sections connect So Uk and Mei Foo Sun Chuen bus termini, finish two Stonecutters movements and add an eastbound link from Lai Po Road to Hing Wah Street West. Native Transport Department lines authenticate the one-way directions, and the turn replay verifies every new connection. [Driving directions and sources](SHAM_SHUI_PO_DISTRICT.md#western-connections-and-bus-termini)
+That edition brought the area layer to **619 road sections and 155 in-game connections**. Five more sections connect So Uk and Mei Foo Sun Chuen bus termini, finish two Stonecutters movements and add an eastbound link from Lai Po Road to Hing Wah Street West. Native Transport Department lines establish the one-way directions, and the turn replay verifies every new connection. [Driving directions and sources](SHAM_SHUI_PO_DISTRICT.md#western-connections-and-bus-termini)
 
 A new road-clearance receipt covers all five links. Three paving rings use a different first vertex with the same boundaries, and the compiler reproduces all 430 area building footprints exactly. [Layout replay](../evidence/sham-shui-po-western-connections/staged-layout-parks-speed.log)
+
+## Ching Cheung Road westbound
+
+The **`/`** shortcut connects the existing Lung Cheung Road and Butterfly Valley Road approaches, bringing the area layer to **634 road sections and 156 connections**. A separate model contains 12 profiled roadway sections, including the rebuilt approach on retained `TD_107143`. The 430 building footprints, 37 paving rings and 25 park geometries retain their existing shapes. [Driving directions and surveys](SHAM_SHUI_PO_DISTRICT.md#ching-cheung-road-westbound) · [Predecessor comparison](../evidence/ching-cheung-expansion/predecessor-preservation.log)
+
+## So Uk and Tai Po crossings
+
+Two surveyed decks restore the bidirectional Nam Cheong Street bridge and the westbound Tai Po Road bridge. Eight retained road sections provide their approaches, including two shared intersections at deck level. That brings the area package to **636 road sections and 161 signed connections**. The new connections follow native Transport Department directions. [Driving directions and surveys](SHAM_SHUI_PO_DISTRICT.md#so-uk-and-tai-po-crossings) · [Archive replay](../evidence/so-uk-tai-po-crossings/official-package-replay.log)
 
 ## Rebuild and verify
 
@@ -110,7 +118,7 @@ The public-space compiler checks the two archived GeoJSON responses. Both use th
 
 Build from this checkout with the 19 November 2026 road archives recorded in the infill notes. The separately packaged area layers read the retained harbour and recreation data directly. [Archive hashes and predecessor rebuild](KOWLOON_INFILL.md#rebuild-and-verify)
 
-On POSIX, the area park compiler holds the same publication lock as the road and building writers. It reads the roads, terrain and building layout under that lock and keeps it through publication. An area building rebuild checks its road inputs again before installing the layout. [Concurrent publication check](../evidence/sham-shui-po-review-fixes/final-park-publication.log)
+On POSIX, the area park compiler holds the same publication lock as the road and building writers. It reads the roads, terrain and building layout under that lock and keeps it through publication. Before installing a layout, the building compiler uses the lock to recheck the road package, clearance inputs and roof-height sources against the bytes it used. [Concurrent park publication check](../evidence/sham-shui-po-review-fixes/final-park-publication.log) · [Concurrent building publication check](../evidence/ching-cheung-expansion/offline-assembly-review.log)
 
 ```sh
 .venv-geodata/bin/python Tools/import_kowloon_area.py /path/to/CENTERLINE.kmz --turn-archive /path/to/TURN.kmz
@@ -124,6 +132,8 @@ On POSIX, the area park compiler holds the same publication lock as the road and
 
 Run `Tools/model_tunnel.py` through Blender MCP to export the expanded ground, boundary, bridge decks and underpass. Run `Tools/model_government_buildings.py` through Blender MCP with `KOWLOON_AREA=True`. Pack the building chunks, import the assets, then bake and reimport the terrain masks.
 
+To rebuild the Ching Cheung corridor deck asset, including the So Uk and Tai Po crossings, set `ANTILA_CHING_CHEUNG_ONLY=True` in the Blender MCP script context before running `Tools/model_tunnel.py`. A full run also generates the separate deck asset. At startup, Godot checks the model's mesh inventory, road and junction checksum and world-space alignment, and verifies that the imported floor supports the compiled road centerlines. [Deck startup checks](../evidence/ching-cheung-second-review/model-translate-after.log)
+
 ```sh
 python3 Tools/split_building_chunks.py
 ./run.command --headless --editor --import --quit
@@ -131,6 +141,8 @@ python3 Tools/split_building_chunks.py
 ./run.command --headless --editor --import --quit
 ./run.command --headless --disable-render-loop --fixed-fps 60 -- --kowloon-area-check
 ./run.command --headless --disable-render-loop --fixed-fps 60 -- --sham-shui-po-waterfront-check
+./run.command --headless --disable-render-loop --fixed-fps 60 -- --ching-cheung-check
+./run.command --headless --disable-render-loop --fixed-fps 60 -- --so-uk-tai-po-check
 ./run.command --headless --disable-render-loop --fixed-fps 60 -- --hud-check
 ./run.command --headless -- --terrain-mask-check
 .venv-geodata/bin/python Tools/import_kowloon_area.py /path/to/CENTERLINE.kmz --turn-archive /path/to/TURN.kmz --check

@@ -31,11 +31,19 @@ ROADS_NAME = 'kowloon-area-roads.json'
 BASE_RUNTIME_SHA256 = 'afb1dd8de7bf5ce143ecbd33521b16cfc05637d85d1c52146e6f2d6df79fb9e3'
 BASE_ROAD_COUNT = 7852
 ENDPOINT_TOLERANCE_M = .12
+MAX_PROFILE_GRADE = .12
+GRADE_TOLERANCE = 1e-9
 EDITION_KEY = 'kowloon_area'
+SO_UK_TAI_PO_AREA = 'So Uk and Tai Po crossings'
 
 
 def area_specifications(*, full_coverage=True, grade_separation=False, return_connections=False, sham_shui_po=False,
-                        lung_cheung_lung_kui=False, sham_shui_po_local=False):
+                        lung_cheung_lung_kui=False, sham_shui_po_local=False, ching_cheung=False,
+                        so_uk_tai_po=False):
+    if so_uk_tai_po and not ching_cheung:
+        raise ValueError('The So Uk and Tai Po crossings require the preceding Ching Cheung corridor')
+    if ching_cheung and not sham_shui_po_local:
+        raise ValueError('The Ching Cheung westbound corridor requires the preceding Sham Shui Po local connections')
     if sham_shui_po_local and not lung_cheung_lung_kui:
         raise ValueError('The Sham Shui Po local connections require the Beacon Hill streets')
     if lung_cheung_lung_kui and not sham_shui_po:
@@ -100,9 +108,19 @@ def area_specifications(*, full_coverage=True, grade_separation=False, return_co
     if not lung_cheung_lung_kui:
         return waterfront
     beacon_hill = waterfront + (('Lung Cheung Road and Lung Kui Road', lung_cheung_lung_kui_roads),)
-    if sham_shui_po_local:
-        return beacon_hill + (('Sham Shui Po local connections', sham_shui_po_local_roads),)
-    return beacon_hill
+    if not sham_shui_po_local:
+        return beacon_hill
+    local_connections = beacon_hill + (('Sham Shui Po local connections', sham_shui_po_local_roads),)
+    if not ching_cheung:
+        return local_connections
+    import ching_cheung_roads
+
+    ching_cheung_corridor = local_connections + (('Lung Cheung Road and Ching Cheung Road', ching_cheung_roads),)
+    if not so_uk_tai_po:
+        return ching_cheung_corridor
+    import so_uk_tai_po_crossings_roads
+
+    return ching_cheung_corridor + ((SO_UK_TAI_PO_AREA, so_uk_tai_po_crossings_roads),)
 
 
 def so_uk_asphalt_boundary(data, terminal_feature, width):
@@ -125,11 +143,16 @@ def so_uk_asphalt_boundary(data, terminal_feature, width):
 
 
 def specification(features, terrain_sha256=None, *, data=DATA, grade_separation=False, return_connections=False, sham_shui_po=False,
-                  lung_cheung_lung_kui=False, waterfront_native_directions=False, sham_shui_po_local=False):
+                  lung_cheung_lung_kui=False, waterfront_native_directions=False, sham_shui_po_local=False,
+                  ching_cheung=False, fitted_deck_edges=False, so_uk_tai_po=False):
     if waterfront_native_directions and not lung_cheung_lung_kui:
         raise ValueError('The native waterfront directions require the preceding Beacon Hill edition')
     if sham_shui_po_local and not waterfront_native_directions:
         raise ValueError('The Sham Shui Po local connections require the corrected waterfront directions')
+    if fitted_deck_edges and not ching_cheung:
+        raise ValueError('Fitted deck edges require the Ching Cheung westbound corridor')
+    if so_uk_tai_po and not fitted_deck_edges:
+        raise ValueError('The So Uk and Tai Po crossings require the fitted Ching Cheung decks')
     rows = {feature['properties']['source_id']: feature for feature in features}
     found = set()
     widths = {}
@@ -147,7 +170,8 @@ def specification(features, terrain_sha256=None, *, data=DATA, grade_separation=
     areas = []
     for name, district in area_specifications(full_coverage=terrain_sha256 is not None, grade_separation=grade_separation,
                                               return_connections=return_connections, sham_shui_po=sham_shui_po,
-                                              lung_cheung_lung_kui=lung_cheung_lung_kui, sham_shui_po_local=sham_shui_po_local):
+                                              lung_cheung_lung_kui=lung_cheung_lung_kui, sham_shui_po_local=sham_shui_po_local,
+                                              ching_cheung=ching_cheung, so_uk_tai_po=so_uk_tai_po):
         ids = list(district.SOURCE_IDS)
         district_ids = set(ids)
         replacements = set(getattr(district, 'REPROFILED_IDS', ()))
@@ -164,7 +188,8 @@ def specification(features, terrain_sha256=None, *, data=DATA, grade_separation=
         if district is waterfront_roads and not waterfront_native_directions:
             connections = physical = waterfront_roads.LEGACY_CONNECTION_PATHS
         paths = [list(path) for path in connections]
-        if not paths or any(len(path) < 2 or not set(member.lstrip('-') for member in path).intersection(district_ids)
+        connection_sources = official_ids if name == SO_UK_TAI_PO_AREA else district_ids
+        if not paths or any(len(path) < 2 or not set(member.lstrip('-') for member in path).intersection(connection_sources)
                             for path in paths):
             raise ValueError(f'{name} needs reviewed signed connections to its new streets')
         if any(type(width) not in (int, float) or not math.isfinite(width) or width <= 0
@@ -219,6 +244,39 @@ def specification(features, terrain_sha256=None, *, data=DATA, grade_separation=
         metadata['asphalt_surveys_sha256'] = {sham_shui_po_local_roads.SO_UK_SURFACE_SURVEY:
                                                sham_shui_po_local_roads.SO_UK_SURFACE_SURVEY_SHA256}
         metadata['asphalt_boundaries'] = {terminal: so_uk_asphalt_boundary(data, rows[terminal], widths[terminal])}
+    if ching_cheung:
+        import ching_cheung_roads
+
+        metadata['ching_cheung_westbound'] = True
+        metadata['direction_surveys_sha256'][ching_cheung_roads.DIRECTION_SURVEY] = ching_cheung_roads.DIRECTION_SURVEY_SHA256
+        metadata['ching_cheung_deck_ids'] = sorted(ching_cheung_roads.DECK_PROFILES)
+        if fitted_deck_edges:
+            edges = ching_cheung_roads.DECK_EDGE_PROFILES
+            if not edges or not edges.keys() <= ching_cheung_roads.DECK_PROFILES.keys():
+                raise ValueError('Each fitted edge needs a Ching Cheung raised carriageway')
+            metadata['deck_edge_profiles_m'] = dict(edges)
+    if so_uk_tai_po:
+        import so_uk_tai_po_crossings_roads as crossings_roads
+
+        deck_ids = crossings_roads.DECK_PROFILES.keys()
+        edges = getattr(crossings_roads, 'DECK_EDGE_PROFILES', {})
+        crossing_ids = set(crossings_roads.SOURCE_IDS) | set(crossings_roads.REPROFILED_IDS)
+        if not deck_ids or not deck_ids <= crossing_ids or not edges.keys() <= deck_ids:
+            raise ValueError('The So Uk and Tai Po fitted edges require reviewed crossing or approach decks')
+        driven_ids = {member.lstrip('-') for path in getattr(crossings_roads, 'PHYSICAL_DRIVE_PATHS', ()) for member in path}
+        if undriven := deck_ids - driven_ids:
+            raise ValueError(f'The So Uk and Tai Po decks need signed physical drives for {sorted(undriven)}')
+        metadata['so_uk_tai_po_crossings'] = True
+        metadata['so_uk_tai_po_deck_ids'] = sorted(deck_ids)
+        metadata['direction_surveys_sha256'][crossings_roads.DIRECTION_SURVEY] = crossings_roads.DIRECTION_SURVEY_SHA256
+        context_survey = getattr(crossings_roads, 'CONTEXT_DIRECTION_SURVEY', None)
+        context_sha256 = getattr(crossings_roads, 'CONTEXT_DIRECTION_SURVEY_SHA256', None)
+        if (context_survey is None) != (context_sha256 is None):
+            raise ValueError('The So Uk and Tai Po direction context needs a survey and its digest')
+        if context_survey is not None:
+            metadata['direction_surveys_sha256'][context_survey] = context_sha256
+        metadata['deck_edge_profiles_m'].update(edges)
+        land_deck_ids.update(deck_ids)
     if terrain_sha256 is not None:
         import kai_tak_bridge_area_roads as bridge
 
@@ -324,38 +382,49 @@ def read_area_roads_locked(data):
                                      sham_shui_po='sham_shui_po_waterfront' in document['metadata'],
                                      lung_cheung_lung_kui='lung_cheung_lung_kui' in document['metadata'],
                                      waterfront_native_directions='waterfront_native_directions' in document['metadata'],
-                                     sham_shui_po_local='sham_shui_po_local_connections' in document['metadata'])
+                                     sham_shui_po_local='sham_shui_po_local_connections' in document['metadata'],
+                                     ching_cheung='ching_cheung_westbound' in document['metadata'],
+                                     fitted_deck_edges='deck_edge_profiles_m' in document['metadata'],
+                                     so_uk_tai_po='so_uk_tai_po_crossings' in document['metadata'])
     check_survey_hashes(data, metadata)
     if source['type'] != 'FeatureCollection' or encode(source['metadata']) != encode(metadata):
         raise ValueError('The Kowloon area source metadata differs from the reviewed selection')
     revised = set(metadata.get('reprofiled_ids', ()))
+    profiles = metadata.get('deck_profiles_m', {})
+    underpasses = metadata.get('underpass_profiles_m', {})
     roads, replacements = [], []
     for feature in source['features']:
-        road = compiled_road(feature, widths, metadata.get('deck_profiles_m', {}),
-                             metadata.get('underpass_profiles_m', {}), metadata.get('covered_ranges_m', {}))
+        road = compiled_road(feature, widths, profiles, underpasses, metadata.get('covered_ranges_m', {}),
+                             edge_profiles=metadata.get('deck_edge_profiles_m'))
         (replacements if road['id'] in revised else roads).append(road)
+    check_profile_joins((path for area in metadata['areas'] for path in area['connection_paths']), profiles | underpasses)
     if encode(document) != encode(area_package(metadata, roads, replacements)):
         raise ValueError('The Kowloon area road package differs from the compiled source')
     return payload, document, source
 
 
-def compiled_road(feature, widths, profiles, underpasses=None, cover=None):
+def compiled_road(feature, widths, profiles, underpasses=None, cover=None, *, edge_profiles=None):
     ident = feature['properties']['source_id']
     tunnel = bool(underpasses and ident in underpasses)
     elevated = ident in profiles
     road, line = sample_surface_road(feature, widths.get(ident, DEFAULT_WIDTH_M), profiled=tunnel or elevated)
     if not (elevated or tunnel):
         return road
-    profile = list(underpasses[ident] if tunnel else profiles[ident])
-    direction = -1 if tunnel else 1
-    if (len(profile) < 2 or profile[0][0] != 0 or abs(profile[-1][0] - line.length) > .02
-            or max(y * direction for _, y in profile) <= 0
-            or any(not math.isfinite(d) or not math.isfinite(y) or y * direction < 0 for d, y in profile)):
+    controls = underpasses[ident] if tunnel else profiles[ident]
+    if (len(controls) < 2 or any(not isinstance(knot, (list, tuple)) or len(knot) not in (2, 3)
+                                 or any(type(value) not in (int, float) or not math.isfinite(value) for value in knot)
+                                 for knot in controls)):
         raise ValueError(f'{ident} has an invalid grade-separated profile')
-    profile[-1] = (line.length, profile[-1][1])
-    if any(b <= a or 1.5 * abs(v - u) > .12 * (b - a) for (a, u), (b, v) in zip(profile, profile[1:])):
-        raise ValueError(f'{ident} has an excessively steep or unordered grade-separated profile')
-    knots = [distance for distance, _ in profile]
+    profile = [(knot[0], knot[1], knot[2] if len(knot) == 3 else 0) for knot in controls]
+    direction = -1 if tunnel else 1
+    if (profile[0][0] != 0 or abs(profile[-1][0] - line.length) > .02
+            or max(y * direction for _, y, _ in profile) <= 0
+            or any(y * direction < 0 for _, y, _ in profile)):
+        raise ValueError(f'{ident} has an invalid grade-separated profile')
+    profile[-1] = (line.length, *profile[-1][1:])
+    if any(not valid_profile_segment(a, b) for a, b in zip(profile, profile[1:])):
+        raise ValueError(f'{ident} has an excessively steep, unordered or nonmonotonic grade-separated profile')
+    knots = [distance for distance, _, _ in profile]
     stops = list(knots)
     if cover and ident in cover:
         for start, end in cover[ident]:
@@ -370,19 +439,87 @@ def compiled_road(feature, widths, profiles, underpasses=None, cover=None):
     points = []
     for distance in stops:
         index = min(bisect_right(knots, distance), len(knots) - 1)
-        start, low = profile[index - 1]
-        end, high = profile[index]
+        start, low, start_grade = profile[index - 1]
+        end, high, end_grade = profile[index]
         fraction = (distance - start) / (end - start)
         height = low + (high - low) * fraction * fraction * (3 - 2 * fraction)
+        if start_grade or end_grade:
+            remaining = 1 - fraction
+            height += (end - start) * fraction * remaining * (remaining * start_grade - fraction * end_grade)
         x, z = line.interpolate(distance).coords[0]
         points.append([round(x, 4), round(height, 4), round(z, 4)])
     result = dict(road, elevated=elevated, tunnel=tunnel,
                   ramp=any(point[1] != points[0][1] for point in points), points=points)
+    if edge_profiles and ident in edge_profiles:
+        edges = edge_profiles[ident]
+        check_deck_edge_profile(result, edges)
+        result['deck_edge_profiles_m'] = edges
     if tunnel:
         ranges = (cover or {}).get(ident, ())
         result['covered_segments'] = [i for i, (a, b) in enumerate(zip(stops, stops[1:]))
                                       if any(start <= (a + b) / 2 <= end for start, end in ranges)]
     return result
+
+
+def valid_profile_segment(start, end):
+    length = end[0] - start[0]
+    if length <= 0:
+        return False
+    rise = end[1] - start[1]
+    first, last = start[2], end[2]
+    if not first and not last:
+        return 1.5 * abs(rise) <= MAX_PROFILE_GRADE * length
+
+    # The Hermite derivative is quadratic in the normalized segment station.
+    mean = rise / length
+    if max(abs(mean), abs(first), abs(last)) > MAX_PROFILE_GRADE + GRADE_TOLERANCE:
+        return False
+    linear = 6 * mean - 4 * first - 2 * last
+    quadratic = 3 * (first + last - 2 * mean)
+    grades = [first, last]
+    if quadratic:
+        extremum = -linear / (2 * quadratic)
+        if 0 < extremum < 1:
+            grades.append(first + extremum * (linear + extremum * quadratic))
+    minimum = -MAX_PROFILE_GRADE if rise < 0 else 0
+    maximum = MAX_PROFILE_GRADE if rise > 0 else 0
+    return all(minimum - GRADE_TOLERANCE <= grade <= maximum + GRADE_TOLERANCE for grade in grades)
+
+
+def check_profile_joins(paths, profiles):
+    def signed_grade(member, entering):
+        profile = profiles.get(member.lstrip('-'))
+        if not profile:
+            return 0
+        backwards = member.startswith('-')
+        control = profile[0 if entering != backwards else -1]
+        grade = control[2] if len(control) == 3 else 0
+        return -grade if backwards else grade
+
+    for path in paths:
+        for a, b in zip(path, path[1:]):
+            if abs(signed_grade(a, False) - signed_grade(b, True)) > GRADE_TOLERANCE:
+                raise ValueError(f'The itinerary grades disagree at the join from {a} to {b}')
+
+
+def check_deck_edge_profile(road, edges):
+    ident = road['id']
+    if not road['elevated'] or not isinstance(edges, dict) or not edges or not edges.keys() <= {'left', 'right'}:
+        raise ValueError(f'{ident} needs a raised road and a stored left or right side for each fitted deck edge')
+    points = road['points']
+    length = math.fsum(math.dist(a, b) for a, b in zip(points, points[1:]))
+    nominal = road['width'] / 2
+    for side, controls in edges.items():
+        if (not isinstance(controls, (list, tuple)) or len(controls) < 3
+                or any(not isinstance(control, (list, tuple)) or len(control) != 2
+                       or any(type(value) not in (int, float) or not math.isfinite(value) for value in control)
+                       for control in controls)):
+            raise ValueError(f'{ident} has invalid {side} deck edge controls')
+        if (tuple(controls[0]) != (0, nominal) or controls[-1][1] != nominal or controls[-1][0] > length
+                or min(half_width for _, half_width in controls) == nominal
+                or any(not 0 < half_width <= nominal for _, half_width in controls)
+                or any(end <= start for (start, _), (end, _) in zip(controls, controls[1:]))):
+            raise ValueError(f'{ident} needs ordered {side} deck edge controls inside its length and nominal half width')
 
 
 def centreline(road):
@@ -527,23 +664,30 @@ def check_clearance(data, roads, surface_patch):
 
 
 def build(centerline_archive, turn_archive, data, *, check):
-    districts = area_specifications(grade_separation=True, return_connections=True, sham_shui_po=True,
-                                    lung_cheung_lung_kui=True, sham_shui_po_local=True)
-    selected = {ident for _, district in districts
-                for ident in (*district.SOURCE_IDS, *getattr(district, 'REPROFILED_IDS', ()))}
-    features = extract_td_features(centerline_archive, selected)
     with harbour_publication_lock(data):
+        # A verification command reproduces the installed edition. A rebuild installs the latest vetted roads.
+        installed = decode((data / ROADS_NAME).read_bytes())['metadata'] if check else {}
+        ching_cheung = not check or 'ching_cheung_westbound' in installed
+        fitted_deck_edges = not check or 'deck_edge_profiles_m' in installed
+        so_uk_tai_po = not check or 'so_uk_tai_po_crossings' in installed
+        districts = area_specifications(grade_separation=True, return_connections=True, sham_shui_po=True,
+                                        lung_cheung_lung_kui=True, sham_shui_po_local=True, ching_cheung=ching_cheung,
+                                        so_uk_tai_po=so_uk_tai_po)
+        selected = {ident for _, district in districts
+                    for ident in (*district.SOURCE_IDS, *getattr(district, 'REPROFILED_IDS', ()))}
+        features = extract_td_features(centerline_archive, selected)
         source, harbour = read_harbour(data)
         require_base(data, harbour)
         infill_baseline(source, harbour)
         terrain = compile_area_terrain(data, harbour)
         metadata, widths = specification(features, '', data=data, grade_separation=True, return_connections=True, sham_shui_po=True,
-                                         lung_cheung_lung_kui=True, waterfront_native_directions=True, sham_shui_po_local=True)
+                                         lung_cheung_lung_kui=True, waterfront_native_directions=True, sham_shui_po_local=True,
+                                         ching_cheung=ching_cheung, fitted_deck_edges=fitted_deck_edges, so_uk_tai_po=so_uk_tai_po)
         check_survey_hashes(data, metadata)
         profiles = metadata['deck_profiles_m']
         underpasses = metadata['underpass_profiles_m']
         profiled = {feature['properties']['source_id']: compiled_road(feature, widths, profiles, underpasses,
-                    metadata['covered_ranges_m']) for feature in features
+                    metadata['covered_ranges_m'], edge_profiles=metadata.get('deck_edge_profiles_m')) for feature in features
                     if feature['properties']['source_id'] in profiles or feature['properties']['source_id'] in underpasses}
         deck_roads = {ident: profiled[ident] for ident in profiles}
         underpass_roads = {ident: profiled[ident] for ident in underpasses}
@@ -559,14 +703,26 @@ def build(centerline_archive, turn_archive, data, *, check):
         harbour = dict(harbour, roads=reprofile_base_roads(harbour['roads'], replacements),
                        ground_triangles=base_ground + terrain['ground_triangles'])
         land_decks = set(metadata['land_deck_ids'])
+        ching_cheung_decks = metadata.get('ching_cheung_deck_ids', ())
+        crossing_decks = metadata.get('so_uk_tai_po_deck_ids', ())
         check_deck_support(harbour, (road for ident, road in deck_roads.items() if ident not in land_decks))
-        check_land_decks(data, harbour, deck_roads.values(), land_decks, metadata['land_deck_crossings'])
+        check_land_decks(data, harbour, deck_roads.values(), land_decks.difference(ching_cheung_decks, crossing_decks),
+                         metadata['land_deck_crossings'])
         paths = [path for area in metadata['areas'] for path in area['connection_paths']]
+        check_profile_joins(paths, profiles | underpasses)
         # Check multi-section turn restrictions spanning a Stonecutters fork or its subsequent merge.
         all_features = source['features'] + additions
         reversed_ids = (lung_cheung_lung_kui_roads.reversed_digitization(data, all_features)
                         | waterfront_roads.waterfront_reversed_digitization(data, all_features)
                         | sham_shui_po_local_roads.reversed_digitization(data, all_features))
+        if ching_cheung:
+            import ching_cheung_roads
+
+            reversed_ids.update(ching_cheung_roads.reversed_digitization(data, all_features))
+        if so_uk_tai_po:
+            import so_uk_tai_po_crossings_roads as crossings_roads
+
+            reversed_ids.update(crossings_roads.reversed_digitization(data, all_features))
         check_stonecutters_route(harbour['routes'], {r['id']: r for r in harbour['roads']},
                                  {f['properties']['source_id']: f for f in source['features']},
                                  metadata['stonecutters_route'], reversed_ids)
@@ -577,7 +733,13 @@ def build(centerline_archive, turn_archive, data, *, check):
             underpass_roads=underpass_roads, reversed_digitization=reversed_ids,
         )
         roads = expanded['roads'][BASE_ROAD_COUNT:]
-        check_network(harbour['roads'], roads)
+        if ching_cheung:
+            ching_cheung_roads.check_deck_support(data, expanded, [deck_roads[ident] for ident in ching_cheung_decks])
+        if so_uk_tai_po:
+            crossings_roads.check_deck_support(data, expanded, [deck_roads[ident] for ident in crossing_decks])
+        # The crossings also reach the retained network through their reprofiling approaches.
+        crossing_approaches = [road for road in replacements if road['id'] in crossing_decks]
+        check_network(harbour['roads'], roads + crossing_approaches)
         area = check_clearance(data, roads + replacements,
                                expanded['surface_triangles'][len(harbour['surface_triangles']):])
         cut_underpass_ramps(terrain, dict(harbour, roads=expanded['roads'], ground_triangles=base_ground),

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -12,6 +13,12 @@ public partial class Main
     private const string KowloonAreaTerrainPath="res://Data/kowloon-area-terrain.json";
     private readonly List<(string Name,string[] SourceIds,string[][] Connections)> _kowloonAreas=new();
     private readonly HashSet<string> _kowloonAreaDeckIds=new(StringComparer.Ordinal);
+    private readonly HashSet<string> _chingCheungDeckIds=new(StringComparer.Ordinal);
+    private readonly HashSet<string> _soUkTaiPoDeckIds=new(StringComparer.Ordinal);
+    private readonly HashSet<string> _chingCheungModelDeckIds=new(StringComparer.Ordinal);
+    private readonly HashSet<string> _chingCheungModelJunctions=new(StringComparer.Ordinal);
+    private readonly Dictionary<int,(string Name,bool Tunnel,bool Elevated,float Width,List<Vector3> Points)> _chingCheungPriorRoads=new();
+    private string? _chingCheungProfileName;
     private readonly HashSet<int> _kowloonAreaReprofiledIndexes=new();
     private readonly Dictionary<int,Vector2[][]> _kowloonAreaAsphaltBoundaries=new();
     private readonly HashSet<string> _kowloonAreaPhysicalPaths=new(StringComparer.Ordinal);
@@ -49,12 +56,20 @@ public partial class Main
         LoadKowloonAreaTerrain(metadata);
         LoadKowloonAreaGradeSeparation(metadata);
         LoadAreaRoadIds(metadata,"land_deck_ids",_kowloonAreaLandDeckIds);
+        LoadAreaRoadIds(metadata,"ching_cheung_deck_ids",_chingCheungDeckIds);
+        LoadAreaRoadIds(metadata,"so_uk_tai_po_deck_ids",_soUkTaiPoDeckIds);
         if(!_kowloonAreaLandDeckIds.IsSubsetOf(_kowloonAreaDeckIds))
             throw new Exception("Kowloon area road markings require the reviewed land decks");
+        if(!_chingCheungDeckIds.IsSubsetOf(_kowloonAreaLandDeckIds) || !_soUkTaiPoDeckIds.IsSubsetOf(_kowloonAreaLandDeckIds) ||
+            _chingCheungDeckIds.Overlaps(_soUkTaiPoDeckIds))
+            throw new Exception("The Ching Cheung corridor requires distinct reviewed land profiles");
+        _chingCheungModelDeckIds.UnionWith(_chingCheungDeckIds);
+        _chingCheungModelDeckIds.UnionWith(_soUkTaiPoDeckIds);
 
         var remaining=new HashSet<string>(StringComparer.Ordinal);
         var modeledRemaining=new HashSet<string>(_kowloonAreaDeckIds.Concat(_kowloonAreaUnderpassIds),StringComparer.Ordinal);
         var reprofiledRemaining=new HashSet<string>(StringComparer.Ordinal);
+        var chingCheungProfiles=new SortedDictionary<string,string>(StringComparer.Ordinal);
         LoadAreaRoadIds(metadata,"reprofiled_ids",reprofiledRemaining);
         if(metadata.TryGetProperty("reprofiled_ids",out _)!=root.TryGetProperty("reprofiled_roads",out var replacements))
             throw new Exception("Kowloon area replacement roads require a declared inventory");
@@ -95,6 +110,7 @@ public partial class Main
                     HorizontalDistance(original.Points[0],points[0])>.12f ||
                     HorizontalDistance(original.Points[^1],points[^1])>.12f)
                     throw new Exception("Kowloon area replacement must keep the retained road name and signed alignment: "+id);
+                if(_chingCheungModelDeckIds.Contains(id))_chingCheungPriorRoads.Add(index,original);
                 HarbourRoads[index]=(name,tunnel,elevated,width,points);
                 _kowloonAreaReprofiledIndexes.Add(index);
             }
@@ -106,6 +122,7 @@ public partial class Main
                 remaining.Add(id);
             }
             LoadKowloonAreaCoveredSections(row,id,points,width);
+            if(_chingCheungModelDeckIds.Contains(id))chingCheungProfiles.Add(id,row.GetRawText());
         }
         if(replacements.ValueKind!=JsonValueKind.Undefined)
             foreach(var row in replacements.EnumerateArray())LoadRoad(row,true);
@@ -131,11 +148,12 @@ public partial class Main
                 ids.Any(id=>!remaining.Remove(id)))
                 throw new Exception("Kowloon area road group is empty, repeated or has an invalid road ID: "+name);
             var areaIds=ids.ToHashSet(StringComparer.Ordinal);
+            if(name=="So Uk and Tai Po crossings")areaIds.UnionWith(_soUkTaiPoDeckIds);
             foreach(var path in paths)
             {
                 if(path.Length<2 || path.Any(id=>!IsSignedRoadId(id)) ||
                     !path.Any(id=>areaIds.Contains(id.TrimStart('-'))))
-                    throw new Exception("Kowloon area connection must include an added road: "+name);
+                    throw new Exception("Kowloon area connection must include one of the area's reviewed roads: "+name);
                 SourcePath(path);
                 signedConnections.Add(string.Join(' ',path));
             }
@@ -145,6 +163,30 @@ public partial class Main
         }
         if(!HasKowloonArea || remaining.Count!=0)
             throw new Exception("Kowloon area road groups do not account for every added road");
+        LoadChingCheungDrive();
+        if(HasChingCheungDrive!=(_chingCheungDeckIds.Count>0))
+            throw new Exception("Ching Cheung Road requires both its signed route and modeled decks");
+        if(_kowloonAreas.Any(area=>area.Name=="So Uk and Tai Po crossings")!=(_soUkTaiPoDeckIds.Count>0))
+            throw new Exception("So Uk and Tai Po crossings require both signed connections and modeled decks");
+        if(_chingCheungModelDeckIds.Count>0)
+        {
+            var corridorJunctions=new SortedDictionary<string,string>(StringComparer.Ordinal);
+            if(metadata.TryGetProperty("road_junctions",out var junctions))
+                foreach(var row in junctions.EnumerateArray())
+                {
+                    var members=row.GetProperty("ends").EnumerateObject().Select(end=>end.Name).ToArray();
+                    if(!members.Any(_chingCheungModelDeckIds.Contains))continue;
+                    if(!members.All(_chingCheungModelDeckIds.Contains) || row.GetProperty("height_m").GetSingle()<=0)
+                        throw new Exception("A Ching Cheung junction crosses the separate deck model partition");
+                    string name=row.GetProperty("name").GetString()!;
+                    _chingCheungModelJunctions.Add(name);
+                    corridorJunctions.Add(name,row.GetRawText());
+                }
+            // The exporter hashes the same compact road and junction rows in this order.
+            string profiles="["+string.Join(",",chingCheungProfiles.Values.Concat(corridorJunctions.Values))+"]";
+            string hash=Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(profiles))).TrimEnd('=').Replace('+','-').Replace('/','_');
+            _chingCheungProfileName="ChingCheungProfile_"+hash;
+        }
         LoadKowloonAreaAsphaltBoundaries(metadata);
         LoadWaterfrontDirections(metadata);
         if(metadata.TryGetProperty("physical_drive_paths",out var physicalPaths))
@@ -388,6 +430,7 @@ public partial class Main
     private async Task CheckKowloonArea()
     {
         if(!HasKowloonArea)throw new Exception("Kowloon area data is missing; import the reviewed area roads first");
+        if(HasChingCheungDrive)await CheckChingCheungGuide();
         if(HasBeaconHillDrives)CheckBeaconHillDrives();
         if(HasHingWahLinkDrive)
         {
@@ -409,6 +452,8 @@ public partial class Main
             var points=road.Points;
             bool modeled=IsKowloonAreaModeledRoad(id);
             var offsets=modeled?BusEnvelopeOffsets(road.Width,road.Elevated):new[]{0f};
+            // Only the signed westbound lane continues through this asymmetric, single-lane taper.
+            if(id=="TD_106669" && _soUkTaiPoDeckIds.Contains(id))offsets=new[]{0f,BusLaneCenterOffset(road.Width,road.Elevated)};
             int support=0;
             for(int i=1;i<points.Count;i++)
             {

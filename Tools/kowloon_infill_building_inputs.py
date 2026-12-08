@@ -107,8 +107,13 @@ def read_area_ground(data, metadata):
 
 
 def read_reviewed_layout(data, *, area=False):
-    label = 'Kowloon area' if area else 'Kowloon infill'
     layout = json.loads((data / (AREA_LAYOUT_NAME if area else LAYOUT_NAME)).read_bytes())
+    verify_reviewed_layout(data, layout, area=area)
+    return layout
+
+
+def verify_reviewed_layout(data, layout, *, area=False):
+    label = 'Kowloon area' if area else 'Kowloon infill'
     area_metadata = None
     if area:
         road_payload = (data / AREA_ROADS_NAME).read_bytes()
@@ -152,4 +157,3 @@ def read_reviewed_layout(data, *, area=False):
     for name, expected in height_sources.items():
         if digest((data / name.removeprefix('Data/')).read_bytes()) != expected:
             raise ValueError(f'Recompile the {label} layout after changing {name}')
-    return layout

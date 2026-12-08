@@ -6,7 +6,10 @@ from pathlib import Path
 from shapely import union_all
 from shapely.geometry import LineString, Point, Polygon, box
 
-from import_buildings import PARK, building_road_clearance, infill_building_boundary, local_geometry, read_infill_harbour
+from export_runtime_harbour import harbour_publication_lock
+from import_buildings import (
+    PARK, building_road_clearance, infill_building_boundary, local_geometry, read_infill_harbour_locked,
+)
 from kowloon_infill_building_inputs import (
     AREA_MODEL_NAME, AREA_SOURCE_SHA256, OPEN_SIDED_TYPE, read_area_ground, read_reviewed_layout, source_receipt,
 )
@@ -14,14 +17,20 @@ from split_building_chunks import layout_cells, read_glb, source_pairs
 
 
 def verify(root, *, layout_only=False):
-    from import_kowloon_area import read_area_roads
+    with harbour_publication_lock(root / 'Data'):
+        _verify_locked(root, layout_only=layout_only)
+
+
+def _verify_locked(root, *, layout_only):
+    from import_kowloon_area import effective_area_roads, read_area_roads_locked
 
     data = root / 'Data'
     layout = read_reviewed_layout(data, area=True)
-    _, harbour = read_infill_harbour(data)
-    _, area = read_area_roads(data)
+    _, harbour = read_infill_harbour_locked(data)
+    _, area, _ = read_area_roads_locked(data)
     _, extra_ground = read_area_ground(data, area['metadata'])
-    harbour = dict(harbour, ground_triangles=harbour['ground_triangles'] + extra_ground)
+    harbour = dict(harbour, roads=effective_area_roads(harbour['roads'], area),
+                   ground_triangles=harbour['ground_triangles'] + extra_ground)
     sources = {}
     open_sided = set()
     windows = []
@@ -43,7 +52,7 @@ def verify(root, *, layout_only=False):
     road_study = study.buffer(30)
     clearance = []
     area_ids = {road['id'] for road in area['roads']}
-    for road in harbour['roads'] + area['roads']:
+    for road in harbour['roads']:
         if road['tunnel'] and not road.get('ramp'):
             continue
         centerline = LineString((x, z) for x, _, z in road['points'])

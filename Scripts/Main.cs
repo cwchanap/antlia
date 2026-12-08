@@ -62,6 +62,8 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--kwun-tong-town-centre-check");
         SelfTest |= args.Contains("--kowloon-infill-check");
         SelfTest |= args.Contains("--kowloon-area-check");
+        SelfTest |= args.Contains("--ching-cheung-check");
+        SelfTest |= args.Contains(SoUkTaiPoCheckFlag);
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
@@ -135,7 +137,7 @@ public partial class Main : Node3D
             ("restart", Key.R), ("horn", Key.H), ("pause", Key.Escape), ("map", Key.M), ("mute", Key.V),
             ("routes", Key.Tab), ("confirm", Key.Enter), ("menu_up", Key.Up), ("menu_down", Key.Down),
             ("beacon_hill_east", Key.Bracketleft), ("beacon_hill_west", Key.Bracketright),
-            ("hing_wah_link", Key.Backslash) }
+            ("hing_wah_link", Key.Backslash), ("ching_cheung_westbound", Key.Slash) }
             .Concat(FreeDriveShortcuts.Select(s=>(s.Action,s.Key))))
         {
             if (InputMap.HasAction(name)) continue;
@@ -938,6 +940,16 @@ public partial class Main : Node3D
             {
                 CheckKowloonAreaParks();
                 await CheckKowloonArea();
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--ching-cheung-check"))
+            {
+                await CheckChingCheungDrive();
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains(SoUkTaiPoCheckFlag))
+            {
+                await CheckSoUkTaiPoCrossings();
                 QuitGame();return;
             }
             if(HasKowloonArea && OS.GetCmdlineUserArgs().Contains("--self-test"))

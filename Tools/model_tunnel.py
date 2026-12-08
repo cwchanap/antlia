@@ -1,11 +1,16 @@
-"""Execute through Blender MCP. Government XY geometry, authored tunnel structure, metres."""
+"""Export road structures through Blender MCP from government XY geometry in metres.
+
+Set ANTILA_CHING_CHEUNG_ONLY=True to export the Ching Cheung corridor and its crossings.
+"""
 import bpy
+from base64 import urlsafe_b64encode
 from collections import Counter
 import hashlib
 import json
 import math
 from os import environ
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
@@ -13,6 +18,7 @@ project_override = globals().get('ANTILA_ROOT') or environ.get('ANTILA_ROOT')
 if not project_override and not globals().get('__file__'):
     raise RuntimeError('Set ANTILA_ROOT to the checkout when running through Blender MCP.')
 ROOT = Path(project_override or Path(__file__).resolve().parents[1]).expanduser().resolve()
+ching_cheung_only = globals().get('ANTILA_CHING_CHEUNG_ONLY', False)
 SINGLE_LANE_APPROACHES = {'TD_103438','TD_103954'}
 data = json.loads((ROOT/'Data/cross-harbour.json').read_text())
 
@@ -209,6 +215,8 @@ def load_kowloon_area_model(render_water):
     metadata = area['metadata']
     data['area_road_junctions'] = metadata.get('road_junctions', ())
     data['shared_tunnel_walls'] = metadata.get('shared_tunnel_walls', ())
+    data['ching_cheung_deck_ids'] = [*metadata.get('ching_cheung_deck_ids', ()),
+                                    *metadata.get('so_uk_tai_po_deck_ids', ())]
     roads = area['roads'] + area.get('reprofiled_roads', [])
     ids = set(metadata.get('deck_ids', ()))
     decks = [road for road in roads if road['id'] in ids]
@@ -247,18 +255,40 @@ if ground_cut.intersection(replaced):
     raise ValueError('An underpass opening overlaps the surveyed hillside relief')
 replaced = set(replaced) | ground_cut
 area_underpass_ids = {road['id'] for road in area_underpasses}
+ching_cheung_deck_ids = set(data.get('ching_cheung_deck_ids', ()))
+if not ching_cheung_deck_ids <= {road['id'] for road in area_decks if road['elevated']}:
+    raise ValueError('The Ching Cheung Road model requires reviewed elevated road sections')
+if ching_cheung_only and not ching_cheung_deck_ids:
+    raise ValueError('Build the Ching Cheung Road data before exporting its deck model')
 previous = bpy.context.window.scene
 if previous.name.startswith('Antila_CrossHarbour'):
     previous=bpy.data.scenes.get(previous.get('antila_previous_scene','')) or next(s for s in bpy.data.scenes if not s.name.startswith('Antila_CrossHarbour'))
     bpy.context.window.scene=previous
+
+
+def remove_generated_objects(objects):
+    meshes = {obj.data for obj in objects if obj.type == 'MESH'}
+    for obj in objects:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    materials = set()
+    for mesh_data in meshes:
+        if not mesh_data.users:
+            materials.update(mat for mat in mesh_data.materials if mat and mat.name.startswith('CHT_'))
+            bpy.data.meshes.remove(mesh_data)
+    for material_data in materials:
+        if not material_data.users:
+            bpy.data.materials.remove(material_data)
+
+
 try:
     for old in list(bpy.data.scenes):
         if old.name.startswith('Antila_CrossHarbour') and old != previous:
-            for obj in list(old.objects): bpy.data.objects.remove(obj,do_unlink=True)
+            remove_generated_objects(list(old.objects))
             bpy.data.scenes.remove(old)
-    scene = bpy.data.scenes.new('Antila_CrossHarbour')
+    scene = bpy.data.scenes.new('Antila_CrossHarbour_ChingCheung' if ching_cheung_only else 'Antila_CrossHarbour')
     scene['antila_previous_scene']=previous.name
     bpy.context.window.scene = scene
+    ching_cheung_objects = []
 
 
     def material(name, color, texture=None, emission=0):
@@ -287,7 +317,7 @@ try:
     amber = material('CHT_reflector',(.94,.57,.08),emission=.7)
 
 
-    def mesh(name, vertices, faces, mat, uvs=None):
+    def mesh(name, vertices, faces, mat, uvs=None, *, ching_cheung=False):
         m = bpy.data.meshes.new(name)
         m.from_pydata([(p[0],-p[2],p[1]) for p in vertices],[],faces)
         m.materials.append(mat)
@@ -299,69 +329,75 @@ try:
                 uv.data[li].uv = uvs[vi] if uvs else (p[0]/2,p[2]/2)
         obj = bpy.data.objects.new(name,m)
         scene.collection.objects.link(obj)
+        if ching_cheung:
+            ching_cheung_objects.append(obj)
         return obj
 
 
-    # One triangulated surface with portal openings, used for both visible ground and physics.
-    ground = [Vector((p[0],0,p[1])) for i,tri in enumerate(data['ground_triangles']) if i not in replaced for p in tri]
-    ground.extend(Vector((x,0,z)) for triangle in ground_replacements for x,z in triangle)
-    faces = []
-    for i in range(0,len(ground),3):
-        a,b,c = ground[i:i+3]
-        faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
-    first_relief_face=len(faces)
-    if relief:
-        offset=len(ground)
-        ground.extend(Vector(point) for point in relief['vertices'])
-        faces.extend(tuple(offset+i for i in face) for face in relief['raised_faces']+relief['planar_faces'])
-    ground_obj=mesh('HarbourGround',ground,faces,concrete)
-    if relief:
-        for face in ground_obj.data.polygons[first_relief_face:]:
-            face.use_smooth=True
-    if area_ground:
-        vertices = [Vector((x,0,z)) for triangle in area_ground for x,z in triangle]
-        ground_faces = [(i,i+1,i+2) if (vertices[i+1]-vertices[i]).cross(vertices[i+2]-vertices[i]).y > 0
-                        else (i,i+2,i+1) for i in range(0,len(vertices),3)]
-        mesh('KowloonAreaGround',vertices,ground_faces,concrete)
-    water = material('CHT_water',(.045,.16,.20))
-    next(n for n in water.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Roughness'].default_value = .3
-    vertices = [Vector((p[0],-2,p[1])) for tri in render_water for p in tri]
-    water_faces=[]
-    for i in range(0,len(vertices),3):
-        a,b,c=vertices[i:i+3]
-        water_faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
-    mesh('HarbourWater',vertices,water_faces,water)
-    # These decorative meshes show dry land beyond the drivable boundary.
-    for name, material_name, color, triangles in (
-            ('WongTaiSinNorthBackdrop', 'CHT_north_backdrop', (.17,.22,.14), north_backdrop),
-            ('KwunTongTownBackdrop', 'CHT_kwun_tong_backdrop', (.23,.24,.21), town_backdrop)):
-        if triangles:
-            backdrop = material(material_name,color)
-            vertices = [Vector((x,-.15,z)) for triangle in triangles for x,z in triangle]
-            faces = [(i,i+1,i+2) for i in range(0,len(vertices),3)]
-            mesh(name,vertices,faces,backdrop)
-    # Coast XY comes from LandsD iB1000; wall height and rectangular map cuts are authored.
-    for tag,key in [('KowloonSeawall','kowloon_coastline'),('KowloonBoundary','kowloon_boundary'),('IslandSeawall','island_coastline'),('IslandBoundary','island_boundary')]:
-        vs,fs=[],[]
-        for line in data[key]:
-            for a,b in zip(line,line[1:]):
-                a=Vector((a[0],0,a[1]));b=Vector((b[0],0,b[1]))
-                # Sub-millimetre source joins can collapse at GLB vertex precision.
-                if (b-a).length<.001:continue
-                side=(b-a).cross(Vector((0,1,0))).normalized()*.3
-                k=len(vs)
-                vs.extend(p+side*s+Vector((0,h,0)) for p in (a,b) for s,h in [(-1,-2.2),(1,-2.2),(1,1),(-1,1)])
-                # Outward faces make the wall top and both approaches collide from outside.
-                fs.extend(tuple(k+j for j in reversed(face)) for face in [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
-                top=fs[-2]
-                assert (vs[top[1]]-vs[top[0]]).cross(vs[top[2]]-vs[top[0]]).y>0, 'Seawall top faces inward'
-        mesh(tag,vs,fs,exterior)
-    vertices = [Vector((p[0],.035,p[1])) for tri in data['surface_triangles'] for p in tri]
-    faces=[]
-    for i in range(0,len(vertices),3):
-        a,b,c=vertices[i:i+3]
-        faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
-    mesh('RoadSurface',vertices,faces,asphalt)
+    def build_base_surfaces():
+        # One triangulated surface with portal openings, used for both visible ground and physics.
+        ground = [Vector((p[0],0,p[1])) for i,tri in enumerate(data['ground_triangles']) if i not in replaced for p in tri]
+        ground.extend(Vector((x,0,z)) for triangle in ground_replacements for x,z in triangle)
+        faces = []
+        for i in range(0,len(ground),3):
+            a,b,c = ground[i:i+3]
+            faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
+        first_relief_face=len(faces)
+        if relief:
+            offset=len(ground)
+            ground.extend(Vector(point) for point in relief['vertices'])
+            faces.extend(tuple(offset+i for i in face) for face in relief['raised_faces']+relief['planar_faces'])
+        ground_obj=mesh('HarbourGround',ground,faces,concrete)
+        if relief:
+            for face in ground_obj.data.polygons[first_relief_face:]:
+                face.use_smooth=True
+        if area_ground:
+            vertices = [Vector((x,0,z)) for triangle in area_ground for x,z in triangle]
+            ground_faces = [(i,i+1,i+2) if (vertices[i+1]-vertices[i]).cross(vertices[i+2]-vertices[i]).y > 0
+                            else (i,i+2,i+1) for i in range(0,len(vertices),3)]
+            mesh('KowloonAreaGround',vertices,ground_faces,concrete)
+        water = material('CHT_water',(.045,.16,.20))
+        next(n for n in water.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Roughness'].default_value = .3
+        vertices = [Vector((p[0],-2,p[1])) for tri in render_water for p in tri]
+        water_faces=[]
+        for i in range(0,len(vertices),3):
+            a,b,c=vertices[i:i+3]
+            water_faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
+        mesh('HarbourWater',vertices,water_faces,water)
+        # These decorative meshes show dry land beyond the drivable boundary.
+        for name, material_name, color, triangles in (
+                ('WongTaiSinNorthBackdrop', 'CHT_north_backdrop', (.17,.22,.14), north_backdrop),
+                ('KwunTongTownBackdrop', 'CHT_kwun_tong_backdrop', (.23,.24,.21), town_backdrop)):
+            if triangles:
+                backdrop = material(material_name,color)
+                vertices = [Vector((x,-.15,z)) for triangle in triangles for x,z in triangle]
+                faces = [(i,i+1,i+2) for i in range(0,len(vertices),3)]
+                mesh(name,vertices,faces,backdrop)
+        # Coast XY comes from LandsD iB1000; wall height and rectangular map cuts are authored.
+        for tag,key in [('KowloonSeawall','kowloon_coastline'),('KowloonBoundary','kowloon_boundary'),('IslandSeawall','island_coastline'),('IslandBoundary','island_boundary')]:
+            vs,fs=[],[]
+            for line in data[key]:
+                for a,b in zip(line,line[1:]):
+                    a=Vector((a[0],0,a[1]));b=Vector((b[0],0,b[1]))
+                    # Sub-millimetre source joins can collapse at GLB vertex precision.
+                    if (b-a).length<.001:continue
+                    side=(b-a).cross(Vector((0,1,0))).normalized()*.3
+                    k=len(vs)
+                    vs.extend(p+side*s+Vector((0,h,0)) for p in (a,b) for s,h in [(-1,-2.2),(1,-2.2),(1,1),(-1,1)])
+                    # Outward faces make the wall top and both approaches collide from outside.
+                    fs.extend(tuple(k+j for j in reversed(face)) for face in [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+                    top=fs[-2]
+                    assert (vs[top[1]]-vs[top[0]]).cross(vs[top[2]]-vs[top[0]]).y>0, 'Seawall top faces inward'
+            mesh(tag,vs,fs,exterior)
+        vertices = [Vector((p[0],.035,p[1])) for tri in data['surface_triangles'] for p in tri]
+        faces=[]
+        for i in range(0,len(vertices),3):
+            a,b,c=vertices[i:i+3]
+            faces.append((i,i+1,i+2) if (b-a).cross(c-a).y>0 else (i,i+2,i+1))
+        mesh('RoadSurface',vertices,faces,asphalt)
+
+    if not ching_cheung_only:
+        build_base_surfaces()
 
     area_profiled_ids = area_underpass_ids | {road['id'] for road in area_decks}
     model_roads = [r for r in data['roads'] if not r['tunnel'] and r['id'] not in area_profiled_ids] + area_decks + area_underpasses
@@ -421,6 +457,7 @@ try:
     print('ANTILA_RAISED_JOINS:',sum(len(ends)==2 for ends in raised_ends.values()),'shared cross-sections')
 
     trimmed_start = {}
+    deck_edge_origins = {}
 
     def build_deck_merge(merge, sections):
         ends = merge.get('ends')
@@ -428,6 +465,11 @@ try:
             ends = dict.fromkeys(merge['approaches'], -1)
             ends[merge['departure']] = 0
         name = merge.get('name', 'HammerHillMerge')
+        ching_cheung = bool(ching_cheung_deck_ids.intersection(ends))
+        if ching_cheung and not ching_cheung_deck_ids.issuperset(ends):
+            raise ValueError(f'{name} crosses the Ching Cheung Road model partition')
+        if ching_cheung_only and not ching_cheung:
+            return sections
         height = merge['height_m']
         by_id = {road['id']: (road, points, rights) for road, points, rights in sections}
         first = next(iter(ends))
@@ -458,7 +500,12 @@ try:
                 assert flat == list(range(index, len(points)) if incoming else range(index + 1))
             kept = slice(0, index + 1) if incoming else slice(index, None)
             assert len(points[kept]) >= 2 and 0 < index < len(points) - 1
-            if not incoming:trimmed_start[ident] = trimmed_start.get(ident,0) + index
+            if not incoming:
+                trimmed_start[ident] = trimmed_start.get(ident,0) + index
+                if road.get('deck_edge_profiles_m'):
+                    # Explicit edge controls use the original stored chainage, before trimming the apron.
+                    removed = sum((points[i+1]-points[i]).length for i in range(index))
+                    deck_edge_origins[ident] = deck_edge_origins.get(ident, 0) + removed
             trimmed[ident] = points[kept], rights[kept]
             half = road['width'] / 2
             for offset in (-half, half):
@@ -483,7 +530,7 @@ try:
             faces.append((a, b, c) if normal > 0 else (a, c, b))
         assert len(faces) == count - 2, 'The merge apron must cover its full outline'
         floor = [point + Vector((0, .035, 0)) for point in vertices]
-        mesh('Road_'+name, floor, faces, asphalt)
+        mesh('Road_'+name, floor, faces, asphalt, ching_cheung=ching_cheung)
         if height < 0:
             covered = merge.get('covered', False)
             top_y = underpass_ceiling if covered else 0
@@ -493,8 +540,13 @@ try:
             if covered:mesh('Ceiling_'+name,top,[tuple(reversed(face)) for face in faces],concrete)
         else:
             bottom = [point + Vector((0, -.65, 0)) for point in vertices]
-            mesh('DeckSoffit_'+name, bottom, [tuple(reversed(face)) for face in faces], exterior)
-            mesh('DeckFascia_'+name, floor + bottom, sides, exterior)
+            mesh('DeckSoffit_'+name, bottom, [tuple(reversed(face)) for face in faces], exterior,
+                 ching_cheung=ching_cheung)
+            mesh('DeckFascia_'+name, floor + bottom, sides, exterior, ching_cheung=ching_cheung)
+            if ching_cheung:
+                # Guard the outside edges while leaving the three connected carriageways open.
+                rail_top = [point + Vector((0, .8, 0)) for point in vertices]
+                mesh('DeckRail_'+name, floor + rail_top, sides, exterior, ching_cheung=True)
         print('ANTILA_HARBOUR_ROAD_JUNCTION:',name,len(faces),'apron triangles and',len(sides),'exterior faces')
         return [(road, *trimmed.get(road['id'], (points, rights))) for road, points, rights in sections]
 
@@ -504,7 +556,8 @@ try:
     tunnel_roofs = {road['id']:(points,rights) for road,points,rights in sections if road['id'] in area_underpass_ids}
     for merge in data.get('area_road_junctions', ()):
         sections = build_deck_merge(merge,sections)
-    wall_road_ids = {ident for group in data.get('shared_tunnel_walls', ()) for ident in group}
+    shared_tunnel_walls = () if ching_cheung_only else data.get('shared_tunnel_walls', ())
+    wall_road_ids = {ident for group in shared_tunnel_walls for ident in group}
     wall_footprints = {}
     for road,points,rights in sections:
         ident = road['id']
@@ -552,12 +605,14 @@ try:
         return spans
 
     wall_blockers = {ident:[footprint for peer in group if peer!=ident for footprint in wall_footprints[peer]]
-                     for group in data.get('shared_tunnel_walls', ()) for ident in group}
+                     for group in shared_tunnel_walls for ident in group}
     for road,points,rights in sections:
+        ching_cheung = road['id'] in ching_cheung_deck_ids
+        if ching_cheung_only and not ching_cheung:
+            continue
         half = road['width']/2
         distance = [0]
         for a,b in zip(points,points[1:]): distance.append(distance[-1]+(b-a).length)
-        left_edges = None
         if road['id']=='TD_101955':
             # The K51 ramp runs alongside the retained TD_99993 bus lanes. Fit the
             # shared side of the pavement, rail and fascia to the available width.
@@ -567,12 +622,16 @@ try:
             edges=((0,half),(6,half),(11,3.5),(35,3.5),(41,half))
         else:
             edges=()
-        if edges:
-            left_edges=[]
-            for station in distance:
-                width=next((a+(b-a)*(station-start)/(end-start)
-                            for (start,a),(end,b) in zip(edges,edges[1:]) if station<=end),half)
-                left_edges.append(width)
+        def sample_edge(controls, origin=0):
+            if not controls:
+                return None
+            return [next((a+(b-a)*(station-start)/(end-start)
+                          for (start,a),(end,b) in zip(controls,controls[1:]) if station<=end),half)
+                    for station in (d+origin for d in distance)]
+        edge_profiles = road.get('deck_edge_profiles_m', {})
+        edge_origin = deck_edge_origins.get(road['id'], 0)
+        left_edges = sample_edge(edge_profiles['left'], edge_origin) if 'left' in edge_profiles else sample_edge(edges)
+        right_edges = sample_edge(edge_profiles.get('right',()), edge_origin)
 
         def strip(name, offsets, mat, reverse=False, segments=None, section=None):
             strip_points, strip_rights = section or (points,rights)
@@ -589,11 +648,13 @@ try:
                     r=r.lerp(strip_rights[1],fraction)
                 for x,y in offsets:
                     if y is None:y=(underpass_ceiling if name.startswith(('Ceiling','Covered')) else 0)-p.y
-                    fit_left=left_edges is not None and x<=-half
+                    fit_left=left_edges is not None and x<=-half and (edges or left_edges[i]<half)
+                    fit_right=right_edges is not None and x>=half and right_edges[i]<half
                     if fit_left:x+=half-left_edges[i]
+                    if fit_right:x-=half-right_edges[i]
                     # Blend the slab into ground at ramp entries instead of a wheel-catching vertical edge.
                     if name in ('DeckLeft','DeckRight') and y==-.65 and p.y<.65:
-                        shoulder=.04 if fit_left else 1
+                        shoulder=.04 if fit_left or fit_right else 1
                         x+=math.copysign(shoulder*(1-p.y/.65),x);y=-p.y
                     vs.append(p+r*x+Vector((0,y,0)))
                     uvs.append((stations[i]/2,(y if 'Wall' in name else x)/2))
@@ -626,7 +687,7 @@ try:
                 for i,(a,b,c,d) in enumerate(fs):
                     if max(points[i].y,points[i+1].y)<.3:
                         assert (vs[b]-vs[a]).cross(vs[c]-vs[a]).y>0, (road['id'],'inverted ramp shoulder')
-            if fs:mesh(name+'_'+road['id'],vs,fs,mat,uvs)
+            if fs:mesh(name+'_'+road['id'],vs,fs,mat,uvs,ching_cheung=ching_cheung)
 
         if road['tunnel'] or road.get('elevated',False):strip('Road',[(-half,.035),(half,.035)],asphalt)
         if road.get('elevated',False):
@@ -689,6 +750,8 @@ try:
                 if tag=='Paint':
                     # Solid lane divider inside the tunnel, broken lines on approaches.
                     if not road['tunnel'] and i%3:continue
+                    # The westbound Tai Po exit carries one bus lane beside the lower road.
+                    if road['id']=='TD_106669' and left_edges and min(left_edges[i],left_edges[i+1])<2.64:continue
                     if not road['tunnel'] and any(((points[i]+points[i+1])/2-p).length<12 for p in junctions):continue
                     specs=[] if road['id'] in SINGLE_LANE_APPROACHES and road['width']<5 else [(-.065,.065,.055)]
                     if road['tunnel']:specs += [(-3.78,-3.66,.055),(3.66,3.78,.055)]
@@ -704,10 +767,10 @@ try:
                         height=.09 if tag=='Lamps' else .08
                         c=p+r*(half-.025)*side+Vector((0,y,0))
                         k=len(vs);vs.extend([c-f*length,c+f*length,c+f*length+Vector((0,height,0)),c-f*length+Vector((0,height,0))]);fs.append((k,k+1,k+2,k+3))
-            if vs:mesh(tag+'_'+road['id'],vs,fs,mat)
+            if vs:mesh(tag+'_'+road['id'],vs,fs,mat,ching_cheung=ching_cheung)
 
     # Portal frames are authored in the scene using the same world-space endpoints.
-    for tube in data['tubes']:
+    for tube in () if ching_cheung_only else data['tubes']:
       for end in [0,-1]:
         section = next(r for r in data['roads'] if r['id']==tube['model_source_ids'][end])
         p=Vector(section['points'][end]);f=(Vector(section['points'][1 if end==0 else -2])-p).normalized()
@@ -721,12 +784,45 @@ try:
         bpy.ops.mesh.primitive_cube_add(size=1,location=(p.x,-p.z,6.1))
         obj=bpy.context.object;obj.name='PortalLintel';obj.dimensions=(11.5,3.5,1);obj.rotation_euler.z=-yaw;obj.data.materials.append(exterior)
 
-    objects=list(scene.objects)
-    for obj in objects:obj.select_set(True)
-    bpy.context.view_layer.objects.active=objects[0]
-    bpy.ops.export_scene.gltf(filepath=str(ROOT/'Assets/Models/cross-harbour.glb'),export_format='GLB',
-        use_selection=True,use_active_scene=True,export_yup=True,export_apply=True)
-    bpy.data.libraries.write(str(ROOT/'Art/cross-harbour.blend'),{scene})
-    print('ANTILA_TUNNEL_MODEL_OK:',len(objects),'isolated objects; government alignment, two tubes, ceramic walls and lamps')
+    def export_model(path, objects):
+        selected = set(objects)
+        for obj in scene.objects:
+            obj.select_set(obj in selected)
+        bpy.context.view_layer.objects.active = objects[0]
+        result = bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',
+            use_selection=True,use_active_scene=True,export_yup=True,export_apply=True)
+        if 'FINISHED' not in result:
+            raise RuntimeError(f'Blender did not export {path.name}')
+
+    models = ROOT/'Assets/Models'
+    if ching_cheung_deck_ids:
+        prefixes = ('Road_', 'DeckSoffit_', 'DeckLeft_', 'DeckRight_', 'DeckRailLeft_', 'DeckRailRight_', 'Paint_')
+        expected = {prefix+ident for ident in ching_cheung_deck_ids for prefix in prefixes}
+        corridor_junctions = sorted(
+            (row for row in data.get('area_road_junctions', ()) if ching_cheung_deck_ids.intersection(row['ends'])),
+            key=lambda row: row['name'])
+        expected.update(prefix+row['name'] for row in corridor_junctions
+                        for prefix in ('Road_', 'DeckSoffit_', 'DeckFascia_', 'DeckRail_'))
+        if {obj.name for obj in ching_cheung_objects} != expected:
+            raise ValueError('The Ching Cheung Road model is missing a roadway, deck, rail or marking mesh')
+        profiles = sorted((road for road in area_decks if road['id'] in ching_cheung_deck_ids), key=lambda road: road['id'])
+        payload = json.dumps(profiles+corridor_junctions, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
+        profile_hash = urlsafe_b64encode(hashlib.sha256(payload).digest()).decode().rstrip('=')
+        receipt = bpy.data.objects.new('ChingCheungProfile_'+profile_hash, None)
+        scene.collection.objects.link(receipt)
+        target = models/'ching-cheung-road.glb'
+        with TemporaryDirectory(prefix='.ching-cheung-', dir=models) as directory:
+            staged = Path(directory)/target.name
+            export_model(staged, ching_cheung_objects+[receipt])
+            staged.replace(target)
+        bpy.data.objects.remove(receipt, do_unlink=True)
+        print('ANTILA_CHING_CHEUNG_MODEL_OK:',len(ching_cheung_deck_ids),'deck roads;',
+              len(ching_cheung_objects),'isolated meshes')
+    if not ching_cheung_only:
+        remove_generated_objects(ching_cheung_objects)
+        objects = list(scene.objects)
+        export_model(models/'cross-harbour.glb', objects)
+        bpy.data.libraries.write(str(ROOT/'Art/cross-harbour.blend'),{scene})
+        print('ANTILA_TUNNEL_MODEL_OK:',len(objects),'isolated objects; government alignment, two tubes, ceramic walls and lamps')
 finally:
     bpy.context.window.scene=previous

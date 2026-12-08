@@ -365,44 +365,48 @@ public partial class Main
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
             var upper=road.Points;
-            var locations=new HashSet<Vector3>();
+            var locations=new HashSet<(Vector3 Upper,float LowerY)>();
             foreach(var lowerId in lowerIds)
             {
                 if(!_harbourRoadIndex.TryGetValue(lowerId,out int lowerIndex)){referenceOnly++;continue;}
                 var lower=HarbourRoads[lowerIndex];
-                if(lower.Elevated || lower.Tunnel)throw new Exception("Kowloon area lower crossing is not at grade: "+lowerId);
-                var crossings=new HashSet<Vector3>();
+                if((lower.Elevated || lower.Tunnel) && !_soUkTaiPoDeckIds.Contains(id))
+                    throw new Exception("Kowloon area lower crossing is not at grade: "+lowerId);
+                int crossings=0;
                 for(int i=1;i<upper.Count;i++)
                     for(int j=1;j<lower.Points.Count;j++)
                     {
                         var a=new Vector2(upper[i-1].X,upper[i-1].Z);var b=new Vector2(upper[i].X,upper[i].Z);
                         var c=lower.Points[j-1];var d=lower.Points[j];
-                        var intersection=Geometry2D.SegmentIntersectsSegment(a,b,new(c.X,c.Z),new(d.X,d.Z));
+                        var lowStart=new Vector2(c.X,c.Z);var lowEnd=new Vector2(d.X,d.Z);
+                        var intersection=Geometry2D.SegmentIntersectsSegment(a,b,lowStart,lowEnd);
                         if(intersection.VariantType==Variant.Type.Nil)continue;
                         var xz=intersection.AsVector2();
                         float along=(xz-a).Dot(b-a)/a.DistanceSquaredTo(b);
-                        crossings.Add(new(xz.X,Mathf.Lerp(upper[i-1].Y,upper[i].Y,along),xz.Y));
+                        float lowAlong=(xz-lowStart).Dot(lowEnd-lowStart)/lowStart.DistanceSquaredTo(lowEnd);
+                        float lowerY=Mathf.Lerp(c.Y,d.Y,lowAlong);
+                        locations.Add((new(xz.X,Mathf.Lerp(upper[i-1].Y,upper[i].Y,along),xz.Y),lowerY));
+                        crossings++;
                     }
-                if(crossings.Count==0)throw new Exception($"Kowloon area upper {id} does not cross its lower road {lowerId}");
-                locations.UnionWith(crossings);
+                if(crossings==0)throw new Exception($"Kowloon area upper {id} does not cross its lower road {lowerId}");
             }
             if(locations.Count==0)
             {
                 // The retained drivable ground still passes under the surveyed deck before lower centreline rows are added.
-                locations.Add(upper[upper.Count/2]);
+                locations.Add((upper[upper.Count/2],0));
             }
-            foreach(var point in locations)
+            foreach(var (point,lowerY) in locations)
             {
-                var groundPoint=new Vector3(point.X,0,point.Z);
+                var groundPoint=new Vector3(point.X,lowerY,point.Z);
                 using var lowerRay=PhysicsRayQueryParameters3D.Create(groundPoint+Vector3.Up*.3f,groundPoint+Vector3.Down*.3f,1);
                 using var upperRay=PhysicsRayQueryParameters3D.Create(point+Vector3.Up*.25f,point+Vector3.Down*.25f,1);
                 using var headroomRay=PhysicsRayQueryParameters3D.Create(groundPoint+Vector3.Up*4.25f,point+Vector3.Up*.15f,1);
                 using var floor=space.IntersectRay(lowerRay);
                 using var deck=space.IntersectRay(upperRay);
                 using var underside=space.IntersectRay(headroomRay);
-                if(floor.Count==0 || Mathf.Abs(floor["position"].AsVector3().Y)>.12f ||
+                if(floor.Count==0 || Mathf.Abs(floor["position"].AsVector3().Y-lowerY)>.12f ||
                     deck.Count==0 || (deck["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="Road_"+id ||
-                    underside.Count==0 || underside["position"].AsVector3().Y<4.55f ||
+                    underside.Count==0 || underside["position"].AsVector3().Y-lowerY<4.55f ||
                     (underside["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="DeckSoffit_"+id)
                     throw new Exception($"Kowloon area {id} lacks independent upper deck and lower bus clearance at {point}");
                 witnessed++;
