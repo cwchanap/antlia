@@ -9,9 +9,22 @@ from export_runtime_harbour import encode as encode_runtime_harbour
 from import_kwun_tong import encode, extract_td_features
 from import_map import local
 from import_tunnel import WONG_TAI_SIN_CENTERLINE_SHA256
+from native_road_directions import reversed_digitization
 
 
 ROUTES_NAME = 'northwest-drive-routes.json'
+DIRECTION_SURVEY = 'northwest-drive-road-directions.json'
+DIRECTION_SURVEY_SHA256 = '582942b3366c1d3225564b43b0bfb5ed916db12637910c42451b5cdbd48f8078'
+NORTHWEST_INDEX = 8
+NORTHWEST_PATH = (
+    '-TD_106300', 'TD_106342', '-TD_106291', '-TD_106088', '-TD_106089', '-TD_106094',
+    '-TD_106034', '-TD_106260', '-TD_106296', '-TD_106293', '-TD_106330', 'TD_106373',
+    'TD_106375', '-TD_272324', '-TD_107090', '-TD_106632', '-TD_106633', '-TD_106634',
+    '-TD_106549', '-TD_9003', '-TD_7659', 'TD_7370', '-TD_9004', '-TD_7364', '-TD_8345',
+    'TD_9375', '-TD_7413', '-TD_7684', '-TD_7995', '-TD_7379', '-TD_9350', '-TD_7721',
+    '-TD_8974', '-TD_9613', '-TD_8327', '-TD_116396', '-TD_8024', '-TD_9383', '-TD_9654',
+    '-TD_272311', '-TD_9021', '-TD_7675', '-TD_9000', '-TD_272312', '-TD_9626', '-TD_9040',
+)
 REPLACEMENTS = (
     (9, 'TD_59597', 'TD_58626', (
         'TD_59597', 'TD_58238', 'TD_57308', 'TD_58641', 'TD_56881', 'TD_60023',
@@ -29,8 +42,10 @@ REPLACEMENTS = (
 )
 
 
-def compile_routes(harbour, centerline_archive, turn_archive):
-    routes = []
+def compile_routes(harbour, centerline_archive, turn_archive, data):
+    northwest = harbour['routes'][NORTHWEST_INDEX]
+    northwest_ids = {member.lstrip('-') for member in NORTHWEST_PATH}
+    routes = [{'index': NORTHWEST_INDEX, 'name': northwest['name'], 'source_ids': list(NORTHWEST_PATH)}]
     for index, first, last, replacement in REPLACEMENTS:
         original = harbour['routes'][index]
         members = original['source_ids']
@@ -39,14 +54,15 @@ def compile_routes(harbour, centerline_archive, turn_archive):
         signed = members[:start] + list(replacement) + members[end + 1:]
         routes.append({'index': index, 'name': original['name'], 'source_ids': signed})
 
-    # The map already loads every section. Validate their current source directions and alignment.
-    preceding_members = harbour['routes'][routes[0]['index'] - 1]['source_ids']
-    preceding = [member.lstrip('-') for member in preceding_members[-7:]]
-    selected = set(preceding) | {member.lstrip('-') for route in routes for member in route['source_ids']}
+    # All itinerary sections are in the retained harbour map.
+    selected = {member.lstrip('-') for route in routes for member in route['source_ids']}
     official = {f['properties']['source_id']: f for f in extract_td_features(centerline_archive, selected)}
     roads = {road['id']: road for road in harbour['roads'] if road['id'] in selected}
     if roads.keys() != official.keys():
         raise ValueError('The corrected northwest drives require existing road sections')
+    if hashlib.sha256((data / DIRECTION_SURVEY).read_bytes()).hexdigest() != DIRECTION_SURVEY_SHA256:
+        raise ValueError('Use the reviewed TD native digitization for the Lai Chi Kok drive')
+    native_reversed = reversed_digitization(data, official.values(), DIRECTION_SURVEY, northwest_ids)
 
     for ident, road in roads.items():
         source = LineString([local(point) for point in official[ident]['geometry']['coordinates']])
@@ -55,14 +71,18 @@ def compile_routes(harbour, centerline_archive, turn_archive):
                 or any(math.dist(sampled.coords[i], source.coords[i]) >= .12 for i in (0, -1))):
             raise ValueError(f'The retained northwest road differs from the reviewed TD alignment: {ident}')
 
-    turn_path = [official[ident]['properties']['ROUTE_ID'] for ident in preceding]
+    preceding = harbour['routes'][NORTHWEST_INDEX - 1]['source_ids'][-7:]
+    turn_path = [member.lstrip('-').removeprefix('TD_') for member in preceding]
     for route in routes:
+        is_northwest = route['index'] == NORTHWEST_INDEX
         previous = None
         for member in route['source_ids']:
             reverse = member.startswith('-')
             ident = member.lstrip('-')
             properties = official[ident]['properties']
-            if properties['TRAVEL_DIRECTION'] not in (('1', '2') if reverse else ('1', '3')):
+            # The native survey resolves the KMZ vertex order for the N itinerary.
+            against_direction = reverse != (is_northwest and ident in native_reversed)
+            if properties['TRAVEL_DIRECTION'] not in (('1', '2') if against_direction else ('1', '3')):
                 raise ValueError(f'The corrected northwest drive goes against the TD direction: {member}')
             points = roads[ident]['points']
             first, last = (points[-1], points[0]) if reverse else (points[0], points[-1])
@@ -74,7 +94,7 @@ def compile_routes(harbour, centerline_archive, turn_archive):
             turn_path.append(properties['ROUTE_ID'])
         old = harbour['routes'][route['index']]['points']
         if math.dist(start, old[0]) >= .12 or math.dist(previous, old[-1]) >= .12:
-            raise ValueError(f'The corrected northwest drive changes its endpoints: {route["name"]}')
+            raise ValueError(f'The corrected northwest drive has an unexpected endpoint: {route["name"]}')
     check_turns(turn_archive, turn_path, label='ANTILA_NORTHWEST_DRIVE_TURNS_OK')
 
     return encode({
@@ -83,6 +103,7 @@ def compile_routes(harbour, centerline_archive, turn_archive):
             'base_runtime_sha256': hashlib.sha256(encode_runtime_harbour(harbour).encode()).hexdigest(),
             'centerline_archive_sha256': WONG_TAI_SIN_CENTERLINE_SHA256,
             'turn_archive_sha256': TURN_SHA256,
+            'native_direction_survey_sha256': DIRECTION_SURVEY_SHA256,
         },
         'routes': routes,
     })

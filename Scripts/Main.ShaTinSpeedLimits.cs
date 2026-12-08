@@ -187,6 +187,16 @@ public partial class Main
         GD.Print($"ANTILA_BEACON_HILL_SPEED_LIMITS_OK: {probes.Length} signed left-lane cab postings, including both Lung Kui Road transitions and the lookout return");
     }
 
+    private void CheckShamShuiPoWesternSpeedLimits()
+    {
+        // Signed travel meets the 80 km/h event about 72 m along the retained Lin Cheung Road section.
+        CheckSignedCabPostings(new[]{
+            ("-TD_9659",165f,50),("-TD_9647",119f,50),("-TD_9382",25f,50),
+            ("-TD_110054",73f,50),("-TD_7377",18f,50),("-TD_8288",64f,50),("-TD_8288",80f,80)
+        });
+        GD.Print("ANTILA_SHAM_SHUI_PO_WESTERN_SPEED_LIMITS_OK: five new signed roads and the retained 50 to 80 km/h transition");
+    }
+
     private void CheckSignedCabPostings((string SignedId,float Station,int Limit)[] probes,bool checkStreetNames=false)
     {
         var original=Bus.GlobalTransform;

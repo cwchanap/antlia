@@ -5,7 +5,7 @@ using System.Linq;
 
 public partial class Hud : Control
 {
-    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / HyD / CEDD / LCSD · 2 Dec 2026";
+    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / HyD / CEDD / LCSD · 8 Dec 2026";
     public Main Game = null!;
     private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
     private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");
@@ -325,10 +325,12 @@ public partial class Hud : Control
 
     private string RegionalDriveShortcuts(string separator,bool compact=false)
     {
-        var shortcuts=new List<string>(3);
+        var shortcuts=new List<string>(4);
         if(Game.HasShaTinDrive)shortcuts.Add(compact && Game.HasBeaconHillDrives?"= Sha Tin":"= Sha Tin via Lion Rock");
-        if(Game.HasLinCheungWaterfrontDrive)shortcuts.Add("Shift+Z Lin Cheung Road");
-        if(Game.HasBeaconHillDrives)shortcuts.Add("Beacon Hill  [ East  ] West");
+        bool shortNames=compact && Game.HasHingWahLinkDrive;
+        if(Game.HasLinCheungWaterfrontDrive)shortcuts.Add(shortNames?"Shift+Z Lin Cheung":"Shift+Z Lin Cheung Road");
+        if(Game.HasBeaconHillDrives)shortcuts.Add(shortNames?"Beacon Hill [ East ] West":"Beacon Hill  [ East  ] West");
+        if(Game.HasHingWahLinkDrive)shortcuts.Add("\\ Hing Wah");
         return string.Join(separator,shortcuts);
     }
 

@@ -120,13 +120,13 @@ def build(centerline, turns, data_path=DATA, *, check=False):
             if encode(source) != encode(verified_source) or encode(harbour) != encode(verified_map):
                 raise ValueError('The installed Kowloon infill differs from the official replay')
             correction = data_path / ROUTES_NAME
-            if not correction.is_file() or correction.read_bytes() != compile_routes(harbour, centerline, turns).encode():
+            if not correction.is_file() or correction.read_bytes() != compile_routes(harbour, centerline, turns, data_path).encode():
                 raise ValueError('The installed northwest drive itineraries differ from the official replay')
     else:
         harbour = replay_harbour(data_path, EDITION_KEY, BASE_ROAD_COUNT, infill_baseline, require_predecessor,
                                  lambda source, previous: assemble(source, previous, features, turns),
                                  additional_outputs=lambda compiled: [
-                                     (ROUTES_NAME, compile_routes(compiled, centerline, turns))])
+                                     (ROUTES_NAME, compile_routes(compiled, centerline, turns, data_path))])
 
     print(f'ANTILA_KOWLOON_INFILL_DATA_OK: {len(harbour["roads"]) - BASE_ROAD_COUNT:,} added road sections; '
           f'{len(harbour["routes"]) - BASE_ROUTE_COUNT} added drives')

@@ -13,8 +13,11 @@ public partial class Main
     private readonly List<(string Name,string[] SourceIds,string[][] Connections)> _kowloonAreas=new();
     private readonly HashSet<string> _kowloonAreaDeckIds=new(StringComparer.Ordinal);
     private readonly HashSet<int> _kowloonAreaReprofiledIndexes=new();
+    private readonly Dictionary<int,Vector2[][]> _kowloonAreaAsphaltBoundaries=new();
     private readonly HashSet<string> _kowloonAreaPhysicalPaths=new(StringComparer.Ordinal);
     private readonly Dictionary<string,List<Vector3>> _kowloonAreaDriveGuides=new(StringComparer.Ordinal);
+    private sealed record KowloonAreaLeftLaneExit(List<Vector3> Centreline,float[] Stations,float CheckAfter);
+    private readonly Dictionary<string,KowloonAreaLeftLaneExit> _kowloonAreaLeftLaneExits=new(StringComparer.Ordinal);
     private int _kowloonAreaRoadStart;
     private string? _kowloonAreaRoadSha256;
     private MeshInstance3D? _kowloonAreaGround;
@@ -138,9 +141,11 @@ public partial class Main
             }
             _kowloonAreas.Add((name,ids,paths));
             if(name==BeaconHillAreaName)_beaconHillConnections=paths;
+            if(name==ShamShuiPoLocalAreaName)_hingWahLink=paths.Single(path=>path.Contains("-TD_9659"));
         }
         if(!HasKowloonArea || remaining.Count!=0)
             throw new Exception("Kowloon area road groups do not account for every added road");
+        LoadKowloonAreaAsphaltBoundaries(metadata);
         LoadWaterfrontDirections(metadata);
         if(metadata.TryGetProperty("physical_drive_paths",out var physicalPaths))
         {
@@ -163,9 +168,12 @@ public partial class Main
                     throw new Exception("Kowloon area drive guide has no required signed path: "+key);
                 var guide=row.GetProperty("points").EnumerateArray()
                     .Select(p=>new Vector3(p[0].GetSingle(),p[1].GetSingle(),p[2].GetSingle())).ToList();
-                CheckKowloonAreaDriveGuide(guide,ids);
+                bool hasLeftLaneExit=row.TryGetProperty("left_lane_exit_after_m",out var leftLaneExit);
+                CheckKowloonAreaDriveGuide(guide,ids,hasLeftLaneExit);
                 if(!_kowloonAreaDriveGuides.TryAdd(key,guide))
                     throw new Exception("Kowloon area drive guide repeats a signed path: "+key);
+                if(hasLeftLaneExit)
+                    _kowloonAreaLeftLaneExits.Add(key,LoadKowloonAreaLeftLaneExit(ids[^1],leftLaneExit.GetSingle()));
             }
         for(int index=0;index<_harbourRoutes.Count;index++)
         {
@@ -183,17 +191,42 @@ public partial class Main
         =>_kowloonAreaReprofiledIndexes.Count>0 && _harbourRouteSources[index]
             .Any(id=>_kowloonAreaReprofiledIndexes.Contains(_harbourRoadIndex[id.TrimStart('-')]));
 
+    private void LoadKowloonAreaAsphaltBoundaries(JsonElement metadata)
+    {
+        if(!metadata.TryGetProperty("asphalt_boundaries",out var boundaries))return;
+        foreach(var boundary in boundaries.EnumerateObject())
+        {
+            var rings=boundary.Value.EnumerateArray().Select(ring=>ring.EnumerateArray()
+                .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray()).ToArray();
+            if(!_harbourRoadIndex.TryGetValue(boundary.Name,out int index) || index<_kowloonAreaRoadStart ||
+                HarbourRoads[index].Tunnel || HarbourRoads[index].Elevated || rings.Length==0 ||
+                rings.Any(ring=>ring.Length<4 || ring[0]!=ring[^1] ||
+                    ring.Any(p=>!p.IsFinite() || !HarbourBounds.HasPoint(p))) ||
+                !_kowloonAreaAsphaltBoundaries.TryAdd(index,rings))
+                throw new Exception("Invalid surveyed Kowloon asphalt boundary for "+boundary.Name);
+        }
+    }
+
     private IEnumerable<(string Name,bool Tunnel,bool Elevated,float Width,List<Vector3> Points)> CanonicalHarbourTunnels()
         =>HarbourRoads.Take(_kowloonAreaRoadStart).Where((road,index)=>road.Tunnel && !_kowloonAreaReprofiledIndexes.Contains(index));
 
-    private void CheckKowloonAreaDriveGuide(List<Vector3> guide,string[] ids)
+    private void CheckKowloonAreaDriveGuide(List<Vector3> guide,string[] ids,bool hasLeftLaneExit)
     {
         var source=SourcePath(ids);
         var lanes=SourceLaneData(ids);
-        if(guide.Count<4 || guide.Any(point=>!point.IsFinite()) ||
-            guide[0].DistanceTo(source[0])>=.12f || guide[^1].DistanceTo(source[^1])>=.12f ||
+        if(guide.Count<4 || guide.Any(point=>!point.IsFinite()) || guide[0].DistanceTo(source[0])>=.12f ||
             guide.Zip(guide.Skip(1),(from,to)=>from.DistanceTo(to)).Any(distance=>distance<.05f || distance>5))
             throw new Exception("Kowloon area drive guide must retain its signed endpoints and continuous samples");
+        var endDelta=guide[^1]-source[^1];
+        var endTangent=source[^1]-source[^2];
+        endTangent.Y=0;
+        endTangent=endTangent.Normalized();
+        // A lane exit keeps the source endpoint's station and height, with a leftward offset.
+        bool matchesEnd=hasLeftLaneExit
+            ?Mathf.Abs(endDelta.Dot(endTangent))<.12f && Mathf.Abs(endDelta.Y)<.12f &&
+                endDelta.Dot(endTangent.Cross(Vector3.Up))<=-BusEnvelopeWidth/2
+            :endDelta.Length()<.12f;
+        if(!matchesEnd)throw new Exception("Kowloon area drive guide must reach the signed endpoint");
         int segment=0;
         foreach(var point in guide)
         {
@@ -213,6 +246,44 @@ public partial class Main
                 throw new Exception($"Kowloon area drive guide leaves the signed carriageway at {point}");
             segment=Math.Max(nearest,segment);
         }
+    }
+
+    private KowloonAreaLeftLaneExit LoadKowloonAreaLeftLaneExit(string id,float checkAfter)
+    {
+        var centreline=SourcePath(id);
+        var stations=new float[centreline.Count];
+        for(int i=1;i<centreline.Count;i++)
+        {
+            var step=centreline[i]-centreline[i-1];
+            stations[i]=stations[i-1]+new Vector2(step.X,step.Z).Length();
+        }
+        if(!float.IsFinite(checkAfter) || checkAfter<=0 || checkAfter>=stations[^1]-GuidedDriveEndTolerance)
+            throw new Exception("Invalid left-lane check station on "+id);
+        return new(centreline,stations,checkAfter);
+    }
+
+    private (float Station,float Clearance) KowloonAreaExitLanePose(KowloonAreaLeftLaneExit exit)
+    {
+        var position=Bus.Position;
+        position.Y=0;
+        var busBasis=Bus.Transform.Basis;
+        float best=float.PositiveInfinity,station=0,clearance=0;
+        for(int i=0;i<exit.Centreline.Count-1;i++)
+        {
+            var from=exit.Centreline[i];var to=exit.Centreline[i+1];
+            from.Y=to.Y=0;
+            if(from==to)continue;
+            var projection=Geometry3D.GetClosestPointToSegment(position,from,to);
+            float distance=position.DistanceSquaredTo(projection);
+            if(distance>=best)continue;
+            var right=(to-from).Normalized().Cross(Vector3.Up);
+            float halfWidth=BusEnvelopeWidth/2*Mathf.Abs(busBasis.X.Dot(right));
+            float halfLength=BusEnvelopeLength/2*Mathf.Abs(busBasis.Z.Dot(right));
+            best=distance;
+            station=exit.Stations[i]+projection.DistanceTo(from);
+            clearance=(projection-position).Dot(right)-halfWidth-halfLength;
+        }
+        return (station,clearance);
     }
 
     private void LoadKowloonAreaTerrain(JsonElement metadata)
@@ -318,6 +389,11 @@ public partial class Main
     {
         if(!HasKowloonArea)throw new Exception("Kowloon area data is missing; import the reviewed area roads first");
         if(HasBeaconHillDrives)CheckBeaconHillDrives();
+        if(HasHingWahLinkDrive)
+        {
+            CheckHingWahLinkDrive();
+            CheckShamShuiPoWesternSpeedLimits();
+        }
         CheckKowloonAreaGround();
         CheckKowloonAreaUnderpass();
         CheckKowloonAreaLandDecks();

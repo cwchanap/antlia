@@ -1,6 +1,6 @@
 # Cheung Sha Wan / Lai Chi Kok expansion
 
-The map continues north and west from Sham Shui Po through Cheung Sha Wan to Lai Chi Kok. Press **N while stopped** to start the **2.924 km exploration drive**; **M** opens the map and **R** returns to H1. The route connects to the existing Mong Kok → Sham Shui Po endpoint and follows Lai Chi Kok Road, Butterfly Valley Road, Cheung Sha Wan Road and Mei Lai Road to the Lai Wan Road junction. It is an authored itinerary, without new passenger stops or turn-by-turn guidance.
+The map continues north and west from Sham Shui Po through Cheung Sha Wan to Lai Chi Kok. Press **N while stopped** to start the **3.495 km exploration drive**. Press **M** for the route on the Hong Kong overview and **R** to return to the selected service. The drive starts at the existing Mong Kok → Sham Shui Po endpoint and finishes at the Lai Wan Road junction. [Signed itinerary and rebuild](KOWLOON_INFILL.md#government-data-and-game-geometry)
 
 Overall bounds are **6.81 km east–west × 8.23 km north–south**, `[-4680,-6080,2130,2150]` in world X/Z. The added selection rectangle is `[-4600,-6000,650,-3900]`. This is approximately metre scale: the established local projection stretches north–south distances by about 0.53%. Bounds describe the loaded region, not uninterrupted drivable roads or surveyed terrain.
 
@@ -8,7 +8,7 @@ Overall bounds are **6.81 km east–west × 8.23 km north–south**, `[-4680,-60
 
 **Roads:** © HKSAR Government / Transport Department, [Road Network (2nd Generation)](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2), [official centreline KMZ](https://static.data.gov.hk/td/road-network-v2/CENTERLINE.kmz). Downloaded 12 October 2026 UTC: 125,565,141 bytes; SHA-256 `dcd0632d9d0f72bee549e24307b28ed98b17963c30899de0675d5e1163586735`. The importer converts HK1980 geographic coordinates (EPSG:4611) to WGS84 before using the existing local projection. Stable `ROUTE_ID` matches retain earlier snapshots.
 
-The extension adds **445 connected road sections**, for **3,435 total expansion sections and nine exploration routes**. The new drive uses 31 explicit source sections and follows their travel-direction attributes. Source direction does not establish real vehicle restrictions or permitted turns. The original 437-section Nathan Road dataset remains separate.
+The extension added **445 connected road sections**, bringing that edition to **3,435 expansion sections and nine exploration routes**. The current `N` itinerary uses 46 existing sections, checked against the Transport Department’s native road directions and turn archive. The original 437-section Nathan Road dataset remains separate. [Native direction survey](../Data/northwest-drive-road-directions.json) · [Official turn replay](../evidence/sham-shui-po-review-fixes/northwest-source.log)
 
 All **2,990 prior road objects, eight routes, two tunnel profiles and retained source records** are unchanged. Both H1 data files remain byte-identical. The 267 existing tunnel and raised-deck position/index streams also match the pre-expansion GLB, retaining the preceding ramp and deck-join fixes. Earlier western and island shoreline extracts are preserved.
 

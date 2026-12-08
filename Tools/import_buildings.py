@@ -1198,7 +1198,13 @@ def build(island=False, north=False, west=False, northwest=False, kwai_chung=Fal
         result['metadata']['styles']=dict(Counter(b['style'] for b in result['buildings']))
     target=ROOT/("Data/" + AREA_LAYOUT_NAME if area_cohort else "Data/" + KOWLOON_INFILL_BUILDING_LAYOUT if infill else "Data/" + KWUN_TONG_TOWN_BUILDING_LAYOUT if kwun_tong_town else "Data/" + KWUN_TONG_BUILDING_LAYOUT if kwun_tong else "Data/east-kowloon-layout.json" if east_kowloon else "Data/west-coast-layout.json" if west_coast else "Data/tsuen-wan-layout.json" if tsuen_wan else "Data/kwai-chung-layout.json" if kwai_chung else "Data/lai-chi-kok-layout.json" if northwest else "Data/west-kowloon-layout.json" if west else "Data/kowloon-north-layout.json" if north else "Data/island-building-layout.json" if island else "Data/building-layout.json")
     if write:
-        if infill:
+        if area_cohort:
+            with harbour_publication_lock(target.parent):
+                if (harbour_path.read_bytes() != harbour_payload or
+                        (target.parent / AREA_ROADS_NAME).read_bytes() != area_payload):
+                    raise ValueError('Road data changed during the Kowloon area building compile. Run the build again.')
+                write_building_json(target, result)
+        elif infill:
             write_building_json(target, result)
         else:
             target.write_text(json.dumps(result,ensure_ascii=False,separators=(",",":")))

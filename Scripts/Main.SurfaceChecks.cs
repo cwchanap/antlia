@@ -43,6 +43,16 @@ public partial class Main
             if(At(new(20,20)).B<.99f || At(new(-80,-60)).R<.99f || At(new(-80,-52)).G<.99f || At(new(-80,60)).R>0)
                 throw new Exception("Surface-mask resizing lost world-space road, pavement or park placement");
         }
-        GD.Print("ANTILA_SURFACE_MASKS_OK: bounded RGB images, thin extracts, world-space asphalt / pavement / park");
+        Vector2[][] surveyedBoundary={new Vector2[]{new(1,8),new(29,8),new(29,12),new(1,12),new(1,8)},
+            new Vector2[]{new(12,9),new(14,9),new(14,11),new(12,11),new(12,9)}};
+        using(var mask=Map.CreateSurfaceMask(Array.Empty<Vector2>(),Array.Empty<(Vector3,Vector3)>(),Array.Empty<Vector2[]>(),
+            new Rect2(0,0,32,20),new[]{(new Vector2(24,2),new Vector2(24,18),2f)},2,
+            surveyedRoads:new[]{(new Vector2(2,10),new Vector2(28,10),4f,surveyedBoundary)}))
+        {
+            Color At(int x,int z)=>mask.GetPixel(x*2,z*2);
+            if(At(4,10).R<.99f || At(4,7).R!=0 || At(4,7).G<.99f || At(13,10).R!=0 || At(24,7).R<.99f)
+                throw new Exception("Surveyed asphalt must preserve the road interior, boundary holes, paving and intersecting roads");
+        }
+        GD.Print("ANTILA_SURFACE_MASKS_OK: bounded RGB images, thin extracts, world-space asphalt / pavement / park, surveyed asphalt edges");
     }
 }

@@ -30,7 +30,7 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 | Q | Drive / reverse, while stopped |
 | C | Chase / right-hand cab camera |
 | M | Open or close the map, or the local guide on a supported free drive |
-| Shift+M | Switch between the local guide and Hong Kong overview on drives 8, 9, 0, Minus, Z, Shift+Z and the two Beacon Hill drives |
+| Shift+M | Switch between the local guide and Hong Kong overview on drives 8, 9, 0, Minus, Z, Shift+Z, the two Beacon Hill drives and the Hing Wah link |
 | I | Start island free drive through Wan Chai / Causeway Bay while stopped |
 | J | Start the Admiralty / Central loop while stopped |
 | K | Start the Jordan / Yau Ma Tei / Mong Kok drive while stopped |
@@ -46,6 +46,7 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 | Z | Start the Stonecutters Island drive from route select or while stopped |
 | Shift+Z | Start the westbound Lin Cheung Road waterfront drive from route select or while stopped |
 | `[` / `]` | Start Beacon Hill eastbound / westbound from route select or while stopped |
+| `\` | Start the Lai Po Road to Hing Wah Street West link from route select or while stopped |
 | 4 | Start the Diamond Hill Station interchange drive from route select or while stopped |
 | 5 | Start the Choi Hung → Prince Edward Road East drive from route select or while stopped |
 | 6 | Start the Choi Hung → Kowloon Bay → Ngau Tau Kok drive from route select or while stopped |
@@ -66,7 +67,7 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 
 Traffic lights control fourteen junctions: ten on Nathan Road from Peking Road to Jordan Road, plus Canton / Haiphong, Canton / Austin, Chatham / Granville and Chatham / Mody. Brake behind the white stop line on red or red-and-amber; amber means stop if safe. The next-signal panel shows the relevant approach and distance from the bus nose. Taxis wait at signals; the bus remains under your control, with red-light crossings recorded in the completion summary.
 
-Press **T** while stopped to start at the tunnel approach in cab view. The tunnel follows government XY geometry at approximate metre scale, with approximately **1.857 km per tube**; its depth and interior dimensions are authored. **I** starts Wan Chai / Causeway Bay free drive; **J** starts the Admiralty / Central loop; **K** starts the northern Kowloon drive; **L** starts the 6.16 km western drive towards Sham Shui Po. **N** starts the 2.924 km Cheung Sha Wan / Lai Chi Kok drive. **B** starts the 5.573 km Mei Foo / Lai King / Kwai Chung drive. **U** starts the 3.644 km Kwai Chung / Tsuen Wan drive. **O** starts the 8.386 km Ting Kau / Sham Tseng coastal drive. **P** starts the 6.111 km eastern Kowloon drive. **Y** starts the 2.122 km Wong Tai Sin drive. **M** shows the expanded map; **R** returns to the selected route. See [Cross-Harbour data, limits and verification](docs/CROSS_HARBOUR.md).
+Press **T** while stopped to start at the tunnel approach in cab view. The tunnel follows government XY geometry at approximate metre scale, with approximately **1.857 km per tube**; its depth and interior dimensions are authored. **I** starts Wan Chai / Causeway Bay free drive; **J** starts the Admiralty / Central loop; **K** starts the northern Kowloon drive; **L** starts the 6.16 km western drive towards Sham Shui Po. **N** starts the 3.495 km Cheung Sha Wan / Lai Chi Kok drive. **B** starts the 5.573 km Mei Foo / Lai King / Kwai Chung drive. **U** starts the 3.644 km Kwai Chung / Tsuen Wan drive. **O** starts the 8.386 km Ting Kau / Sham Tseng coastal drive. **P** starts the 6.111 km eastern Kowloon drive. **Y** starts the 2.122 km Wong Tai Sin drive. **M** shows the expanded map; **R** returns to the selected route. See [Cross-Harbour data, limits and verification](docs/CROSS_HARBOUR.md).
 
 Turn onto side streets to explore the wider district; **M** shows your position, the current route and its stops.
 
@@ -88,9 +89,10 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - A connected 8.386 km Tsuen Wan → Ting Kau → Sham Tseng drive. The coastal expansion added 114 government road sections and 2,134 building parts. Press **O while stopped**. [Sources, terrain limits and checks](docs/WEST_COAST_EXPANSION.md)
 - A connected 3.644 km Kwai Chung → Tsuen Wan drive. The Tsuen Wan expansion added 424 government road sections and 4,996 building parts. Press **U while stopped**. [Sources, terrain limits and checks](docs/TSUEN_WAN_EXPANSION.md)
 - A connected 5.573 km Mei Foo → Lai King → Kwai Chung drive. The Kwai Chung expansion added 1,191 government road sections and 3,422 building parts. Press **B while stopped**. [Sources, terrain limits and checks](docs/KWAI_CHUNG_EXPANSION.md)
-- A connected 2.924 km Sham Shui Po → Cheung Sha Wan → Lai Chi Kok exploration drive, with 445 added government road sections and three new building GLBs. See [sources, boundaries and checks](docs/LAI_CHI_KOK_EXPANSION.md).
+- A connected 3.495 km Sham Shui Po → Cheung Sha Wan → Lai Chi Kok exploration drive, with 445 added government road sections and three new building GLBs. See [sources, boundaries and checks](docs/LAI_CHI_KOK_EXPANSION.md).
 - Drive both carriageways of Lung Cheung Road at Beacon Hill. Press **[** for the eastbound fork or **]** for the westbound drive past the public lookout. Press **M** to see the local route and its alternate. Eleven additional government road sections cover 1.302 km. [Beacon Hill directions and sources](docs/SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
 - Explore the Sham Shui Po waterfront with **Z** for the Stonecutters Island drive and its Lai Po Road and shipyard detours. Press **Shift+Z** to start on westbound Lin Cheung Road. Both launches follow the Transport Department’s one-way directions. [Waterfront driving directions](docs/SHAM_SHUI_PO_DISTRICT.md#hing-wah-street-west-and-lai-po-road)
+- Drive through the So Uk and Mei Foo Sun Chuen bus termini and two new Stonecutters connections. Press **`\`** for the eastbound link from Lai Po Road to Hing Wah Street West. [Sham Shui Po local connections](docs/SHAM_SHUI_PO_DISTRICT.md#western-connections-and-bus-termini)
 - The original 1.15 km Nathan Road H1 service, with markings, shopfronts, banyan trees, shelters, Chinese signs and ambient taxis.
 - Six restored flyover crossings with separate lower roads and connected ramps, plus the government-derived Central shoreline and restored Two IFC massing. See [map corrections and limits](docs/GOVERNMENT_MAP_FIXES.md); `--map-check` runs the focused crossing, IFC and island-coast collision checks.
 - 42,005 building parts derived from HK Government footprints and height datums, including 9,843 in the eastern layout across Kai Tak, eastern Kowloon, Wong Tai Sin and Diamond Hill. Irregular blocks, podiums, courtyards and towers use four facade styles, five recessed shopfront types and rooftop details. [Government building sources and limitations](docs/GOVERNMENT_BUILDINGS.md).
