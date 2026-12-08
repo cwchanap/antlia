@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 
 from shapely import STRtree, union_all
-from shapely.geometry import LineString, Point, Polygon, shape
+from shapely.geometry import LineString, Point, Polygon, box, shape
 
 from check_wong_tai_sin_district import TURN_SHA256
 from export_runtime_harbour import decode, harbour_publication_lock
@@ -24,6 +24,7 @@ from kowloon_area_terrain import TERRAIN_NAME, compile_area_terrain, cut_underpa
 from kowloon_infill_building_inputs import AREA_LAYOUT_NAME, LAYOUT_NAME, LEGACY_LAYOUTS
 import lung_cheung_lung_kui_roads
 import sham_shui_po_waterfront_roads as waterfront_roads
+import sham_shui_po_local_roads
 
 SOURCE_NAME = 'kowloon-area-source.geojson'
 ROADS_NAME = 'kowloon-area-roads.json'
@@ -34,7 +35,9 @@ EDITION_KEY = 'kowloon_area'
 
 
 def area_specifications(*, full_coverage=True, grade_separation=False, return_connections=False, sham_shui_po=False,
-                        lung_cheung_lung_kui=False):
+                        lung_cheung_lung_kui=False, sham_shui_po_local=False):
+    if sham_shui_po_local and not lung_cheung_lung_kui:
+        raise ValueError('The Sham Shui Po local connections require the Beacon Hill streets')
     if lung_cheung_lung_kui and not sham_shui_po:
         raise ValueError('The Beacon Hill roads require the preceding waterfront edition')
     if sham_shui_po and not (full_coverage and grade_separation and return_connections):
@@ -96,13 +99,37 @@ def area_specifications(*, full_coverage=True, grade_separation=False, return_co
     waterfront = returns + (('Sham Shui Po waterfront', waterfront_roads),)
     if not lung_cheung_lung_kui:
         return waterfront
-    return waterfront + (('Lung Cheung Road and Lung Kui Road', lung_cheung_lung_kui_roads),)
+    beacon_hill = waterfront + (('Lung Cheung Road and Lung Kui Road', lung_cheung_lung_kui_roads),)
+    if sham_shui_po_local:
+        return beacon_hill + (('Sham Shui Po local connections', sham_shui_po_local_roads),)
+    return beacon_hill
 
 
-def specification(features, terrain_sha256=None, *, grade_separation=False, return_connections=False, sham_shui_po=False,
-                  lung_cheung_lung_kui=False, waterfront_native_directions=False):
+def so_uk_asphalt_boundary(data, terminal_feature, width):
+    survey = data / sham_shui_po_local_roads.SO_UK_SURFACE_SURVEY
+    payload = survey.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != sham_shui_po_local_roads.SO_UK_SURFACE_SURVEY_SHA256:
+        raise ValueError(f'So Uk asphalt differs from the reviewed {survey.name}')
+    feature, = decode(payload)['features']
+    properties = feature['properties']
+    if (properties['FEATURE_ID'], properties['FEATURECODE'], properties['DATALEVEL']) != (1210002332, 'ROD', 'OG'):
+        raise ValueError('So Uk asphalt requires the surveyed at-grade CEDD roadway')
+    polygon = project_polygon(feature['geometry'])
+    line = LineString([local(point) for point in terminal_feature['geometry']['coordinates']])
+    # Keep only the boundary around this stroke, well past the asphalt feather at both junctions.
+    boundary = polygon.intersection(box(*line.buffer(width / 2 + 6).bounds))
+    if boundary.geom_type != 'Polygon' or not boundary.covers(line):
+        raise ValueError('The CEDD asphalt boundary must cover the full So Uk terminus centreline')
+    return [[[round(x, 4), round(z, 4)] for x, z in ring.coords]
+            for ring in (boundary.exterior, *boundary.interiors)]
+
+
+def specification(features, terrain_sha256=None, *, data=DATA, grade_separation=False, return_connections=False, sham_shui_po=False,
+                  lung_cheung_lung_kui=False, waterfront_native_directions=False, sham_shui_po_local=False):
     if waterfront_native_directions and not lung_cheung_lung_kui:
         raise ValueError('The native waterfront directions require the preceding Beacon Hill edition')
+    if sham_shui_po_local and not waterfront_native_directions:
+        raise ValueError('The Sham Shui Po local connections require the corrected waterfront directions')
     rows = {feature['properties']['source_id']: feature for feature in features}
     found = set()
     widths = {}
@@ -120,7 +147,7 @@ def specification(features, terrain_sha256=None, *, grade_separation=False, retu
     areas = []
     for name, district in area_specifications(full_coverage=terrain_sha256 is not None, grade_separation=grade_separation,
                                               return_connections=return_connections, sham_shui_po=sham_shui_po,
-                                              lung_cheung_lung_kui=lung_cheung_lung_kui):
+                                              lung_cheung_lung_kui=lung_cheung_lung_kui, sham_shui_po_local=sham_shui_po_local):
         ids = list(district.SOURCE_IDS)
         district_ids = set(ids)
         replacements = set(getattr(district, 'REPROFILED_IDS', ()))
@@ -185,6 +212,13 @@ def specification(features, terrain_sha256=None, *, grade_separation=False, retu
         metadata['waterfront_native_directions'] = True
         metadata['stonecutters_route'] = list(STONECUTTERS_NATIVE_ROUTE)
         metadata['direction_surveys_sha256'][waterfront_roads.DIRECTION_SURVEY] = waterfront_roads.DIRECTION_SURVEY_SHA256
+    if sham_shui_po_local:
+        metadata['sham_shui_po_local_connections'] = True
+        metadata['direction_surveys_sha256'][sham_shui_po_local_roads.DIRECTION_SURVEY] = sham_shui_po_local_roads.DIRECTION_SURVEY_SHA256
+        terminal = sham_shui_po_local_roads.SO_UK_TERMINAL
+        metadata['asphalt_surveys_sha256'] = {sham_shui_po_local_roads.SO_UK_SURFACE_SURVEY:
+                                               sham_shui_po_local_roads.SO_UK_SURFACE_SURVEY_SHA256}
+        metadata['asphalt_boundaries'] = {terminal: so_uk_asphalt_boundary(data, rows[terminal], widths[terminal])}
     if terrain_sha256 is not None:
         import kai_tak_bridge_area_roads as bridge
 
@@ -284,12 +318,13 @@ def read_area_roads_locked(data):
         raise ValueError('Kowloon area terrain and its road metadata must belong to the same edition')
     if terrain_hash is not None and hashlib.sha256((data / TERRAIN_NAME).read_bytes()).hexdigest() != terrain_hash:
         raise ValueError('Kowloon area roads require their reviewed terrain geometry')
-    metadata, widths = specification(source['features'], terrain_hash,
+    metadata, widths = specification(source['features'], terrain_hash, data=data,
                                      grade_separation='underpass_ids' in document['metadata'],
                                      return_connections='physical_drive_paths' in document['metadata'],
                                      sham_shui_po='sham_shui_po_waterfront' in document['metadata'],
                                      lung_cheung_lung_kui='lung_cheung_lung_kui' in document['metadata'],
-                                     waterfront_native_directions='waterfront_native_directions' in document['metadata'])
+                                     waterfront_native_directions='waterfront_native_directions' in document['metadata'],
+                                     sham_shui_po_local='sham_shui_po_local_connections' in document['metadata'])
     check_survey_hashes(data, metadata)
     if source['type'] != 'FeatureCollection' or encode(source['metadata']) != encode(metadata):
         raise ValueError('The Kowloon area source metadata differs from the reviewed selection')
@@ -493,7 +528,7 @@ def check_clearance(data, roads, surface_patch):
 
 def build(centerline_archive, turn_archive, data, *, check):
     districts = area_specifications(grade_separation=True, return_connections=True, sham_shui_po=True,
-                                    lung_cheung_lung_kui=True)
+                                    lung_cheung_lung_kui=True, sham_shui_po_local=True)
     selected = {ident for _, district in districts
                 for ident in (*district.SOURCE_IDS, *getattr(district, 'REPROFILED_IDS', ()))}
     features = extract_td_features(centerline_archive, selected)
@@ -502,8 +537,8 @@ def build(centerline_archive, turn_archive, data, *, check):
         require_base(data, harbour)
         infill_baseline(source, harbour)
         terrain = compile_area_terrain(data, harbour)
-        metadata, widths = specification(features, '', grade_separation=True, return_connections=True, sham_shui_po=True,
-                                         lung_cheung_lung_kui=True, waterfront_native_directions=True)
+        metadata, widths = specification(features, '', data=data, grade_separation=True, return_connections=True, sham_shui_po=True,
+                                         lung_cheung_lung_kui=True, waterfront_native_directions=True, sham_shui_po_local=True)
         check_survey_hashes(data, metadata)
         profiles = metadata['deck_profiles_m']
         underpasses = metadata['underpass_profiles_m']
@@ -530,7 +565,8 @@ def build(centerline_archive, turn_archive, data, *, check):
         # Check multi-section turn restrictions spanning a Stonecutters fork or its subsequent merge.
         all_features = source['features'] + additions
         reversed_ids = (lung_cheung_lung_kui_roads.reversed_digitization(data, all_features)
-                        | waterfront_roads.waterfront_reversed_digitization(data, all_features))
+                        | waterfront_roads.waterfront_reversed_digitization(data, all_features)
+                        | sham_shui_po_local_roads.reversed_digitization(data, all_features))
         check_stonecutters_route(harbour['routes'], {r['id']: r for r in harbour['roads']},
                                  {f['properties']['source_id']: f for f in source['features']},
                                  metadata['stonecutters_route'], reversed_ids)

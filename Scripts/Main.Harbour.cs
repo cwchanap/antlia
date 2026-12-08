@@ -18,10 +18,13 @@ public partial class Main
     private readonly List<(Vector3 Position,float Radius)> _islandDetails = new();
     private readonly int[] _harbourDistrictTrees=new int[11],_harbourDistrictLamps=new int[11],_harbourDistrictPeople=new int[11];
     private (int Trees,int Lamps,int People,int Kiosks) _harbourSceneryCounts;
+    private (int Trees,int Lamps,int People,int Kiosks)? _harbourSceneryBeforeLocal;
     private const string ShamShuiPoWaterfrontAreaName="Sham Shui Po waterfront";
+    private const string ShamShuiPoLocalAreaName="Sham Shui Po local connections";
     private (string Name,string[] SourceIds,string[][] Connections) ShamShuiPoWaterfrontArea=>
         _kowloonAreas.FirstOrDefault(area=>area.Name==ShamShuiPoWaterfrontAreaName);
     private string[] BeaconHillRoadIds=>_kowloonAreas.FirstOrDefault(area=>area.Name==BeaconHillAreaName).SourceIds??Array.Empty<string>();
+    private string[] ShamShuiPoLocalRoadIds=>_kowloonAreas.FirstOrDefault(area=>area.Name==ShamShuiPoLocalAreaName).SourceIds??Array.Empty<string>();
     public bool HarbourDrive;
     public readonly List<(string Name,bool Tunnel,bool Elevated,float Width,List<Vector3> Points)> HarbourRoads = new();
     private readonly List<(string Name,List<Vector3> Points)> _harbourRoutes = new();
@@ -50,7 +53,8 @@ public partial class Main
         }
     }
 
-    private const float BusEnvelopeWidth=2.48f,BusLaneEdgeMargin=.25f;
+    private const float BusEnvelopeWidth=2.48f,BusEnvelopeLength=10.55f,BusLaneEdgeMargin=.25f;
+    private const float GuidedDriveEndTolerance=8;
     private static float MaxBusLaneOffset(float width)
         =>Mathf.Max(0,width/2-BusEnvelopeWidth/2-BusLaneEdgeMargin);
     private static float ClampBusLaneOffset(float offset,float width)
@@ -225,15 +229,20 @@ public partial class Main
         var roadSegments=new List<(Vector2 A,Vector2 B,float HalfWidth)>();var roadsByCell=new Dictionary<long,List<int>>();
         var beaconIndexes=BeaconHillRoadIds.Select(id=>_harbourRoadIndex[id]).ToHashSet();
         var beaconByCell=new Dictionary<long,List<int>>();
-        var displaced=new List<(int Index,Node3D Node,string Kind,int District)>();
-        bool placingBeacon=false;
+        var localIndexes=ShamShuiPoLocalRoadIds.Select(id=>_harbourRoadIndex[id]).ToHashSet();
+        var localRoadsByCell=new Dictionary<long,List<int>>();
+        var displacedBeacon=new List<(int Index,Node3D Node,string Kind,int District)>();
+        var displacedLocal=new List<(Vector3 Position,float Radius,Node3D Node,string Kind,int District)>();
+        bool placingBeacon=false,placingLocal=false;
         void RegisterDetail(Vector3 p,float radius,Node3D node,string kind,int district=-1)
         {
             int id=_islandDetails.Count;_islandDetails.Add((p,radius));
             var at=new Vector2(p.X,p.Z);
             AddHarbourSceneryBounds(detailsByCell,new Rect2(at,Vector2.Zero).Grow(radius+4),id);
             if(!placingBeacon && beaconIndexes.Count>0 && !ClearRoads(at,radius,beaconByCell))
-                displaced.Add((id,node,kind,district));
+                displacedBeacon.Add((id,node,kind,district));
+            if(!placingLocal && localIndexes.Count>0 && !ClearRoads(at,radius,localRoadsByCell))
+                displacedLocal.Add((p,radius,node,kind,district));
         }
         void IndexPlacedDetails()
         {
@@ -254,14 +263,16 @@ public partial class Main
             signedStreets=signedStreets.Concat(_harbourRouteSources[StonecuttersDriveIndex]);
         if(_hasNativeWaterfrontDirections)
             signedStreets=signedStreets.Concat(StonecuttersLaiPoRoute()).Append("-TD_9002");
-        var twoSidedSigns=signedStreets.Select(id=>_harbourRoadIndex[id.TrimStart('-')]).ToHashSet();
+        var twoSidedSigns=signedStreets.Select(id=>_harbourRoadIndex[id.TrimStart('-')]).Concat(localIndexes).ToHashSet();
         for(int roadIndex=0;roadIndex<RetainedHarbourRoadCount;roadIndex++)
         {
             var road=HarbourRoads[roadIndex];
             // Preserve legacy placement while reserving the full width of local additions.
-            float halfWidth=roadIndex>=_kowloonAreaRoadStart || _kowloonAreaReprofiledIndexes.Contains(roadIndex)?
+            bool local=localIndexes.Contains(roadIndex);
+            float halfWidth=local?road.Width/2:roadIndex>=_kowloonAreaRoadStart || _kowloonAreaReprofiledIndexes.Contains(roadIndex)?
                 Mathf.Max(6,road.Width/2):6;
-            var index=beaconIndexes.Contains(roadIndex)?beaconByCell:waterfrontIndexes.Contains(roadIndex)?waterfrontByCell:roadsByCell;
+            var index=local?localRoadsByCell:beaconIndexes.Contains(roadIndex)?beaconByCell:
+                waterfrontIndexes.Contains(roadIndex)?waterfrontByCell:roadsByCell;
             for(int i=1;i<road.Points.Count;i++)
             {
                 var a=new Vector2(road.Points[i-1].X,road.Points[i-1].Z);var b=new Vector2(road.Points[i].X,road.Points[i].Z);
@@ -337,7 +348,8 @@ public partial class Main
             ClearLots(new(p.X,p.Z),margin) &&
             ClearDetails(p,margin) &&
             ClearRoads(new(p.X,p.Z),margin,roadsByCell) && (!includeWaterfront || ClearRoads(new(p.X,p.Z),margin,waterfrontByCell)) &&
-            (!placingBeacon || ClearRoads(new(p.X,p.Z),margin,beaconByCell));
+            (!placingBeacon || ClearRoads(new(p.X,p.Z),margin,beaconByCell)) &&
+            (!placingLocal || ClearRoads(new(p.X,p.Z),margin,localRoadsByCell));
         void Detail(string name,Vector3 p,float yaw,float radius,float scale=1,int district=-1)
         {
             var asset=Asset(name,p,yaw,new(scale,scale,scale));RegisterDetail(p,radius,asset,name,district);
@@ -420,7 +432,8 @@ public partial class Main
             }
         }
         var roadIndexes=Enumerable.Range(0,RetainedHarbourRoadCount);
-        foreach(int index in roadIndexes.Where(index=>!waterfrontIndexes.Contains(index) && !beaconIndexes.Contains(index)))PlaceRoadside(index,rng);
+        foreach(int index in roadIndexes.Where(index=>!waterfrontIndexes.Contains(index) && !beaconIndexes.Contains(index) &&
+            !localIndexes.Contains(index)))PlaceRoadside(index,rng);
         // Authored waterside groves occupy clear spaces between the promenade and street network.
         for(float x=IslandBounds.Position.X+24;x<IslandBounds.End.X-24;x+=48)
             foreach(float z in new[]{1148f,1200f})
@@ -453,39 +466,50 @@ public partial class Main
             var waterfrontRng=new Random(1972);
             foreach(int index in waterfrontIndexes.Order())PlaceRoadside(index,waterfrontRng);
         }
-        // Generate the retained scene in its published order. Only fixtures occupying the new
-        // Beacon Hill carriageways are retired before placing details along these roads.
+        void RetireDetail(int id,Node3D node,string kind,int district)
+        {
+            var p=_islandDetails[id].Position;
+            _islandDetails.RemoveAt(id);
+            _footpathObstacles.RemoveAll(obstacle=>obstacle.Center==p);
+            node.Free();
+            switch(kind)
+            {
+                case "lamp":
+                    lamps--;_harbourDistrictLamps[district]--;
+                    break;
+                case "street-tree":case "banyan":
+                    trees--;
+                    if(district>=0)_harbourDistrictTrees[district]--;
+                    break;
+                case "news-kiosk":
+                    kiosks--;districtKiosks[district]--;kioskSites.Remove(p);
+                    var corner=new Vector2(p.X-3,p.Z-3);
+                    _harbourPaving.RemoveAll(pad=>pad.Length==4 && pad[0]==corner);
+                    break;
+                case "passenger_mei":case "passenger_dennis":case "passenger_headphones":
+                    people--;_harbourDistrictPeople[district]--;
+                    break;
+            }
+        }
+        // Preserve the established placement and random sequences before retiring local conflicts.
         if(beaconIndexes.Count>0)
         {
-            foreach(var (id,node,kind,district) in displaced.AsEnumerable().Reverse())
-            {
-                var p=_islandDetails[id].Position;
-                _islandDetails.RemoveAt(id);
-                _footpathObstacles.RemoveAll(obstacle=>obstacle.Center==p);
-                node.Free();
-                switch(kind)
-                {
-                    case "lamp":
-                        lamps--;_harbourDistrictLamps[district]--;
-                        break;
-                    case "street-tree":case "banyan":
-                        trees--;
-                        if(district>=0)_harbourDistrictTrees[district]--;
-                        break;
-                    case "news-kiosk":
-                        kiosks--;districtKiosks[district]--;kioskSites.Remove(p);
-                        var corner=new Vector2(p.X-3,p.Z-3);
-                        _harbourPaving.RemoveAll(pad=>pad.Length==4 && pad[0]==corner);
-                        break;
-                    case "passenger_mei":case "passenger_dennis":case "passenger_headphones":
-                        people--;_harbourDistrictPeople[district]--;
-                        break;
-                }
-            }
+            foreach(var (id,node,kind,district) in displacedBeacon.AsEnumerable().Reverse())
+                RetireDetail(id,node,kind,district);
             IndexPlacedDetails();
             placingBeacon=true;
             var beaconRng=new Random(1972);
             foreach(int index in beaconIndexes.Order())PlaceRoadside(index,beaconRng);
+        }
+        if(localIndexes.Count>0)
+        {
+            _harbourSceneryBeforeLocal=(trees+townTrees,lamps+townLamps,people,kiosks);
+            foreach(var (position,radius,node,kind,district) in displacedLocal)
+                if(GodotObject.IsInstanceValid(node))RetireDetail(_islandDetails.IndexOf((position,radius)),node,kind,district);
+            IndexPlacedDetails();
+            placingLocal=true;
+            var localRng=new Random(1972);
+            foreach(int index in localIndexes.Order())PlaceRoadside(index,localRng);
         }
         trees+=townTrees;lamps+=townLamps;
         _harbourSceneryCounts=(trees,lamps,people,kiosks);
@@ -893,17 +917,21 @@ public partial class Main
         void Check(bool valid,string message){if(!valid)throw new Exception($"{name}: {message}");}
         int position=0;
         Vector3? previousEnd=null;
+        var surveyedSegments=new Dictionary<int,Vector2[][]>();
         foreach(string id in ids)
         {
             Check(_harbourRoadIndex.TryGetValue(id.TrimStart('-'),out int roadIndex),"missing source section "+id);
             var road=HarbourRoads[roadIndex].Points;
             var directed=id.StartsWith('-')?road.AsEnumerable().Reverse().ToArray():road.ToArray();
             Check(previousEnd==null || previousEnd.Value.DistanceTo(directed[0])<.12f,"open source junction at "+id);
+            int firstSegment=Math.Max(0,position-1);
             foreach(var point in directed.Skip(previousEnd==null?0:1))
             {
                 Check(position<points.Count && point.DistanceTo(points[position])<.02f,"itinerary differs from source section "+id);
                 position++;
             }
+            if(_kowloonAreaAsphaltBoundaries.TryGetValue(roadIndex,out var boundary))
+                for(int i=firstSegment;i<position-1;i++)surveyedSegments.Add(i,boundary);
             previousEnd=directed[^1];
         }
         Check(position==points.Count,"drive contains points outside the directed itinerary");
@@ -917,14 +945,19 @@ public partial class Main
             var start=points[i];var end=points[i+1];
             var (width,elevated)=laneData[start];
             var side=(end-start).Cross(Vector3.Up).Normalized();
-            var lane=(start+end)/2+side*(laneSide*BusLaneCenterOffset(width,elevated));
+            surveyedSegments.TryGetValue(i,out var boundary);
+            // A surveyed curb can narrow the carriageway. The guided drive checks steering through it separately.
+            float offset=boundary==null?laneSide*BusLaneCenterOffset(width,elevated):0;
+            var lane=(start+end)/2+side*offset;
             var uv=(new Vector2(lane.X,lane.Z)-HarbourBounds.Position)/HarbourBounds.Size;
             Check(uv.X>=0 && uv.X<1 && uv.Y>=0 && uv.Y<1,"lane is outside the terrain mask at "+lane);
             if(!elevated && !loweredPoints.Contains(start))
             {
                 // Narrow carriageways can span fewer than two mask texels. Match the shader's filtered coverage.
                 float minimumAsphalt=width<=6?.8f:.95f;
-                if(width>6 && width<=7)
+                if(boundary!=null)
+                    Check(RoadMap.InsideAsphaltBoundary(new(lane.X,lane.Z),boundary),"lane leaves the surveyed roadway at "+lane);
+                else if(width>6 && width<=7)
                     minimumAsphalt=Mathf.Clamp(ExpectedHarbourLaneCoverage(mask,HarbourBounds,start,end,lane,width)-.01f,.8f,minimumAsphalt);
                 Check(SampleHarbourSurface(mask,HarbourBounds,lane).R>minimumAsphalt,"lane lacks asphalt at "+lane);
             }
@@ -1093,7 +1126,7 @@ public partial class Main
                 }
             }
         GD.Print($"ANTILA_HARBOUR_WALLS_OK: {walls} interior wall rays clear of exterior cladding");
-        var query=new PhysicsShapeQueryParameters3D {Shape=new BoxShape3D {Size=new(BusEnvelopeWidth,4.2f,10.55f)},CollisionMask=1};
+        var query=new PhysicsShapeQueryParameters3D {Shape=new BoxShape3D {Size=new(BusEnvelopeWidth,4.2f,BusEnvelopeLength)},CollisionMask=1};
         int samples=0;var obstructions=new List<string>();
         var original=Bus.Position;bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;Vector3? lastProbe=null;
         try
@@ -1221,6 +1254,8 @@ public partial class Main
             bool interchange=route.Name==DiamondHillInterchangeDriveName;
             bool townCentre=route.Name==KwunTongTownCentreDriveName;
             var guide=signedDrives?[route.Name].Guide;
+            var leftLaneExit=signedDrives!=null &&
+                _kowloonAreaLeftLaneExits.TryGetValue(string.Join(' ',signedDrives[route.Name].SourceIds),out var exit)?exit:null;
             bool guided=guide!=null;
             var path=guide??(interchange?DiamondHillInterchangeTestPath(route.Points):route.Points);
             if(townCentre)
@@ -1242,6 +1277,7 @@ public partial class Main
             Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;
             for(int frame=0;frame<10;frame++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             int contacts=Bus.Collisions,closest=0,supportedChassis=0;float driven=Bus.DistanceDriven,minY=0;
+            float exitStation=0,exitClearance=float.PositiveInfinity;
             for(int tick=0;tick<Mathf.Max(22000,path.Count*20) && closest<path.Count-(guided?2:3);tick++)
             {
                 float best=float.MaxValue;
@@ -1289,6 +1325,16 @@ public partial class Main
                 minY=Mathf.Min(minY,Bus.Position.Y);
                 if(tick%1500==0)GD.Print($"ANTILA_HARBOUR_PROGRESS: {route.Name} {closest}/{path.Count}, speed {Bus.Kmh:0} km/h");
                 Check(Bus.Collisions==contacts,$"Harbour contact on {route.Name}: {Bus.Position}, node {closest}, road {path[closest]}, off-centre {best}, pitch {Bus.Rotation.X}");
+                if(leftLaneExit!=null)
+                {
+                    var (station,clearance)=KowloonAreaExitLanePose(leftLaneExit);
+                    if(station>=leftLaneExit.CheckAfter)
+                    {
+                        Check(clearance>=0,$"Harbour drive entered the oncoming lane on {route.Name}: {clearance:0.00} m clearance at {station:0.0} m");
+                        exitStation=Mathf.Max(exitStation,station);
+                        exitClearance=Mathf.Min(exitClearance,clearance);
+                    }
+                }
                 float expectedY=path[closest].Y;
                 if(signedDrives!=null)
                 {
@@ -1327,7 +1373,12 @@ public partial class Main
                 }
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
-            Check(Bus.Position.DistanceTo(path[^1])<(guided?8:18) && Bus.Collisions==contacts,$"Harbour drive failed {route.Name}: {Bus.Position}, {closest}/{path.Count}, contacts {Bus.Collisions-contacts}");
+            Check(Bus.Position.DistanceTo(path[^1])<(guided?GuidedDriveEndTolerance:18) && Bus.Collisions==contacts,$"Harbour drive failed {route.Name}: {Bus.Position}, {closest}/{path.Count}, contacts {Bus.Collisions-contacts}");
+            if(leftLaneExit!=null)
+            {
+                Check(exitStation>=leftLaneExit.Stations[^1]-GuidedDriveEndTolerance,$"Harbour drive did not complete the left-lane exit on {route.Name}");
+                GD.Print($"ANTILA_KOWLOON_AREA_LEFT_LANE_EXIT_OK: {route.Name}; {leftLaneExit.CheckAfter:0.0}–{exitStation:0.0} m; minimum centreline clearance {exitClearance:0.00} m");
+            }
             if(route.Name==_harbourRoutes[0].Name || route.Name==_harbourRoutes[2].Name)Check(minY<-30,"bus must descend through the harbour tunnel");
             if(townCentre)
             {

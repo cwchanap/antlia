@@ -92,7 +92,13 @@ Twelve additional Transport Department sections cover Hing Wah Street West, Lai 
 
 ## Beacon Hill
 
-Eleven more sections complete both Lung Cheung Road carriageways at the Lung Kui Road junction and the public lookout approach. The area layer now contains **614 road sections and 150 in-game connections**. The four new connections use the native Transport Department line direction, matched to the archived KMZ alignment. Complete native geometry also resolves the driving direction around the closed lookout turning circle. [Player directions and government sources](SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
+Eleven more sections complete both Lung Cheung Road carriageways at the Lung Kui Road junction and the public lookout approach. That edition brought the area layer to **614 road sections and 150 in-game connections**. The four connections use the native Transport Department line direction, matched to the archived KMZ alignment. Complete native geometry also resolves the driving direction around the closed lookout turning circle. [Player directions and government sources](SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
+
+## Western Sham Shui Po connections
+
+The current area layer contains **619 road sections and 155 in-game connections**. Five more sections connect So Uk and Mei Foo Sun Chuen bus termini, finish two Stonecutters movements and add an eastbound link from Lai Po Road to Hing Wah Street West. Native Transport Department lines authenticate the one-way directions, and the turn replay verifies every new connection. [Driving directions and sources](SHAM_SHUI_PO_DISTRICT.md#western-connections-and-bus-termini)
+
+A new road-clearance receipt covers all five links. Three paving rings use a different first vertex with the same boundaries, and the compiler reproduces all 430 area building footprints exactly. [Layout replay](../evidence/sham-shui-po-western-connections/staged-layout-parks-speed.log)
 
 ## Rebuild and verify
 
@@ -103,6 +109,8 @@ The lookout now has a continuous asphalt surface across its 866 m² turning apro
 The public-space compiler checks the two archived GeoJSON responses. Both use the WGS84 envelope `114.17095,22.34280,114.1717,22.34342` with intersecting features and all fields. CEDD layer 409 supplies site `1503005454`. Layer 389 supplies the adjoining road margins `1100906707` and `1810170182`. [Surveyed parcel](../Data/lung-cheung-lookout-site.geojson) · [Surveyed road margins](../Data/lung-cheung-lookout-road-margins.geojson) · [CEDD iB1000 map service](https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer)
 
 Build from this checkout with the 19 November 2026 road archives recorded in the infill notes. The separately packaged area layers read the retained harbour and recreation data directly. [Archive hashes and predecessor rebuild](KOWLOON_INFILL.md#rebuild-and-verify)
+
+On POSIX, the area park compiler holds the same publication lock as the road and building writers. It reads the roads, terrain and building layout under that lock and keeps it through publication. An area building rebuild checks its road inputs again before installing the layout. [Concurrent publication check](../evidence/sham-shui-po-review-fixes/final-park-publication.log)
 
 ```sh
 .venv-geodata/bin/python Tools/import_kowloon_area.py /path/to/CENTERLINE.kmz --turn-archive /path/to/TURN.kmz

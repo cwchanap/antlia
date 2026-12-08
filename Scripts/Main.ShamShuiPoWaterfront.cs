@@ -9,6 +9,8 @@ public partial class Main
 {
     private string[][]? WaterfrontConnections=>ShamShuiPoWaterfrontArea.Connections;
     private bool HasShamShuiPoWaterfrontStreets=>WaterfrontConnections!=null;
+    private string[]? _hingWahLink;
+    public bool HasHingWahLinkDrive=>_hingWahLink!=null;
     private bool _hasNativeWaterfrontDirections;
     private string[]? LinCheungWaterfrontPath=>WaterfrontConnections?.FirstOrDefault(path=>
         _hasNativeWaterfrontDirections?path[^1]=="-TD_9619":path[0]=="TD_9619");
@@ -42,13 +44,53 @@ public partial class Main
 
     private string[] StonecuttersShipyardRoute()=>WaterfrontConnections!.Single(path=>path[0]=="-TD_7997");
 
-    private List<Vector3> WaterfrontLaunchPath(string[] sections)
+    private List<Vector3> WaterfrontLaunchPath(string[] sections,float metresBeforeJunction=100)
     {
         var approach=SourcePath(sections[0]);
         int start=approach.Count-1;
-        for(float remaining=100;start>0 && remaining>0;start--)
+        for(float remaining=metresBeforeJunction;start>0 && remaining>0;start--)
             remaining-=approach[start].DistanceTo(approach[start-1]);
         return SourcePath(sections).Skip(start).ToList();
+    }
+
+    private void StartHingWahLinkDrive()
+    {
+        if(!CanStartHarbourDrive || _hingWahLink is not {} sections)return;
+        var points=WaterfrontLaunchPath(sections,50).ToArray();
+        _freeDriveGuide=new("\\","Lai Po Road to Hing Wah Street West",points,Array.Empty<Vector3>(),
+            "Lai Po Road approach","Hing Wah Street West eastbound",IsInfill:true);
+        EnterHarbourCab(points,0,sections[0],-1);
+        ShowNotice(_freeDriveGuide.Title+" • M map");
+    }
+
+    private void CheckHingWahLinkDrive()
+    {
+        int selected=RouteIndex,pending=_pendingRoute;
+        using var shortcut=new InputEventKey {PhysicalKeycode=Key.Backslash,Pressed=true};
+        using var map=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true};
+        using var overview=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true,ShiftPressed=true};
+        using var leave=new InputEventKey {PhysicalKeycode=Key.Tab,Pressed=true};
+        ShowRouteSelect();_UnhandledInput(shortcut);
+        var guide=ActiveFreeDriveGuide??throw new InvalidOperationException("The Hing Wah link shortcut must open its signed drive");
+        var points=WaterfrontLaunchPath(_hingWahLink!,50);
+        var forward=(points[1]-points[0]).Normalized();
+        var lane=points[0]-forward.Cross(Vector3.Up)*BusLaneCenterOffset(12,false);
+        if(Menu || !CabView || CurrentStreet()!="LAI PO ROAD" || Hud.SpeedLimitBadge!=50 ||
+            Bus.Position.DistanceTo(lane+Vector3.Up*.1f)>.05f || (-Bus.GlobalBasis.Z).Dot(forward)<.99f ||
+            !guide.Outward.SequenceEqual(points) || points[^1].X-points[0].X<250)
+            throw new InvalidOperationException("The Hing Wah link must start in the left lane of Lai Po Road and follow the signed eastbound connector");
+        _UnhandledInput(map);_UnhandledInput(shortcut);
+        if(!MapOpen || Bus.IsPhysicsProcessing() || !ReferenceEquals(guide,ActiveFreeDriveGuide))
+            throw new InvalidOperationException("The Hing Wah map must pause and preserve the active drive");
+        Hud.CheckFreeDriveGuideMap(guide);
+        _UnhandledInput(overview);
+        if(!FreeDriveOverview || Bus.IsPhysicsProcessing())
+            throw new InvalidOperationException("The Hing Wah overview must keep the bus paused");
+        _UnhandledInput(map);_UnhandledInput(leave);
+        if(!Menu || RouteIndex!=selected || ActiveFreeDriveGuide!=null)
+            throw new InvalidOperationException("The Hing Wah drive must return to the selected service");
+        BeginRoute(selected);_pendingRoute=pending;
+        GD.Print("ANTILA_HING_WAH_LINK_GUIDE_OK: physical shortcut, signed left lane and paused local map");
     }
 
     private void StartNativeWaterfrontDrive(bool linCheung)

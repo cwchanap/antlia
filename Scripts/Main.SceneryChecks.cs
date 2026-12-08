@@ -82,27 +82,9 @@ public partial class Main
             HasShamShuiPoWaterfront?(1362,4837,544,138):_hasShamShuiPoRecreation?(1345,4803,544,138):
             HasChoiHungDrive?(1355,4808,544,138):HasDiamondHillDrive?(1357,4794,544,138):
             HasKaiTakDrive?(1345,4739,544,138):(1268,4531,544,138);
-        Check(_harbourSceneryCounts==expectedCounts,
-            $"Harbour scenery placement changed: {_harbourSceneryCounts.Trees} trees, {_harbourSceneryCounts.Lamps} lamps, {_harbourSceneryCounts.People} pedestrians, {_harbourSceneryCounts.Kiosks} kiosks");
-        void CheckRoadsideClearance(string[] ids)
-        {
-            foreach(string id in ids)
-            {
-                var road=HarbourRoads[_harbourRoadIndex[id]];
-                var line=road.Points.Select(at=>new Vector2(at.X,at.Z)).ToArray();
-                var bounds=new Rect2(line[0],Vector2.Zero);
-                foreach(var at in line)bounds=bounds.Expand(at);
-                foreach(var (position,radius) in _islandDetails)
-                {
-                    var at=new Vector2(position.X,position.Z);
-                    float clearance=road.Width/2+radius;
-                    if(!bounds.Grow(clearance).HasPoint(at))continue;
-                    for(int i=1;i<line.Length;i++)
-                        Check(at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,line[i-1],line[i]))+.02f>=clearance,
-                            $"Roadside scenery at {position} obstructs the carriageway on {id}");
-                }
-            }
-        }
+        var retainedCounts=_harbourSceneryBeforeLocal??_harbourSceneryCounts;
+        Check(retainedCounts==expectedCounts,
+            $"Retained harbour scenery placement changed: {retainedCounts.Trees} trees, {retainedCounts.Lamps} lamps, {retainedCounts.People} pedestrians, {retainedCounts.Kiosks} kiosks");
         void CheckStreetNameBoard(Vector3 site,string name,Vector3 travel)
         {
             var pole=GetChildren().OfType<Node3D>().Single(node=>node.Position.DistanceSquaredTo(site)<.001f &&
@@ -138,6 +120,32 @@ public partial class Main
             CheckRoadsideClearance(beaconIds);
             GD.Print($"ANTILA_BEACON_HILL_SCENERY_OK: {beaconIds.Length} streets clear of scenery at Lung Cheung Road and Lung Kui Road");
         }
+        var localIds=ShamShuiPoLocalRoadIds;
+        if(localIds.Length>0)
+        {
+            CheckRoadsideClearance(localIds);
+            GD.Print($"ANTILA_SHAM_SHUI_PO_LOCAL_SCENERY_OK: {localIds.Length} new streets clear of scenery");
+        }
         GD.Print("ANTILA_HARBOUR_SCENERY_FILTER_OK: negative coordinates, cell edges, exact road/lot/detail matches and deterministic source ordering");
+    }
+
+    private void CheckRoadsideClearance(string[] ids)
+    {
+        foreach(string id in ids)
+        {
+            var road=HarbourRoads[_harbourRoadIndex[id]];
+            var line=road.Points.Select(at=>new Vector2(at.X,at.Z)).ToArray();
+            var bounds=new Rect2(line[0],Vector2.Zero);
+            foreach(var at in line)bounds=bounds.Expand(at);
+            foreach(var (position,radius) in _islandDetails)
+            {
+                var at=new Vector2(position.X,position.Z);
+                float clearance=road.Width/2+radius;
+                if(!bounds.Grow(clearance+.02f).HasPoint(at))continue;
+                for(int i=1;i<line.Length;i++)
+                    if(at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,line[i-1],line[i]))+.02f<clearance)
+                        throw new InvalidOperationException($"Roadside scenery at {position} obstructs the carriageway on {id}");
+            }
+        }
     }
 }

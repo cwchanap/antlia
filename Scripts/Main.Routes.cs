@@ -339,6 +339,11 @@ public partial class Main
     {
         // A synthetic key event can omit the physical key; real input uses the registered action.
         var fallback=e is InputEventKey {Pressed:true,Echo:false,PhysicalKeycode:Key.None} keyEvent?keyEvent.Keycode:Key.None;
+        if(e.IsActionPressed("hing_wah_link") || fallback==Key.Backslash)
+        {
+            StartHingWahLinkDrive();
+            return true;
+        }
         bool east=e.IsActionPressed("beacon_hill_east") || fallback==Key.Bracketleft;
         if(east || e.IsActionPressed("beacon_hill_west") || fallback==Key.Bracketright)
         {

@@ -7,7 +7,9 @@ using System.Text.Json;
 public partial class Main
 {
     private const string NorthwestDriveRoutesPath="res://Data/northwest-drive-routes.json";
+    private const int NorthwestDriveIndex=8;
     private static readonly (int Index,Key Key,string Start,string Finish,float Metres)[] NorthwestDriveRoutes={
+        (NorthwestDriveIndex,Key.N,"Sham Shui Po","Lai Chi Kok",3494.774f),
         (9,Key.B,"Mei Foo","Kwai Chung",5573.343f),
         (10,Key.U,"Kwai Chung","Tsuen Wan",3644.216f),
         (11,Key.O,"Tsuen Wan","Sham Tseng",8386.490f),
@@ -44,8 +46,8 @@ public partial class Main
 
     private FreeDriveGuide? BuildNorthwestDriveGuide(int index)
     {
-        if(!HasKowloonInfill || index<9 || index>11)return null;
-        var details=NorthwestDriveRoutes[index-9];
+        if(!HasKowloonInfill || index<NorthwestDriveIndex || index>=NorthwestDriveIndex+NorthwestDriveRoutes.Length)return null;
+        var details=NorthwestDriveRoutes[index-NorthwestDriveIndex];
         var (name,path)=_harbourRoutes[index];
         return new(details.Key.ToString(),name,path.ToArray(),Array.Empty<Vector3>(),details.Start,details.Finish,
             OverviewOnly:true);
@@ -75,9 +77,11 @@ public partial class Main
                 using var launch=new InputEventKey {PhysicalKeycode=key,Pressed=true};
                 _UnhandledInput(launch);
                 var route=_harbourRoutes[index];
+                var forward=(route.Points[1]-route.Points[0]).Normalized();
                 if(!HarbourDrive || Bus.Position.DistanceTo(route.Points[0])>=3 ||
+                    (-Bus.GlobalTransform.Basis.Z).Dot(forward)<.99f ||
                     ActiveFreeDriveGuide is not {OverviewOnly:true} guide || !guide.Outward.SequenceEqual(route.Points))
-                    throw new InvalidOperationException("Wrong northwest shortcut or map trace for "+route.Name);
+                    throw new InvalidOperationException("Wrong northwest launch, heading or map trace for "+route.Name);
                 int support=CheckSourceDriveLanes(index);
                 int clearance=await CheckHarbourBusClearance(route,RouteLaneData(index));
                 GD.Print($"ANTILA_NORTHWEST_DRIVE_ROUTE_OK: {key} {route.Name}; {support} lane probes, {clearance} bus clearance probes");

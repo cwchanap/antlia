@@ -25,6 +25,8 @@ The 19 November 2026 WGS84 centreline archive SHA-256 is `ebdc7052bbd07fbc3f6f06
 
 The checked northwest itineraries use existing mapped roads to bypass three prohibited turns in the original route snapshots. **B** covers 5.573 km to Kwai Chung, **U** covers 3.644 km to Tsuen Wan, and **O** covers 8.386 km to Sham Tseng. The launches and destinations match the original drives. Press **M** to see the active itinerary on the Hong Kong overview. The infill compiler publishes the signed itinerary file alongside its historical harbour snapshot and checks both during replay. [Transport Department TURN archive](https://static.data.gov.hk/td/road-network-v2/TURN.kmz) · [Signed northwest routes](../Data/northwest-drive-routes.json)
 
+**N** follows a 3.495 km legal-direction route from Sham Shui Po through Cheung Sha Wan to Lai Chi Kok, keeping both original endpoints. The compiler compares the retained centreline samples with the Transport Department’s native vertex order for all 46 sections before checking one-way directions and turns. [Native direction survey](../Data/northwest-drive-road-directions.json)
+
 The infill HUD shows the bus's measured speed and displays the speed limit for its current road when covered by the reviewed data. Parts of the Choi Wan drive carry a 70 km/h limit. [Transport Department speed-limit archive](https://static.data.gov.hk/td/road-network-v2/SPEED_LIMIT.kmz)
 
 ## Rebuild and verify

@@ -134,7 +134,8 @@ public partial class Main : Node3D
             ("handbrake", Key.Space), ("doors", Key.E), ("camera", Key.C), ("reverse", Key.Q),
             ("restart", Key.R), ("horn", Key.H), ("pause", Key.Escape), ("map", Key.M), ("mute", Key.V),
             ("routes", Key.Tab), ("confirm", Key.Enter), ("menu_up", Key.Up), ("menu_down", Key.Down),
-            ("beacon_hill_east", Key.Bracketleft), ("beacon_hill_west", Key.Bracketright) }
+            ("beacon_hill_east", Key.Bracketleft), ("beacon_hill_west", Key.Bracketright),
+            ("hing_wah_link", Key.Backslash) }
             .Concat(FreeDriveShortcuts.Select(s=>(s.Action,s.Key))))
         {
             if (InputMap.HasAction(name)) continue;
@@ -424,14 +425,25 @@ public partial class Main : Node3D
         var pads=_lots.SelectMany(l=>Geometry2D.OffsetPolygon(l.Polygon,3)).Concat(_pavementPatches.Select(p=>p.Polygon));
         var texture=TerrainMask("surface_mask",Map.Bounds,()=>Map.CreateSurfaceMask(_park,ParkPaths(),pads));
         _terrain.SetShaderParameter("surface_mask",texture);_harbourPaint.SetShaderParameter("district_mask",texture);
-        var surfaceApproaches=_kowloonAreaUnderpassIds.Select(id=>HarbourRoads[_harbourRoadIndex[id]]);
         // Sha Tin uses its own graded asphalt meshes and does not participate in the legacy surface atlas.
-        var harbourRoads=HarbourRoads.Take(RetainedHarbourRoadCount).Where(r=>!r.Tunnel).Concat(surfaceApproaches).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1)
-            .Where(i=>Mathf.Max(r.Points[i-1].Y,r.Points[i].Y)<.05f && Mathf.Min(r.Points[i-1].Y,r.Points[i].Y)>-.05f)
-            .Select(i=>(new Vector2(r.Points[i-1].X,r.Points[i-1].Z),new Vector2(r.Points[i].X,r.Points[i].Z),r.Elevated?6f:r.Width/2)));
+        IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> SurfaceSegments(int index)
+        {
+            var road=HarbourRoads[index];
+            for(int i=1;i<road.Points.Count;i++)
+            {
+                var from=road.Points[i-1];var to=road.Points[i];
+                if(Mathf.Max(from.Y,to.Y)<.05f && Mathf.Min(from.Y,to.Y)>-.05f)
+                    yield return (new(from.X,from.Z),new(to.X,to.Z),road.Elevated?6f:road.Width/2);
+            }
+        }
+        var harbourRoads=Enumerable.Range(0,RetainedHarbourRoadCount)
+            .Where(index=>!HarbourRoads[index].Tunnel && !_kowloonAreaAsphaltBoundaries.ContainsKey(index))
+            .Concat(_kowloonAreaUnderpassIds.Select(id=>_harbourRoadIndex[id])).SelectMany(SurfaceSegments);
+        var surveyedRoads=_kowloonAreaAsphaltBoundaries.SelectMany(pair=>SurfaceSegments(pair.Key)
+            .Select(segment=>(segment.A,segment.B,segment.HalfWidth,pair.Value)));
         _terrain.SetShaderParameter("harbour_mask",TerrainMask("harbour_mask",HarbourBounds,
             ()=>Map.CreateSurfaceMask(Array.Empty<Vector2>(),Array.Empty<(Vector3,Vector3)>(),pads.Concat(_harbourPaving),HarbourBounds,
-                harbourRoads,2,pavingExclusions:_harbourPavingExclusions)));
+                harbourRoads,2,pavingExclusions:_harbourPavingExclusions,surveyedRoads:surveyedRoads)));
         _terrain.SetShaderParameter("harbour_origin",HarbourBounds.Position);_terrain.SetShaderParameter("harbour_size",HarbourBounds.Size);
     }
 

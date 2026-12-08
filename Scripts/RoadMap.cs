@@ -239,9 +239,14 @@ public sealed class RoadMap
     internal static byte StrokeCoverage(float distance,float radius,float pixelsPerMetre)
         =>(byte)Mathf.RoundToInt(Mathf.Clamp((radius-distance)*pixelsPerMetre+.5f,0,1)*255);
 
+    internal static bool InsideAsphaltBoundary(Vector2 point,Vector2[][] rings)
+        =>Geometry2D.IsPointInPolygon(point,rings[0]) &&
+            !rings.Skip(1).Any(hole=>Geometry2D.IsPointInPolygon(point,hole));
+
     public Image CreateSurfaceMask(Vector2[] park,IEnumerable<(Vector3 A,Vector3 B)> paths,IEnumerable<Vector2[]> lots,
         Rect2? region=null,IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)>? roads=null,float resolution=3,
-        IEnumerable<(Vector2[] Polygon,int Channel)>? surfaces=null,IEnumerable<Vector2[][]>? pavingExclusions=null)
+        IEnumerable<(Vector2[] Polygon,int Channel)>? surfaces=null,IEnumerable<Vector2[][]>? pavingExclusions=null,
+        IEnumerable<(Vector2 A,Vector2 B,float HalfWidth,Vector2[][] AsphaltBoundary)>? surveyedRoads=null)
     {
         // RGB is map data: road, pavement, park. One surface avoids coplanar depth fighting.
         var bounds=region??Bounds;
@@ -287,7 +292,7 @@ public sealed class RoadMap
                         pixels[(y*width+x)*3+channel]=coverage;
             }
         }
-        void Stroke(Vector2 a,Vector2 b,float roadRadius,float pavingRadius)
+        void Stroke(Vector2 a,Vector2 b,float roadRadius,float pavingRadius,Vector2[][]? asphaltBoundary=null)
         {
             float pixelsPerMetre=Mathf.Min(sx,sy),feather=.5f/pixelsPerMetre;
             var lo=Pixel(a.Min(b)-Vector2.One*(pavingRadius+pavingPadding+feather));var hi=Pixel(a.Max(b)+Vector2.One*(pavingRadius+pavingPadding+feather));
@@ -300,7 +305,11 @@ public sealed class RoadMap
                     float distance=p.DistanceTo(Closest(p,a,b));
                     int index=(y*width+x)*3;
                     pixels[index+1]=Math.Max(pixels[index+1],StrokeCoverage(distance,pavingRadius+pavingPadding,pixelsPerMetre));
-                    if(roadRadius>0)pixels[index]=Math.Max(pixels[index],StrokeCoverage(distance,roadRadius,pixelsPerMetre));
+                    if(roadRadius<=0)continue;
+                    byte asphalt=StrokeCoverage(distance,roadRadius,pixelsPerMetre);
+                    if(asphalt<=pixels[index])continue;
+                    if(asphaltBoundary==null || InsideAsphaltBoundary(p,asphaltBoundary))
+                        pixels[index]=asphalt;
                 }
         }
         Polygon(park,2);
@@ -312,6 +321,7 @@ public sealed class RoadMap
             foreach(var covered in Geometry2D.OffsetPolygon(polygon,pavingPixelRadius))Polygon(covered,1);
         foreach(var (a,b) in paths)Stroke(new(a.X,a.Z),new(b.X,b.Z),-1,1.5f);
         foreach(var s in roads??_segments.Select(s=>(s.A,s.B,s.HalfWidth)))Stroke(s.A,s.B,s.HalfWidth,s.HalfWidth+3);
+        if(surveyedRoads!=null)foreach(var s in surveyedRoads)Stroke(s.A,s.B,s.HalfWidth,s.HalfWidth+3,s.AsphaltBoundary);
         // Apply surveyed exclusions after building margins, raster padding and road shoulders.
         if(pavingExclusions!=null)foreach(var rings in pavingExclusions)
             if(rings.Length>0)Polygon(rings[0],1,0,rings[1..]);

@@ -9,8 +9,9 @@ from shapely import STRtree, line_merge, union_all
 from shapely.geometry import LineString, Point, Polygon, shape
 from shapely.ops import nearest_points, polylabel, split
 
+from export_runtime_harbour import harbour_publication_lock
 from import_east_open_spaces import geometry_polygons, geometry_rings, polygon_triangles, source_local
-from import_kowloon_area import centreline, effective_area_roads, read_area_roads
+from import_kowloon_area import centreline, effective_area_roads, read_area_roads_locked
 from import_kwun_tong import DATA, encode, nearby_triangles, read_harbour
 from import_map import local
 from import_tunnel import publish_harbour
@@ -91,13 +92,19 @@ def layout_path(part, approaches):
 
 
 def build(data, check):
+    # Keep the geometry and receipts on the same edition through publication.
+    with harbour_publication_lock(data):
+        _build_locked(data, check)
+
+
+def _build_locked(data, check):
     raw = (data / SOURCE).read_bytes()
     if sha256(raw).hexdigest() != SOURCE_SHA256:
         raise ValueError('Kowloon public-space source differs from the reviewed CEDD selection')
     source = json.loads(raw)
     metadata = source['metadata']
     _, harbour = read_harbour(data)
-    road_bytes, area = read_area_roads(data)
+    road_bytes, area, _ = read_area_roads_locked(data)
     lookout_apron = None
     if area['metadata'].get('lung_cheung_lung_kui') is True:
         loop, = [road for road in area['roads'] if road['id'] == 'TD_163988']
