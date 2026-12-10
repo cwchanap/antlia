@@ -10,8 +10,8 @@ public partial class Main
 {
     private const string RoadSpeedLimitPath="res://Data/sha-tin-speed-limits.json";
     private readonly record struct RoadSpeedRange(float Start,float End,int? Limit);
-    private readonly record struct RoadSpeedSegment(Vector3 From,Vector3 To,float HalfWidth,
-        float Start,float End,RoadSpeedRange[] Ranges);
+    private readonly record struct RoadSpeedSegment(string Name,Vector3 From,Vector3 To,float HalfWidth,
+        float Start,float End,RoadSpeedRange[] Ranges,bool VerifiedOneWayOverlap);
     private List<RoadSpeedSegment> _roadSpeedSegments=new();
     private Dictionary<long,List<int>> _roadSpeedIndex=null!;
 
@@ -26,7 +26,7 @@ public partial class Main
             throw new InvalidOperationException("Unsupported road speed limit package");
         var segments=new List<RoadSpeedSegment>();
 
-        void AddRoad(string id,List<Vector3> points,float width,RoadSpeedRange[] ranges)
+        void AddRoad(string id,string name,List<Vector3> points,float width,RoadSpeedRange[] ranges)
         {
             var stations=new float[points.Count];
             for(int i=1;i<points.Count;i++)
@@ -37,6 +37,9 @@ public partial class Main
             float distance=stations[^1];
             if(distance<=0)throw new InvalidOperationException($"Missing speed-limit centreline for {id}");
             float halfWidth=width/2+.35f;
+            // Both TD Road Centreline records have TRAVEL_DIRECTION=3 and use the reverse of the stored paths.
+            // https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10
+            bool verifiedOneWayOverlap=id is "TD_107141" or "TD_106670";
             for(int i=1;i<points.Count;i++)
             {
                 if(stations[i]==stations[i-1])continue;
@@ -44,7 +47,7 @@ public partial class Main
                 var b=new Vector2(points[i].X,points[i].Z);
                 var low=a.Min(b);
                 AddHarbourSceneryBounds(index,new Rect2(low,a.Max(b)-low).Grow(halfWidth),segments.Count);
-                segments.Add(new(points[i-1],points[i],halfWidth,stations[i-1]/distance,stations[i]/distance,ranges));
+                segments.Add(new(name,points[i-1],points[i],halfWidth,stations[i-1]/distance,stations[i]/distance,ranges,verifiedOneWayOverlap));
             }
         }
         static RoadSpeedRange[] ReadRanges(JsonElement rows,string road)
@@ -71,11 +74,11 @@ public partial class Main
             if(!missing.Remove(entry.Name))
                 throw new InvalidOperationException($"Duplicate road speed limits for {entry.Name}");
             var road=HarbourRoads[roadIndex];
-            AddRoad(entry.Name,road.Points,road.Width,ReadRanges(entry.Value,entry.Name));
+            AddRoad(entry.Name,road.Name,road.Points,road.Width,ReadRanges(entry.Value,entry.Name));
         }
         if(missing.Count!=0)
             throw new InvalidOperationException($"The speed-limit package omits {missing.Count} installed roads, including {missing.First()}. Rebuild it for this map.");
-        AddRoad("Nathan Road",Map.RoadPoints,RoadMap.Width("NATHAN ROAD"),new[]{new RoadSpeedRange(0,1,50)});
+        AddRoad("NATHAN ROAD","NATHAN ROAD",Map.RoadPoints,RoadMap.Width("NATHAN ROAD"),new[]{new RoadSpeedRange(0,1,50)});
 
         // RoadMap joins source lines for rendering. Postings apply to the original
         // sections, so read the same runtime geometry before that join.
@@ -94,10 +97,60 @@ public partial class Main
             string name=row.GetProperty("name").GetString()!;
             var points=row.GetProperty("points").EnumerateArray()
                 .Select(point=>new Vector3(point[0].GetSingle(),0,point[1].GetSingle())).ToList();
-            AddRoad(name,points,RoadMap.Width(name),ReadRanges(sideRanges[i],name));
+            AddRoad(name,name,points,RoadMap.Width(name),ReadRanges(sideRanges[i],name));
         }
         _roadSpeedSegments=segments;
         return index;
+    }
+
+    private static (float Score,float Fraction) MatchRoadSegment(RoadSpeedSegment segment,Vector2 at,float height,Vector2 heading)
+    {
+        var from=new Vector2(segment.From.X,segment.From.Z);
+        var axis=new Vector2(segment.To.X,segment.To.Z)-from;
+        float t=Mathf.Clamp((at-from).Dot(axis)/axis.LengthSquared(),0,1);
+        float lateral=at.DistanceSquaredTo(from+axis*t);
+        float vertical=height-Mathf.Lerp(segment.From.Y,segment.To.Y,t);
+        float halfWidthSquared=segment.HalfWidth*segment.HalfWidth;
+        if(lateral>halfWidthSquared || Mathf.Abs(vertical)>1.65f)return (float.PositiveInfinity,0);
+        // The sine distinguishes gently diverging carriageways before centreline
+        // distance alone can pull the match onto the wrong road.
+        float alignment=Mathf.Abs(axis.Normalized().Cross(heading));
+        return (lateral/halfWidthSquared+4*vertical*vertical+1.5f*alignment,Mathf.Lerp(segment.Start,segment.End,t));
+    }
+
+    private (int Index,float Score,float Fraction) ClosestRoadSegment(List<int> candidates,Vector2 at,float height,Vector2 heading)
+    {
+        int closest=-1;
+        float best=float.PositiveInfinity,fraction=0;
+        foreach(int candidate in candidates)
+        {
+            var match=MatchRoadSegment(_roadSpeedSegments[candidate],at,height,heading);
+            if(match.Score>=best)continue;
+            (best,fraction)=match;
+            closest=candidate;
+        }
+        return (closest,best,fraction);
+    }
+
+    private string? MatchedStreetName(Vector3 position,Vector2 heading)
+    {
+        var at=new Vector2(position.X,position.Z);
+        if(!_roadSpeedIndex.TryGetValue(HarbourSceneryCellKey(at),out var candidates))return null;
+        var (closest,best,_)=ClosestRoadSegment(candidates,at,position.Y,heading);
+        if(closest<0)return null;
+        var nearest=_roadSpeedSegments[closest];
+        static float StoredAlignment(RoadSpeedSegment segment,Vector2 direction)
+            =>new Vector2(segment.To.X-segment.From.X,segment.To.Z-segment.From.Z).Normalized().Dot(direction);
+        // Across the shared asphalt, only a close fit in the other carriageway's legal direction can win.
+        const float aligned=.9f,overlapScoreMargin=.23f;
+        if(nearest.VerifiedOneWayOverlap && StoredAlignment(nearest,heading)>aligned)
+            foreach(int candidate in candidates)
+            {
+                var other=_roadSpeedSegments[candidate];
+                if(other.VerifiedOneWayOverlap && other.Name!=nearest.Name && StoredAlignment(other,heading)<-aligned &&
+                    MatchRoadSegment(other,at,position.Y,heading).Score<=best+overlapScoreMargin)return other.Name;
+            }
+        return nearest.Name;
     }
 
     internal int? PostedRoadLimit(Vector3 position,Vector3 forward)
@@ -105,21 +158,6 @@ public partial class Main
         var at=new Vector2(position.X,position.Z);
         if(!_roadSpeedIndex.TryGetValue(HarbourSceneryCellKey(at),out var candidates))return null;
         var heading=new Vector2(forward.X,forward.Z).Normalized();
-
-        (float Score,float Fraction) Match(RoadSpeedSegment segment)
-        {
-            var from=new Vector2(segment.From.X,segment.From.Z);
-            var axis=new Vector2(segment.To.X,segment.To.Z)-from;
-            float t=Mathf.Clamp((at-from).Dot(axis)/axis.LengthSquared(),0,1);
-            float lateral=at.DistanceSquaredTo(from+axis*t);
-            float vertical=position.Y-Mathf.Lerp(segment.From.Y,segment.To.Y,t);
-            float halfWidthSquared=segment.HalfWidth*segment.HalfWidth;
-            if(lateral>halfWidthSquared || Mathf.Abs(vertical)>1.65f)return (float.PositiveInfinity,0);
-            // The sine distinguishes gently diverging carriageways before centreline
-            // distance alone can pull the match onto the wrong road.
-            float alignment=Mathf.Abs(axis.Normalized().Cross(heading));
-            return (lateral/halfWidthSquared+4*vertical*vertical+1.5f*alignment,Mathf.Lerp(segment.Start,segment.End,t));
-        }
 
         static int? LimitAt(RoadSpeedSegment segment,float fraction)
         {
@@ -131,15 +169,7 @@ public partial class Main
             return null;
         }
 
-        int closest=-1;
-        float best=float.PositiveInfinity,fraction=0;
-        foreach(int candidate in candidates)
-        {
-            var match=Match(_roadSpeedSegments[candidate]);
-            if(match.Score>=best)continue;
-            (best,fraction)=match;
-            closest=candidate;
-        }
+        var (closest,best,fraction)=ClosestRoadSegment(candidates,at,position.Y,heading);
         if(closest<0)return null;
         var nearest=_roadSpeedSegments[closest];
         int? limit=LimitAt(nearest,fraction);
@@ -152,7 +182,7 @@ public partial class Main
         {
             var segment=_roadSpeedSegments[candidate];
             if(ReferenceEquals(segment.Ranges,nearest.Ranges))continue;
-            var match=Match(segment);
+            var match=MatchRoadSegment(segment,at,position.Y,heading);
             if(match.Score<=best+ambiguityMargin && LimitAt(segment,match.Fraction)!=limit)return null;
         }
         return limit;

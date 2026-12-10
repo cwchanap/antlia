@@ -40,6 +40,7 @@ public partial class Main
         SelectDrive("Tai Po Road bridge westbound","-TD_107135","-TD_107198","-TD_107134","-TD_106669");
         SelectDrive("Tai Po Road retained feeder","-TD_106679","-TD_106669");
 
+        CheckHarbourDeckRailSides();
         CheckSoUkTaiPoApronRails();
         using(var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage())
         {
@@ -70,6 +71,41 @@ public partial class Main
         }
         if(failures.Count>0)throw new AggregateException($"{failures.Count} of {drives.Count} So Uk and Tai Po drives failed",failures);
         GD.Print($"ANTILA_SO_UK_TAI_PO_DRIVE_SUITE_OK: {drives.Count} physical drive paths");
+    }
+
+    private void CheckHarbourDeckRailSides()
+    {
+        var space=GetWorld3D().DirectSpaceState;
+        using var ball=new SphereShape3D {Radius=.07f};
+        using var sweep=new PhysicsShapeQueryParameters3D {Shape=ball,CollisionMask=1};
+        int rails=0;
+        foreach(var mesh in _harbour.FindChildren("DeckRail*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
+        {
+            var body=mesh.GetNode<StaticBody3D>("Solid");
+            var faces=mesh.Mesh.GetFaces();
+            if(faces.Length<3)throw new InvalidOperationException($"{mesh.Name} needs a rail surface");
+            int i=faces.Length/6*3;
+            var at=body.ToGlobal((faces[i]+faces[i+1]+faces[i+2])/3);
+            var normal=body.GlobalBasis*(faces[i+1]-faces[i]).Cross(faces[i+2]-faces[i]).Normalized();
+            foreach(var side in new[]{normal,-normal})
+            {
+                var from=at+side*.32f;
+                var to=at-side*.32f;
+                using var ray=PhysicsRayQueryParameters3D.Create(from,to,1);
+                using var hit=space.IntersectRay(ray);
+                if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)!=body)
+                    throw new InvalidOperationException($"{mesh.Name} needs a rail collider facing both ways at {at}");
+                sweep.Transform=new Transform3D(Basis.Identity,from);
+                sweep.Motion=to-from;
+                if(space.CastMotion(sweep)[0]>=1f)
+                    throw new InvalidOperationException($"{mesh.Name} cannot stop a body moving across the rail at {at}");
+            }
+            if(!mesh.IsVisibleInTree() || mesh.MaterialOverride is not StandardMaterial3D {CullMode:BaseMaterial3D.CullModeEnum.Disabled})
+                throw new InvalidOperationException($"{mesh.Name} needs to be visible from both sides");
+            rails++;
+        }
+        if(rails==0)throw new InvalidOperationException("The harbour model needs raised road guardrails");
+        GD.Print($"ANTILA_HARBOUR_DECK_RAIL_SIDES_OK: {rails} rail meshes visible and solid on both sides");
     }
 
     private void CheckSoUkTaiPoApronRails()

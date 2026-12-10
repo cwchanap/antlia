@@ -6,10 +6,12 @@ import bpy
 from base64 import urlsafe_b64encode
 from collections import Counter
 import hashlib
+import importlib.util
 import json
 import math
 from os import environ
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
@@ -20,7 +22,46 @@ if not project_override and not globals().get('__file__'):
 ROOT = Path(project_override or Path(__file__).resolve().parents[1]).expanduser().resolve()
 ching_cheung_only = globals().get('ANTILA_CHING_CHEUNG_ONLY', False)
 SINGLE_LANE_APPROACHES = {'TD_103438','TD_103954'}
-data = json.loads((ROOT/'Data/cross-harbour.json').read_text())
+
+
+def load_harbour_publication_lock():
+    filename = 'export_runtime_harbour.py'
+    # Blender MCP may provide the compiled filename without setting __file__.
+    sibling = Path(sys._getframe().f_code.co_filename).resolve().with_name(filename)
+    if not sibling.is_file():
+        sibling = ROOT / 'Tools' / filename
+    spec = importlib.util.spec_from_file_location('export_runtime_harbour', sibling)
+    runtime_export = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runtime_export)
+    return runtime_export.harbour_publication_lock
+
+
+def read_harbour_model_inputs(data_dir):
+    harbour = (data_dir / 'cross-harbour.json').read_bytes()
+    area = data_dir / 'kowloon-area-roads.json'
+    terrain = data_dir / 'kowloon-area-terrain.json'
+    return harbour, area.read_bytes() if area.is_file() else None, terrain.read_bytes() if terrain.is_file() else None
+
+
+def harbour_input_digests(inputs):
+    return tuple(hashlib.sha256(payload).hexdigest() if payload is not None else None for payload in inputs)
+
+
+def publish_corridor_model(staged, target, data_dir, input_digests):
+    with harbour_publication_lock(data_dir):
+        if harbour_input_digests(read_harbour_model_inputs(data_dir)) != input_digests:
+            raise RuntimeError('Harbour road data changed during deck export. Rebuild the deck model from the current roads.')
+        staged.replace(target)
+
+
+data_dir = ROOT / 'Data'
+harbour_publication_lock = load_harbour_publication_lock()
+with harbour_publication_lock(data_dir):
+    harbour_payload, area_roads_payload, area_terrain_payload = read_harbour_model_inputs(data_dir)
+road_input_digests = harbour_input_digests((harbour_payload, area_roads_payload, area_terrain_payload))
+harbour_sha256 = road_input_digests[0]
+data = json.loads(harbour_payload)
+del harbour_payload
 
 RELIEF_SOURCES = {
     'wong-tai-sin-relief-footprint.geojson': 'reviewed_footprint_sha256',
@@ -208,10 +249,9 @@ def load_town_backdrop(data):
 
 
 def load_kowloon_area_model(render_water):
-    road_path = ROOT/'Data/kowloon-area-roads.json'
-    if not road_path.is_file():
+    if area_roads_payload is None:
         return (), (), (), set(), (), None, render_water
-    area = json.loads(road_path.read_bytes())
+    area = json.loads(area_roads_payload)
     metadata = area['metadata']
     data['area_road_junctions'] = metadata.get('road_junctions', ())
     data['shared_tunnel_walls'] = metadata.get('shared_tunnel_walls', ())
@@ -225,10 +265,11 @@ def load_kowloon_area_model(render_water):
     terrain_hash = metadata.get('terrain_sha256')
     if not terrain_hash:
         return (), decks, (), set(), (), None, render_water
-    payload = (ROOT/'Data/kowloon-area-terrain.json').read_bytes()
-    terrain = json.loads(payload)
-    if (hashlib.sha256(payload).hexdigest() != terrain_hash or
-            hashlib.sha256((ROOT/'Data/cross-harbour.json').read_bytes()).hexdigest() != terrain['metadata']['base_harbour_sha256'] or
+    if area_terrain_payload is None:
+        raise FileNotFoundError('Build Data/kowloon-area-terrain.json before exporting the harbour model')
+    terrain = json.loads(area_terrain_payload)
+    if (hashlib.sha256(area_terrain_payload).hexdigest() != terrain_hash or
+            harbour_sha256 != terrain['metadata']['base_harbour_sha256'] or
             hashlib.sha256(json.dumps(render_water,separators=(',', ':')).encode()).hexdigest() != terrain['metadata']['render_water_sha256']):
         raise ValueError('Rebuild the area terrain and roads together before exporting the harbour model')
     removed = set(terrain['removed_render_water_indices'])
@@ -811,11 +852,13 @@ try:
         receipt = bpy.data.objects.new('ChingCheungProfile_'+profile_hash, None)
         scene.collection.objects.link(receipt)
         target = models/'ching-cheung-road.glb'
-        with TemporaryDirectory(prefix='.ching-cheung-', dir=models) as directory:
-            staged = Path(directory)/target.name
-            export_model(staged, ching_cheung_objects+[receipt])
-            staged.replace(target)
-        bpy.data.objects.remove(receipt, do_unlink=True)
+        try:
+            with TemporaryDirectory(prefix='.ching-cheung-', dir=models) as directory:
+                staged = Path(directory)/target.name
+                export_model(staged, ching_cheung_objects+[receipt])
+                publish_corridor_model(staged, target, data_dir, road_input_digests)
+        finally:
+            bpy.data.objects.remove(receipt, do_unlink=True)
         print('ANTILA_CHING_CHEUNG_MODEL_OK:',len(ching_cheung_deck_ids),'deck roads;',
               len(ching_cheung_objects),'isolated meshes')
     if not ching_cheung_only:

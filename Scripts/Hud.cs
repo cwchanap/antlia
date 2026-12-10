@@ -162,6 +162,9 @@ public partial class Hud : Control
             var batches=BuildMapViewGeometry(expanded,viewport.Size);
             for(int i=0;i<batches.Length;i++)if(batches[i].Points.Length>1)
                 canvas.DrawMultiline(batches[i].Points,colors[i],widths[i],true);
+            var (origin,scale)=MapTransform(expanded);
+            DrawMapBridgeMarks(canvas,(origin-area.Position)*pixels,scale*pixels,viewport.Size,
+                Mathf.Min(pixels.X,pixels.Y),colors[2]);
         };
         return viewport;
     }

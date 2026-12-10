@@ -1,7 +1,28 @@
+using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 public partial class Main
 {
+    internal bool HasSoUkTaiPoMapBridges=>_soUkTaiPoDeckIds.Count>0;
+
+    internal IEnumerable<(Vector2[] Crossings,Vector2 Direction)> HarbourMapBridgeSpans()
+    {
+        foreach(var (id,lowers) in _kowloonAreaLandDeckCrossings)
+        {
+            if(!_soUkTaiPoDeckIds.Contains(id))continue;
+            var upper=HarbourRoads[_harbourRoadIndex[id]].Points;
+            var chord=upper[^1]-upper[0];
+            var direction=new Vector2(chord.X,chord.Z).Normalized();
+            var crossings=lowers.Select(lower=>
+            {
+                var (deck,_,_,_)=FindSoUkTaiPoCrossing(id,upper,HarbourRoads[_harbourRoadIndex[lower]].Points);
+                return new Vector2(deck.X,deck.Z);
+            }).OrderBy(at=>at.Dot(direction)).ToArray();
+            yield return (crossings,direction);
+        }
+    }
+
     internal IEnumerable<(int RoadIndex,bool[] Covered)> HarbourMapCoverage()
     {
         foreach(var id in _kowloonAreaUnderpassIds)

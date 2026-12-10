@@ -32,6 +32,9 @@ public partial class Hud
             var batches=BuildRouteMapGeometry(_freeDriveGuideBounds,map.Size,FreeDriveGuideArea.Size);
             for(int i=0;i<batches.Length;i++)if(batches[i].Points.Length>1)
                 canvas.DrawMultiline(batches[i].Points,colors[i],widths[i]*_freeDriveGuideBounds.Size.X/FreeDriveGuideArea.Size.X,true);
+            var pixels=(Vector2)map.Size/FreeDriveGuideArea.Size;
+            DrawMapBridgeMarks(canvas,-_freeDriveGuideBounds.Position*scale,scale,map.Size,
+                Mathf.Min(pixels.X,pixels.Y),colors[2]);
         };
         return map;
     }
