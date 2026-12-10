@@ -132,7 +132,7 @@ On POSIX, the area park compiler holds the same publication lock as the road and
 
 Run `Tools/model_tunnel.py` through Blender MCP to export the expanded ground, boundary, bridge decks and underpass. Run `Tools/model_government_buildings.py` through Blender MCP with `KOWLOON_AREA=True`. Pack the building chunks, import the assets, then bake and reimport the terrain masks.
 
-To rebuild the Ching Cheung corridor deck asset, including the So Uk and Tai Po crossings, set `ANTILA_CHING_CHEUNG_ONLY=True` in the Blender MCP script context before running `Tools/model_tunnel.py`. A full run also generates the separate deck asset. At startup, Godot checks the model's mesh inventory, road and junction checksum and world-space alignment, and verifies that the imported floor supports the compiled road centerlines. [Deck startup checks](../evidence/ching-cheung-second-review/model-translate-after.log)
+To rebuild the Ching Cheung corridor deck asset, including the So Uk and Tai Po crossings, set `ANTILA_CHING_CHEUNG_ONLY=True` in the Blender MCP script context before running `Tools/model_tunnel.py`. A full run also generates the separate deck asset. On POSIX, the exporter uses the shared publication lock to snapshot the road inputs and rechecks them before replacing the deck model. At startup, Godot checks the model's mesh inventory, road and junction checksum and world-space alignment, and verifies that the imported floor supports the compiled road centerlines. [Concurrent export check](../evidence/so-uk-tai-po-follow-up/scoped-model-publication.log) · [Deck startup checks](../evidence/ching-cheung-second-review/model-translate-after.log)
 
 ```sh
 python3 Tools/split_building_chunks.py

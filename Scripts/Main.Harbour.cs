@@ -35,6 +35,7 @@ public partial class Main
     private ShaderMaterial _harbourPaint = null!;
     private readonly List<Vector2[]> _harbourPaving = new();
     private Vector3 _streetLookupPosition;
+    private Vector2 _streetLookupHeading;
     private string? _streetName;
     private const float StreetSearchMargin=32;
     private readonly Dictionary<long,List<int>> _streetRoadsByCell=new();
@@ -165,11 +166,14 @@ public partial class Main
         var tubeIds=root.GetProperty("tubes").EnumerateArray().Select(t=>t.GetProperty("model_source_ids")[0].GetString()!).ToArray();
         var exterior=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/pavement-stone.png"),
             AlbedoColor=new("9b9e91"),Roughness=.92f,Uv1Triplanar=true,Uv1Scale=new(.5f,.5f,.5f)};
+        var deckRailMaterial=(StandardMaterial3D)exterior.Duplicate();
+        deckRailMaterial.CullMode=BaseMaterial3D.CullModeEnum.Disabled;
         MeshInstance3D ground=null!;
         var requiredStructures=KowloonAreaStructureMeshes().ToHashSet(StringComparer.Ordinal);
         foreach(var mesh in _harbour.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
             string name=mesh.Name;
+            bool deckRail=name.StartsWith("DeckRail",StringComparison.Ordinal);
             // Render layer 2 receives tunnel lamps/ambient, never direct sunlight past the shadow range.
             if((!name.StartsWith("Exterior") && tubeIds.Any(id=>name.EndsWith("_"+id))) || IsKowloonAreaInteriorMesh(name))mesh.Layers=2;
             // A shared underpass floor runs from the daylight approach into the covered span.
@@ -188,11 +192,15 @@ public partial class Main
             if(name=="RoadSurface")mesh.Visible=false;
             if(name=="HarbourWater")mesh.MaterialOverride=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-water.gdshader")};
             if(name.StartsWith("Paint") && mesh.Layers==1)mesh.MaterialOverride=_harbourPaint;
-            if(name.StartsWith("Exterior") || name.StartsWith("Portal") || name.StartsWith("Deck") || name.EndsWith("Seawall") || name.EndsWith("Boundary"))mesh.MaterialOverride=exterior;
+            if(deckRail)mesh.MaterialOverride=deckRailMaterial;
+            else if(name.StartsWith("Exterior") || name.StartsWith("Portal") || name.StartsWith("Deck") || name.EndsWith("Seawall") || name.EndsWith("Boundary"))mesh.MaterialOverride=exterior;
             if(name is "RoadSurface" or "HarbourWater" or "WongTaiSinNorthBackdrop" or "KwunTongTownBackdrop" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
             var body=new StaticBody3D {Name="Solid",Position=name.StartsWith("Road_") || name.StartsWith("CoveredRoad_") ||
                 name.StartsWith("Deck")?Vector3.Down*.035f:Vector3.Zero};mesh.AddChild(body);
-            body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
+            var shape=mesh.Mesh.CreateTrimeshShape();
+            // Rail strips have one surface, and buses can approach it from either side.
+            if(deckRail)shape.BackfaceCollision=true;
+            body.AddChild(new CollisionShape3D {Shape=shape});
         }
         if(_hasKowloonAreaTerrain && _kowloonAreaGround==null)
             throw new Exception("Kowloon area model is missing the reviewed ground mesh");
@@ -688,8 +696,25 @@ public partial class Main
     public string CurrentStreet()
     {
         var position=Bus.Position;
+        var forward=-Bus.GlobalBasis.Z;
+        var heading=new Vector2(forward.X,forward.Z).Normalized();
         if(_streetName!=null && position.DistanceSquaredTo(_streetLookupPosition)<9 &&
+            Mathf.Abs(position.Y-_streetLookupPosition.Y)<.5f && heading.Dot(_streetLookupHeading)>.98f &&
             (position.Y<-1)==(_streetLookupPosition.Y<-1))return _streetName;
+        string name=NearestStreetName(position);
+        // Keep an unnamed connector identifiable even when a nearby named road better matches the heading.
+        if(!IsUnnamedStreetName(name))name=MatchedStreetName(position,heading)??name;
+        _streetLookupPosition=position;
+        _streetLookupHeading=heading;
+        _streetName=IsUnnamedStreetName(name)?"UNNAMED CONNECTION":name;
+        return _streetName;
+    }
+
+    private static bool IsUnnamedStreetName(string name)
+        =>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;";
+
+    private string NearestStreetName(Vector3 position)
+    {
         var nearest=Map.NearestStreet(position);
         float best=position.Y<-1?float.MaxValue:nearest.Distance;
         int bestRoad=-1;
@@ -710,9 +735,7 @@ public partial class Main
         // 3D bounds of all roads so teleports and vertically separated roads remain exact.
         if(best>StreetSearchMargin)
             for(int i=0;i<_streetRoadBounds.Length;i++)Consider(i);
-        string name=bestRoad>=0?HarbourRoads[bestRoad].Name:nearest.Name;
-        _streetLookupPosition=position;_streetName=string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"UNNAMED CONNECTION":name;
-        return _streetName;
+        return bestRoad>=0?HarbourRoads[bestRoad].Name:nearest.Name;
     }
 
     private bool HasHarbourDrive(int route)

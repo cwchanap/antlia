@@ -51,6 +51,11 @@ public partial class Main
         {
             if(!ok)throw new InvalidOperationException(ChingCheungDriveName+" must "+requirement);
         }
+        void CheckStreet(Vector3 position,Vector3 heading,string name,int limit)
+        {
+            Bus.GlobalTransform=new(Basis.LookingAt(heading,Vector3.Up),position);
+            Check(CurrentStreet()==name && Hud.SpeedLimitBadge==limit,$"show {name} and {limit} km/h at {position} facing {heading}");
+        }
         bool Launched()=>!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(launch)<.05f &&
             (-Bus.GlobalBasis.Z).Dot(forward)>.99f && CurrentStreet()==road.Name && _frontBlind!.Text=="NOT IN SERVICE";
         try
@@ -86,6 +91,34 @@ public partial class Main
                 Check(PostedRoadLimit(signedRoad.At(at,lane)+Vector3.Up*.1f,signedRoad.Forward(at))==limit,
                     $"show {limit} km/h at the reviewed left-lane sample on {id}");
             }
+            var launchedPose=Bus.GlobalTransform;
+            // The adjacent Tai Po centreline is closer at these two positions on Ching Cheung asphalt.
+            foreach(var (id,station) in new[]{("-TD_107141",28.5f),("-TD_107128",20.5f)})
+            {
+                var streetPath=SourcePath(id);
+                var centre=GradeReviewPoint(streetPath,station);
+                var heading=(GradeReviewPoint(streetPath,station+1)-centre).Normalized();
+                CheckStreet(centre-heading.Cross(Vector3.Up)*4.51f+Vector3.Up*.02f,heading,"CHING CHEUNG ROAD",70);
+            }
+            // Opposite one-way carriageways overlap here and need different names despite sharing a posting.
+            var westbound=SourcePath("-TD_107141");
+            foreach(float station in new[]{82.5f,84.6f,88.5f})
+            {
+                var overlapCentre=GradeReviewPoint(westbound,station);
+                var westward=(GradeReviewPoint(westbound,station+1)-overlapCentre).Normalized();
+                var overlapLane=overlapCentre+westward.Cross(Vector3.Up)*4.51f+Vector3.Up*.02f;
+                CheckStreet(overlapLane,westward,"CHING CHEUNG ROAD",70);
+                CheckStreet(overlapLane,-westward,"LUNG CHEUNG ROAD",70);
+            }
+            if(_soUkTaiPoDeckIds.Count>0)
+            {
+                // The same raised junction needs a different name after the bus pivots onto Yin Ping Road.
+                var junction=new Vector3(-759.83264f,2.28340f,-5281.18921f);
+                CheckStreet(junction,Vector3.Back,"NAM CHEONG STREET",50);
+                CheckStreet(junction,Vector3.Left,"YIN PING ROAD",50);
+                CheckStreet(junction,Vector3.Back,"NAM CHEONG STREET",50);
+            }
+            Bus.GlobalTransform=launchedPose;
             _UnhandledInput(map);_UnhandledInput(key);
             Check(MapOpen && !Bus.IsPhysicsProcessing() && ReferenceEquals(ActiveFreeDriveGuide,guide),"pause and preserve the local route guide");
             Hud.CheckFreeDriveGuideMap(guide);
@@ -111,7 +144,7 @@ public partial class Main
             Check(Launched(),"start when the bus is stopped outside route select");
 
             // A launch from beside Nam Cheong Street can move less than the 3 m street-cache radius.
-            Bus.Position=launch-forward*2-forward.Cross(Vector3.Up)*.75f;
+            Bus.Position=launch-forward-forward.Cross(Vector3.Up)*2.25f;
             _streetName=null;
             Check(CurrentStreet()=="NAM CHEONG STREET","verify the nearby street before relaunching");
             _UnhandledInput(key);
@@ -124,7 +157,7 @@ public partial class Main
             Bus.AutomaticTest=automatic;
             BeginRoute(selected);_pendingRoute=pending;
         }
-        GD.Print("ANTILA_CHING_CHEUNG_GUIDE_OK: physical slash, surveyed endpoints, westbound left lane and paused local map");
+        GD.Print("ANTILA_CHING_CHEUNG_GUIDE_OK: physical slash, surveyed endpoints, westbound left lane, street and speed matching and paused local map");
     }
 
     private async Task CheckChingCheungLowerRoad()

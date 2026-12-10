@@ -8,6 +8,7 @@ public partial class Hud
     private const float MapSimplificationTolerance=.35f;
     private const float CoveredRoadDashMinPixels=2f,CoveredRoadDashGapPixels=2.25f;
     private Vector2[][][] _rawMapLines=Array.Empty<Vector2[][]>();
+    private (Vector2[] Crossings,Vector2 Direction)[] _mapBridgeSpans=Array.Empty<(Vector2[],Vector2)>();
     private readonly HashSet<Vector2[]> _areaCoveredMapLines=new();
 
     private sealed class MapGeometryBatch
@@ -27,6 +28,7 @@ public partial class Hud
     private void EnsureRawMapLines()
     {
         if(_rawMapLines.Length>0)return;
+        _mapBridgeSpans=Game.HarbourMapBridgeSpans().ToArray();
         var coverage=Game.HarbourMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
         var streets=new List<Vector2[]>();var tunnels=new List<Vector2[]>();
         for(int index=0;index<Game.HarbourRoads.Count;index++)
@@ -55,6 +57,37 @@ public partial class Hud
             Game.Map.SideRoads.Select(road=>road.Points.Select(Flat).ToArray()).ToArray(),
             streets.ToArray(),tunnels.ToArray()
         };
+    }
+
+    private void DrawMapBridgeMarks(Control canvas,Vector2 pixelOffset,Vector2 pixelScale,Vector2I size,float inkScale,Color roadColor)
+    {
+        var marks=BuildMapBridgeMarks(pixelOffset,pixelScale,size,inkScale);
+        if(marks.Length==0)return;
+        canvas.DrawSetTransform(Vector2.Zero,0,Vector2.One);
+        canvas.DrawMultiline(marks,new Color(_panel,1),3.8f*inkScale,true);
+        canvas.DrawMultiline(marks,roadColor.Lightened(.35f),1.35f*inkScale,true);
+    }
+
+    private Vector2[] BuildMapBridgeMarks(Vector2 pixelOffset,Vector2 pixelScale,Vector2I size,float inkScale)
+    {
+        var points=new List<Vector2>();
+        foreach(var (crossings,direction) in _mapBridgeSpans)
+        {
+            var first=pixelOffset+crossings[0]*pixelScale;
+            var last=pixelOffset+crossings[^1]*pixelScale;
+            var center=(first+last)/2;
+            var axis=first==last?(direction*pixelScale).Normalized():(last-first).Normalized();
+            // At overview scale the surveyed span can be less than a pixel. Keep the bridge symbol readable.
+            float half=Mathf.Max(3.4f*inkScale,first.DistanceTo(last)/2+2f*inkScale);
+            var viewport=new Rect2(Vector2.Zero,(Vector2)size);
+            if(!viewport.Grow(half+4f*inkScale).HasPoint(center))continue;
+
+            var from=center-axis*half;
+            var to=center+axis*half;
+            var wing=axis.Orthogonal()*1.65f*inkScale;
+            points.AddRange(new[]{from,to,from-wing,from+wing,to-wing,to+wing});
+        }
+        return points.ToArray();
     }
 
     private Vector2[][] ProjectMapLines(int group,Vector2 origin,float scale,Vector2 dashPixels)
@@ -271,6 +304,7 @@ public partial class Hud
 
         EnsureRawMapLines();
         CheckKowloonAreaMapCoverage();
+        CheckMapBridgeMarks();
         var mini=BuildMapViewGeometry(false,_miniMap.Size);var full=BuildMapViewGeometry(true,_fullMap.Size);
         Report("mini",mini);Report("full",full);
         foreach(var route in Game.Routes)
@@ -299,6 +333,46 @@ public partial class Hud
                 error<=MapSimplificationTolerance+.0001f,
                 $"{name} map geometry failed its {MapSimplificationTolerance:0.00} px error budget: {before}/{visible}/{after}, max {error:0.000}");
             GD.Print($"ANTILA_MAP_GEOMETRY_{name.ToUpperInvariant()}: {visible}/{before} visible source segments; {after} drawn; max {error:0.000} px");
+        }
+    }
+
+    private void CheckMapBridgeMarks()
+    {
+        if(!Game.HasSoUkTaiPoMapBridges)return;
+        int crossings=_mapBridgeSpans.Sum(span=>span.Crossings.Length);
+        if(_mapBridgeSpans.Length!=2 || crossings!=5)
+            throw new Exception("So Uk and Tai Po map needs two bridge marks across the five declared road crossings");
+
+        foreach(bool expanded in new[]{false,true})
+        {
+            var area=MapArea(expanded);
+            var (origin,scale)=MapTransform(expanded);
+            var size=expanded?_fullMap.Size:_miniMap.Size;
+            var pixels=(Vector2)size/area.Size;
+            CheckMarks((origin-area.Position)*pixels,pixels*scale,size,Mathf.Min(pixels.X,pixels.Y));
+        }
+        // A local guide uses the same marks in its own pixel coordinates and clips distant crossings.
+        var localCenter=_mapBridgeSpans[0].Crossings[0];
+        var localSize=new Vector2I(200,160);
+        var localScale=new Vector2(.32f,.32f);
+        var localOffset=(Vector2)localSize/2-localCenter*localScale;
+        if(BuildMapBridgeMarks(localOffset,localScale,localSize,1).Length!=6)
+            throw new Exception("Local route guide must keep its nearby bridge and omit the one outside the survey view");
+
+        GD.Print($"ANTILA_SO_UK_TAI_PO_MAP_BRIDGES_OK: {_mapBridgeSpans.Length} map marks cover {crossings} crossings in cab, expanded and local maps");
+
+        void CheckMarks(Vector2 offset,Vector2 scale,Vector2I size,float inkScale)
+        {
+            var marks=BuildMapBridgeMarks(offset,scale,size,inkScale);
+            if(marks.Length!=6*_mapBridgeSpans.Length)
+                throw new Exception("Overview must show both reviewed bridge marks");
+            for(int i=0;i<_mapBridgeSpans.Length;i++)
+            {
+                var from=marks[6*i];var to=marks[6*i+1];
+                if(from.DistanceTo(to)<6.7f*inkScale ||
+                    _mapBridgeSpans[i].Crossings.Any(at=>PointSegmentDistanceSquared(offset+at*scale,from,to)>inkScale*inkScale))
+                    throw new Exception("Bridge map mark must be readable and cover its declared intersections");
+            }
         }
     }
 
