@@ -1287,6 +1287,7 @@ public partial class Main
                 var road=HarbourRoads[index];
                 string id=roadIds[index];
                 var offsets=BusEnvelopeOffsets(road.Width,road.Elevated);
+                bool lowerRoad=!road.Tunnel && lowerRoads.Contains(id);
                 // The westbound Tai Po merge runs against source order. The K51 fork has one centred lane.
                 bool westbound=_soUkTaiPoDeckIds.Contains(id) && id is "TD_107134" or "TD_106679" or "TD_106669";
                 bool singleLane=_kowloonAreaDeckIds.Contains(id) && road.Width<2*BusEnvelopeWidth;
@@ -1309,8 +1310,8 @@ public partial class Main
                     }
                     // Match the bus's floor-following pitch when probing a raised approach.
                     var basis=new Basis(Vector3.Up,Mathf.Atan2(-f.X,-f.Z))*new Basis(Vector3.Right,Mathf.Asin(f.Y));
-                    // Below a surveyed deck, use the same stock chassis pose as the crossing checks.
-                    query.Transform=lowerRoads.Contains(id) && !road.Elevated && !road.Tunnel
+                    // A lower road can climb onto a deck beyond its at-grade crossing (TD_107143).
+                    query.Transform=lowerRoad && Mathf.Abs(p.Y)<.05f
                         ?new Transform3D(basis,center+Vector3.Up*.04f)*stock.Transform
                         :new Transform3D(basis,center+basis.Y*2.55f);
                     var hit=GetWorld3D().DirectSpaceState.IntersectShape(query,1);

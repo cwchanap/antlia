@@ -108,7 +108,9 @@ The **`/`** shortcut connects the existing Lung Cheung Road and Butterfly Valley
 
 Two surveyed decks restore the bidirectional Nam Cheong Street bridge and the westbound Tai Po Road bridge. Eight retained road sections provide their approaches, including two shared intersections at deck level. That brings the area package to **636 road sections and 161 signed connections**. The new connections follow native Transport Department directions. [Driving directions and surveys](SHAM_SHUI_PO_DISTRICT.md#so-uk-and-tai-po-crossings) · [Archive replay](../evidence/so-uk-tai-po-crossings/official-package-replay.log)
 
-The full harbour clearance check samples three bus positions at every test station. On the Tai Po westbound merge it follows the signed lane against source order. On the single-lane K51 fork it uses the centreline and the tangent through the adjacent samples. Both checks include 25 cm of lateral drift on each side. On the lower roads beneath surveyed decks, the check places the stock collision shape 4 cm above the pavement, matching the focused crossing test. The generic raised-road probe adds extra height for grade changes and would incorrectly place the roof inside the Nam Cheong Street bridge.
+The full harbour clearance check samples three bus positions at every test station. On the Tai Po westbound merge it follows the signed lane against source order. On the single-lane K51 fork it uses the centreline and the tangent through the adjacent samples. Both checks allow up to 25 cm of lateral drift on each side, limited by lane width.
+
+On lower roads beneath surveyed decks, the check places the stock collision shape 4 cm above the pavement at stations within 5 cm of ground level. This matches the focused crossing test under the Nam Cheong Street bridge on `TD_107143`. Where the same road climbs onto the Ching Cheung deck, the probe keeps the extra height for grade changes.
 
 Run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test` to reproduce the CI checks.
 
