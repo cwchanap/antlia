@@ -243,6 +243,8 @@ public sealed class RoadMap
         =>Geometry2D.IsPointInPolygon(point,rings[0]) &&
             !rings.Skip(1).Any(hole=>Geometry2D.IsPointInPolygon(point,hole));
 
+    internal IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> SurfaceRoads()=>_segments.Select(s=>(s.A,s.B,s.HalfWidth));
+
     public Image CreateSurfaceMask(Vector2[] park,IEnumerable<(Vector3 A,Vector3 B)> paths,IEnumerable<Vector2[]> lots,
         Rect2? region=null,IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)>? roads=null,float resolution=3,
         IEnumerable<(Vector2[] Polygon,int Channel)>? surfaces=null,IEnumerable<Vector2[][]>? pavingExclusions=null,
@@ -320,7 +322,7 @@ public sealed class RoadMap
         foreach(var polygon in lots)
             foreach(var covered in Geometry2D.OffsetPolygon(polygon,pavingPixelRadius))Polygon(covered,1);
         foreach(var (a,b) in paths)Stroke(new(a.X,a.Z),new(b.X,b.Z),-1,1.5f);
-        foreach(var s in roads??_segments.Select(s=>(s.A,s.B,s.HalfWidth)))Stroke(s.A,s.B,s.HalfWidth,s.HalfWidth+3);
+        foreach(var s in roads??SurfaceRoads())Stroke(s.A,s.B,s.HalfWidth,s.HalfWidth+3);
         if(surveyedRoads!=null)foreach(var s in surveyedRoads)Stroke(s.A,s.B,s.HalfWidth,s.HalfWidth+3,s.AsphaltBoundary);
         // Apply surveyed exclusions after building margins, raster padding and road shoulders.
         if(pavingExclusions!=null)foreach(var rings in pavingExclusions)

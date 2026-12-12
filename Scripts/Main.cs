@@ -87,11 +87,11 @@ public partial class Main : Node3D
         BuildRoads();
         BuildRoadDetails();
         BuildFootpaths();
-        BuildCityWalks();
         BuildKowloonAreaRoadPaint();
         FinishStreetMeshes();
         FinishFittings();
         if(FinishTerrainMasks())return;
+        BuildCityWalks();
         _roadSpeedIndex=BuildRoadSpeedIndex();
         Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
         AddChild(Bus);
@@ -407,6 +407,22 @@ public partial class Main : Node3D
 
     private bool InPark(Vector3 p)=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),_park);
 
+    // Sha Tin uses its own graded asphalt meshes and does not participate in the legacy surface atlas.
+    private IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> SurfaceSegments(int index)
+    {
+        var road=HarbourRoads[index];
+        var points=_rampGroundAlignments.GetValueOrDefault(index,road.Points);
+        for(int i=1;i<points.Count;i++)
+        {
+            var from=points[i-1];var to=points[i];
+            if(Mathf.Max(from.Y,to.Y)<.05f && Mathf.Min(from.Y,to.Y)>-.05f)
+                yield return (new(from.X,from.Z),new(to.X,to.Z),road.Elevated?6f:road.Width/2);
+        }
+    }
+    private IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> HarbourSurfaceRoads()=>Enumerable.Range(0,RetainedHarbourRoadCount)
+        .Where(index=>!HarbourRoads[index].Tunnel && !_kowloonAreaAsphaltBoundaries.ContainsKey(index))
+        .Concat(_kowloonAreaUnderpassIds.Select(id=>_harbourRoadIndex[id])).SelectMany(SurfaceSegments);
+
     private void FinishStreetMeshes()
     {
         foreach(var (color,surface) in _paint)
@@ -426,26 +442,11 @@ public partial class Main : Node3D
         var pads=_lots.SelectMany(l=>Geometry2D.OffsetPolygon(l.Polygon,3)).Concat(_pavementPatches.Select(p=>p.Polygon));
         var texture=TerrainMask("surface_mask",Map.Bounds,()=>Map.CreateSurfaceMask(_park,ParkPaths(),pads));
         _terrain.SetShaderParameter("surface_mask",texture);_harbourPaint.SetShaderParameter("district_mask",texture);
-        // Sha Tin uses its own graded asphalt meshes and does not participate in the legacy surface atlas.
-        IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> SurfaceSegments(int index)
-        {
-            var road=HarbourRoads[index];
-            var points=_rampGroundAlignments.GetValueOrDefault(index,road.Points);
-            for(int i=1;i<points.Count;i++)
-            {
-                var from=points[i-1];var to=points[i];
-                if(Mathf.Max(from.Y,to.Y)<.05f && Mathf.Min(from.Y,to.Y)>-.05f)
-                    yield return (new(from.X,from.Z),new(to.X,to.Z),road.Elevated?6f:road.Width/2);
-            }
-        }
-        var harbourRoads=Enumerable.Range(0,RetainedHarbourRoadCount)
-            .Where(index=>!HarbourRoads[index].Tunnel && !_kowloonAreaAsphaltBoundaries.ContainsKey(index))
-            .Concat(_kowloonAreaUnderpassIds.Select(id=>_harbourRoadIndex[id])).SelectMany(SurfaceSegments);
         var surveyedRoads=_kowloonAreaAsphaltBoundaries.SelectMany(pair=>SurfaceSegments(pair.Key)
             .Select(segment=>(segment.A,segment.B,segment.HalfWidth,pair.Value)));
         _terrain.SetShaderParameter("harbour_mask",TerrainMask("harbour_mask",HarbourBounds,
             ()=>Map.CreateSurfaceMask(Array.Empty<Vector2>(),Array.Empty<(Vector3,Vector3)>(),pads.Concat(_harbourPaving),HarbourBounds,
-                harbourRoads,2,pavingExclusions:_harbourPavingExclusions,surveyedRoads:surveyedRoads)));
+                HarbourSurfaceRoads(),2,pavingExclusions:_harbourPavingExclusions,surveyedRoads:surveyedRoads)));
         _terrain.SetShaderParameter("harbour_origin",HarbourBounds.Position);_terrain.SetShaderParameter("harbour_size",HarbourBounds.Size);
     }
 
@@ -513,13 +514,20 @@ public partial class Main : Node3D
         _steeringWheel=Fit(_cab,"Rim",new(0,-.539f,-.478f));
     }
 
+    private void PoseSteering(float steering)
+    {
+        // Spin about the rim's local axle before tilting the column toward the driver.
+        _steeringWheel.Basis=new Basis(Vector3.Right,Mathf.DegToRad(62))*new Basis(Vector3.Up,steering*2);
+        _steerNeedle.Rotation=new(0,0,steering*3.9f);
+    }
+
     private void UpdateCabInstruments()
     {
         _speedNeedle.Rotation=new(0,0,Mathf.DegToRad(125-250*Mathf.Clamp(Bus.Kmh/120,0,1)));
-        _steerNeedle.Rotation=new(0,0,-Bus.Steering*3.9f);
+        PoseSteering(Bus.Steering);
         _cabSpeed.Text=$"{Bus.Kmh:0} km/h";
-        _cabState.Text=$"{(Bus.Reverse?"R":"D")}  •  {(Bus.DoorsOpen?"DOORS OPEN":"READY")}";
-        _cabState.Modulate=new Color(Bus.DoorsOpen?"f3bb55":"9fdbbb");
+        _cabState.Text=$"{(Bus.Reverse?"R":"D")}  •  {(Bus.DoorInterlock?Bus.DoorStatus:"READY")}";
+        _cabState.Modulate=new Color(Bus.DoorInterlock?"f3bb55":"9fdbbb");
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -771,7 +779,6 @@ public partial class Main : Node3D
         if(CabView)
         {
             Camera.GlobalTransform=Bus.GlobalTransform*new Transform3D(Basis.Identity,new(.73f,2.02f,-4.65f));
-            _steeringWheel.Rotation=new(Mathf.DegToRad(62),Bus.Steering*2,0);
             return;
         }
         target=Bus.ToGlobal(new(0,7.6f,15.8f));

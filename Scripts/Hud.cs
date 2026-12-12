@@ -250,7 +250,7 @@ public partial class Hud : Control
             Text(limit,262-width/2,778,20,new Color("253735"));
         }
         Text(bus.Reverse?"R":"D",51,837,23,_mint);
-        Text(bus.DoorsOpen?"DOORS OPEN":"DOORS CLOSED",87,834,12,bus.DoorsOpen?_mint:_muted);
+        Text(bus.DoorStatus,87,834,12,bus.DoorInterlock?_mint:_muted);
         Text($"{Game.Passengers} passengers",87,852,12,_muted);
         if(!Game.MapOpen)DrawMap(projection.Distance,street);
         Panel(330,823,722,44);

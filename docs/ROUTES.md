@@ -47,7 +47,7 @@ The table and lane fitting load before decorative scenery. The temporary carriag
 | Driving | Tab ends the route early. R restarts the same route. Escape pauses. |
 | Results | R drives the route again, Enter or Tab returns to route select. |
 
-Pull into the green bay, stop with the bus aligned to the road and press E. Boarding takes four seconds, then close the doors and continue. A stop left more than 30 m behind counts as missed so the trip can go on; the terminus can never be missed. Serving the terminus ends the trip. A banner warns of each junction turn on the route from 220 m ahead.
+Pull into the green bay, stop with the bus aligned to the road and press E. After four seconds of boarding, press E again. The parking brake releases when the sliding doors finish closing. A stop left more than 30 m behind counts as missed so the trip can go on; the terminus can never be missed. Serving the terminus ends the trip. A banner warns of each junction turn on the route from 220 m ahead.
 
 The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts and red-light crossings, with a per-stop table. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Signals and taxis exist only on the original Nathan Road and Tsim Sha Tsui junctions, so H2 and H3 have no signals or traffic.
 

@@ -14,7 +14,7 @@ Run the script in a clean Blender 4.3.2 session through Blender MCP with `ROOT` 
 
 ### Placement and checks
 
-The hub caps and four door trims inherit their animated parent transforms. Each door pulls 18 cm out from the body before it slides 55 cm along the bus. The clearance test compares both legs of the door travel against the wheel caps. The cab reads speed and steering directly from the vehicle. The doorway strips light when the doors open. The red lenses follow braking or the door interlock, and the white lenses follow reverse. Both side destination signs mirror the front display.
+The hub caps and four door trims inherit their animated parent transforms. Each door pulls 18 cm out from the body before it slides 55 cm along the bus. The clearance test compares both legs of the door travel against the wheel caps. The steering wheel rotates about its tilted column and the gauge follows the direction of the turn. The hub caps roll with the tyres. The doorway strips and parking brake stay on until the doors finish closing. The red lenses follow braking or the door interlock, and the white lenses follow reverse. Both side destination signs mirror the front display.
 
 The body uses translucent glazing and a textured solar film. The two decks have seats, handrails, straps and a driver’s station. Godot places the driver and nine decorative riders from the [commuter set](PASSENGER_ASSETS.md) in the bus. The cab camera hides the exterior assembly and occupants together. The card reader and switches are decorative.
 
@@ -27,7 +27,7 @@ Repeated pieces share meshes through Godot MultiMesh batches in 192 m cells. Run
 ./run.command --headless -- --route-check
 ```
 
-The first check covers the atlas, fitted hubs and doors, clear boarding openings, glazing, occupants, walking poses, gauge meshes, scenery batches, indoor lighting and shelter glass. The second drives all three services. Run `./run.command --headless -- --sha-tin-check` for the Lion Rock tunnel and deck checks. Local logs and comparison PNGs are in `evidence/blender-detail/`. The matching cameras cover the bus, rear, cab, stop, street, approach, tunnel, portal and ramp. The additional `after/boarding.png` view shows the open front entrance.
+The first check covers the atlas, fitted hubs and doors, clear boarding openings, glazing, occupants, walking poses, gauge meshes, scenery batches, indoor lighting and shelter glass. The second drives all three services and tests departures with the throttle held during door closure. Run `./run.command --headless -- --sha-tin-check` for the Lion Rock tunnel and deck checks. Local logs and comparison PNGs are in `evidence/blender-detail/`. The matching cameras cover the bus, rear, cab, stop, street, approach, tunnel, portal and ramp. The additional `after/boarding.png` view shows the open front entrance.
 
 ## Bus and shelter corrections — 20 September 2026
 

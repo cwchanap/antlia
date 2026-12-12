@@ -197,6 +197,7 @@ public partial class Main
         CheckFittings();
         var body=Bus.Model.FindChildren("bus_Body*","MeshInstance3D",true,false).Cast<MeshInstance3D>().Single();
         var triangles=body.Mesh.GetFaces().Concat(_fittings["Coachwork"].GetFaces())
+            .Concat(_fittings["Saloon"].GetFaces()).Concat(_fittings["BoardingLamps"].GetFaces())
             .Concat(Bus.Model.FindChildren("Wheel_*","MeshInstance3D",true,false)
             .Cast<MeshInstance3D>().SelectMany(m=>m.Mesh.GetFaces().Select(p=>m.Transform*p))).ToArray();
         bool Intersects(Vector3 from,Vector3 to)

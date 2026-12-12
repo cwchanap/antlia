@@ -46,7 +46,12 @@ public partial class Main
             var p=pose*new Vector3(x*half.X,0,z*half.Y);
             if(!Map.Bounds.HasPoint(new(p.X,p.Z)) || !Map.ClearOfRoads(p,.08f))return false;
         }
-        var polygon=FootpathPolygon(pose,half);
+        return FootpathObjectsClear(pose,half,FootpathPolygon(pose,half),_lots);
+    }
+
+    private bool FootpathObjectsClear(Transform3D pose,Vector2 half,Vector2[] polygon,
+        IEnumerable<(Vector3 Center,float Height,Vector2[] Polygon,Rect2 Bounds)> lots)
+    {
         var poleClearance=FootpathPolygon(pose,half+Vector2.One*.35f);
         var bounds=new Rect2(polygon[0],Vector2.Zero);
         foreach(var p in polygon)bounds=bounds.Expand(p);
@@ -55,7 +60,7 @@ public partial class Main
             var local=inverse*o.Center;var p=new Vector2(local.X,local.Z);
             return p.DistanceTo(p.Clamp(-half,half))<o.Radius+.1f;
         }))return false;
-        return !_lots.Any(l=>bounds.Intersects(l.Bounds) && Geometry2D.IntersectPolygons(polygon,l.Polygon).Count>0)
+        return !lots.Any(l=>bounds.Intersects(l.Bounds) && Geometry2D.IntersectPolygons(polygon,l.Polygon).Count>0)
             && !_signalPoles.Any(p=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),poleClearance));
     }
 

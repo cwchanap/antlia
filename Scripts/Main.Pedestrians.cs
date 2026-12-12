@@ -36,21 +36,60 @@ public partial class Main
 
     private void BuildCityWalks()
     {
+        // Both masks contribute asphalt inside the city. Include the half-diagonal of a
+        // harbour texel so even a low-resolution edge cannot move under a walker's feet.
+        var mask=_terrain.GetShaderParameter("harbour_mask").As<Texture2D>();
+        float harbourMargin=Math.Max(.73f,(HarbourBounds.Size/mask.GetSize()).Length()*.5f);
+        const float reach=6; // Longest half-path (5 m) plus a stride and shoulder clearance.
+        var roadsByCell=new Dictionary<long,List<int>>();
+        var roads=new List<(Vector2 A,Vector2 B,float Radius,Rect2 Bounds)>();
+        void Index(IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> segments,float margin)
+        {
+            foreach(var (a,b,width) in segments)
+            {
+                if(a==b)continue;
+                var box=new Rect2(a,Vector2.Zero).Expand(b).Grow(width+margin+reach);
+                AddHarbourSceneryBounds(roadsByCell,box,roads.Count);
+                roads.Add((a,b,width+margin,box));
+            }
+        }
+        Index(Map.SurfaceRoads(),.73f);
+        Index(HarbourSurfaceRoads(),harbourMargin);
+        Index(_kowloonAreaAsphaltBoundaries.Keys.SelectMany(SurfaceSegments),harbourMargin);
+        bool OverlapsRoad(Vector3 center,Vector3 direction,float half)
+        {
+            var p=new Vector2(center.X,center.Z);
+            if(!roadsByCell.TryGetValue(HarbourSceneryCellKey(p),out var nearby))return false;
+            var span=new Vector2(direction.X,direction.Z)*(half+.5f);
+            foreach(int id in nearby)
+            {
+                var road=roads[id];
+                if(!road.Bounds.HasPoint(p))continue;
+                var pair=Geometry2D.GetClosestPointsBetweenSegments(p-span,p+span,road.A,road.B);
+                if(pair[0].DistanceSquaredTo(pair[1])<=road.Radius*road.Radius)return true;
+            }
+            return false;
+        }
+        _walkers.RemoveAll(w=>OverlapsRoad(w.Center,w.Direction,w.HalfLength));
+        var lotsByCell=new Dictionary<long,List<int>>();
+        for(int i=0;i<_lots.Count;i++)
+            if(Map.Bounds.Intersects(_lots[i].Bounds))AddHarbourSceneryBounds(lotsByCell,_lots[i].Bounds.Grow(reach),i);
         int prior=_walkers.Count;
         void TryPlace(Vector3 at,Vector3 forward,float half)
         {
+            if(OverlapsRoad(at,forward,half))return;
             var pose=new Transform3D(Basis.LookingAt(forward,Vector3.Up),at);
             var footprint=new Vector2(.49f,half+.58f);
-            if(!FootpathClear(pose,footprint))return;
             var path=FootpathPolygon(pose,footprint);
+            if(path.Any(p=>!Map.Bounds.HasPoint(p)))return;
+            var lots=lotsByCell.GetValueOrDefault(HarbourSceneryCellKey(new(at.X,at.Z)));
+            if(!FootpathObjectsClear(pose,footprint,path,(lots??[]).Select(i=>_lots[i])))return;
             if(_footpathDetails.Any(d=>d.Pose.Origin.DistanceSquaredTo(at)<100 &&
                 Geometry2D.IntersectPolygons(path,FootpathPolygon(d.Pose,d.Half)).Count>0))return;
             for(int j=-1;j<=1;j++)
                 if(!ClearOfServiceStops(at+forward*j*half,.64f))return;
             var a=at-forward*half;var b=at+forward*half;
             if(_pavementPoles.Any(p=>p.DistanceTo(Geometry3D.GetClosestPointToSegment(p,a,b))<.71f))return;
-            for(float t=-half;t<=half;t+=1)
-                if(!Map.ClearOfRoads(at+forward*t,.73f))return;
             AddWalker(at,forward,half);
         }
         foreach(int side in new[]{-1,1})
@@ -68,7 +107,7 @@ public partial class Main
         // Use the same land, stop, park, building, road and scenery indexes as the harbour props.
         // Skip hillside, covered and raised sections where a flat walking surface is unsafe.
         var sites=new Random(1024);
-        foreach(var road in HarbourRoads)
+        foreach(var road in HarbourRoads.Take(RetainedHarbourRoadCount))
         {
             if(road.Tunnel || road.Elevated || road.Name=="-99" || road.Width<6)continue;
             for(int i=3;i<road.Points.Count-3;i+=11)
@@ -136,6 +175,7 @@ public partial class Main
         if(!_walkers.Any(w=>Map.Bounds.HasPoint(new(w.Center.X,w.Center.Z))) ||
            !_walkers.Any(w=>!Map.Bounds.HasPoint(new(w.Center.X,w.Center.Z))))
             throw new Exception("Missing city or outer pavement walks");
+        CheckWalkingSurfaces();
         for(int i=0;i<8;i++)
         {
             if(_fittings["Resident"+i].GetAabb().Size.Y is <1.5f or >2 ||
@@ -161,5 +201,28 @@ public partial class Main
         }
         finally { figure.Free(); }
         GD.Print($"ANTILA_PEDESTRIANS_OK: 8 commuters, eight-pose strides, rest and turn, {_walkers.Count} paths");
+    }
+
+    private void CheckWalkingSurfaces()
+    {
+        // Independently check the baked data used by terrain.gdshader. Red is asphalt,
+        // green is paving. Both textures contribute even inside the Nathan Road district.
+        using var city=_terrain.GetShaderParameter("surface_mask").As<Texture2D>().GetImage();
+        using var harbour=_terrain.GetShaderParameter("harbour_mask").As<Texture2D>().GetImage();
+        static Color Sample(Image image,Rect2 bounds,Vector2 point)
+        {
+            if(!bounds.HasPoint(point))return default;
+            var uv=(point-bounds.Position)/bounds.Size;
+            return image.GetPixel((int)(uv.X*image.GetWidth()),(int)(uv.Y*image.GetHeight()));
+        }
+        foreach(var w in _walkers)
+            for(float t=-w.HalfLength;t<=w.HalfLength;t+=.25f)
+            {
+                var p=w.Center+w.Direction*t;
+                var a=Sample(city,Map.Bounds,new(p.X,p.Z));
+                var b=Sample(harbour,HarbourBounds,new(p.X,p.Z));
+                if(Math.Max(a.R,b.R)>.5f || Math.Max(a.G,b.G)<.5f)
+                    throw new Exception($"Walking path leaves the pavement at {p}");
+            }
     }
 }

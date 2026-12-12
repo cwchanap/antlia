@@ -81,8 +81,8 @@ public partial class Main
 
     private void UpdateBusLamps()
     {
-        _boardingLamps.Visible=Bus.DoorsOpen;
-        _brakeLenses.Visible=Bus.Braking || Bus.DoorsOpen;
+        _boardingLamps.Visible=Bus.DoorInterlock;
+        _brakeLenses.Visible=Bus.Braking || Bus.DoorInterlock;
         _reversingLenses.Visible=Bus.Reverse;
     }
 
@@ -200,6 +200,16 @@ public partial class Main
     private void CheckFittings()
     {
         CheckPedestrians();
+        PoseSteering(0);
+        var axle=_steeringWheel.Basis.Y;
+        foreach(float turn in new[]{-.4f,.4f})
+        {
+            PoseSteering(turn);
+            if(!_steeringWheel.Basis.Y.IsEqualApprox(axle) || (_steeringWheel.Basis*Vector3.Forward).X*turn>=0 ||
+                _steerNeedle.Basis.Y.X*turn>=0)
+                throw new Exception("Steering rim and needle must follow the turn without tilting the column");
+        }
+        PoseSteering(Bus.Steering);
         var body=Bus.Model.FindChildren("bus_Body*","MeshInstance3D",true,false).Cast<MeshInstance3D>().Single();
         if(!Enumerable.Range(0,body.Mesh.GetSurfaceCount()).Any(i=>body.GetSurfaceOverrideMaterial(i) is
             StandardMaterial3D { Transparency:BaseMaterial3D.TransparencyEnum.Alpha }) ||

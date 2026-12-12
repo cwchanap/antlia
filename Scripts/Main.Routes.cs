@@ -577,8 +577,14 @@ public partial class Main
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         BeginRoute(Routes.IndexOf(route));Bus.AutomaticTest=true;
         var path=route.Path;float minY=0;
+        bool closingUnderThrottle=false;
         for(int tick=0;tick<24000 && !Complete;tick++)
         {
+            if(Bus.DoorInterlock && !Bus.DoorsOpen)
+            {
+                closingUnderThrottle|=Bus.TestThrottle>0;
+                Check(Bus.Speed==0,$"{route.Number} moved before the door panels seated");
+            }
             var (along,lateral,_)=path.Project(Bus.Position);
             Check(Mathf.Abs(lateral-route.LaneAt(along))<3.5f,$"{route.Number} left its lane at {along:0} m ({path.StreetAt(along)}): lateral {lateral:0.0}, lane {route.LaneAt(along):0.0}, {Bus.Position}");
             Check(TripContacts==0,$"{route.Number} contact at {along:0} m ({path.StreetAt(along)}): {Bus.Position}");
@@ -600,6 +606,7 @@ public partial class Main
             if(tick%2000==0)GD.Print($"ANTILA_ROUTE_PROGRESS: {route.Number} {along:0}/{path.Length:0} m, stop {StopIndex+1}/{route.Stops.Count}, {Bus.Kmh:0} km/h");
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         }
+        Check(closingUnderThrottle,$"{route.Number} did not exercise the door interlock on departure");
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;
         return minY;
     }
