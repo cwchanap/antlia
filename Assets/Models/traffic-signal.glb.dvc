@@ -1,0 +1,5 @@
+outs:
+- md5: a368c03913331880daff433fabab4d97
+  size: 102640
+  hash: md5
+  path: traffic-signal.glb

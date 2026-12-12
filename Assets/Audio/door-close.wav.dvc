@@ -1,0 +1,5 @@
+outs:
+- md5: c2b4bc8577af95a352ba2da0fec82642
+  size: 105884
+  hash: md5
+  path: door-close.wav

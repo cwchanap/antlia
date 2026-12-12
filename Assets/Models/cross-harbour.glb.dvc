@@ -1,0 +1,5 @@
+outs:
+- md5: f028fa3673531ef0f989e49ca9e85701
+  size: 65253036
+  hash: md5
+  path: cross-harbour.glb

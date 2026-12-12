@@ -1,0 +1,5 @@
+outs:
+- md5: 2d70e3c4cdfcd51dc84386e76a0831ef
+  size: 3528624
+  hash: md5
+  path: news-kiosk.glb

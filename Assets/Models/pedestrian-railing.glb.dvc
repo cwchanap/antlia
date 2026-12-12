@@ -1,0 +1,5 @@
+outs:
+- md5: 3807d3e3efd0b8c3dcbe93a03cb332f1
+  size: 36364
+  hash: md5
+  path: pedestrian-railing.glb

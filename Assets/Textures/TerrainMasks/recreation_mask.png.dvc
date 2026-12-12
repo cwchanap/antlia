@@ -1,0 +1,5 @@
+outs:
+- md5: 2d3c94d1b077418e7fbe1b610dff347d
+  size: 201552
+  hash: md5
+  path: recreation_mask.png
