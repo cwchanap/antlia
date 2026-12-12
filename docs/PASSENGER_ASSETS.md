@@ -1,8 +1,20 @@
-# Scanned passengers
+# Passengers and pavement walkers
+
+## Original Blender commuters
+
+The standard checkout uses `Assets/Models/city-people.glb`. All 21 meshes use the same packed clothing and skin atlas. The eight outfits mix different hair, glasses, bags and clothing. Each design has a static queue mesh and a separate walker with eight stride poses. Four seated variants and one driver appear inside the bus. These occupants are decorative and do not change boarding, capacity or route scoring.
+
+To edit the figures, open the **Street and carriage** scene in `Art/city-people.blend`. The second row shows the shape keys at successive phases of a step. To regenerate the GLB and editable lineup, run `Tools/model_pedestrians.py` through Blender MCP in a clean Blender 4.3.2 session with `ROOT` set to the absolute project directory. The script exports the figures at their local origins before arranging the source scene. Preserve morph targets and the embedded texture on import.
+
+`Scripts/Main.Pedestrians.cs` picks appearances, heights, walking speeds, initial phases and rest times at launch. Checks use a fixed seed. Each walker moves back and forth along a short, clearance-tested path beside a road. They stay on their own paths and have no collision shapes or road-crossing logic. City placement uses the footpath geometry checks. Outer sites use the scenery clearance indexes and skip elevated, sloping and tunnel sections. Godot creates animated meshes within 95 m of the camera and releases them beyond 105 m.
+
+Run `./run.command --headless -- --detail-check` for the imported models, stride distance, pause and return. Run `./run.command --headless -- --route-check` for H1, H2 and H3. Local captures and logs are under `evidence/city-life/`.
+
+## Optional scanned passengers
 
 Prepared through Blender MCP on 12 September 2026 using free models from [Renderpeople](https://renderpeople.com/free-3d-people/). These are licensed scans, not imagegen outputs or original Antila character sculpts.
 
-A checkout uses a procedural figure for each licensed passenger GLB that is absent. Importing the licensed models displays the scans at stops and in the streetscape.
+If installed locally, each scan replaces its corresponding stationary passenger at stops and in the streetscape. Walking and seated characters always use the original Blender set.
 
 | Game asset | Source model | Source version |
 | --- | --- | --- |

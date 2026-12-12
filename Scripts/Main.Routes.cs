@@ -209,6 +209,8 @@ public partial class Main
                 else
                 {
                     var shelter=Asset("shelter",path.At(d,lane-4.9f),path.Heading(d)+Mathf.Pi/2);
+                    Fit(shelter,"Shelter");
+                    Label(shelter,route.Number+"   路線  /  ROUTE",new(-2.226f,2.023f,-.55f),.0027f,33);
                     var poster=new MeshInstance3D {Mesh=new QuadMesh {Size=new(1.19f,1.83f)},Position=new(2,1.4f,-.622f),
                         MaterialOverride=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/kowloon-poster.png"),Roughness=.9f}};
                     shelter.AddChild(poster);
@@ -234,7 +236,7 @@ public partial class Main
                     string model=new[]{"mei","dennis","family","headphones"}[(p+i)%4];
                     var passenger=InstantiateAsset($"passenger_{model}");
                     people.AddChild(passenger);
-                    passenger.Position=at+Vector3.Up*.05f;
+                    passenger.Position=at;
                     passenger.Rotation=new(0,path.Heading(d)+Mathf.Pi/2+(p%2==0?-.12f:.10f),0);
                     foreach(MeshInstance3D mesh in passenger.FindChildren("*","MeshInstance3D",true,false))
                         mesh.VisibilityRangeEnd=160;
@@ -300,6 +302,7 @@ public partial class Main
         }
         // A free drive carries no service, so the front blind reads NOT IN SERVICE and the rear one is wound blank.
         _frontBlind.Text=HarbourDrive?"NOT IN SERVICE":$"{Route.Number}  {Route.Name.Split(" → ")[^1].ToUpper()}";_rearBlind.Text=HarbourDrive?"":Route.Number;
+        foreach(var blind in _sideBlinds)blind.Text=_frontBlind.Text;
     }
 
     private void PreviewRoute(int index)

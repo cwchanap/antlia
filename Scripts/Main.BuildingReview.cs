@@ -47,6 +47,7 @@ public partial class Main
             if(layout=="east-kowloon-layout" && HasShaTinCountryside &&
                 at.X is >4100 and <5000 && at.Y is > -7150 and < -6610)
                 RegisterShaTinBuildingSeat(b.GetProperty("id").GetInt32(),at,height,polygon,bounds);
+            else if(height>8)FitShops(b,polygon);
         }
         }
         BuildShaTinBuildingFoundations();
@@ -193,8 +194,10 @@ public partial class Main
         }
         Bus.Position=original;UpdateVehicleLighting();
         Check(_vehicleMeshes.All(m=>m.Layers==1),"Vehicle daylight must restore on return to H1");
+        CheckFittings();
         var body=Bus.Model.FindChildren("bus_Body*","MeshInstance3D",true,false).Cast<MeshInstance3D>().Single();
-        var triangles=body.Mesh.GetFaces().Concat(Bus.Model.FindChildren("Wheel_*","MeshInstance3D",true,false)
+        var triangles=body.Mesh.GetFaces().Concat(_fittings["Coachwork"].GetFaces())
+            .Concat(Bus.Model.FindChildren("Wheel_*","MeshInstance3D",true,false)
             .Cast<MeshInstance3D>().SelectMany(m=>m.Mesh.GetFaces().Select(p=>m.Transform*p))).ToArray();
         bool Intersects(Vector3 from,Vector3 to)
         {

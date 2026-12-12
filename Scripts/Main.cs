@@ -67,10 +67,11 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
-        SelfTest |= args.Contains("--sha-tin-check");
+        SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--detail-check");
         Map = new RoadMap();
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
         PrepareParkEntrances();
+        LoadFittings();
         BuildEnvironment();
         BuildGovernmentBuildings();
         LoadRoutes(); // Reserve service stop space before placing decorative street furniture.
@@ -86,8 +87,10 @@ public partial class Main : Node3D
         BuildRoads();
         BuildRoadDetails();
         BuildFootpaths();
+        BuildCityWalks();
         BuildKowloonAreaRoadPaint();
         FinishStreetMeshes();
+        FinishFittings();
         if(FinishTerrainMasks())return;
         _roadSpeedIndex=BuildRoadSpeedIndex();
         Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
@@ -101,6 +104,7 @@ public partial class Main : Node3D
         else Bus.ResetAt(Map.At(22, -7.3f), Map.Heading(22));
         Camera = new Camera3D { Fov = 62, Far = 3200, Near = .7f, Current = true };
         AddChild(Camera);
+        FitBus();
         BuildCab();
         _vehicleMeshes=Bus.Model.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
         var layer = new CanvasLayer();
@@ -108,6 +112,7 @@ public partial class Main : Node3D
         Hud = new Hud { Game = this };
         layer.AddChild(Hud);
         UpdateCamera(1, true);
+        UpdateWalkers(0);
         if(!_harbourLaunchConsumed && OS.GetCmdlineUserArgs().Contains("--harbour"))
         { _harbourLaunchConsumed=true;StartHarbourDrive(); }
         if(OS.GetCmdlineUserArgs().Contains("--east-kowloon-review"))CallDeferred(MethodName.CaptureEastKowloon);
@@ -186,21 +191,10 @@ public partial class Main : Node3D
             _assetScenes[name]=scene=ResourceLoader.Exists(path)?GD.Load<PackedScene>(path):null;
         }
         if(scene!=null)return scene.Instantiate<Node3D>();
-        string? jacket=name switch {"passenger_mei"=>"965e49","passenger_dennis"=>"52786b","passenger_family"=>"b08953","passenger_headphones"=>"465d79",_=>null};
-        if(jacket==null)throw new InvalidOperationException("Missing model: "+name);
-
-        // Licensed passenger GLBs are installed locally. Keep the same queue
-        // positions and clearance when running from a source checkout.
-        var figure=new Node3D();
-        Box(figure,new(0,1.21f,0),new(.34f,.55f,.23f),jacket);
-        Box(figure,new(0,1.61f,0),new(.21f,.25f,.21f),"bc9276");
-        foreach(float side in new[]{-1f,1f})
-        {
-            Box(figure,new(side*.09f,.48f,0),new(.13f,.81f,.16f),"384a51");
-            Box(figure,new(side*.09f,.05f,-.035f),new(.15f,.10f,.25f),"302c2a");
-            Box(figure,new(side*.22f,1.15f,0),new(.10f,.44f,.12f),jacket);
-        }
-        return figure;
+        // A source checkout has original Blender commuters even without the optional local scans.
+        if(name is "passenger_mei" or "passenger_dennis" or "passenger_family" or "passenger_headphones")
+            return Resident();
+        throw new InvalidOperationException("Missing model: "+name);
     }
 
     private Node3D Asset(string name, Vector3 at, float heading = 0, Vector3? scale = null)
@@ -376,6 +370,7 @@ public partial class Main : Node3D
                 if(Map.NearSideRoad(Map.At(s,side*11.5f),8))continue;
                 var lamp=new Node3D {Position=Map.At(s,side*11.6f),Rotation=new(0,Map.Heading(s),0)};
                 AddChild(lamp);
+                _pavementPoles.Add(lamp.Position);
                 Box(lamp,new(0,4.2f,0),new(.12f,8.4f,.12f),"89918a");
                 Box(lamp,new(-side*.9f,8.3f,0),new(1.9f,.10f,.10f),"89918a");
                 Box(lamp,new(-side*1.75f,8.25f,0),new(.55f,.12f,.35f),"e7d6ad");
@@ -393,6 +388,7 @@ public partial class Main : Node3D
         {
             var sign=new Node3D {Position=Map.At(s,10.9f),Rotation=new(0,Map.Heading(s),0)};
             AddChild(sign);
+            _pavementPoles.Add(sign.Position);
             Box(sign,new(0,2.8f,0),new(.12f,5.6f,.12f),"969d94");
             Box(sign,new(-1.5f,4.9f,0),new(4.6f,1.25f,.12f),"226255");
             Label(sign,zh+"\n"+name,new(-1.5f,4.9f,.075f),.013f,34);
@@ -500,30 +496,27 @@ public partial class Main : Node3D
     private void BuildCab()
     {
         _cab=new Node3D();Camera.AddChild(_cab);_cab.Visible=false;
-        Box(_cab,new(0,-.64f,-1.05f),new(2.6f,.4f,.75f),"293638");
-        Box(_cab,new(.05f,-.35f,-.99f),new(.76f,.26f,.18f),"101c1e");
-        Box(_cab,new(.05f,-.35f,-.893f),new(.69f,.21f,.012f),"080f10");
-        _cabSpeed=Label(_cab,"0 km/h",new(-.15f,-.30f,-.88f),.0013f,36);
-        _cabState=Label(_cab,"D  •  READY",new(.15f,-.345f,-.88f),.001f,30);
-        Label(_cab,"ANTILA",new(.15f,-.27f,-.88f),.0008f,24);
-        foreach(float x in new[]{.49f,.58f,.67f})
+        Fit(_cab,"Cockpit");
+        _cabSpeed=Label(_cab,"0 km/h",new(0,-.3f,-.812f),.00113f,40);
+        _cabState=Label(_cab,"D  •  READY",new(0,-.372f,-.812f),.00091f,30);
+        Label(_cab,"A N T I L A",new(0,-.251f,-.812f),.00065f,23);
+        Label(_cab,"拍卡  /  TAP",new(-.762f,-.146f,-.84f),.00086f,29);
+        Label(_cab,"km/h",new(-.288f,-.362f,-.818f),.00065f,23);
+        Label(_cab,"STEER",new(.288f,-.362f,-.818f),.00065f,23);
+        for(int i=0;i<=6;i++)
         {
-            Box(_cab,new(x,-.465f,-.87f),new(.065f,.055f,.018f),"151d1d");
-            Box(_cab,new(x,-.462f,-.859f),new(.04f,.008f,.005f),"7e9391");
+            float a=Mathf.DegToRad(-125+250*i/6f);
+            Label(_cab,(i*20).ToString(),new(-.288f+.057f*Mathf.Sin(a),-.318f+.057f*Mathf.Cos(a),-.827f),.00057f,23);
         }
-        for(int i=0;i<7;i++)Box(_cab,new(-.46f+i*.035f,-.46f,-.88f),new(.012f,.06f,.01f),"111919");
-        Box(_cab,new(-.73f,-.34f,-1),new(.18f,.48f,.18f),"263638");
-        Box(_cab,new(-.73f,-.22f,-.89f),new(.14f,.16f,.02f),"719d94");
-        foreach(float x in new[]{-.87f,1.3f})Box(_cab,new(x,.3f,-1.5f),new(.10f,2.4f,.15f),"cac4ad");
-        _steeringWheel=new Node3D {Position=new(0,-.55f,-.72f),RotationDegrees=new(62,0,0)};
-        _cab.AddChild(_steeringWheel);
-        _steeringWheel.AddChild(new MeshInstance3D {Mesh=new TorusMesh {InnerRadius=.205f,OuterRadius=.24f,Rings=24,RingSegments=8},MaterialOverride=Material("101c1e")});
-        Box(_steeringWheel,Vector3.Zero,new(.43f,.035f,.045f),"313e3e");
-        Box(_steeringWheel,new(0,0,.12f),new(.045f,.035f,.20f),"313e3e");
+        _speedNeedle=Fit(_cab,"Needle",new(-.288f,-.318f,-.819f));
+        _steerNeedle=Fit(_cab,"Needle",new(.288f,-.318f,-.819f));
+        _steeringWheel=Fit(_cab,"Rim",new(0,-.539f,-.478f));
     }
 
     private void UpdateCabInstruments()
     {
+        _speedNeedle.Rotation=new(0,0,Mathf.DegToRad(125-250*Mathf.Clamp(Bus.Kmh/120,0,1)));
+        _steerNeedle.Rotation=new(0,0,-Bus.Steering*3.9f);
         _cabSpeed.Text=$"{Bus.Kmh:0} km/h";
         _cabState.Text=$"{(Bus.Reverse?"R":"D")}  •  {(Bus.DoorsOpen?"DOORS OPEN":"READY")}";
         _cabState.Modulate=new Color(Bus.DoorsOpen?"f3bb55":"9fdbbb");
@@ -697,6 +690,7 @@ public partial class Main : Node3D
         _stopMarker.Visible=!Complete && !HarbourDrive;
         if(!Complete)_stopMarker.Position=Route.Path.At(Route.Stops[StopIndex].Distance,Route.Stops[StopIndex].Lane)+Vector3.Up*.08f;
         if(Menu)UpdateMenuCamera(dt); else UpdateCamera(dt,false);
+        if(!Paused && !Complete && !MapOpen && !Menu)UpdateWalkers(dt);
         UpdateVehicleLighting();
         UpdateCabInstruments();
         Hud.QueueRedraw();
@@ -884,6 +878,7 @@ public partial class Main : Node3D
             void Check(bool ok,string message) { if(!ok)throw new Exception(message); }
             if(OS.GetCmdlineUserArgs().Contains("--map-buffer-check")){Hud.CheckMapGeometry();await CheckMapBufferBudget();QuitGame();return;}
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            if(OS.GetCmdlineUserArgs().Contains("--detail-check")){CheckAssetDetails();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-check"))
             {
                 CheckShaTinTerrain();

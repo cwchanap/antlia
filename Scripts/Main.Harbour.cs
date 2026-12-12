@@ -170,8 +170,9 @@ public partial class Main
         _harbourPaint=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-paint.gdshader")};
         _harbourPaint.SetShaderParameter("map_origin",Map.Bounds.Position);_harbourPaint.SetShaderParameter("map_size",Map.Bounds.Size);
         var tubeIds=root.GetProperty("tubes").EnumerateArray().Select(t=>t.GetProperty("model_source_ids")[0].GetString()!).ToArray();
-        var exterior=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/pavement-stone.png"),
-            AlbedoColor=new("9b9e91"),Roughness=.92f,Uv1Triplanar=true,Uv1Scale=new(.5f,.5f,.5f)};
+        var exterior=Formwork();
+        var ceiling=Formwork();
+        ceiling.AlbedoColor=new("969e9b");
         var deckRailMaterial=(StandardMaterial3D)exterior.Duplicate();
         deckRailMaterial.CullMode=BaseMaterial3D.CullModeEnum.Disabled;
         MeshInstance3D ground=null!;
@@ -184,7 +185,11 @@ public partial class Main
             if((!name.StartsWith("Exterior") && tubeIds.Any(id=>name.EndsWith("_"+id))) || IsKowloonAreaInteriorMesh(name))mesh.Layers=2;
             // A shared underpass floor runs from the daylight approach into the covered span.
             if(IsKowloonAreaUnderpassFloor(name))mesh.Layers=3;
-            if(name.StartsWith("Ceiling"))mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.DoubleSided;
+            if(name.StartsWith("Ceiling"))
+            {
+                mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.DoubleSided;
+                mesh.MaterialOverride=ceiling;
+            }
             if(name=="HarbourGround")ground=mesh;
             if(name=="KowloonAreaGround")
             {
@@ -212,8 +217,11 @@ public partial class Main
             throw new Exception("Kowloon area model is missing the reviewed ground mesh");
         if(requiredStructures.Count>0)
             throw new Exception("Kowloon area model is missing reviewed road structures: "+string.Join(", ",requiredStructures.Order()));
+        foreach(var road in HarbourRoads.Take(RetainedHarbourRoadCount))
+            if(road.Elevated && !road.Tunnel && road.Width>=5)FitDeck(road.Points,road.Width);
         foreach(var road in CanonicalHarbourTunnels())
         {
+            FitTunnel(road.Points,road.Width);
             for(int i=6;i<road.Points.Count-6;i+=8)
                 AddHarbourTunnelLight(road.Points[i]+Vector3.Up*4.7f);
         }
@@ -653,6 +661,8 @@ public partial class Main
             }
             else RetireDetail(_islandDetails.IndexOf((position,radius)),node,kind,district);
         }
+        IndexPlacedDetails();
+        BuildOuterWalks(p=>Clear(p,.82f) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
         trees+=townTrees;lamps+=townLamps;
         _harbourSceneryCounts=(trees,lamps,people,kiosks);
         // Outer north/east barriers and the sourced coastline are batched in the harbour GLB.
@@ -683,6 +693,7 @@ public partial class Main
 
     private void UpdateVehicleLighting()
     {
+        UpdateBusLamps();
         uint layer=InsideTunnel(Bus.Position+Vector3.Up*2)?2u:1u;
         foreach(var mesh in _vehicleMeshes)if(mesh.Layers!=layer)mesh.Layers=layer;
         UpdateKowloonAreaCameraFog();

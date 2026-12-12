@@ -7,6 +7,7 @@ public partial class BusController : CharacterBody3D
     public float Speed { get; private set; }
     public float Steering { get; private set; }
     public bool DoorsOpen { get; private set; }
+    public bool Braking { get; private set; }
     public bool Reverse { get; private set; }
     public int Collisions { get; private set; }
     public float DistanceDriven { get; private set; }
@@ -76,6 +77,7 @@ public partial class BusController : CharacterBody3D
         float brake = AutomaticTest ? TestBrake : Input.GetActionStrength("brake");
         float steer = AutomaticTest ? TestSteer : Input.GetAxis("steer_right", "steer_left");
         if (!AutomaticTest && Input.IsActionPressed("handbrake")) brake = 1;
+        Braking=brake>.01f;
         Speed = IntegrateSpeed(Speed, throttle, brake, Reverse, DoorsOpen, dt);
         if(Mathf.Abs(Speed)>2)_brakeArmed=true;
         if(_brakeArmed && Mathf.Abs(Speed)<.3f && brake>0)
@@ -117,7 +119,7 @@ public partial class BusController : CharacterBody3D
         foreach (var wheel in _wheels) wheel.Quaternion = new Quaternion(Vector3.Right,Speed / .54f * dt)*wheel.Quaternion;
         _doorAmount = Mathf.MoveToward(_doorAmount, DoorsOpen?1:0, dt*1.6f);
         foreach (var (node,closed) in _doors)
-            node.Position=closed+new Vector3(-.08f*_doorAmount,0,(node.Name.ToString().Contains("_L")?1:-1)*.55f*_doorAmount);
+            node.Position=closed+DoorOffset(node,_doorAmount);
         float blend=1-Mathf.Exp(-4*dt);
         var engine=_audio["engine"];
         // ponytail: one pitched engine loop; add RPM layers with a simulated gearbox.
@@ -128,6 +130,28 @@ public partial class BusController : CharacterBody3D
         _audio["city"].VolumeDb=CabAudio?(DoorsOpen?-18:-24):-18;
         _audio["music"].VolumeDb=Mathf.Lerp(_audio["music"].VolumeDb,
             DoorsOpen || _audio["stop-bell"].Playing?-22:-16,blend);
+    }
+
+    // Plug doors pull clear of the coachwork before sliding along the wheel arches.
+    private const float DoorPullFraction=.25f;
+    private static Vector3 DoorOffset(Node3D node,float amount)
+    {
+        float outboard=Mathf.Min(1,amount/DoorPullFraction);
+        float slide=Mathf.Max(0,(amount-DoorPullFraction)/(1-DoorPullFraction));
+        return new(-.18f*outboard,0,(node.Name.ToString().Contains("_L")?1:-1)*.55f*slide);
+    }
+
+    internal IEnumerable<Aabb> DoorSweep()
+    {
+        // Both legs translate along one axis, so merging their endpoints covers every pose.
+        foreach(var (node,closed) in _doors)
+        {
+            var bounds=((MeshInstance3D)node).GetAabb();
+            Aabb At(float amount)=>new(bounds.Position+closed+DoorOffset(node,amount),bounds.Size);
+            var outboard=At(DoorPullFraction);
+            yield return At(0).Merge(outboard);
+            yield return outboard.Merge(At(1));
+        }
     }
 
     public bool ToggleDoors()
@@ -177,6 +201,7 @@ public partial class BusController : CharacterBody3D
         Steering = 0;
         Velocity = Vector3.Zero;
         DoorsOpen = false;
+        Braking = false;
         Reverse = false;
         _brakeArmed=false;
         _doorAmount=0;

@@ -441,7 +441,7 @@ public partial class Main
         AddChild(model);
         var asphalt=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/asphalt.png"),Roughness=.94f};
         var tiles=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/tunnel-tiles.png"),Roughness=.82f};
-        var concrete=new StandardMaterial3D {AlbedoColor=new("a3a9a2"),Roughness=.96f};
+        var concrete=Formwork();
         var marking=Material("e4decb",.95f);
         // Only surveyed opposing carriageways with overlapping modeled shoulders.
         var parallelPairs=new (string A,string B)[]{
@@ -512,7 +512,9 @@ public partial class Main
                 BuildShaTinStrip(model,"ShaTinDeckLeft_"+road.Id,points,right,stations,-edge,.035f,-edge,-.5f,concrete,1,insets:insets);
                 BuildShaTinStrip(model,"ShaTinDeckRight_"+road.Id,points,right,stations,edge,-.5f,edge,.035f,concrete,1,insets:insets);
             }
+            if(road.Elevated && insets==null)FitDeck(points,road.Width);
             if(!road.Tunnel)continue;
+            FitTunnel(points,road.Width);
             BuildShaTinStrip(model,"ShaTinWallLeft_"+road.Id,points,right,stations,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2);
             BuildShaTinStrip(model,"ShaTinWallRight_"+road.Id,points,right,stations,edge,.035f,edge,ShaTinTunnelHeight,tiles,2);
             BuildShaTinStrip(model,"ShaTinCeiling_"+road.Id,points,right,stations,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
@@ -534,7 +536,10 @@ public partial class Main
                     foreach(float x in new[]{-3.55f,3.55f})Label(facade,"↑",new(x,6.4f,.75f),.02f,56);
                 }
                 foreach(float sign in new[]{-1f,1f})
+                {
                     Box(facade,new(sign*(edge+.35f),ShaTinTunnelHeight/2,0),new(.7f,ShaTinTunnelHeight,1.15f),"a3a9a2");
+                    Fit(facade,"PortalPier",new(sign*(edge+.35f),0,0));
+                }
             }
             bool reverse=_travelDirections.GetValueOrDefault(road.Id)<0;
             Portal(points[0],points[1]-points[0],reverse?"Exit":"Entry");

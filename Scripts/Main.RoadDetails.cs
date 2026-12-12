@@ -48,6 +48,7 @@ public partial class Main
     {
         if(!LanePaintClear(p,f,width,length,road))return;
         Stripe(p,f,width,length,color);
+        if(road<0 && length>=2)BatchFitting("RoadStud",Basis.LookingAt(f,Vector3.Up),p+f*(length*.4f));
         if(SelfTest)_roadPaintChecks.Add((p,f,width,length,true));
     }
 

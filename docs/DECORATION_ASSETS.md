@@ -1,5 +1,34 @@
 # Vegetation and street decoration
 
+## Blender detail kit
+
+`Tools/model_detail_kit.py` builds the fittings from original geometry and procedural materials using Blender MCP. The 1024 × 1024 atlas contains 16 finishes, including painted enamel, brushed trim, dashboard grain, tinted glass, striped canvas, ceramic and hazard markings. The window reflections and timetable graphic are decorative. The 512 × 512 formwork texture uses a separate repeating projection for concrete. No external image, passenger model or new map source is required.
+
+### Editing and export
+
+Run the script in a clean Blender 4.3.2 session through Blender MCP with `ROOT` set to the absolute project directory. It creates a separate scene and restores the previously active scene. Keep the existing `bus.glb` and `shelter.glb` in `Assets/Models/` for the editable assembly.
+
+1. The script exports 23 meshes at their local attachment points to `Assets/Models/detail-kit.glb`. The GLB embeds the fleet atlas. The script also writes `Assets/Textures/detail-concrete.png`.
+2. It lays out copies of the fittings with the original bus and shelter for inspection in `Art/detail-kit.blend`. Select the **Transit fittings** scene and Material Preview. The assembly includes reference geometry. Use the generator to preserve the individual game pivots when making changes.
+3. Import the GLB and PNG through Godot 4.6.2 .NET. Keep the GLB import settings so Godot uses its embedded texture. The geometry, texture and material choices are authored approximations.
+
+### Placement and checks
+
+The hub caps and four door trims inherit their animated parent transforms. Each door pulls 18 cm out from the body before it slides 55 cm along the bus. The clearance test compares both legs of the door travel against the wheel caps. The cab reads speed and steering directly from the vehicle. The doorway strips light when the doors open. The red lenses follow braking or the door interlock, and the white lenses follow reverse. Both side destination signs mirror the front display.
+
+The body uses translucent glazing and a textured solar film. The two decks have seats, handrails, straps and a driver’s station. Godot places the driver and nine decorative riders from the [commuter set](PASSENGER_ASSETS.md) in the bus. The cab camera hides the exterior assembly and occupants together. The card reader and switches are decorative.
+
+The shop fittings follow alternating recessed 10 m bays on qualifying government building fronts. They skip raised or supported footprints and the ridge buildings seated on terrain. Each shelter retains its glass, poster and stop name. Tunnel fixtures use the indoor lighting layer along the Cross-Harbour and Lion Rock bores. Lion Rock has striped portal piers. Raised road sections have inset joints, studs and grates. The new fittings have no collision shapes. Their locations and finish do not represent a survey of actual street furniture.
+
+Repeated pieces share meshes through Godot MultiMesh batches in 192 m cells. Run these checks from the project directory after import.
+
+```sh
+./run.command --headless -- --detail-check
+./run.command --headless -- --route-check
+```
+
+The first check covers the atlas, fitted hubs and doors, clear boarding openings, glazing, occupants, walking poses, gauge meshes, scenery batches, indoor lighting and shelter glass. The second drives all three services. Run `./run.command --headless -- --sha-tin-check` for the Lion Rock tunnel and deck checks. Local logs and comparison PNGs are in `evidence/blender-detail/`. The matching cameras cover the bus, rear, cab, stop, street, approach, tunnel, portal and ramp. The additional `after/boarding.png` view shows the open front entrance.
+
 ## Bus and shelter corrections — 20 September 2026
 
 Blender MCP regenerated `bus.glb` and `shelter.glb` using `Tools/model_assets.py` with `ONLY_BUS_STOP=True`; `Art/bus-stop-details.blend` holds these revised editable assets. The generator restores the previous Blender scene even if generation fails. The existing `Art/antila-assets.blend` remains the earlier full collection; rerunning the full generator also includes the corrections.
