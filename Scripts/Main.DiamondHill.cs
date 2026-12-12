@@ -5,9 +5,9 @@ using System.Threading.Tasks;
 public partial class Main
 {
     private const int DiamondHillDriveIndex=15;
-    private const string DiamondHillDriveName="Wong Tai Sin → Diamond Hill";
+    private const string DiamondHillDriveName="Diamond Hill → Wong Tai Sin";
     public bool HasDiamondHillDrive=>HasHarbourDrive(DiamondHillDriveIndex);
-    public Vector3 DiamondHillDriveEnd=>_harbourRoutes[DiamondHillDriveIndex].Points[^1];
+    public Vector3 DiamondHillDriveStart=>_harbourRoutes[DiamondHillDriveIndex].Points[0];
 
     private void PressDiamondHillShortcut()=>_UnhandledInput(new InputEventKey {Keycode=Key.G,PhysicalKeycode=Key.G,Pressed=true});
 
@@ -18,8 +18,8 @@ public partial class Main
         var (name,points)=_harbourRoutes[DiamondHillDriveIndex];
         var ids=_harbourRouteSources[DiamondHillDriveIndex];
         Check(points.Count>2 && ids.Length>1,"Diamond Hill drive needs a multi-section itinerary");
-        Check(points[0].DistanceTo(_harbourRoutes[13].Points[^1])<.02f,"Diamond Hill must start at the existing Wong Tai Sin endpoint");
-        Check(_harbourRoadIndex.TryGetValue(ids[^1].TrimStart('-'),out int lastRoad) &&
+        Check(points[^1].DistanceTo(_harbourRoutes[13].Points[0])<.02f,"Diamond Hill must end at the existing Wong Tai Sin endpoint");
+        Check(_harbourRoadIndex.TryGetValue(ids[0].TrimStart('-'),out int lastRoad) &&
             HarbourRoads[lastRoad].Name=="LUNG POON STREET","Diamond Hill drive must reach the Lung Poon Street frontage");
         CheckDiamondHillTerrain();
         int support=CheckSourceDriveLanes(DiamondHillDriveIndex);
@@ -133,7 +133,7 @@ public partial class Main
 
             SetCab(false);Hud.Visible=false;Bus.Model.Visible=false;Camera.Far=3400;
             // Frame the Lung Poon Street arrival with Nan Lian, Chi Lin and Hammer Hill to the east.
-            var overview=DiamondHillDriveEnd+new Vector3(415,12,125);
+            var overview=DiamondHillDriveStart+new Vector3(415,12,125);
             EnsureBuildingsAt(overview);
             Camera.Position=overview+new Vector3(180,750,620);Camera.LookAt(overview);
             await Save("diamond-hill-overview");

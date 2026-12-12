@@ -116,6 +116,9 @@ public partial class Main : Node3D
         if(args.Contains("--diamond-hill-review"))CallDeferred(MethodName.CaptureDiamondHill);
         if(args.Contains("--kowloon-grade-review"))CallDeferred(MethodName.CaptureKowloonGrades);
         if(args.Contains("--sha-tin-review"))CallDeferred(MethodName.CaptureShaTinCountryside);
+        if(args.Contains("--harbour-clearance-check"))CallDeferred(MethodName.RunHarbourClearanceCheck);
+        if(args.Contains("--map-guides-check"))CallDeferred(MethodName.RunMapGuidesCheck);
+        if(args.Contains("--west-drive-check"))CallDeferred(MethodName.RunWestDriveCheck);
         if(args.Contains("--northwest-drive-routes-check"))CallDeferred(MethodName.RunNorthwestDriveRoutesCheck);
         if (SelfTest) CallDeferred(MethodName.RunChecks);
         if (OS.GetCmdlineUserArgs().Contains("--capture")) CallDeferred(MethodName.CaptureViews);
@@ -431,9 +434,10 @@ public partial class Main : Node3D
         IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> SurfaceSegments(int index)
         {
             var road=HarbourRoads[index];
-            for(int i=1;i<road.Points.Count;i++)
+            var points=_rampGroundAlignments.GetValueOrDefault(index,road.Points);
+            for(int i=1;i<points.Count;i++)
             {
-                var from=road.Points[i-1];var to=road.Points[i];
+                var from=points[i-1];var to=points[i];
                 if(Mathf.Max(from.Y,to.Y)<.05f && Mathf.Min(from.Y,to.Y)>-.05f)
                     yield return (new(from.X,from.Z),new(to.X,to.Z),road.Elevated?6f:road.Width/2);
             }
@@ -537,18 +541,18 @@ public partial class Main : Node3D
         if(e.IsActionPressed("map"))
         {
             var guide=ActiveFreeDriveGuide;
-            if(guide is {IsInfill:true} && e is InputEventKey {ShiftPressed:true})
+            if(e is InputEventKey {ShiftPressed:true})
             {
-                _showFreeDriveOverview=!MapOpen || !_showFreeDriveOverview;
+                _showMapOverview=!MapOpen || !_showMapOverview;
                 MapOpen=true;
             }
             else
             {
                 MapOpen=!MapOpen;
-                _showFreeDriveOverview=false;
+                _showMapOverview=false;
             }
             Bus.SetPaused(Paused || Complete || MapOpen);
-            if(MapOpen && !_showFreeDriveOverview && guide is {OverviewOnly:false})Hud.PrepareFreeDriveGuide(guide);
+            if(MapOpen && !_showMapOverview && guide!=null)Hud.PrepareFreeDriveGuide(guide);
             return;
         }
         if(TryFreeDriveShortcut(e))return;

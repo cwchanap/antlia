@@ -119,12 +119,7 @@ public partial class Hud
         }
         Panel(620,64,760,756);
         Text($"{route.Number}   {route.Name}",640,98,18);
-        var pixels=(Vector2I)(RouteMapArea.Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
-        if(_routeMap.Size!=pixels)
-        {
-            _routeMap.Size=pixels;_routeMap.GetChild<Control>(0).QueueRedraw();
-            _routeMap.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
-        }
+        SizeRouteMap();
         DrawRect(RouteMapArea,new Color(.03f,.07f,.07f,.9f));
         DrawTextureRect(_routeMap.GetTexture(),RouteMapArea,false);
         DrawRouteOverlay(route);
@@ -161,6 +156,70 @@ public partial class Hud
         Text("ESC   Back to routes",80,726,13,_muted);
         DrawRect(StartButton,_mint);
         Text("ENTER   Start driving",StartButton.Position.X+20,StartButton.Position.Y+34,19,new Color("12201f"));
+    }
+
+    private void SizeRouteMap()
+    {
+        var pixels=(Vector2I)(RouteMapArea.Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
+        if(_routeMap.Size==pixels)return;
+        _routeMap.Size=pixels;_routeMap.GetChild<Control>(0).QueueRedraw();
+        _routeMap.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+    }
+
+    // Reuse the route selector's fitted map. Keep the bus at its true position and
+    // move a covered stop number to a short leader while a bus is in the bay.
+    private void DrawServiceGuide(float distance)
+    {
+        var route=Game.Route;
+        var area=new Rect2(135,190,RouteMapArea.Size.X,RouteMapArea.Size.Y);
+        Vector2 Project(Vector3 p)=>MapPoint(p)-RouteMapArea.Position+area.Position;
+        SizeRouteMap();
+        DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
+        Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
+        Text($"{route.Number}   {route.Name}",135,147,24);
+        Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
+        Text("Shift+M  Hong Kong overview",995,169,13,_mint);
+        DrawRect(area,new Color("0b181a"));
+        DrawTextureRect(_routeMap.GetTexture(),area,false,new Color(.58f,.65f,.66f));
+        Text("N ↑",area.End.X-34,area.Position.Y+23,13,_mint);
+        var line=route.Path.Points.Select(Project).ToArray();
+        DrawPolyline(line,_panel,9,true);DrawPolyline(line,route.Color,5,true);
+        int reached=route.Path.Along.FindLastIndex(a=>a<distance);
+        if(reached>0)DrawPolyline(line[..(reached+1)],_mint,3,true);
+        var vehicle=Project(Game.Bus.GlobalPosition);
+        Text("STOPS   /   "+route.Number,903,219,14,_mint);
+        var pins=route.Stops.Select(stop=>Project(route.Path.At(stop.Distance))).ToArray();
+        for(int i=0;i<pins.Length;i++)
+        {
+            var p=pins[i];
+            if(area.HasPoint(vehicle) && p.DistanceTo(vehicle)<21)
+            {
+                var spot=new[]{Vector2.Right,Vector2.Left,Vector2.Up,Vector2.Down}.Select(v=>p+v*38)
+                    .Where(q=>area.Grow(-14).HasPoint(q)).MaxBy(q=>Mathf.Min(q.DistanceTo(vehicle),pins.Min(other=>other.DistanceTo(q))));
+                DrawLine(p,spot,_paper,1.5f,true);p=spot;
+            }
+            string number=(i+1).ToString();
+            Color color=i==Game.StopIndex?new Color("ffd084"):i<Game.StopIndex?_mint:_paper;
+            DrawCircle(p,11,_panel);DrawCircle(p,9,color);
+            DrawString(_font,p+new Vector2(-3.5f,4),number,HorizontalAlignment.Left,-1,12,_panel);
+            Text($"{number}     {route.Stops[i].Name}",903,262+i*44,17,color);
+            if(i==Game.StopIndex)Text("NEXT",1244,262+i*44,12,color);
+        }
+        if(area.HasPoint(vehicle))DrawMapBus(vehicle);
+        else Text("Outside route view • Shift+M for overview",903,675,14,_muted);
+        Text($"{route.Path.Length/1000:0.00} km    •    {route.Stops.Count} stops",903,711,14,_muted);
+    }
+
+    internal void CheckServiceMarkerSpacing(ServiceRoute route)
+    {
+        var bounds=RouteMapBounds(route);float scale=RouteMapArea.Size.X/bounds.Size.X;
+        var pins=route.Stops.Select(s=>Flat(route.Path.At(s.Distance))).ToArray();
+        float minimum=float.MaxValue;
+        for(int i=0;i<pins.Length;i++)
+        for(int j=0;j<i;j++)minimum=Mathf.Min(minimum,pins[i].DistanceTo(pins[j])*scale);
+        if(minimum<22 || minimum/scale*MapTransform(true).Scale<4)
+            throw new Exception($"{route.Number} stop markers overlap on a driving map");
+        GD.Print($"ANTILA_SERVICE_PINS_OK: {route.Number} minimum separation {minimum:0.0} px");
     }
 
     private void DrawRouteOverlay(ServiceRoute route)

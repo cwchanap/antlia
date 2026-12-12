@@ -322,6 +322,20 @@ public partial class Main
             }
         }
 
+        // Keep the lower Gloucester lane visibly separate from the descending ramp.
+        // Taper the stripe back to the full shoulder beyond the shared span.
+        if(_harbourRoadIndex.TryGetValue(GloucesterLower,out int lower))
+        {
+            var points=HarbourRoads[lower].Points;
+            Vector3 Edge(int i,float inset)
+            {
+                var left=(points[i-1]-points[i+1]).Cross(Vector3.Up).Normalized();
+                float blend=Mathf.SmoothStep(8,13,i)*Mathf.SmoothStep(0,6,32-i);
+                return points[i]+left*(Mathf.Lerp(5.65f,3.4f,blend)-inset)+Vector3.Up*GradeMarkingLift;
+            }
+            for(int i=8;i<32;i++)AddMark(Edge(i,0),Edge(i+1,0),Edge(i,.16f),Edge(i+1,.16f),1,"eee9d6");
+        }
+
         var markings=new Node3D {Name="KowloonGradeMarkings"};
         AddChild(markings);
         foreach(var ((layer,color),batch) in batches)

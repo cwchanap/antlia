@@ -4,4 +4,8 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <!-- Archived review scripts can contain old copies of the game's partial classes. -->
+  <ItemGroup>
+    <Compile Remove="evidence/**/*.cs" />
+  </ItemGroup>
 </Project>

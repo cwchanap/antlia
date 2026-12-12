@@ -1,6 +1,10 @@
 # Wong Tai Sin countryside to Sha Tin
 
+**Current free drive.** The [native direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the outward drive to `-TD_107937` and the return to `-TD_107936`. The approach boards, entry arrows, spawn and route guide use that same order. At Hung Mui Kuk Road the road profile eases into the climb over the first 12 m past the level apron. The 8.5% maximum grade and the deck and tunnel clearance checks still apply.
+
 The countryside layer covers the ridge from the Wong Tai Sin foothills across Lion Rock and Tate’s Cairn to the Sha Tin valley. The playable bus connection follows Lung Cheung Road, both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** from route select or while stopped with the map closed. **M** shows the outward and return paths.
+
+Bilingual advance boards and portal signs mark both approaches to Lion Rock Tunnel. Five authored residential blocks and a bilingual island marker identify the Tai Wai roundabout. These visual landmarks are excluded from the Lands Department building count. [Road signs and limits](MAP_REVIEW_FIXES.md#wayfinding)
 
 ## Government sources and game geometry
 

@@ -10,9 +10,9 @@ public partial class Main
     private const int NorthwestDriveIndex=8;
     private static readonly (int Index,Key Key,string Start,string Finish,float Metres)[] NorthwestDriveRoutes={
         (NorthwestDriveIndex,Key.N,"Sham Shui Po","Lai Chi Kok",3494.774f),
-        (9,Key.B,"Mei Foo","Kwai Chung",5573.343f),
-        (10,Key.U,"Kwai Chung","Tsuen Wan",3644.216f),
-        (11,Key.O,"Tsuen Wan","Sham Tseng",8386.490f),
+        (9,Key.B,"Kwai Chung","Mei Foo",5573.343f),
+        (10,Key.U,"Tsuen Wan","Kwai Chung",3644.216f),
+        (11,Key.O,"Sham Tseng","Tsuen Wan",8386.490f),
     };
 
     private void LoadNorthwestDriveRoutes(byte[] baseRuntime)
@@ -44,13 +44,31 @@ public partial class Main
         }
     }
 
+    private void LoadWestDrive(byte[] baseRuntime)
+    {
+        if(!HasKowloonInfill)return;
+        using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/west-drive-route.json"));
+        var root=document.RootElement;
+        if(!string.Equals(root.GetProperty("base_runtime_sha256").GetString(),
+            Convert.ToHexString(SHA256.HashData(baseRuntime)),StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Rebuild the West Kowloon itinerary with Tools/import_west_drive.py");
+        var ids=root.GetProperty("source_ids").EnumerateArray().Select(s=>s.GetString()!).ToArray();
+        var points=SourcePath(ids);
+        var prior=_harbourRoutes[6].Points;
+        if(points[0].DistanceTo(prior[^1])>=.12f || points[^1].DistanceTo(prior[0])>=.12f ||
+            !ids.Contains("-TD_107090") || !ids.Contains("-TD_272324") || ids[^1]!="-TD_260907")
+            throw new InvalidOperationException("L must follow the northwest carriageway and finish on Austin Road West");
+        _harbourRouteSources[6]=ids;
+        _harbourRoutes[6]=("Sham Shui Po → Tai Kok Tsui → West Kowloon",points);
+    }
+
     private FreeDriveGuide? BuildNorthwestDriveGuide(int index)
     {
         if(!HasKowloonInfill || index<NorthwestDriveIndex || index>=NorthwestDriveIndex+NorthwestDriveRoutes.Length)return null;
         var details=NorthwestDriveRoutes[index-NorthwestDriveIndex];
         var (name,path)=_harbourRoutes[index];
         return new(details.Key.ToString(),name,path.ToArray(),Array.Empty<Vector3>(),details.Start,details.Finish,
-            OverviewOnly:true);
+            IsInfill:true);
     }
 
     private void CheckNorthwestDriveLengths()
@@ -63,6 +81,22 @@ public partial class Main
             if(Mathf.Abs(distance-metres)>1)
                 throw new InvalidOperationException("Unexpected distance for the corrected drive at "+route.Name);
         }
+    }
+
+    private async void RunWestDriveCheck()
+    {
+        try
+        {
+            SelfTest=true;
+            BeginRoute(0);
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            await CheckHarbourDrives(6);
+            int support=CheckSourceDriveLanes(6);
+            int clearance=await CheckKowloonInfillClearance(6);
+            GD.Print($"ANTILA_WEST_DRIVE_OK: {support} lane and {clearance} body probes");
+            QuitGame();
+        }
+        catch(Exception error){GD.PushError(error.ToString());QuitGame(1);}
     }
 
     private async void RunNorthwestDriveRoutesCheck()
@@ -80,7 +114,7 @@ public partial class Main
                 var forward=(route.Points[1]-route.Points[0]).Normalized();
                 if(!HarbourDrive || Bus.Position.DistanceTo(route.Points[0])>=3 ||
                     (-Bus.GlobalTransform.Basis.Z).Dot(forward)<.99f ||
-                    ActiveFreeDriveGuide is not {OverviewOnly:true} guide || !guide.Outward.SequenceEqual(route.Points))
+                    ActiveFreeDriveGuide is not {} guide || !guide.Outward.SequenceEqual(route.Points))
                     throw new InvalidOperationException("Wrong northwest launch, heading or map trace for "+route.Name);
                 int support=CheckSourceDriveLanes(index);
                 int clearance=await CheckHarbourBusClearance(route,RouteLaneData(index));

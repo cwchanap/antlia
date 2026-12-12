@@ -84,7 +84,7 @@ public partial class Main
             throw new InvalidOperationException("The Hing Wah map must pause and preserve the active drive");
         Hud.CheckFreeDriveGuideMap(guide);
         _UnhandledInput(overview);
-        if(!FreeDriveOverview || Bus.IsPhysicsProcessing())
+        if(!MapOverview || Bus.IsPhysicsProcessing())
             throw new InvalidOperationException("The Hing Wah overview must keep the bus paused");
         _UnhandledInput(map);_UnhandledInput(leave);
         if(!Menu || RouteIndex!=selected || ActiveFreeDriveGuide!=null)
@@ -301,12 +301,12 @@ public partial class Main
             using var map=new InputEventKey {Keycode=Key.M,PhysicalKeycode=Key.M,Pressed=true};
             using var overview=new InputEventKey {Keycode=Key.M,PhysicalKeycode=Key.M,Pressed=true,ShiftPressed=true};
             _UnhandledInput(map);
-            Check(MapOpen && !FreeDriveOverview && !Bus.IsPhysicsProcessing(),"M must open the local waterfront guide");
+            Check(MapOpen && !MapOverview && !Bus.IsPhysicsProcessing(),"M must open the local waterfront guide");
             Hud.CheckFreeDriveGuideMap(guide);
             _UnhandledInput(overview);
-            Check(FreeDriveOverview && !Bus.IsPhysicsProcessing(),"Shift+M must show the waterfront overview");
+            Check(MapOverview && !Bus.IsPhysicsProcessing(),"Shift+M must show the waterfront overview");
             _UnhandledInput(overview);
-            Check(MapOpen && !FreeDriveOverview && !Bus.IsPhysicsProcessing() && ReferenceEquals(guide,ActiveFreeDriveGuide),
+            Check(MapOpen && !MapOverview && !Bus.IsPhysicsProcessing() && ReferenceEquals(guide,ActiveFreeDriveGuide),
                 "Returning from the overview must keep both waterfront branches on the paused local map");
             _UnhandledInput(map);
             Check(!MapOpen && Bus.IsPhysicsProcessing(),"Closing the waterfront guide must resume driving");

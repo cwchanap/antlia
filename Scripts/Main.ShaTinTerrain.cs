@@ -49,6 +49,7 @@ public partial class Main
         BuildShaTinLandscape();
         BuildShaTinVegetation();
         if(!HasShaTinRoads)return;
+        BuildTaiWaiArrival();
         if(_harbourRoutes.Count!=ShaTinDriveIndex || _harbourRouteSources.Count!=ShaTinDriveIndex)
             throw new Exception("The Sha Tin route must follow the retained free drives");
         _harbourRoutes.Add((ShaTinDriveName,SourcePath(_shaTinOutwardIds)));
@@ -413,6 +414,7 @@ public partial class Main
         if(!HasShaTinCountryside || !HasShaTinDrive)throw new Exception("Sha Tin countryside and the Lion Rock Tunnel drive must be available");
         var space=GetWorld3D().DirectSpaceState;
         CheckShaTinRiver(space);
+        CheckTaiWaiArrival();
         CheckShaTinReservoirs(space);
         foreach(var (at,min,max) in new[]{(new Vector2(1528.33f,-6454.70f),270f,410f),
                                          (new Vector2(4681.21f,-6983.21f),350f,465f),
@@ -460,10 +462,10 @@ public partial class Main
             SelfTest=true;SetProcess(false);SetPhysicsProcess(false);SetProcessUnhandledInput(false);
             Bus.SetPaused(true);Bus.Model.Visible=false;Hud.Visible=false;
             Camera.Fov=61;Camera.Far=7700;
-            var portal=SourcePath("TD_107791");
+            var portal=SourcePath("-TD_107772");
             float entrance=portal.Zip(portal.Skip(1),(a,b)=>a.DistanceTo(b)).Sum();
             var from=GradeReviewPoint(portal,entrance-18)+Vector3.Up*2.55f;
-            var aim=GradeReviewPoint(SourcePath("TD_107936"),23)+Vector3.Up*2.2f;
+            var aim=GradeReviewPoint(SourcePath("-TD_107937"),23)+Vector3.Up*2.2f;
             var directory=ProjectSettings.GlobalizePath("res://evidence/sha-tin-countryside-2026-12-02");
             System.IO.Directory.CreateDirectory(directory);
             var shots=new (string Name,Vector3 From,Vector3 Target)[] {

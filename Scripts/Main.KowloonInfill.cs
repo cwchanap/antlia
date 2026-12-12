@@ -8,17 +8,17 @@ using System.Threading.Tasks;
 public partial class Main
 {
     internal const int WestKowloonInfillIndex=22,TszWanShanInfillIndex=23,EastKowloonInfillIndex=24,ChoiWanInfillIndex=25;
-    private static readonly (int Index,Key Key,string Caption,string Title,string Start,string Finish,string? CabTitle)[] KowloonInfillShortcuts={
-        (WestKowloonInfillIndex,Key.Key8,"8","West Kowloon Station approach","Canton Road","Jordan Road",null),
-        (TszWanShanInfillIndex,Key.Key9,"9","Wong Tai Sin → Tsz Wan Shan North","Wong Tai Sin Road","Tsz Wan Shan Road",null),
-        (EastKowloonInfillIndex,Key.Key0,"0","Kai Tak → Kowloon Bay","Shing Kai Road","Kwun Tong Road",null),
-        (ChoiWanInfillIndex,Key.Minus,"-","Choi Hung → Choi Wan via New Clear Water Bay Road","Choi Hung Interchange","Prince Edward Road East","Choi Hung → Choi Wan")};
+    private static readonly (int Index,Key Key,string Caption,string SourceTitle,string Start,string Finish,string? CabTitle)[] KowloonInfillShortcuts={
+        (WestKowloonInfillIndex,Key.Key8,"8","West Kowloon Station approach","Jordan Road","Canton Road",null),
+        (TszWanShanInfillIndex,Key.Key9,"9","Wong Tai Sin → Tsz Wan Shan North","Tsz Wan Shan Road","Wong Tai Sin Road",null),
+        (EastKowloonInfillIndex,Key.Key0,"0","Kai Tak → Kowloon Bay","Lai Yip Street","Shing Kai Road",null),
+        (ChoiWanInfillIndex,Key.Minus,"-","Choi Hung → Choi Wan via New Clear Water Bay Road","Prince Edward Road East","Choi Hung Interchange","Choi Wan → Choi Hung")};
     private int _kowloonInfillRouteCount;
     internal bool HasKowloonInfill=>_kowloonInfillRouteCount>0;
     internal bool HasKowloonInfillDrive(int route)=>route>=WestKowloonInfillIndex && route<WestKowloonInfillIndex+_kowloonInfillRouteCount;
-    internal Vector3 KowloonInfillDriveEnd(int route)=>_harbourRoutes[route].Points[^1];
-    private bool _showFreeDriveOverview;
-    internal bool FreeDriveOverview=>MapOpen && _showFreeDriveOverview && ActiveFreeDriveGuide is {IsInfill:true};
+    internal Vector3 KowloonInfillDriveStart(int route)=>_harbourRoutes[route].Points[0];
+    private bool _showMapOverview;
+    internal bool MapOverview=>MapOpen && _showMapOverview;
 
     private FreeDriveGuide? BuildKowloonInfillGuide(int index)
     {
@@ -44,7 +44,7 @@ public partial class Main
             var (name,points)=_harbourRoutes[index];
             if(route.ValueKind!=JsonValueKind.Object || !route.TryGetProperty("name",out var declaredName) ||
                 declaredName.ValueKind!=JsonValueKind.String || declaredName.GetString()!=name ||
-                name!=KowloonInfillShortcuts[index-WestKowloonInfillIndex].Title || _harbourRoutes.Count(r=>r.Name==name)!=1 ||
+                name!=KowloonInfillShortcuts[index-WestKowloonInfillIndex].SourceTitle || _harbourRoutes.Count(r=>r.Name==name)!=1 ||
                 !route.TryGetProperty("source_ids",out var ids) || ids.ValueKind!=JsonValueKind.Array ||
                 ids.GetArrayLength()==0 || ids.EnumerateArray().Any(id=>id.ValueKind!=JsonValueKind.String) ||
                 !ids.EnumerateArray().Select(id=>id.GetString()).SequenceEqual(_harbourRouteSources[index]) ||
@@ -93,20 +93,20 @@ public partial class Main
         var guide=ActiveFreeDriveGuide;
         Check(guide!=null && guide.Title==name && guide.Outward.SequenceEqual(points),"the guide must use the launched signed route");
         _UnhandledInput(map);
-        Check(MapOpen && !FreeDriveOverview && !Bus.IsPhysicsProcessing(),"M must open the local guide and pause driving");
+        Check(MapOpen && !MapOverview && !Bus.IsPhysicsProcessing(),"M must open the local guide and pause driving");
         Hud.CheckFreeDriveGuideMap(guide!);
         var atMap=Bus.Position;
         _UnhandledInput(overview);
-        Check(FreeDriveOverview && !Bus.IsPhysicsProcessing() && Bus.Position==atMap,"Shift+M must show the full map without resuming the bus");
+        Check(MapOverview && !Bus.IsPhysicsProcessing() && Bus.Position==atMap,"Shift+M must show the full map without resuming the bus");
         _UnhandledInput(overview);
-        Check(MapOpen && !FreeDriveOverview && !Bus.IsPhysicsProcessing(),"Shift+M must restore the local guide");
+        Check(MapOpen && !MapOverview && !Bus.IsPhysicsProcessing(),"Shift+M must restore the local guide");
         _UnhandledInput(map);
         Check(!MapOpen && Bus.IsPhysicsProcessing() && ReferenceEquals(guide,ActiveFreeDriveGuide),"M must resume the same free drive");
         _UnhandledInput(overview);
-        Check(FreeDriveOverview && !Bus.IsPhysicsProcessing(),"Shift+M must open the world map while driving");
+        Check(MapOverview && !Bus.IsPhysicsProcessing(),"Shift+M must open the world map while driving");
         _UnhandledInput(map);
         _UnhandledInput(tab);
-        Check(Menu && RouteIndex==selected && Hud.MapShowsService && ActiveFreeDriveGuide==null && !FreeDriveOverview && Hud.SpeedLimitBadge==serviceLimit,
+        Check(Menu && RouteIndex==selected && Hud.MapShowsService && ActiveFreeDriveGuide==null && !MapOverview && Hud.SpeedLimitBadge==serviceLimit,
             "Tab must restore the selected scheduled service and discard the guide");
 
         BeginRoute(selected);
@@ -153,7 +153,7 @@ public partial class Main
                 var basis=Basis.LookingAt(forward,Vector3.Up);
                 var center=lane+basis.Y*2.12f+Vector3.Up*.04f;
                 var space=GetWorld3D().DirectSpaceState;
-                if(fitAreaProfile && (elevated || Mathf.Abs(lane.Y)>.05f))
+                if(fitAreaProfile)
                 {
                     float rise=MeasureAreaProfileBodyFit(space,center,basis,envelope.Size);
                     if(rise>.12f)throw new Exception($"{name} requires {rise:0.000} m of body lift above its floor at {lane}");

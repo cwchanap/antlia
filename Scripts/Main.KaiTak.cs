@@ -5,9 +5,9 @@ using System.Threading.Tasks;
 public partial class Main
 {
     private const int KaiTakDriveIndex=14;
-    private const string KaiTakDriveName="Kai Tak → Kai Tak Cruise Terminal";
+    private const string KaiTakDriveName="Kai Tak Cruise Terminal → Kai Tak";
     public bool HasKaiTakDrive=>HasHarbourDrive(KaiTakDriveIndex);
-    public Vector3 KaiTakDriveEnd=>_harbourRoutes[KaiTakDriveIndex].Points[^1];
+    public Vector3 KaiTakDriveStart=>_harbourRoutes[KaiTakDriveIndex].Points[0];
 
     private async Task CheckKaiTakBridgeOpenStructure()
     {
@@ -42,7 +42,7 @@ public partial class Main
         var (name,points)=_harbourRoutes[KaiTakDriveIndex];
         var ids=_harbourRouteSources[KaiTakDriveIndex];
         Check(ids.Length>1 && points.Count>2,"Kai Tak needs a multi-section itinerary");
-        Check(points[0].X<3150 && points[^1].X>3150 && HarbourBounds.End.X>3230,"Kai Tak must connect established roads to the eastern extension");
+        Check(points[^1].X<3150 && points[0].X>3150 && HarbourBounds.End.X>3230,"Kai Tak must connect established roads to the eastern extension");
         Check(InputMap.HasAction("kai_tak"),"Kai Tak shortcut action is missing");
 
         int support=CheckSourceDriveLanes(KaiTakDriveIndex);

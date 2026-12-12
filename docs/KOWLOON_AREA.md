@@ -1,5 +1,7 @@
 # Streets and public spaces around the Kowloon free drives
 
+**Current driving directions.** The tables below record the original survey and mesh packages. The [December direction check](MAP_REVIEW_FIXES.md#free-drive-directions) now runs from the western ramp east through Austin Road West, with a northbound turn onto Lin Cheung Road. The eastern approach ends before the prohibited turn. At Shun Lee, the single K51 arm runs toward Shun Lee. The two-deck path runs toward New Clear Water Bay Road. The 161 original coverage paths produce 219 directed arms after splitting at turn restrictions.
+
 Use **8**, **9**, **0** and **-** to start the existing free drives. Leave the highlighted itinerary to explore the added streets. **Shift+M** switches between the local guide and the wider map. The 26 existing itineraries remain available. [Kowloon free drives](KOWLOON_INFILL.md)
 
 | Area | Added sections | Surveyed length | Examples |

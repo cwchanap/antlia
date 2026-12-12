@@ -30,14 +30,14 @@ public partial class Main
             var directory=ProjectSettings.GlobalizePath("res://evidence/kowloon-grade-polish");
             Directory.CreateDirectory(directory);
             var shots=new (string Name,string[] Roads,float From,float Look,float Lane)[] {
-                ("austin-westbound-approach",new[]{"TD_260935","TD_260936","TD_260889"},17,26,-1.8f),
-                ("austin-portal",new[]{"TD_260889","TD_260898","TD_260895"},116,26,-1.8f),
-                ("austin-tunnel-fork",new[]{"TD_260898","TD_260895"},9,24,-1.65f),
-                ("lin-cheung-southbound",new[]{"TD_260974","TD_260969"},8,24,-1.65f),
-                ("shun-lee-eastbound",new[]{"TD_101949","TD_101784"},28,25,-1.4f),
-                ("shun-lee-westbound",new[]{"TD_99993","TD_101954","TD_101781"},297,25,0),
-                ("shun-lee-k51-fork",new[]{"TD_99993","TD_101954","TD_101781"},423,25,0),
-                ("shun-lee-k51-deck",new[]{"TD_101781","TD_101952"},9,23,0),
+                ("austin-westbound-approach",new[]{"-TD_260902","-TD_260906"},17,26,-1.8f),
+                ("austin-portal",new[]{"-TD_260907","-TD_105608"},93,26,-1.8f),
+                ("austin-tunnel-fork",new[]{"-TD_105608","-TD_260961"},9,24,-1.65f),
+                ("lin-cheung-northbound",new[]{"-TD_260969","-TD_260974"},8,24,-1.65f),
+                ("shun-lee-westbound",new[]{"-TD_101784","-TD_101949"},28,25,-1.4f),
+                ("shun-lee-eastbound",new[]{"-TD_101952","-TD_101781","-TD_101954","-TD_99993"},142,25,0),
+                ("shun-lee-k51-fork",new[]{"-TD_101952","-TD_101781","-TD_101954"},207,25,0),
+                ("shun-lee-k51-deck",new[]{"-TD_101781","-TD_101954"},9,23,0),
             };
             foreach(var (name,roads,from,look,lane) in shots)
             {

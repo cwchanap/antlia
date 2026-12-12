@@ -10,6 +10,7 @@ from import_kwun_tong import encode, extract_td_features
 from import_map import local
 from import_tunnel import WONG_TAI_SIN_CENTERLINE_SHA256
 from native_road_directions import reversed_digitization
+from import_drive_directions import orient, survey_directions
 
 
 ROUTES_NAME = 'northwest-drive-routes.json'
@@ -71,19 +72,26 @@ def compile_routes(harbour, centerline_archive, turn_archive, data):
                 or any(math.dist(sampled.coords[i], source.coords[i]) >= .12 for i in (0, -1))):
             raise ValueError(f'The retained northwest road differs from the reviewed TD alignment: {ident}')
 
-    preceding = harbour['routes'][NORTHWEST_INDEX - 1]['source_ids'][-7:]
-    turn_path = [member.lstrip('-').removeprefix('TD_') for member in preceding]
+    # Preserve the original authoring endpoints in the intermediate package.
+    # Validate travel and turns in the surveyed order used by the playable guides.
+    signs, _, _ = survey_directions()
+    turn_paths = []
     for route in routes:
-        is_northwest = route['index'] == NORTHWEST_INDEX
+        directed = orient(route['source_ids'], signs)
+        turn_path = []
+        for member in directed:
+            ident = member.lstrip('-')
+            properties = official[ident]['properties']
+            if properties['TRAVEL_DIRECTION'] != ('1' if signs[ident] == 0 else '3'):
+                raise ValueError('Changed travel direction at ' + ident)
+            if ident in northwest_ids and signs[ident] and (ident in native_reversed) != member.startswith('-'):
+                raise ValueError('Conflicting native direction surveys for ' + ident)
+            turn_path.append(str(properties['ROUTE_ID']))
+        turn_paths.append(turn_path)
         previous = None
         for member in route['source_ids']:
             reverse = member.startswith('-')
             ident = member.lstrip('-')
-            properties = official[ident]['properties']
-            # The native survey resolves the KMZ vertex order for the N itinerary.
-            against_direction = reverse != (is_northwest and ident in native_reversed)
-            if properties['TRAVEL_DIRECTION'] not in (('1', '2') if against_direction else ('1', '3')):
-                raise ValueError(f'The corrected northwest drive goes against the TD direction: {member}')
             points = roads[ident]['points']
             first, last = (points[-1], points[0]) if reverse else (points[0], points[-1])
             if previous is None:
@@ -91,11 +99,10 @@ def compile_routes(harbour, centerline_archive, turn_archive, data):
             elif math.dist(previous, first) >= .12:
                 raise ValueError(f'The corrected northwest drive has an open join: {member}')
             previous = last
-            turn_path.append(properties['ROUTE_ID'])
         old = harbour['routes'][route['index']]['points']
         if math.dist(start, old[0]) >= .12 or math.dist(previous, old[-1]) >= .12:
             raise ValueError(f'The corrected northwest drive has an unexpected endpoint: {route["name"]}')
-    check_turns(turn_archive, turn_path, label='ANTILA_NORTHWEST_DRIVE_TURNS_OK')
+    check_turns(turn_archive, *turn_paths, label='ANTILA_NORTHWEST_DRIVE_TURNS_OK')
 
     return encode({
         'metadata': {

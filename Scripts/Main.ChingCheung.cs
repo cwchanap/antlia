@@ -123,7 +123,7 @@ public partial class Main
             Check(MapOpen && !Bus.IsPhysicsProcessing() && ReferenceEquals(ActiveFreeDriveGuide,guide),"pause and preserve the local route guide");
             Hud.CheckFreeDriveGuideMap(guide);
             _UnhandledInput(overview);
-            Check(FreeDriveOverview && !Bus.IsPhysicsProcessing(),"keep driving paused in the Hong Kong overview");
+            Check(MapOverview && !Bus.IsPhysicsProcessing(),"keep driving paused in the Hong Kong overview");
             _UnhandledInput(map);_UnhandledInput(leave);
             Check(Menu && RouteIndex==selected && ActiveFreeDriveGuide==null,"return to the selected scheduled service on Tab");
 

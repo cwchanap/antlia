@@ -1,6 +1,10 @@
 # Bus routes and trip results
 
+**Scheduled alignments.** H2 and H3 reference the original harbour indices and distances in `Data/routes.json`. The game saves these alignments before applying [surveyed free-drive directions](MAP_REVIEW_FIXES.md#free-drive-directions). Service stop locations, lane fitting and passenger totals stay on the original fictional alignments. The free-drive direction audit covers the 29 shortcuts and their branches.
+
 The game opens on a route select screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. Free drives remain on the same screen for exploring without stops or scoring.
+
+Press **M** during a service to see the numbered stops, the bus and the next stop. **Shift+M** switches to the Hong Kong overview. The bus stays paused while either map is open. [Map controls and tests](MAP_REVIEW_FIXES.md#route-guides)
 
 All three services are fictional. Route numbers, stop names, stop placements and waiting passengers are authored prototype data, not published bus routes, timetables or surveyed bus stops. Stop names reference a nearby street in the bundled Transport Department centreline data.
 

@@ -5,7 +5,7 @@ from pyproj import Transformer
 from shapely.geometry import LineString
 
 
-def reversed_digitization(data, features, survey_name, required_ids):
+def reversed_digitization(data, features, survey_name, required_ids, *, tolerances=None):
     """Match the official native vertex order, including closed roads."""
     response = json.loads((data / survey_name).read_bytes())['response']
     required = set(required_ids)
@@ -29,9 +29,10 @@ def reversed_digitization(data, features, survey_name, required_ids):
         native = LineString(paths[0])
         kmz = LineString([to_grid.transform(*point[:2]) for point in feature['geometry']['coordinates']])
         # Endpoints alone cannot distinguish the two directions around the lookout loop.
+        tolerance = (tolerances or {}).get(ident, .05)
         def matches(reverse):
             return all(native.interpolate(t, normalized=True).distance(
-                kmz.interpolate(1 - t if reverse else t, normalized=True)) < .05 for t in stations)
+                kmz.interpolate(1 - t if reverse else t, normalized=True)) < tolerance for t in stations)
 
         forward, backward = matches(False), matches(True)
         if forward == backward:

@@ -7,7 +7,7 @@ public partial class Main
 {
     private const int KwunTongTownCentreDriveIndex=21;
     private const string KwunTongTownCentreDriveName="Kwun Tong Town Centre loop";
-    private const string KwunTongTownCentreRejoin="TD_101192";
+    private const string KwunTongTownCentreRejoin="-TD_101192";
     public bool HasKwunTongTownCentre {get;private set;}
     public bool HasKwunTongTownCentreDrive=>HasHarbourDrive(KwunTongTownCentreDriveIndex);
 
@@ -17,10 +17,10 @@ public partial class Main
             throw new Exception("Kwun Tong Town Centre requires the Ngau Tau Kok drive and its new town-centre continuation");
         var ids=_harbourRouteSources[KwunTongTownCentreDriveIndex];
         var points=_harbourRoutes[KwunTongTownCentreDriveIndex].Points;
-        if(ids.Length!=30 || ids[0]!=_harbourRouteSources[KwunTongDriveIndex][^1] || ids[^1]!="TD_101742" ||
+        if(ids.Length!=30 || ids[0]!="-TD_101742" || ids[^1]!="-TD_101433" ||
             points.Any(p=>Mathf.Abs(p.Y)>.05f) || points.Max(p=>p.X)<5600)
             throw new Exception("Kwun Tong Town Centre needs the 30 reviewed at-grade sections from Ngau Tau Kok through Hoi Yuen Road");
-        if(points[^1].DistanceTo(SourcePath(KwunTongTownCentreRejoin)[0])>=.12f)
+        if(points[0].DistanceTo(SourcePath(KwunTongTownCentreRejoin)[^1])>=.12f)
             throw new Exception("The town-centre loop must rejoin the retained Kwun Tong Road carriageway");
         int support=CheckSourceDriveLanes(KwunTongTownCentreDriveIndex);
         CheckKwunTongTownCentreTerrain();

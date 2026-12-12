@@ -75,7 +75,7 @@ public partial class Main
             var retired=_buildingChunks.First(c=>c.Instance!=null);
             var oldModel=retired.Instance!;var oldMesh=retired.Resources.OfType<Mesh>().First();
             var destinations=new List<Vector3>{_harbourRoutes[10].Points[^1],_harbourRoutes[13].Points[^1]};
-            if(HasKaiTakDrive)destinations.Add(KaiTakDriveEnd);
+            if(HasKaiTakDrive)destinations.Add(KaiTakDriveStart);
             destinations.Add(Routes[2].Path.At(Routes[2].Start,Routes[2].LaneAt(Routes[2].Start)));
             destinations.Add(original);
             foreach(var destination in destinations)

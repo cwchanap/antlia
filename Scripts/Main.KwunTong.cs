@@ -7,7 +7,7 @@ public partial class Main
 {
     private const int KwunTongDriveIndex=20;
     private const string KwunTongDriveName="Choi Hung → Kowloon Bay → Ngau Tau Kok";
-    private const string KwunTongReturnName="Lai Yip Street → Choi Hung";
+    private const string KwunTongReturnName="Hoi Yuen Road → Choi Hung";
     private string[] _kwunTongReturnSourceIds=Array.Empty<string>();
     public bool HasKwunTongStarter {get;private set;}
     public bool HasKwunTongDrive=>HasHarbourDrive(KwunTongDriveIndex);
@@ -16,7 +16,7 @@ public partial class Main
     internal sealed record FreeDriveBranch(string Legend,string ForkLabel,Vector3[] Points);
     internal sealed record FreeDriveGuide(string Shortcut,string Title,Vector3[] Outward,Vector3[] Return,
         string StartLabel,string FinishLabel,string? ReturnLabel=null,bool IsInfill=false,string? CabTitle=null,
-        bool OverviewOnly=false,string SecondaryLegend="Return",FreeDriveBranch? Branch=null,Vector3? SecondaryLandmark=null);
+        string SecondaryLegend="Return",FreeDriveBranch? Branch=null,Vector3? SecondaryLandmark=null);
     private FreeDriveGuide? _freeDriveGuide;
     internal FreeDriveGuide? ActiveFreeDriveGuide=>HarbourDrive?_freeDriveGuide:null;
 
@@ -25,12 +25,36 @@ public partial class Main
         if(drive==ShaTinDriveIndex)return BuildShaTinGuide();
         if(drive==StonecuttersDriveIndex)return BuildWaterfrontGuide();
         if(drive is not (KwunTongDriveIndex or KwunTongTownCentreDriveIndex))
-            return BuildNorthwestDriveGuide(drive)??BuildKowloonInfillGuide(drive);
+        {
+            var guide=BuildNorthwestDriveGuide(drive)??BuildKowloonInfillGuide(drive);
+            if(guide!=null)return guide;
+            var (start,finish,caption)=drive switch
+            {
+                0=>("Hung Hom","Hong Kong Island","T"),
+                3=>("Wan Chai","Wan Chai via Causeway Bay","I"),
+                4=>("Admiralty","Admiralty via Central","J"),
+                5=>("Mong Kok","Jordan","K"),
+                6 when HasKowloonInfill=>("Yen Chow Street","Austin Road West","L"),
+                6=>("Austin Road West","Yen Chow Street","L"),
+                12=>("Kowloon City","Hung Hom","P"),
+                13=>("Wong Tai Sin Road","Carpenter Road","Y"),
+                KaiTakDriveIndex=>("Cruise Terminal","Kai Tak","F"),
+                DiamondHillDriveIndex=>("Diamond Hill","Wong Tai Sin","G"),
+                ChoiHungDriveIndex=>("Hammer Hill","Choi Hung","X"),
+                DiamondHillInterchangeDriveIndex=>("Interchange","Diamond Hill Station","4"),
+                PrinceEdwardRoadEastDriveIndex=>("Prince Edward Road East","Choi Hung","5"),
+                _=>("","","")
+            };
+            if(caption.Length==0)return null;
+            var route=_harbourRoutes[drive];
+            return new(caption,route.Name,route.Points.ToArray(),Array.Empty<Vector3>(),start,finish,
+                IsInfill:true,CabTitle:drive==12?"Kowloon City → Hung Hom":drive==6?"West Kowloon":null);
+        }
         var (title,points)=_harbourRoutes[drive];
         if(drive==KwunTongDriveIndex)
         {
             var returnPath=_kwunTongReturnSourceIds.Length==0?Array.Empty<Vector3>():SourcePath(_kwunTongReturnSourceIds).ToArray();
-            return new("6",title,points.ToArray(),returnPath,"Choi Hung","Ngau Tau Kok","Choi Hung via Lai Yip Street");
+            return new("6",title,points.ToArray(),returnPath,"Choi Hung","Ngau Tau Kok","Choi Hung via Hoi Yuen Road");
         }
 
         // Split the existing loop on its signed outbound-to-return arc at Hoi Yuen Road.
@@ -40,7 +64,7 @@ public partial class Main
         var turn=arc[arc.Count/2];
         int split=Enumerable.Range(1,points.Count-2).MinBy(i=>points[i].DistanceSquaredTo(turn));
         return new("7",title,points.Take(split+1).ToArray(),points.Skip(split).ToArray(),
-            "Ngau Tau Kok","Hoi Yuen Road roundabout","Kwun Tong Road westbound");
+            "Ngau Tau Kok","Hoi Yuen Road roundabout","Ngau Tau Kok westbound");
     }
 
     private async Task CheckKwunTong()
@@ -50,14 +74,14 @@ public partial class Main
         var itinerary=_harbourRoutes[KwunTongDriveIndex];
         var ids=_harbourRouteSources[KwunTongDriveIndex];
         var points=itinerary.Points;
-        Check(ids.Length==18 && ids[0]=="TD_103850" && ids[^1]=="TD_101433" &&
+        Check(ids.Length==21 && ids[0]=="-TD_265782" && ids[^1]=="-TD_101192" &&
             points.All(p=>Mathf.Abs(p.Y)<.05f) && points[^1].X>4700 && points[^1].Z>-2300,
-            "The Kwun Tong drive must follow the 18 reviewed at-grade sections from Choi Hung to Ngau Tau Kok");
-        Check(_kwunTongReturnSourceIds.Length==26 && _kwunTongReturnSourceIds[0]==ids[^1] &&
-            _kwunTongReturnSourceIds[^1]=="TD_265782",
-            "The Kwun Tong corridor requires the 26 reviewed sections from Lai Yip Street back to Choi Hung");
+            "The Kwun Tong drive must follow the 21 reviewed at-grade sections from Choi Hung to Ngau Tau Kok");
+        Check(_kwunTongReturnSourceIds.Length==47 && _kwunTongReturnSourceIds[0]=="-TD_101742" &&
+            _kwunTongReturnSourceIds[^1]=="-TD_103850",
+            "The Kwun Tong corridor requires the 47 reviewed sections via Hoi Yuen Road back to Choi Hung");
         var returnPath=SourcePath(_kwunTongReturnSourceIds);
-        Check(returnPath.All(p=>Mathf.Abs(p.Y)<.05f),"The reviewed Lai Yip Street return must stay at grade");
+        Check(points[^1].DistanceTo(returnPath[0])<.12f && returnPath.All(p=>Mathf.Abs(p.Y)<.05f),"The reviewed Hoi Yuen Road return must stay at grade");
         int support=CheckSourceDriveLanes(KwunTongDriveIndex);
         int returnSupport=CheckSourceDriveLanes((KwunTongReturnName,returnPath),_kwunTongReturnSourceIds);
         GD.Print($"ANTILA_KWUN_TONG_RETURN_READY_OK: {_kwunTongReturnSourceIds.Length} signed sections; {returnSupport} lane-support probes");
@@ -86,9 +110,9 @@ public partial class Main
         var guide=ActiveFreeDriveGuide!;
         if(driveIndex==KwunTongDriveIndex)
         {
-            var laiYip=SourcePath("TD_101650")[^1];
-            Check(guide.Outward.SequenceEqual(points) && guide.Return.Contains(laiYip) &&
-                guide.Return[^1]==SourcePath("TD_265782")[^1],"The 6 map must show the original outward line and signed return via Lai Yip Street");
+            var hoiYuen=SourcePath("-TD_100123")[^1];
+            Check(guide.Outward.SequenceEqual(points) && guide.Return.Contains(hoiYuen) &&
+                guide.Return[^1]==SourcePath("-TD_103850")[^1],"The 6 map must show the outward line and signed return via Hoi Yuen Road");
         }
         else
         {
@@ -105,8 +129,8 @@ public partial class Main
         Check(!MapOpen && Bus.IsPhysicsProcessing() && ReferenceEquals(ActiveFreeDriveGuide,guide),
             "Closing the route guide must resume the same free drive");
         _UnhandledInput(tunnel);
-        Check(HarbourDrive && ActiveFreeDriveGuide==null && Bus.Position.DistanceTo(_harbourRoutes[0].Points[0])<3,
-            "Switching from Kwun Tong to the tunnel must restore the ordinary free-drive map");
+        Check(HarbourDrive && ActiveFreeDriveGuide is {Shortcut:"T"} && Bus.Position.DistanceTo(_harbourRoutes[0].Points[0])<3,
+            "Switching from Kwun Tong to the tunnel must load its own guide");
         _UnhandledInput(shortcut);
         Check(Started() && ActiveFreeDriveGuide?.Shortcut==guide.Shortcut,
             $"Physical {key} must restore its own guide after another free drive");

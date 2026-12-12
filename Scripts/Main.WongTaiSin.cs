@@ -7,14 +7,14 @@ using System.Threading.Tasks;
 public partial class Main
 {
     private const int ChoiHungDriveIndex=16;
-    private const string ChoiHungDriveName="Choi Hung → Hammer Hill";
+    private const string ChoiHungDriveName="Hammer Hill → Choi Hung";
     private const int DiamondHillInterchangeDriveIndex=18,PrinceEdwardRoadEastDriveIndex=19;
     private const string DiamondHillInterchangeDriveName="Diamond Hill Station interchange";
-    private const string PrinceEdwardRoadEastDriveName="Choi Hung → Prince Edward Road East";
+    private const string PrinceEdwardRoadEastDriveName="Prince Edward Road East → Choi Hung";
     private const string WongTaiSinReliefPath="res://Data/wong-tai-sin-relief.json";
     private bool _fullWongTaiSinDistrict;
     public bool HasChoiHungDrive=>HasHarbourDrive(ChoiHungDriveIndex);
-    public Vector3 ChoiHungDriveStart=>_harbourRoutes[ChoiHungDriveIndex].Points[0];
+    public Vector3 ChoiHungDriveEnd=>_harbourRoutes[ChoiHungDriveIndex].Points[^1];
     public bool HasWongTaiSinConnections {get;private set;}
     public bool HasDiamondHillInterchangeDrive=>HasHarbourDrive(DiamondHillInterchangeDriveIndex);
     public bool HasPrinceEdwardRoadEastDrive=>HasHarbourDrive(PrinceEdwardRoadEastDriveIndex);
@@ -33,9 +33,10 @@ public partial class Main
         {
             var tangent=(samples[Math.Min(i+1,samples.Count-1)]-samples[Math.Max(i-1,0)]).Normalized();
             // Use the outside of both one-way lanes through the covered bus turn.
-            float outward=Mathf.Clamp(Mathf.Min(Mathf.InverseLerp(130.82f,182.68f,i),
-                Mathf.InverseLerp(269.31f,222.07f,i)),0,1);
-            guidance.Add(samples[i]+tangent.Cross(Vector3.Up)*Mathf.Lerp(-1.8f,4f,outward));
+            float station=source.Length-i;
+            float outward=Mathf.Clamp(Mathf.Min(Mathf.InverseLerp(130.82f,182.68f,station),
+                Mathf.InverseLerp(269.31f,222.07f,station)),0,1);
+            guidance.Add(samples[i]+tangent.Cross(Vector3.Up)*Mathf.Lerp(-1.8f,-4f,outward));
         }
         return guidance;
     }
@@ -50,7 +51,7 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         Check(HasChoiHungDrive,"The district needs a Choi Hung to Hammer Hill drive");
-        var start=ChoiHungDriveStart;
+        var start=_harbourRoutes[ChoiHungDriveIndex].Points[0];
         int selected=RouteIndex,pending=_pendingRoute;
         using var shortcut=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.X,Pressed=true};
         ShowRouteSelect();_UnhandledInput(shortcut);
@@ -220,9 +221,9 @@ public partial class Main
 
         var route=_harbourRoutes[13].Points;var ids=_harbourRouteSources[13];
         float routeLength=0;for(int i=1;i<route.Count;i++)routeLength+=route[i-1].DistanceTo(route[i]);
-        Check(_harbourRoutes[13].Name=="Kowloon City → Wong Tai Sin" && route.Count==550 && ids.Length==39 && Mathf.Abs(routeLength-2122.1432f)<.1f,
+        Check(_harbourRoutes[13].Name=="Wong Tai Sin → Kowloon City" && route.Count==550 && ids.Length==39 && Mathf.Abs(routeLength-2122.1432f)<.1f,
             $"Wong Tai Sin route definition changed: {route.Count} points, {ids.Length} source sections, {routeLength:0.000} m");
-        Check(route[0].DistanceTo(_harbourRoutes[12].Points[^1])<.12f,"Wong Tai Sin route must join the Kowloon City endpoint");
+        Check(route[^1].DistanceTo(_harbourRoutes[12].Points[0])<.12f,"Wong Tai Sin route must join the Kowloon City endpoint");
         var expected=new System.Collections.Generic.List<Vector3>();
         for(int member=0;member<ids.Length;member++)
         {
@@ -231,8 +232,8 @@ public partial class Main
             expected.AddRange((id.StartsWith('-')?points.AsEnumerable().Reverse():points).Skip(member==0?0:1));
         }
         Check(expected.Count==route.Count && expected.Select((p,i)=>p.DistanceTo(route[i])<.02f).All(ok=>ok),"Wong Tai Sin route must follow its signed source roads in order");
-        var terminalId=ids[^1];var terminal=HarbourRoads[_harbourRoadIndex[terminalId.TrimStart('-')]];
-        Check(terminal.Name.Contains("WONG TAI SIN",StringComparison.OrdinalIgnoreCase),"Wong Tai Sin route must end on Wong Tai Sin Road");
+        var terminalId=ids[0];var terminal=HarbourRoads[_harbourRoadIndex[terminalId.TrimStart('-')]];
+        Check(terminal.Name.Contains("WONG TAI SIN",StringComparison.OrdinalIgnoreCase),"Wong Tai Sin route must start on Wong Tai Sin Road");
 
         int lots=_lots.Count(l=>l.Center.X>550 && l.Center.X<3150 && l.Center.Z<=-4864);
         Check(lots==(HasDiamondHillDrive?1528:HasKaiTakDrive?1503:1509),$"Wong Tai Sin north-of-4,864 m building-center count changed: {lots} buildings");

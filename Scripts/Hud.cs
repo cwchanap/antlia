@@ -5,7 +5,7 @@ using System.Linq;
 
 public partial class Hud : Control
 {
-    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / HyD / CEDD / LCSD · 8 Dec 2026";
+    private const string DataCredit="Map data © HKSAR Govt · HAD / TD / LandsD / HyD / CEDD / LCSD · 11 Dec 2026";
     public Main Game = null!;
     private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
     private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");
@@ -106,12 +106,12 @@ public partial class Hud : Control
         if(Game.HasKaiTakDrive)
         {
             yield return ("KAI TAK",new Vector3(2600,0,-3130),new Vector2(146,-114));
-            yield return ("KAI TAK CRUISE TERMINAL",Game.KaiTakDriveEnd,new Vector2(55,-23));
+            yield return ("KAI TAK CRUISE TERMINAL",Game.KaiTakDriveStart,new Vector2(55,-23));
         }
         if(Game.HasDiamondHillDrive)
-            yield return ("DIAMOND HILL",Game.DiamondHillDriveEnd,new Vector2(-125,-4));
+            yield return ("DIAMOND HILL",Game.DiamondHillDriveStart,new Vector2(-125,-4));
         if(Game.HasChoiHungDrive)
-            yield return ("CHOI HUNG",Game.ChoiHungDriveStart,new Vector2(26,31));
+            yield return ("CHOI HUNG",Game.ChoiHungDriveEnd,new Vector2(26,31));
         if(Game.HasKwunTongDrive)
             yield return ("NGAU TAU KOK",Game.KwunTongDriveEnd,new Vector2(74,30));
         if(Game.HasKwunTongTownCentreDrive)
@@ -119,7 +119,7 @@ public partial class Hud : Control
         if(Game.HasKowloonInfillDrive(Main.WestKowloonInfillIndex))
             yield return ("WEST KOWLOON STATION",new Vector3(-699,0,-1037),new Vector2(-25,-35));
         if(Game.HasKowloonInfillDrive(Main.TszWanShanInfillIndex))
-            yield return ("TSZ WAN SHAN",Game.KowloonInfillDriveEnd(Main.TszWanShanInfillIndex),new Vector2(-10,-70));
+            yield return ("TSZ WAN SHAN",Game.KowloonInfillDriveStart(Main.TszWanShanInfillIndex),new Vector2(-10,-70));
         if(Game.HasKowloonInfillDrive(Main.EastKowloonInfillIndex))
             yield return ("KOWLOON BAY",new Vector3(4297,0,-3208),new Vector2(-60,-65));
         if(Game.HasKowloonInfillDrive(Main.ChoiWanInfillIndex))
@@ -270,6 +270,11 @@ public partial class Hud : Control
             Panel(420,757,565,46);
             Text("ONCOMING LANE  —  Drive on the left",459,786,17,new Color("f2b16c"));
         }
+        else if(Game.HarbourDrive && Game.NearbyMapLimit() is {} limit)
+        {
+            Panel(372,757,670,46);
+            Text("MAP LIMIT    "+limit,392,786,16,new Color("ffd084"));
+        }
         Text(DataCredit,31,889,9,_muted);
         if(Game.Complete)DrawResults();
         else if(Game.Paused)
@@ -401,7 +406,12 @@ public partial class Hud : Control
 
     private void DrawMap(float distance,string street,bool expanded=false)
     {
-        if(expanded && !Game.FreeDriveOverview && Game.ActiveFreeDriveGuide is {OverviewOnly:false} guide)
+        if(expanded && !Game.MapOverview && MapShowsService)
+        {
+            DrawServiceGuide(distance);
+            return;
+        }
+        if(expanded && !Game.MapOverview && Game.ActiveFreeDriveGuide is {} guide)
         {
             DrawFreeDriveGuide(guide);
             return;
@@ -413,7 +423,7 @@ public partial class Hud : Control
             Text("KOWLOON · TSUEN WAN · WEST COAST · HONG KONG ISLAND",112,147,24,_paper);
             Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
             Text("Close the map and stop before using a free-drive shortcut",112,169,13,_muted);
-            if(Game.FreeDriveOverview)Text("Shift+M  Route guide",995,169,13,_mint);
+            if(Game.MapOverview)Text("Shift+M  Route guide",995,169,13,_mint);
         }
         else
         {
@@ -442,7 +452,7 @@ public partial class Hud : Control
             for(int i=0;i<stops.Count;i++)
             {
                 var stop=stops[i];var p=Point(path.At(stop.Distance));
-                DrawCircle(p,expanded?6:4,i<Game.StopIndex?_mint:_paper);
+                DrawCircle(p,expanded?2:1,i<Game.StopIndex?_mint:_paper);
                 if(expanded)
                 {
                     var labelAt=MapStopLabelAt(stops.Count,i);
@@ -451,8 +461,11 @@ public partial class Hud : Control
                 }
             }
         }
-        if(Game.ActiveFreeDriveGuide is {OverviewOnly:true} northwest)
-            DrawPolyline(northwest.Outward.Select(Point).ToArray(),_mint,expanded?3:2,true);
+        if(Game.ActiveFreeDriveGuide is {} active)
+        {
+            DrawPolyline(active.Outward.Select(Point).ToArray(),_mint,expanded?3:2,true);
+            if(active.Return.Length>1)DrawPolyline(active.Return.Select(Point).ToArray(),FreeDriveReturnColor,expanded?2:1,true);
+        }
         if(expanded)
         {
             foreach(var (label,at,offset) in DistrictLabels())

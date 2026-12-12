@@ -62,6 +62,8 @@ public partial class Main
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 
+    private (List<Vector3> Points,string[] Sources)[] _serviceAlignments=Array.Empty<(List<Vector3>,string[])>();
+
     private void LoadRoutes()
     {
         using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/routes.json"));
@@ -81,8 +83,8 @@ public partial class Main
                 }
                 int drive=leg.GetProperty("drive").GetInt32();
                 float until=leg.TryGetProperty("to",out var to)?to.GetSingle():float.MaxValue;
-                var points=_harbourRoutes[drive].Points;var names=new List<string>();
-                foreach(var (id,member) in _harbourRouteSources[drive].Select((id,i)=>(id,i)))
+                var (points,sources)=_serviceAlignments[drive];var names=new List<string>();
+                foreach(var (id,member) in sources.Select((id,i)=>(id,i)))
                 {
                     var road=HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]];
                     names.AddRange(Enumerable.Repeat(StreetName(road.Name),road.Points.Count-(member==0?0:1)));
@@ -333,6 +335,58 @@ public partial class Main
     {
         if(!HasHarbourDrive(drive) || (linCheung && !HasLinCheungWaterfrontDrive))return;
         StartHarbourDrive(drive,linCheung);
+    }
+
+    private void RunMapGuidesCheck()
+    {
+        void Press(Key key,bool shift=false)
+        {
+            using var input=new InputEventKey {Pressed=true,PhysicalKeycode=key,Keycode=key,ShiftPressed=shift};
+            _UnhandledInput(input);
+        }
+        void CheckMaps(string name)
+        {
+            var start=Bus.Position;
+            Press(Key.M);
+            if(!MapOpen || MapOverview || Bus.IsPhysicsProcessing())throw new Exception(name+" local guide failed");
+            Press(Key.M,true);
+            if(!MapOverview || Bus.IsPhysicsProcessing())throw new Exception(name+" overview failed");
+            Press(Key.M,true);
+            if(!MapOpen || MapOverview || Bus.IsPhysicsProcessing())throw new Exception(name+" guide restore failed");
+            Press(Key.M);
+            if(MapOpen || !Bus.IsPhysicsProcessing() || Bus.Position!=start)throw new Exception(name+" map resume failed");
+        }
+        try
+        {
+            SelfTest=true;
+            CheckAustinSurfaceWarning();
+            var shortcuts=FreeDriveShortcuts.Select(s=>(s.Key,false))
+                .Concat(new[]{(Key.Z,true),(Key.Bracketleft,false),(Key.Bracketright,false),(Key.Slash,false),(Key.Backslash,false)});
+            int count=0;
+            foreach(var (key,shift) in shortcuts)
+            {
+                ShowRouteSelect();
+                Press(key,shift);
+                if(!HarbourDrive || ActiveFreeDriveGuide is not {Outward.Length:>1} guide)
+                    throw new Exception($"Missing guide for {key}, shift={shift}");
+                int sample=key==Key.Slash?ChingCheungLaunchSample:0;
+                var forward=(guide.Outward[sample+1]-guide.Outward[sample]).Normalized();
+                if(Bus.Position.DistanceTo(guide.Outward[sample])>=3 || (-Bus.GlobalBasis.Z).Dot(forward)<.98f)
+                    throw new Exception($"Start position or heading disagrees with {guide.Shortcut} guide");
+                CheckMaps(guide.Shortcut);
+                Hud.CheckFreeDriveGuideMap(guide);
+                count++;
+            }
+            for(int i=0;i<Routes.Count;i++)
+            {
+                BeginRoute(i);
+                Hud.CheckServiceMarkerSpacing(Route);
+                CheckMaps(Route.Number);
+            }
+            GD.Print($"ANTILA_MAP_GUIDES_OK: {count} free drives and {Routes.Count} services, local, overview and resume");
+            QuitGame();
+        }
+        catch(Exception error){GD.PushError(error.ToString());QuitGame(1);}
     }
 
     private bool TryFreeDriveShortcut(InputEvent e)

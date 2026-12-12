@@ -65,7 +65,7 @@ public partial class Main
         if(_shaTinRoads.Count(road=>road.Tunnel)!=2)
             throw new Exception("Sha Tin requires both reviewed Lion Rock Tunnel bores");
         _shaTinPhysicalDrivePaths=package.GetProperty("physical_drive_paths").EnumerateArray()
-            .Select(path=>path.EnumerateArray().Select(id=>id.GetString()!).ToArray()).ToArray();
+            .Select(path=>DirectedPaths(path.EnumerateArray().Select(id=>id.GetString()!).ToArray()).Single()).ToArray();
         if(_shaTinPhysicalDrivePaths.Length!=2)
             throw new Exception("Sha Tin requires an outward and return itinerary");
         var witnessedBores=new HashSet<string>(StringComparer.Ordinal);
@@ -192,14 +192,21 @@ public partial class Main
                 float distance=0;
                 // Equalise the full shoulder span before the distinct grades diverge.
                 // Zero-length graph constraints also join the aprons of very short adjoining arms.
-                for(int i=1;i<line.Length && distance<road.Width/2+4;i++)
+                // Ease the climb from the level apron on Hung Mui Kuk Road. An
+                // immediate 8.5% grade here lifts the rear of a southbound bus.
+                float easing=road.Id=="TD_57201" && !start?12:0;
+                float run=0;
+                for(int i=1;i<line.Length && (distance<road.Width/2+4 || run<easing);i++)
                 {
                     int at=start?i:line.Length-1-i;
-                    distance+=line[at].DistanceTo(line[start?at-1:at+1]);
+                    float step=line[at].DistanceTo(line[start?at-1:at+1]);
+                    if(distance>=road.Width/2+4)run+=step;
+                    distance+=step;
                     int neighbor=nodes[line[at]];
                     gradePins.Add(neighbor);
-                    adjacency[center].Add((neighbor,0));
-                    adjacency[neighbor].Add((center,0));
+                    float effectiveRun=run==0?0:run*run/(2*easing);
+                    adjacency[center].Add((neighbor,effectiveRun));
+                    adjacency[neighbor].Add((center,effectiveRun));
                 }
             }
         }
@@ -517,11 +524,21 @@ public partial class Main
                 };
                 model.AddChild(facade);
                 Box(facade,new(0,ShaTinTunnelHeight+.35f,0),new(road.Width+1.4f,.7f,1.15f),"a3a9a2");
+                if(suffix=="Entry")
+                {
+                    // The entire sign sits above the modeled 5.6 m vehicle opening.
+                    Box(facade,new(0,6.4f,.62f),new(9.5f,1.55f,.16f),"f4f1dc");
+                    Box(facade,new(0,6.4f,.71f),new(9.35f,1.41f,.04f),"174687");
+                    Label(facade,"獅子山隧道",new(0,6.73f,.75f),.011f,48);
+                    Label(facade,"Lion Rock Tunnel",new(0,6.08f,.75f),.011f,48);
+                    foreach(float x in new[]{-3.55f,3.55f})Label(facade,"↑",new(x,6.4f,.75f),.02f,56);
+                }
                 foreach(float sign in new[]{-1f,1f})
                     Box(facade,new(sign*(edge+.35f),ShaTinTunnelHeight/2,0),new(.7f,ShaTinTunnelHeight,1.15f),"a3a9a2");
             }
-            Portal(points[0],points[1]-points[0],"Entry");
-            Portal(points[^1],points[^2]-points[^1],"Exit");
+            bool reverse=_travelDirections.GetValueOrDefault(road.Id)<0;
+            Portal(points[0],points[1]-points[0],reverse?"Exit":"Entry");
+            Portal(points[^1],points[^2]-points[^1],reverse?"Entry":"Exit");
             for(int i=1;i<points.Count;i++)
             {
                 if(stations[i-1]<20 || stations[^1]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],road.Width));

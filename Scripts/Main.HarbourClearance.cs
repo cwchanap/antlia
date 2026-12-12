@@ -1,0 +1,321 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+public partial class Main
+{
+    private const string GloucesterRamp="ID_024648",GloucesterLower="ID_015818";
+
+    // Shift each cross-section as a unit before creating collision. Both
+    // joints stay fixed and the deck, sides and paint retain their shared seams.
+    private void OffsetHarbourRamp(string id,float offset)
+    {
+        if(!_harbourRoadIndex.TryGetValue(id,out int index))return;
+        var points=HarbourRoads[index].Points;
+        var along=(points[^1]-points[0]).Slide(Vector3.Up).Normalized();
+        var right=along.Cross(Vector3.Up);
+        var start=points[0];float length=along.Dot(points[^1]-start);
+        Vector3 Fit(Vector3 p)
+        {
+            float s=along.Dot(p-start);
+            float blend=Mathf.SmoothStep(4,34,s)*Mathf.SmoothStep(4,30,length-s);
+            return p+right*(offset*blend);
+        }
+        FitHarbourRamp(id,Fit);
+    }
+
+    private static void FitHarbourStrip(MeshInstance3D node,Func<Vector3,Vector3> fit)
+    {
+        var source=(ArrayMesh)node.Mesh;
+        if(source.GetSurfaceCount()!=1 || source.SurfaceGetPrimitiveType(0)!=Mesh.PrimitiveType.Triangles)
+            throw new InvalidOperationException("Unexpected harbour strip: "+node.Name);
+        using var arrays=source.SurfaceGetArrays(0);
+        var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        for(int i=0;i<vertices.Length;i++)vertices[i]=fit(vertices[i]);
+        arrays[(int)Mesh.ArrayType.Vertex]=vertices;
+        // Never edit a cached scene resource. A restart must apply each fit just once.
+        var mesh=new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        mesh.SurfaceSetMaterial(0,source.SurfaceGetMaterial(0));
+        node.Mesh=mesh;
+    }
+
+    // The surface atlas covers the original ground footprint. A deck eased
+    // to meet that ground still has its own road, paint and collision mesh.
+    private readonly Dictionary<int,List<Vector3>> _rampGroundAlignments=new();
+
+    private void FitHarbourRamp(string id,Func<Vector3,Vector3> fit)
+    {
+        int index=_harbourRoadIndex[id];
+        var points=HarbourRoads[index].Points;
+        _rampGroundAlignments.Add(index,new(points));
+        var fitted=points.ToDictionary(p=>p,fit);
+        foreach(string strip in new[]{"Road","DeckSoffit","DeckLeft","DeckRight","DeckRailLeft","DeckRailRight","Paint"})
+        {
+            if(strip=="Paint" && HarbourRoads[index].Width<5)continue; // Single lane, no divider.
+            var node=_harbour.GetNodeOrNull<MeshInstance3D>(strip+"_"+id);
+            if(node!=null)FitHarbourStrip(node,fit);
+            else if(!strip.StartsWith("DeckRail",StringComparison.Ordinal))
+                throw new InvalidOperationException("Missing ramp strip: "+strip+"_"+id);
+        }
+        for(int i=0;i<points.Count;i++)points[i]=fitted[points[i]];
+        for(int route=0;route<_harbourRouteSources.Count;route++)
+        {
+            if(!_harbourRouteSources[route].Any(member=>member.TrimStart('-')==id))continue;
+            var path=_harbourRoutes[route].Points;
+            for(int j=0;j<path.Count;j++)if(fitted.TryGetValue(path[j],out var at))path[j]=at;
+        }
+    }
+
+    private void FitHarbourJunctions()
+    {
+        // Clear the Gloucester lower carriageway and keep a turning bus on
+        // the 3 m Fung Mo approach clear of the neighbouring TD_103731 deck.
+        OffsetHarbourRamp(GloucesterRamp,.85f);
+        OffsetHarbourRamp("TD_103954",.75f);
+
+        // Keep the full merge flat until the ramp edge is outside the adjacent swept bus body.
+        // Use the same adjustment at each cross-section, including the flared lower fascia.
+        void EaseMerge(string id,bool fromEnd,float flat,float transition)
+        {
+            if(!_harbourRoadIndex.TryGetValue(id,out int index))return;
+            var road=HarbourRoads[index].Points;
+            var origin=fromEnd?road[^1]:road[0];
+            var axis=((fromEnd?road[^2]:road[1])-origin).Slide(Vector3.Up).Normalized();
+            var stations=road.Select(p=>(p-origin).Dot(axis)).ToArray();
+            Vector3 Ease(Vector3 p)
+            {
+                float d=(p-origin).Dot(axis);
+                if(d>=transition || d< -1 || p.DistanceTo(origin)>transition+8)return p;
+                int step=fromEnd?-1:1,i=fromEnd?road.Count-1:0;
+                while(i+step>=0 && i+step<road.Count && stations[i+step]<d)i+=step;
+                float height=Mathf.Lerp(road[i].Y,road[i+step].Y,
+                    Mathf.Clamp(Mathf.InverseLerp(stations[i],stations[i+step],d),0,1));
+                float drop=height*(1-Mathf.SmoothStep(flat,transition,d));
+                return p-Vector3.Up*(p.Y>=0?Mathf.Min(p.Y,drop):drop);
+            }
+            FitHarbourRamp(id,Ease);
+        }
+        EaseMerge("TD_103022",true,12,37);
+        EaseMerge("TD_103877",false,26,53);
+
+        if(!_kowloonAreaUnderpassIds.Contains("TD_260964"))return;
+        // Set back the inside corner of the depressed junction along the eastern arm.
+        // Move both ends of the vertical wall and the adjoining floor seams together.
+        Vector3 Corner(Vector3 p)=>Mathf.Abs(p.X+869.9049f)<.02f && Mathf.Abs(p.Z+857.978f)<.02f
+            ?p+new Vector3(1.8f,0,-.049f):p;
+        foreach(string strip in new[]{"Road_AustinWestDepressedJunction","TrenchWall_AustinWestDepressedJunction",
+                                     "Road_TD_260963","TrenchWallLeft_TD_260963"})
+            FitHarbourStrip(_harbour.GetNode<MeshInstance3D>(strip),Corner);
+    }
+
+    private async Task CheckApproachLanes()
+    {
+        await DriveStraight("GLOUCESTER",GloucesterLower,12,16,378,33);
+        if(_harbourRoadIndex.ContainsKey("TD_266684"))
+            await DriveStraight("KAI_TAK","TD_266684",86,88,480,54);
+    }
+
+    private async Task DriveStraight(string name,string id,int first,int last,int frames,float minimum)
+    {
+        var road=HarbourRoads[_harbourRoadIndex[id]];
+        var start=road.Points[first];var forward=(road.Points[last]-start).Slide(Vector3.Up).Normalized();
+        bool processing=IsPhysicsProcessing(),wasAutomatic=Bus.AutomaticTest;
+        var original=Bus.GlobalTransform;
+        SetPhysicsProcess(false);Bus.AutomaticTest=true;
+        try
+        {
+            EnsureBuildingsAt(start);
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            foreach(float offset in BusEnvelopeOffsets(road.Width,road.Elevated))
+            {
+                Bus.ResetAt(start+Vector3.Up*.1f+forward.Cross(Vector3.Up)*offset,Mathf.Atan2(-forward.X,-forward.Z));
+                Bus.TestSteer=Bus.TestThrottle=Bus.TestBrake=0;
+                for(int i=0;i<20;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                var from=Bus.Position;int contacts=Bus.Collisions;
+                if(!Bus.IsOnFloor())throw new Exception("Missing "+name+" floor at "+from);
+                Bus.TestThrottle=1;
+                for(int i=0;i<frames && contacts==Bus.Collisions;i++)
+                    await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                float distance=forward.Dot(Bus.Position-from);
+                if(contacts!=Bus.Collisions || distance<minimum || !Bus.IsOnFloor())
+                    throw new Exception($"{name} lane {offset} blocked at {distance:0.00} m, position {Bus.Position}");
+                GD.Print($"ANTILA_{name}_LANE_OK: offset {offset} m, {distance:0.00} m without contact");
+            }
+        }
+        finally
+        {
+            Bus.TestThrottle=0;Bus.AutomaticTest=wasAutomatic;
+            Bus.ResetAt(original.Origin,original.Basis.GetEuler().Y);
+            SetPhysicsProcess(processing);
+        }
+    }
+
+    // At a short junction segment the front and back can be on different roads.
+    // Use the chord under the body, extending the samples across signed joins.
+    private (Basis Heading,float Floor) ClearanceChord(string id,List<Vector3> points,int index,float halfLength)
+    {
+        if(IsKowloonAreaModeledRoad(id) && (points[index].DistanceTo(points[0])<halfLength ||
+                                           points[index].DistanceTo(points[^1])<halfLength))
+        {
+            var connection=_kowloonAreas.SelectMany(a=>a.Connections)
+                .FirstOrDefault(path=>path.Any(member=>member.TrimStart('-')==id));
+            if(connection!=null)
+            {
+                var through=SourcePath(connection);
+                if(connection.Contains("-"+id))through.Reverse();
+                index=through.IndexOf(points[index]);
+                points=through;
+            }
+        }
+        Vector3 End(int step)
+        {
+            float remaining=halfLength;
+            var p=points[index];
+            for(int j=index+step;j>=0 && j<points.Count;j+=step)
+            {
+                var next=points[j];float length=p.DistanceTo(next);
+                if(length>=remaining)return p.MoveToward(next,remaining);
+                p=next;remaining-=length;
+            }
+            return p;
+        }
+        var front=End(1);var rear=End(-1);
+        var heading=Basis.LookingAt((front-rear).Normalized(),Vector3.Up);
+        // A rigid floor bridges a dip. Do not sink the body through the deck at a crest.
+        float floor=Mathf.Max(points[index].Y,(front.Y+rear.Y)*.5f);
+        return (heading,floor);
+    }
+
+    // When two driving surfaces meet, a box at the nominal centreline height can
+    // touch the pavement under one end. Only classify low, named support surfaces
+    // this way. A wall, building or overpass must still fail the scan.
+    private static bool IsClearanceSupport(string name)
+        =>name=="HarbourGround" || name.StartsWith("Road_",StringComparison.Ordinal) ||
+          name.StartsWith("CoveredRoad_",StringComparison.Ordinal);
+
+    private async Task CheckHarbourClearance()
+    {
+        // Each tile corner and the entire bus footprint fit inside BuildingLoadRadius.
+        // Keep neighbouring chunks resident instead of reloading them in source ID order.
+        const float tile=BuildingLoadRadius*1.1f;
+        var ids=_harbourRoadIndex.ToDictionary(pair=>pair.Value,pair=>pair.Key);
+        var signed=_kowloonAreas.SelectMany(area=>area.Connections).SelectMany(path=>path)
+            .GroupBy(id=>id.TrimStart('-')).ToDictionary(g=>g.Key,g=>g.Select(id=>id.StartsWith('-')?1:-1).Distinct().ToArray());
+        var samples=new Dictionary<Vector2I,List<(int Road,int Point)>>();
+        for(int j=0;j<RetainedHarbourRoadCount;j++)
+        {
+            var path=HarbourRoads[j].Points;
+            for(int i=1;i<path.Count-1;i++)
+            {
+                var cell=new Vector2I(Mathf.RoundToInt(path[i].X/tile),Mathf.RoundToInt(path[i].Z/tile));
+                if(!samples.TryGetValue(cell,out var group))samples[cell]=group=new();
+                group.Add((j,i));
+            }
+        }
+        var stock=Bus.GetChildren().OfType<CollisionShape3D>().Single();
+        var size=((BoxShape3D)stock.Shape).Size;
+        using var query=new PhysicsShapeQueryParameters3D {Shape=stock.Shape,CollisionMask=Bus.CollisionMask};
+        // Preserve the old 4.65 m headroom screen, but include low obstacles down to
+        // the actual underside instead of translating the entire body upwards.
+        const float extra=.39f;
+        using var envelope=new BoxShape3D {Size=size+Vector3.Up*extra};
+        using var screen=new PhysicsShapeQueryParameters3D {Shape=envelope,CollisionMask=Bus.CollisionMask};
+        int count=0,margin=0,support=0;
+        var obstructions=new List<string>();
+        bool prior=_buildingStreamingCheck;_buildingStreamingCheck=true;
+        try
+        {
+            foreach(var (cell,group) in samples.OrderBy(k=>k.Key.X).ThenBy(k=>(k.Key.X%2==0?1:-1)*k.Key.Y))
+            {
+                EnsureBuildingsAt(new Vector3(cell.X*tile,0,cell.Y*tile));
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                var space=GetWorld3D().DirectSpaceState;
+                foreach(var (j,i) in group)
+                {
+                    var road=HarbourRoads[j];var id=ids[j];var points=road.Points;
+                    var p=points[i];
+                    var (tangent,floor)=ClearanceChord(id,points,i,size.Z/2);
+                    var offsets=BusEnvelopeOffsets(road.Width,road.Elevated);
+                    // A tapered one-way deck has only the signed through lane. At the
+                    // single-lane K51 fork its centre is the actual travel line.
+                    if(_kowloonAreaDeckIds.Contains(id) && signed.TryGetValue(id,out var directions))
+                        offsets=road.Width<5?new[]{0f}:directions.Select(sign=>sign*BusLaneCenterOffset(road.Width,true)).ToArray();
+                    foreach(float offset in offsets)
+                    {
+                        var pose=new Transform3D(tangent,p+tangent.X*offset+Vector3.Up*(floor-p.Y+.04f))*stock.Transform;
+                        screen.Transform=new(tangent,pose.Origin+tangent.Y*(extra/2));
+                        count++;
+                        if(space.IntersectShape(screen,1).Count==0)continue;
+                        if(road.Elevated || road.Tunnel)
+                        {
+                            float rise=MeasureAreaProfileBodyFit(space,pose.Origin,tangent,size);
+                            if(rise>.12f)throw new Exception($"{id} requires {rise:0.000} m of floor lift at {p}");
+                            pose.Origin+=Vector3.Up*rise;
+                        }
+                        query.Transform=pose;
+                        var body=space.IntersectShape(query);
+                        if(body.Count==0){margin++;continue;}
+                        string[] contacts=body.Select(hit=>(hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString()??"unknown").ToArray();
+                        // Verify that the contact is confined to the bottom 12 cm of
+                        // the body, the same support allowance as the area profile test.
+                        query.Transform=new(tangent,pose.Origin+Vector3.Up*.12f);
+                        bool Pavement(string name)=>IsClearanceSupport(name) ||
+                            ((name.StartsWith("DeckLeft_",StringComparison.Ordinal) || name.StartsWith("DeckRight_",StringComparison.Ordinal)) &&
+                             contacts.Contains("Road_"+name[(name.IndexOf('_')+1)..]));
+                        if(contacts.All(Pavement) && space.IntersectShape(query,1).Count==0)
+                        {support++;continue;}
+                        obstructions.Add($"{id} point {i}, offset {offset:0.00} m at {p}: {string.Join(",",contacts)}");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            try {EnsureBuildingsAt(Bus.Position);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
+            finally {_buildingStreamingCheck=prior;}
+        }
+        GD.Print($"ANTILA_HARBOUR_CLEARANCE: {count} poses, {margin} margin only, {support} pavement contacts, {obstructions.Count} obstructions");
+        if(obstructions.Count>0)throw new Exception("Harbour obstructions: "+string.Join("; ",obstructions));
+        GD.Print($"ANTILA_HARBOUR_CLEARANCE_OK: {count} bus envelope queries");
+    }
+
+    private async void RunHarbourClearanceCheck()
+    {
+        try
+        {
+            SelfTest=true;BeginRoute(0);
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            await CheckApproachLanes();
+            // Exercise both the northbound Lin Cheung bend and the one-lane K51 grade change
+            // with the same signed drives and steering guides as the area suite.
+            var drives=new Dictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)>();
+            foreach(var connection in _kowloonAreaPhysicalPaths)
+            {
+                var ids=connection.Split(' ');
+                bool fork=ids.Contains("-TD_101954");
+                if(!fork && !ids.Contains("-TD_260969"))continue;
+                _kowloonAreaDriveGuides.TryGetValue(connection,out var guide);
+                drives.Add(fork?"Shun Lee K51 fork":"Lin Cheung northbound turn",(ids,fork?0:-1,guide));
+            }
+            if(HasWongTaiSinConnections)
+            {
+                var merge=new[]{"-TD_103026","-TD_103027","-TD_103020","-TD_103024"};
+                drives.Add("Hammer Hill roundabout merge",(merge,-1,null));
+                drives.Add("Hammer Hill centre",(merge,0,null));
+                drives.Add("Hammer Hill right lane",(merge,1,null));
+                drives.Add("Lung Cheung flyover split",(new[]{"-TD_103948","-TD_103949","-TD_103447"},-1,null));
+            }
+            if(_harbourRoadIndex.ContainsKey("TD_107050"))
+                drives.Add("Sham Mong ramp",(new[]{"-TD_107050"},-1,null));
+            if(HasWongTaiSinConnections)
+                drives.Add("Fung Mo elevated approach",(new[]{"-TD_102669","-TD_103486","-TD_103731"},-1,null));
+            if(drives.Count>0)await CheckHarbourDrives(signedDrives:drives);
+            await CheckHarbourClearance();
+            QuitGame();
+        }
+        catch(Exception error){GD.PushError(error.ToString());QuitGame(1);}
+    }
+}

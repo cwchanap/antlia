@@ -1,7 +1,44 @@
+using System;
 using Godot;
 
 public partial class Main
 {
+    // Explain missing game connections in the HUD, separate from physical road signs.
+    internal string? NearbyMapLimit()
+    {
+        var p=Bus.GlobalPosition;
+        if(OnAustinSurfaceApproach(p,-Bus.GlobalBasis.Z))
+            return "Austin Road West has no through crossing east from Nga Cheung Rd.";
+        if(p.DistanceSquaredTo(new(5474,0,-3999))<105*105)
+            return "No westbound K50 exit. Follow Shun Ching Street.";
+        if(p.DistanceSquaredTo(new(2237,0,-6121))<110*110)
+            return "Shatin Pass has no bus connection. The exit is limited to 5.5 t.";
+        return null;
+    }
+
+    private bool OnAustinSurfaceApproach(Vector3 position,Vector3 heading)
+    {
+        if(!_harbourRoadIndex.TryGetValue("TD_105591",out int index))return false;
+        var road=HarbourRoads[index];
+        var end=road.Points[^1];
+        var along=(end-road.Points[0]).Slide(Vector3.Up).Normalized();
+        var delta=end-position;
+        return Mathf.Abs(delta.Y)<1 && along.Dot(heading)>.65f && along.Dot(delta) is >=-2 and <=75 &&
+            Mathf.Abs(along.Cross(Vector3.Up).Dot(delta))<road.Width/2;
+    }
+
+    private void CheckAustinSurfaceWarning()
+    {
+        var surface=SourcePath("TD_105591");
+        var east=(surface[^1]-surface[0]).Normalized();
+        var approach=surface[^10];
+        var ramp=SourcePath("-TD_260907");
+        if(!OnAustinSurfaceApproach(approach,east) || OnAustinSurfaceApproach(approach,-east) ||
+            OnAustinSurfaceApproach(approach+Vector3.Down*6.2f,east) || OnAustinSurfaceApproach(surface[0],east) ||
+            ramp.Exists(point=>OnAustinSurfaceApproach(point,east) || OnAustinSurfaceApproach(point,-east)))
+            throw new InvalidOperationException("Austin Road West warning must only appear on the eastbound surface approach");
+    }
+
     private void BuildKowloonAreaWayfinding()
     {
         if(!HasKowloonArea || BeforeKowloonGradeReview)return;
@@ -14,18 +51,27 @@ public partial class Main
         // for district directions on these roads and white for local destinations.
         if(_kowloonAreaUnderpassIds.Contains("TD_260895"))
         {
-            AddSign("AustinWestApproach","TD_260935",41,10,5f,false,
-                ("柯士甸道西","Austin Road West"),("連翔道（北）","Lin Cheung Road (N)"));
+            AddSign("AustinForkAdvance","-TD_105631",40,-10,5.7f,false,
+                ("↖ 連翔道（北）","↖ Lin Cheung Road (N)"),("↑ 柯士甸道西","↑ Austin Road West"));
             AddAustinForkSign();
         }
         if(_kowloonAreaUnderpassIds.Contains("TD_260969"))
-            AddSign("LinCheungSouthApproach","TD_260974",32,-10,4.7f,false,
-                ("柯士甸道西（東）","Austin Road West (E)"));
+            AddSign("LinCheungNorthExit","-TD_260974",151,-10,4.7f,false,
+                ("連翔道（北）","Lin Cheung Road (N)"));
         if(_kowloonAreaDeckIds.Contains("TD_101784"))
-            AddSign("ShunLeeEastApproach","TD_101949",53,-7.5f,3.5f,true,("順利","Shun Lee"));
-        if(_kowloonAreaDeckIds.Contains("TD_101781"))
-            AddSign("ShunLeeWestApproach","TD_99993",321,7.5f,5.4f,false,
+            AddSign("ShunLeeWestApproach","-TD_101949",53,-7.5f,5.4f,false,
                 ("新清水灣道","New Clear Water Bay Road"));
+        if(_kowloonAreaDeckIds.Contains("TD_101781"))
+            AddSign("ShunLeeEastApproach","-TD_100343",670,-9,3.5f,true,("順利","Shun Lee"));
+
+        if(_soUkTaiPoDeckIds.Contains("TD_106855"))
+            AddSign("NamCheongCrest","TD_107148",18,-8,4.6f,true,("南昌街","Nam Cheong Street"));
+        if(HasShaTinDrive)
+        {
+            AddSign("LionRockNorth","-TD_107772",97,-9,5.8f,true,("獅子山隧道","Lion Rock Tunnel"),("大圍","Tai Wai"));
+            AddSign("LionRockSouth","-TD_164284",24,-10,5.8f,true,("獅子山隧道","Lion Rock Tunnel"),("九龍","Kowloon"));
+            AddSign("TaiWaiApproach","-TD_58562",183,10,5.4f,false,("車公廟路","Che Kung Miu Road"));
+        }
 
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
@@ -34,8 +80,16 @@ public partial class Main
             const float middle=3.55f,rowHeight=.89f,face=.075f;
             float height=destinations.Length*rowHeight+.48f;
             float postHeight=middle-height*.5f+.06f;
+            float ground=name switch
+            {
+                "LionRockNorth" or "LionRockSouth" or "TaiWaiApproach" =>
+                    ShaTinGroundHeight(new(sign.Position.X,sign.Position.Z))-sign.Position.Y,
+                "NamCheongCrest"=>-sign.Position.Y,
+                _=>0
+            };
+            ground=Mathf.Min(0,ground);
             foreach(float side in new[]{-.36f,.36f})
-                Box(sign,new(width*side,postHeight*.5f,-.06f),new(.11f,postHeight,.11f),"8c9595");
+                Box(sign,new(width*side,(postHeight+ground)*.5f,-.06f),new(.11f,postHeight-ground,.11f),"8c9595");
             Box(sign,new(0,middle,0),new(width,height,.12f),district?"eef3f5":"202b30");
             Box(sign,new(0,middle,.06f),new(width-.09f,height-.09f,.02f),district?"174687":"eff3f2");
             var color=new Color(district?"ffffff":"101820");
@@ -46,14 +100,14 @@ public partial class Main
                 Caption(sign,chinese,new(0,row+.2f,face),width-.52f,color);
                 Caption(sign,english,new(0,row-.21f,face),width-.52f,color);
             }
-            Caption(sign,"↑",new(0,middle-height*.5f+.28f,face),width-.52f,color);
+            if(name!="AustinForkAdvance")Caption(sign,"↑",new(0,middle-height*.5f+.28f,face),width-.52f,color);
         }
 
         void AddAustinForkSign()
         {
-            // At 12 m beyond the fork TD_260895 is on the driver's left and TD_260983 on the right.
+            // The eastbound approach turns left for Lin Cheung or continues along Austin.
             // The panel starts 4.59 m above the road and its brackets end at the 5.60 m ceiling.
-            var sign=Anchor("AustinUnderpassFork","TD_260898",22,0);
+            var sign=Anchor("AustinUnderpassFork","-TD_105608",33,0);
             var faceMaterial=new StandardMaterial3D {ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoColor=new("e9efec")};
             var face=Box(sign,new(0,5.04f,0),new(9f,.90f,.12f),"e9efec");
@@ -64,15 +118,18 @@ public partial class Main
             Box(sign,new(0,5.04f,.064f),new(.03f,.73f,.012f),"626d70").Layers=2;
             var ink=new Color("101820");
             Caption(sign,"↖",new(-4.03f,5.04f,.075f),.65f,ink,2);
-            Caption(sign,"柯士甸道西",new(-1.99f,5.24f,.075f),3.47f,ink,2);
-            Caption(sign,"Austin Road West",new(-1.99f,4.84f,.075f),3.47f,ink,2);
-            Caption(sign,"連翔道（北）",new(1.99f,5.24f,.075f),3.47f,ink,2);
-            Caption(sign,"Lin Cheung Road (N)",new(1.99f,4.84f,.075f),3.47f,ink,2);
-            Caption(sign,"↗",new(4.03f,5.04f,.075f),.65f,ink,2);
+            Caption(sign,"連翔道（北）",new(-1.99f,5.24f,.075f),3.47f,ink,2);
+            Caption(sign,"Lin Cheung Road (N)",new(-1.99f,4.84f,.075f),3.47f,ink,2);
+            Caption(sign,"柯士甸道西",new(1.99f,5.24f,.075f),3.47f,ink,2);
+            Caption(sign,"Austin Road West",new(1.99f,4.84f,.075f),3.47f,ink,2);
+            Caption(sign,"↑",new(4.03f,5.04f,.075f),.65f,ink,2);
         }
 
         Node3D Anchor(string name,string sourceId,float station,float offset)
         {
+            if(_travelDirections.TryGetValue(sourceId.TrimStart('-'),out int direction) &&
+                direction!=0 && direction!=(sourceId.StartsWith('-')?-1:1))
+                throw new System.InvalidOperationException("Sign faces oncoming traffic: "+name);
             var path=new RoutePath();
             foreach(var point in SourcePath(sourceId))path.Add(point,0,sourceId);
             var sign=new Node3D {Name=name,Position=path.At(station,offset),

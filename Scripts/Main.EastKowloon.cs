@@ -198,7 +198,7 @@ public partial class Main
         Check(_lots.Count(l=>l.Center.X>650 && l.Center.Z<0)>100,"East Kowloon building coverage missing");
         Check(_islandDetails.Count(d=>d.Position.X>650 && d.Position.Z<0)>80,"East Kowloon street detail missing");
         var route=_harbourRoutes[12].Points;
-        Check(route[0].DistanceTo(_harbourRoutes[0].Points[0])<.12f && route.Max(p=>p.X)>1900 && route.Min(p=>p.Z)<-3900,"East Kowloon drive must connect Hung Hom, Whampoa, To Kwa Wan and Kowloon City");
+        Check(route[^1].DistanceTo(_harbourRoutes[2].Points[^1])<.12f && route.Max(p=>p.X)>1900 && route.Min(p=>p.Z)<-3900,"East Kowloon drive must connect Hung Hom, Whampoa, To Kwa Wan and Kowloon City");
         int support=0;
         for(int i=0;i<route.Count-1;i+=7)
             foreach(float lane in new[]{-1.8f,0,1.8f})

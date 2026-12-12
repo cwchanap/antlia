@@ -45,7 +45,7 @@ HAMMER_HILL_RING = ('TD_103019', 'TD_103025', 'TD_103024', 'TD_103020', 'TD_1030
 CHOI_HUNG_RETURN = ('TD_102872', 'TD_102843', 'TD_102926', 'TD_102871', 'TD_283007')
 
 
-def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK'):
+def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK', expected_sha256=TURN_SHA256):
     restricted_sequences = {
         tuple(route_ids[i:i + count])
         for route_ids in drives
@@ -55,7 +55,7 @@ def check_turns(archive_path, *drives, label='ANTILA_DIAMOND_HILL_TURN_SOURCE_OK
     pattern = re.compile(r'<td>([A-Za-z0-9_]+)</td>\s*<td>(.*?)</td>')
     records = 0
     with archive_path.open('rb') as payload:
-        if hashlib.file_digest(payload, 'sha256').hexdigest() != TURN_SHA256:
+        if hashlib.file_digest(payload, 'sha256').hexdigest() != expected_sha256:
             raise ValueError('Use the reviewed Transport Department TURN archive')
         payload.seek(0)
         with zipfile.ZipFile(payload) as archive, archive.open('doc.kml') as stream:

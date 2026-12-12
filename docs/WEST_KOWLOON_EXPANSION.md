@@ -4,7 +4,7 @@ The 8 October 2026 [government-map corrections](GOVERNMENT_MAP_FIXES.md) superse
 
 The map now reaches the western Kowloon coast and continues north into Sham Shui Po. Overall bounds are **4.91 km east–west × 7.03 km north–south**, at one world unit per metre. The added region is bounded by `[-2700,-4800,650,50]` in world X/Z, with its western edge cut to government-derived shoreline.
 
-Press **L while stopped** to begin the **6.159 km West Kowloon → Tai Kok Tsui → Sham Shui Po drive**, starting on Austin Road West. Its 71 explicit source sections pass Museum Drive, Nga Cheung Road, Lin Cheung Road, the Hoi Fai Road junction, Sham Mong Road, Tonkin Street and Yen Chow Street. The existing **K** drive also connects to a **1.770 km Mong Kok → Sham Shui Po continuation**, using 29 sections through Nathan Road, Cheung Sha Wan Road, Yen Chow Street, Yu Chau Street and Pei Ho Street. **M** opens the map; **R** returns to H1. These are exploration routes, without new stops or turn-by-turn navigation.
+Press **L while stopped** for the current **6.545 km Sham Shui Po → Tai Kok Tsui → West Kowloon** drive. It starts on Yen Chow Street and visits the waterfront before reaching Austin Road West. The [December direction review](MAP_REVIEW_FIXES.md#west-kowloon) replaced the original 71-section October itinerary. The existing **K** drive also connects to a **1.770 km Mong Kok → Sham Shui Po continuation**, using 29 sections through Nathan Road, Cheung Sha Wan Road, Yen Chow Street, Yu Chau Street and Pei Ho Street. **M** opens the map; **R** returns to H1. These are exploration routes, without new stops or turn-by-turn navigation.
 
 ## Roads and preservation
 

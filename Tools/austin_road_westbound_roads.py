@@ -1,4 +1,8 @@
-"""Transport Department westbound through movement under Austin Road West."""
+"""Austin Road West underpass geometry in the retained authoring order.
+
+The playable connection runs eastbound. import_drive_directions.py resolves
+the surveyed order without changing the mesh chainage or its source hashes.
+"""
 
 # Transport Department CENTERLINE archive order. The digest also includes TD_260907.
 SOURCE_IDS = ('TD_105608', 'TD_260895', 'TD_260961', 'TD_260963')

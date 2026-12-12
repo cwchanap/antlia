@@ -1,10 +1,14 @@
 # Cross-Harbour Tunnel extension
 
+The [December direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the southbound free drive to the bore containing `ID_06075` and the northbound return to the bore containing `ID_010882`. **T** still launches from Hung Hom. **M** shows the selected crossing. The stored service distances for H3 refer to the earlier scheduled alignment.
+
 The 8 October 2026 [government-map corrections](GOVERNMENT_MAP_FIXES.md) supersede the earlier island boundary, flattened elevated-road geometry and exact-metre-scale wording below. Earlier verification records apply to their original snapshots.
+
+The [Gloucester Road correction](MAP_REVIEW_FIXES.md#gloucester-road) fits the descending ramp beside the lower carriageway and adds a three-lane driving regression.
 
 The playable crossing follows the two Transport Department tunnel centrelines at the project's metre scale, from Hung Hom to the Hong Kong Island portal. Following the Wan Chai / Causeway Bay expansion, the full map overview covers **3.14 km east–west × 3.55 km north–south**. Nathan Road's H1 service and its original district data stay intact.
 
-Press **T while stopped** for a cab-view free drive from the Chatham Road approach. Follow the tunnel signs south, use the selected Wan Chai return roads, then take the northbound tube back to Kowloon. **M** shows both directions; **R** restarts H1. The same roads can also be reached through the existing street network. There are no passenger stops on the crossing yet.
+Press **T while stopped** for a cab-view free drive from the Chatham Road approach. Follow the tunnel signs south, use the selected Wan Chai return roads, then take the northbound tube back to Kowloon. **R** restarts the selected service. The same roads can also be reached through the existing street network. There are no passenger stops on the crossing yet.
 
 ## Government reference and scale
 

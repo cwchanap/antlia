@@ -158,14 +158,9 @@ public partial class Main
                 signedConnections.Add(string.Join(' ',path));
             }
             _kowloonAreas.Add((name,ids,paths));
-            if(name==BeaconHillAreaName)_beaconHillConnections=paths;
-            if(name==ShamShuiPoLocalAreaName)_hingWahLink=paths.Single(path=>path.Contains("-TD_9659"));
         }
         if(!HasKowloonArea || remaining.Count!=0)
             throw new Exception("Kowloon area road groups do not account for every added road");
-        LoadChingCheungDrive();
-        if(HasChingCheungDrive!=(_chingCheungDeckIds.Count>0))
-            throw new Exception("Ching Cheung Road requires both its signed route and modeled decks");
         if(_kowloonAreas.Any(area=>area.Name=="So Uk and Tai Po crossings")!=(_soUkTaiPoDeckIds.Count>0))
             throw new Exception("So Uk and Tai Po crossings require both signed connections and modeled decks");
         if(_chingCheungModelDeckIds.Count>0)
@@ -519,12 +514,12 @@ public partial class Main
         {
             bool useExplicitPaths=HasPhysicalPaths(connections);
             var structureDrives=new Dictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)>(StringComparer.Ordinal);
-            bool westboundK51=_kowloonAreaDeckIds.Contains("TD_101781");
+            bool singleLaneK51=_kowloonAreaDeckIds.Contains("TD_101781");
             if(ids.Contains("TD_101955") && _kowloonAreaDeckIds.Contains("TD_101955"))
             {
-                var retainedShun=new[]{"TD_99993","TD_100012"};
-                structureDrives.Add("Retained Shun Lee Tsuen Road beside the ramp",(retainedShun,westboundK51?0:-1,null));
-                var retainedStructures=retainedShun.Where(IsKowloonAreaModeledRoad);
+                var retainedShun=new[]{"-TD_100012","-TD_99993"};
+                structureDrives.Add("Retained Shun Lee Tsuen Road beside the ramp",(retainedShun,singleLaneK51?0:-1,null));
+                var retainedStructures=retainedShun.Select(id=>id.TrimStart('-')).Where(IsKowloonAreaModeledRoad);
                 checkedStructures.UnionWith(retainedStructures);
                 legacyStructures.UnionWith(retainedStructures);
             }
@@ -532,8 +527,8 @@ public partial class Main
             foreach(var path in connections)
             {
                 var connection=(Name:$"{name} connection {path[0]} to {path[^1]}",Points:SourcePath(path));
-                // The westbound K51 fork serves the centre of each one-lane carriageway.
-                bool onSingleLaneFork=westboundK51 && path.Any(id=>id.TrimStart('-') is "TD_99993" or "TD_100012" or "TD_101781");
+                // Follow the centre of the single lane through the K51 fork.
+                bool onSingleLaneFork=singleLaneK51 && path.Any(id=>id.TrimStart('-') is "TD_99993" or "TD_100012" or "TD_101781");
                 float laneSide=onSingleLaneFork?0:-1;
                 var structures=path.Select(id=>id.TrimStart('-')).Where(IsKowloonAreaModeledRoad).ToArray();
                 lanes+=CheckSourceDriveLanes(connection,path,mask,laneSide);
@@ -545,8 +540,8 @@ public partial class Main
                     if(!useExplicitPaths)legacyStructures.UnionWith(structures);
                     var driveName=structureDrives.ContainsKey(connection.Name)?$"{connection.Name} via {signedPath}":connection.Name;
                     _kowloonAreaDriveGuides.TryGetValue(signedPath,out var guide);
-                    // Approach the westbound Austin bend on the central line through the shared bore.
-                    float driveSide=path.Contains("TD_105608") && path.Contains("TD_260907")?0:laneSide;
+                    // Approach the eastbound Austin bend on the central line through the shared bore.
+                    float driveSide=path.Contains("-TD_105608") && path.Contains("-TD_260895")?0:laneSide;
                     structureDrives.Add(driveName,(path,driveSide,guide));
                 }
             }
@@ -573,11 +568,11 @@ public partial class Main
                 var start=route.Points[0];
                 if(!HarbourDrive || !CabView || !Bus.IsOnFloor() || Bus.Position.DistanceTo(start)>=3 ||
                     Mathf.Abs(Bus.Position.Y-start.Y)>.15f)
-                    throw new Exception("West Kowloon shortcut must start on its retained Austin Road ramp at "+start);
-                GD.Print($"ANTILA_KOWLOON_AREA_WEST_SHORTCUT_OK: physical L starts on the rebuilt ramp at y={Bus.Position.Y:0.00}");
+                    throw new Exception("West Kowloon shortcut must start on Yen Chow Street at "+start);
+                GD.Print($"ANTILA_KOWLOON_AREA_WEST_SHORTCUT_OK: physical L starts on Yen Chow Street at y={Bus.Position.Y:0.00}");
                 BeginRoute(selected);
                 var rampDrive=new Dictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)> {
-                    ["Retained West Kowloon ramp from shortcut L"]=(_harbourRouteSources[index].Take(3).ToArray(),-1,null)
+                    ["Austin Road West ramp at the end of L"]=(_harbourRouteSources[index].TakeLast(3).ToArray(),-1,null)
                 };
                 await CheckHarbourDrives(signedDrives:rampDrive);
             }

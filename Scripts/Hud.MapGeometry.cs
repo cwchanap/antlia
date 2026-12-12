@@ -258,6 +258,7 @@ public partial class Hud
         if(Game.HasKaiTakDrive || Game.HasDiamondHillDrive)
             foreach(var route in Game.Routes)
             {
+                CheckServiceMarkerSpacing(route);
                 var (districts,stops)=ExpandedMapLabels(route);
                 for(int i=MapDistricts.Length;i<districts.Length;i++)
                 {

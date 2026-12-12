@@ -8,6 +8,8 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Tsim Sha Tsui and Jo
 
 ## Play
 
+**M** shows the selected path on all 29 free drives and a numbered stop list on H1, H2 and H3. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
+
 Open `project.godot` in **Godot_mono** and press **F5** after building C#, or double-click **run.command**. The launcher builds C#, imports assets and starts the game. This Mac has Godot .NET 4.6.2 and .NET 8; the ordinary `godot` command points to a different, non-Mono installation.
 
 ```sh
@@ -29,35 +31,35 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 | E | Open / close left-side doors, while stopped |
 | Q | Drive / reverse, while stopped |
 | C | Chase / right-hand cab camera |
-| M | Open or close the map, or the local guide on a supported free drive |
-| Shift+M | Switch between the local guide and Hong Kong overview on drives 8, 9, 0, Minus, Z, Shift+Z, the two Beacon Hill drives, the Hing Wah link and Ching Cheung Road |
+| M | Pause and open the local map for any service or free drive. Press again to resume. |
+| Shift+M | Open the Hong Kong overview or switch between the overview and local map |
 | I | Start island free drive through Wan Chai / Causeway Bay while stopped |
 | J | Start the Admiralty / Central loop while stopped |
-| K | Start the Jordan / Yau Ma Tei / Mong Kok drive while stopped |
-| L | Start West Kowloon / Tai Kok Tsui / Sham Shui Po free drive while stopped |
+| K | Start the Mong Kok → Yau Ma Tei → Jordan drive while stopped |
+| L | Drive from Sham Shui Po via Tai Kok Tsui to West Kowloon |
 | N | Start Sham Shui Po / Cheung Sha Wan / Lai Chi Kok free drive while stopped |
-| B | Start Mei Foo / Lai King / Kwai Chung free drive while stopped |
-| U | Start Kwai Chung / Tsuen Wan free drive while stopped |
-| O | Start Ting Kau / Sham Tseng coastal drive while stopped |
-| P | Start Hung Hom / Whampoa / To Kwa Wan / Kowloon City drive while stopped |
-| Y | Start Kowloon City / Wong Tai Sin drive while stopped |
-| G | Start the Wong Tai Sin → Diamond Hill drive from route select or while stopped |
-| X | Start the Choi Hung → Hammer Hill drive from route select or while stopped |
+| B | Start Kwai Chung → Lai King → Mei Foo free drive while stopped |
+| U | Start Tsuen Wan → Kwai Chung free drive while stopped |
+| O | Start the coastal drive from Sham Tseng via Ting Kau to Tsuen Wan while stopped |
+| P | Start Kowloon City → To Kwa Wan → Whampoa → Hung Hom drive while stopped |
+| Y | Start Wong Tai Sin → Kowloon City drive while stopped |
+| G | Start the Diamond Hill → Wong Tai Sin drive from route select or while stopped |
+| X | Start the Hammer Hill → Choi Hung drive from route select or while stopped |
 | Z | Start the Stonecutters Island drive from route select or while stopped |
 | Shift+Z | Start the westbound Lin Cheung Road waterfront drive from route select or while stopped |
 | `[` / `]` | Start Beacon Hill eastbound / westbound from route select or while stopped |
 | `\` | Start the Lai Po Road to Hing Wah Street West link from route select or while stopped |
 | `/` | Start the westbound Ching Cheung Road drive from route select or while stopped |
 | 4 | Start the Diamond Hill Station interchange drive from route select or while stopped |
-| 5 | Start the Choi Hung → Prince Edward Road East drive from route select or while stopped |
+| 5 | Start the Prince Edward Road East → Choi Hung drive from route select or while stopped |
 | 6 | Start the Choi Hung → Kowloon Bay → Ngau Tau Kok drive from route select or while stopped |
-| 7 | Start the Kwun Tong Town Centre loop from route select or while stopped |
-| 8 | Start the West Kowloon Station approach from route select or while stopped |
-| 9 | Start the Wong Tai Sin → Tsz Wan Shan North drive from route select or while stopped |
+| 7 | Start the Kwun Tong Town Centre loop via Hoi Yuen Road from route select or while stopped |
+| 8 | Start the West Kowloon Station drive from Jordan Road to Canton Road from route select or while stopped |
+| 9 | Start the Tsz Wan Shan North → Wong Tai Sin drive from route select or while stopped |
 | = | Start the Lung Cheung Road → Tai Wai drive through Lion Rock Tunnel from route select or while stopped |
-| 0 | Start the Kai Tak → Kowloon Bay commercial drive from route select or while stopped |
-| Minus (-) | Start the Choi Hung → Choi Wan drive via New Clear Water Bay Road from route select or while stopped |
-| F | Start the Kai Tak → Kai Tak Cruise Terminal drive from route select or while stopped |
+| 0 | Start the Kowloon Bay → Kai Tak commercial drive from route select or while stopped |
+| Minus (-) | Start the Choi Wan → Choi Hung drive via New Clear Water Bay Road from route select or while stopped |
+| F | Start the Kai Tak Cruise Terminal → Kai Tak drive from route select or while stopped |
 | T | Start a Cross-Harbour free drive while stopped in an active game |
 | H | Horn |
 | V | Mute / unmute all game audio |
@@ -68,7 +70,7 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 
 Traffic lights control fourteen junctions: ten on Nathan Road from Peking Road to Jordan Road, plus Canton / Haiphong, Canton / Austin, Chatham / Granville and Chatham / Mody. Brake behind the white stop line on red or red-and-amber; amber means stop if safe. The next-signal panel shows the relevant approach and distance from the bus nose. Taxis wait at signals; the bus remains under your control, with red-light crossings recorded in the completion summary.
 
-Press **T** while stopped to start at the tunnel approach in cab view. The tunnel follows government XY geometry at approximate metre scale, with approximately **1.857 km per tube**; its depth and interior dimensions are authored. **I** starts Wan Chai / Causeway Bay free drive; **J** starts the Admiralty / Central loop; **K** starts the northern Kowloon drive; **L** starts the 6.16 km western drive towards Sham Shui Po. **N** starts the 3.495 km Cheung Sha Wan / Lai Chi Kok drive. **B** starts the 5.573 km Mei Foo / Lai King / Kwai Chung drive. **U** starts the 3.644 km Kwai Chung / Tsuen Wan drive. **O** starts the 8.386 km Ting Kau / Sham Tseng coastal drive. **P** starts the 6.111 km eastern Kowloon drive. **Y** starts the 2.122 km Wong Tai Sin drive. **M** shows the expanded map; **R** returns to the selected route. See [Cross-Harbour data, limits and verification](docs/CROSS_HARBOUR.md).
+Press **T** while stopped to start on the Hung Hom approach in cab view. Each tunnel tube follows about **1.857 km** of government centreline geometry. Depth and interior dimensions are authored. **M** shows the local route and **Shift+M** opens the Hong Kong overview. **R** returns to the selected service. See [Cross-Harbour data, limits and verification](docs/CROSS_HARBOUR.md).
 
 Turn onto side streets to explore the wider district; **M** shows your position, the current route and its stops.
 
@@ -76,20 +78,20 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 
 ## What is built
 
-- Four free drives fill gaps around West Kowloon Station, Tsz Wan Shan North, Kai Tak and Kowloon Bay, and the Choi Wan side of Kwun Tong. The free drives introduced 134 surveyed road sections. The area layer adds 634 surveyed sections, 156 signed connections and 25 public spaces. At Austin Road West, the underpass includes the westbound through drive, the northbound turn onto Lin Cheung Road and the southbound connection from Lin Cheung Road to Austin Road West eastbound. The direct eastbound Shun Lee approach crosses the K50 and K51 flyovers, and a standalone westbound connection crosses K51. [Kowloon free drives](docs/KOWLOON_INFILL.md) · [Government sources, authored grades and focused checks](docs/KOWLOON_AREA.md)
+- Four free drives fill gaps around West Kowloon Station, Tsz Wan Shan North, Kai Tak and Kowloon Bay, and the Choi Wan side of Kwun Tong. The free drives introduced 134 surveyed road sections. The area layer adds 636 surveyed road sections across 22 areas and 25 public spaces. The 161 source connections yield 219 directed paths after splitting at restricted turns. The Austin Road West ramp runs east through the underpass with a left turn north onto Lin Cheung Road. The missing surface crossing from Nga Cheung Road is marked in the HUD. [Kowloon free drives](docs/KOWLOON_INFILL.md) · [Government sources, authored grades and focused checks](docs/KOWLOON_AREA.md)
 
 - Route select, briefing and results screens with three fictional services: the 1.15 km three-stop H1, the 3.88 km eight-stop H2 from Jordan to Sham Shui Po, and the 3.43 km four-stop H3 through the Cross-Harbour Tunnel. Stops on the new routes use shelters, or flag poles where the pavement is narrow; a banner warns of junction turns. See [routes, stops and checks](docs/ROUTES.md).
 - A **19.63 km east–west × 13.43 km north–south** harbour base map with 7,852 government road sections across Kowloon, the Cross-Harbour approaches and island streets, two driveable tubes, an island return loop, ceramic walls, lamps and portal signs. The original detailed Kowloon corridor covers **2.06 km east–west × 1.24 km north–south**. A connected network of 58 named side streets reaches Canton Road and Kowloon Park Drive to the west, and Chatham Road, Granville Road and Science Museum Road to the east.
-- A connected 2.122 km Kowloon City → Wong Tai Sin drive, with 552 added government road sections and a northern building asset containing 1,666 parts. Press **Y while stopped**; [sources, authored grades and checks](docs/WONG_TAI_SIN_EXPANSION.md).
-- A connected 3.140 km Wong Tai Sin → Diamond Hill drive through Tsz Wan Shan and Po Kong Village Road, with government-sourced streets, building massing and public spaces. Press **G** from route select or while stopped. [District coverage and government sources](docs/DIAMOND_HILL_EXPANSION.md)
-- A 1.600 km Choi Hung → Hammer Hill drive with 35 added road sections, two raised Hammer Hill carriageways and surveyed hillside relief at east Tsz Wan Shan. Press **X** from route select or while stopped. [Full-district sources and coverage](docs/WONG_TAI_SIN_DISTRICT.md)
+- A connected 2.122 km Wong Tai Sin → Kowloon City drive, with 552 added government road sections and a northern building asset containing 1,666 parts. Press **Y while stopped**; [sources, authored grades and checks](docs/WONG_TAI_SIN_EXPANSION.md).
+- A connected 3.140 km Diamond Hill → Wong Tai Sin drive through Tsz Wan Shan and Po Kong Village Road, with government-sourced streets, building massing and public spaces. Press **G** from route select or while stopped. [District coverage and government sources](docs/DIAMOND_HILL_EXPANSION.md)
+- A 1.600 km Hammer Hill → Choi Hung drive with 35 added road sections, two raised Hammer Hill carriageways and surveyed hillside relief at east Tsz Wan Shan. Press **X** from route select or while stopped. [Full-district sources and coverage](docs/WONG_TAI_SIN_DISTRICT.md)
 - The northern countryside extends across Lion Rock and Tate’s Cairn into Sha Tin District. The 8.08 km return drive uses both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** to start and **M** for the guide. [Sha Tin countryside sources and verification](docs/SHA_TIN_COUNTRYSIDE.md)
-- A 426 m drive through Diamond Hill Station Public Transport Interchange and a 930 m westbound drive from Choi Hung Interchange to Prince Edward Road East. Press **4** or **5** from route select or while stopped. [Surveyed alignments and rebuild instructions](docs/WONG_TAI_SIN_DISTRICT.md#diamond-hill-interchange-and-choi-hung-connections)
-- A connected 6.111 km Hung Hom → Whampoa → To Kwa Wan → Kowloon City drive, adding 1,507 government road sections and 6,840 building parts. Press **P while stopped**; [sources, terrain limits and checks](docs/EAST_KOWLOON_EXPANSION.md).
-- A 3.017 km Kai Tak drive from the existing Shing Kai Road junction to the Cruise Terminal approach, with government-sourced roads, shoreline and building massing. Press **F** from route select or while stopped. The same update restores surveyed recreation areas in Ho Man Tin. [District coverage and government sources](docs/KOWLOON_CITY_DISTRICT_REVIEW.md)
-- A connected 8.386 km Tsuen Wan → Ting Kau → Sham Tseng drive. The coastal expansion added 114 government road sections and 2,134 building parts. Press **O while stopped**. [Sources, terrain limits and checks](docs/WEST_COAST_EXPANSION.md)
-- A connected 3.644 km Kwai Chung → Tsuen Wan drive. The Tsuen Wan expansion added 424 government road sections and 4,996 building parts. Press **U while stopped**. [Sources, terrain limits and checks](docs/TSUEN_WAN_EXPANSION.md)
-- A connected 5.573 km Mei Foo → Lai King → Kwai Chung drive. The Kwai Chung expansion added 1,191 government road sections and 3,422 building parts. Press **B while stopped**. [Sources, terrain limits and checks](docs/KWAI_CHUNG_EXPANSION.md)
+- A 426 m drive through Diamond Hill Station Public Transport Interchange and a 930 m drive from Prince Edward Road East to Choi Hung. Press **4** or **5** from route select or while stopped. [Surveyed alignments and rebuild instructions](docs/WONG_TAI_SIN_DISTRICT.md#diamond-hill-interchange-and-choi-hung-connections)
+- A connected 6.111 km Kowloon City → To Kwa Wan → Whampoa → Hung Hom drive, adding 1,507 government road sections and 6,840 building parts. Press **P while stopped**; [sources, terrain limits and checks](docs/EAST_KOWLOON_EXPANSION.md).
+- A 3.017 km Kai Tak drive from the Cruise Terminal approach to the Shing Kai Road junction, with government-sourced roads, shoreline and building massing. Press **F** from route select or while stopped. The same update restores surveyed recreation areas in Ho Man Tin. [District coverage and government sources](docs/KOWLOON_CITY_DISTRICT_REVIEW.md)
+- A connected 8.386 km Sham Tseng → Ting Kau → Tsuen Wan drive. The coastal expansion added 114 government road sections and 2,134 building parts. Press **O while stopped**. [Sources, terrain limits and checks](docs/WEST_COAST_EXPANSION.md)
+- A connected 3.644 km Tsuen Wan → Kwai Chung drive. The Tsuen Wan expansion added 424 government road sections and 4,996 building parts. Press **U while stopped**. [Sources, terrain limits and checks](docs/TSUEN_WAN_EXPANSION.md)
+- A connected 5.573 km Kwai Chung → Lai King → Mei Foo drive. The Kwai Chung expansion added 1,191 government road sections and 3,422 building parts. Press **B while stopped**. [Sources, terrain limits and checks](docs/KWAI_CHUNG_EXPANSION.md)
 - A connected 3.495 km Sham Shui Po → Cheung Sha Wan → Lai Chi Kok exploration drive, with 445 added government road sections and three new building GLBs. See [sources, boundaries and checks](docs/LAI_CHI_KOK_EXPANSION.md).
 - Drive both carriageways of Lung Cheung Road at Beacon Hill. Press **[** for the eastbound fork or **]** for the westbound drive past the public lookout. Press **M** to see the local route and its alternate. Eleven additional government road sections cover 1.302 km. [Beacon Hill directions and sources](docs/SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
 - Explore the Sham Shui Po waterfront with **Z** for the Stonecutters Island drive and its Lai Po Road and shipyard detours. Press **Shift+Z** to start on westbound Lin Cheung Road. Both launches follow the Transport Department’s one-way directions. [Waterfront driving directions](docs/SHAM_SHUI_PO_DISTRICT.md#hing-wah-street-west-and-lai-po-road)
@@ -98,7 +100,7 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - Free-drive over the Nam Cheong Street bridge in both directions and over the Tai Po Road bridge westbound. The decks carry their streets above the Lung Cheung and Ching Cheung corridors. [So Uk and Tai Po crossings](docs/SHAM_SHUI_PO_DISTRICT.md#so-uk-and-tai-po-crossings)
 - The original 1.15 km Nathan Road H1 service, with markings, shopfronts, banyan trees, shelters, Chinese signs and ambient taxis.
 - Six restored flyover crossings with separate lower roads and connected ramps, plus the government-derived Central shoreline and restored Two IFC massing. See [map corrections and limits](docs/GOVERNMENT_MAP_FIXES.md); `--map-check` runs the focused crossing, IFC and island-coast collision checks.
-- 42,005 building parts derived from HK Government footprints and height datums, including 9,843 in the eastern layout across Kai Tak, eastern Kowloon, Wong Tai Sin and Diamond Hill. Irregular blocks, podiums, courtyards and towers use four facade styles, five recessed shopfront types and rooftop details. [Government building sources and limitations](docs/GOVERNMENT_BUILDINGS.md).
+- 43,242 building parts derived from HK Government footprints and height datums, including 9,843 in the eastern layout across Kai Tak, eastern Kowloon, Wong Tai Sin and Diamond Hill. Irregular blocks, podiums, courtyards and towers use four facade styles, five recessed shopfront types and rooftop details. [Government building sources and limitations](docs/GOVERNMENT_BUILDINGS.md).
 - Mong Kok open-space detail follows nine Lands Department iB1000 sites, including five pocket gardens/playgrounds around Ivy Street, Mong Kok Road, Cherry Street, Sai Yee Street and Waterloo/Ferry Street. Sourced sports outlines, authored paths and court/play fittings, 193 trees, 125 benches and six planters make these open areas legible. [Sources, approximations and checks](docs/MONG_KOK_OPEN_SPACES.md).
 - From Choi Hung, the 3.21 km Kwun Tong free drive runs through Kowloon Bay to Lai Yip Street, with a signed 2.65 km return. The corridor adds 41 government road sections and 316 surveyed building parts. The 2 km town centre loop adds 26 government road sections and runs past Kwun Tong Station through Hoi Yuen Road roundabout. [Kwun Tong corridor](docs/KWUN_TONG_EXPANSION.md)
 - The recreation layout covers 92 parks, playgrounds and waterfront sites. Its 204 government sports outlines guide paths, entrances, fittings, planting and furniture. Eight surveyed sites extend coverage from Cheung Sha Wan to Lei Cheng Uk, and three more cover San Po Kong and Po Kong Village Road. The Kwun Tong Road Sitting-out Area connects to the new return road. [Sham Shui Po district](docs/SHAM_SHUI_PO_DISTRICT.md) · [Recreation sources](docs/EAST_KOWLOON_OPEN_SPACES.md)
@@ -130,6 +132,10 @@ The original Kowloon importer expects the WGS84 snapshot recorded in `Data/natha
 ```sh
 .venv-geodata/bin/python Tools/import_kowloon_infill.py /path/to/CENTERLINE.kmz --turn-archive /path/to/TURN.kmz
 ```
+
+The expansion contains **8,527 road sections** covering 693.20 km of horizontal centrelines. The 7,852 base roads, 636 Kowloon additions and 39 Sha Tin sections are counted once by road ID. This excludes the original 437 Nathan Road side-road sections.
+
+All 29 free-drive guides use [surveyed road directions](Data/drive-direction-survey.json.gz) and [turn records](https://static.data.gov.hk/td/road-network-v2/TURN.kmz) © HKSAR Government / Transport Department, retrieved 11 December 2026 Pacific time. Run `python3 Tools/import_drive_directions.py --check` offline with the project's geodata dependencies. See [data provenance, playable routes and checks](docs/MAP_REVIEW_FIXES.md#free-drive-directions).
 
 **Cross-Harbour and Kowloon extensions:** `Data/cross-harbour-source.geojson` retains 7,852 selected TD features and their attributes. Earlier road centrelines stay pinned to their snapshots. The district import applies the November WGS84 archive to connected additions and retains the northern terrain fill. Stable `ROUTE_ID` values resolve changed KML identifiers. `Data/cross-harbour.json` retains the canonical approximately metre-scale geometry and provenance without changing the Nathan Road import. Normal play reads `Data/cross-harbour-runtime.json`, which preserves every field except the three offline surface/ground/water triangle arrays. `Tools/import_kowloon_infill.py` regenerates the current edition. `python3 Tools/export_runtime_harbour.py` refreshes the runtime derivative, and `--check` verifies it against the canonical source. Blender MCP `Tools/model_tunnel.py` continues to read the complete canonical file. See [runtime data checks](docs/CROSS_HARBOUR.md#runtime-data-export--7-november-2026). The western junction repair used the 28 October WGS84 archive with SHA-256 `3df2c43b6f19bf7b34e0022d60d7cf5bd148ae0e0f001191879333d46ba66e52`. Earlier expansion notes document their original HK1980 snapshots and conversion steps. The [Wong Tai Sin District notes](docs/WONG_TAI_SIN_DISTRICT.md) document the surveyed hillside and earlier district import. The [Wong Tai Sin extension](docs/WONG_TAI_SIN_EXPANSION.md) adds 552 source sections and a fourteenth drive, preserving all earlier road records and services. The [eastern expansion](docs/EAST_KOWLOON_EXPANSION.md) adds 1,507 sections, including eight restored roundabout links, and a thirteenth exploration drive, preserving all earlier road records and drives. The [coastal expansion](docs/WEST_COAST_EXPANSION.md) adds 114 sections and a twelfth drive, preserving all earlier roads and routes. The [Tsuen Wan expansion](docs/TSUEN_WAN_EXPANSION.md) adds 424 sections and an eleventh drive while preserving all previous road objects and routes. The [Kwai Chung expansion](docs/KWAI_CHUNG_EXPANSION.md) adds 1,191 sections and a tenth drive while preserving all earlier roads/routes. The [Lai Chi Kok expansion](docs/LAI_CHI_KOK_EXPANSION.md) adds 445 sections and a ninth route while preserving all preceding roads and routes. The earlier [West Kowloon notes](docs/WEST_KOWLOON_EXPANSION.md) document the added 1,367 sections, two drives and retained earlier roads. The [map-correction follow-up](docs/GOVERNMENT_MAP_FIXES.md) restores elevated decks and documents the current checks.
 
@@ -221,7 +227,7 @@ The 8–11 October government-map correction is verified by the final `ANTILA_SE
 
 The 11 October self-review follow-up caches HUD street lookups and refreshes shoreline archives before recording their source revisions. The HUD/input/camera regression suite and offline shoreline refresh/failure checks pass; the build has 0 warnings / 0 errors. The full route suite was not repeated for this follow-up. See [fixes and focused evidence](docs/GOVERNMENT_MAP_FIXES.md#self-review-fixes--11-october).
 
-The West Kowloon / Sham Shui Po expansion passes the complete in-engine suite: all eight drives, both side-street turns and the original three-stop / 26-passenger H1 service. Both new routes complete without contacts or departures. Three scene reloads pass with no engine errors; native renders and the L-key input event pass. The final build has **0 warnings / 0 errors**. See [West Kowloon data, limitations and evidence](docs/WEST_KOWLOON_EXPANSION.md) and [before/after views](evidence/west-kowloon-expansion-2026-10-07/compare.html). `--west-check` runs the focused checks for both new drives.
+The [October West Kowloon tests](docs/WEST_KOWLOON_EXPANSION.md) cover the original itinerary. For the current **L** drive use `--west-drive-check` and the [direction and turn checks](docs/MAP_REVIEW_FIXES.md).
 
 Verified on 7 October 2026 (Hong Kong time): the northern Kowloon expansion passes the complete in-engine suite, including the 2.084 km physical Mong Kok drive, all five earlier routes, both Kowloon side-street turns and all three H1 stops. Three scene reloads pass with no engine errors; the build has **0 warnings / 0 errors**. Native renders and real K-key input also pass. See [Yau Ma Tei / Mong Kok data and evidence](docs/KOWLOON_EXPANSION.md) and [before/after views](evidence/kowloon-expansion-2026-10-06/compare.html). `--kowloon-check` provides a focused northern-route check.
 

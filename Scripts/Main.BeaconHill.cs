@@ -63,7 +63,7 @@ public partial class Main
                 throw new Exception("Opening the Beacon Hill guide must pause and preserve the drive");
             Hud.CheckFreeDriveGuideMap(guide);
             _UnhandledInput(overview);
-            if(!FreeDriveOverview || Bus.IsPhysicsProcessing())throw new Exception("Beacon Hill needs a paused overview");
+            if(!MapOverview || Bus.IsPhysicsProcessing())throw new Exception("Beacon Hill needs a paused overview");
             _UnhandledInput(map);_UnhandledInput(leave);
             if(!Menu || RouteIndex!=selected || ActiveFreeDriveGuide!=null)throw new Exception("Beacon Hill must return to route select");
         }

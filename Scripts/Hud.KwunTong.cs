@@ -116,7 +116,7 @@ public partial class Hud
         Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
         Text($"{guide.Shortcut}   {guide.Title}",112,147,24);
         Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
-        if(guide.IsInfill)Text("Shift+M  Hong Kong overview",995,169,13,_mint);
+        Text("Shift+M  Hong Kong overview",995,169,13,_mint);
         DrawRect(FreeDriveGuideArea,new Color("0b181a"));
         DrawTextureRect(_freeDriveGuideMap.GetTexture(),FreeDriveGuideArea,false);
         Text("N ↑",FreeDriveGuideArea.End.X-38,214,13,_mint);
@@ -126,11 +126,11 @@ public partial class Hud
         DrawGuideDashes(_freeDriveReturn,FreeDriveReturnColor);
         if(guide.Branch!=null)DrawGuideDashes(_freeDriveBranch,FreeDriveBranchColor);
         var vehicle=FreeDriveGuidePoint(Game.Bus.GlobalPosition);
-        DrawGuidePin(_freeDriveOutward.Points[0],"1",vehicle);
-        DrawGuidePin(_freeDriveOutward.Points[^1],"2",vehicle);
-        if(guide.Return.Length>1)
-            DrawGuidePin(guide.SecondaryLandmark is {} landmark?FreeDriveGuidePoint(landmark):_freeDriveReturn.Points[^1],"3",vehicle);
-        if(guide.Branch!=null)DrawGuidePin(_freeDriveBranch.Points[0],"4",vehicle);
+        foreach(var (at,label,number) in GuidePins(guide,vehicle))
+        {
+            if(at!=label)DrawLine(at,label,_paper,1.5f,true);
+            DrawGuidePin(label,number);
+        }
         if(FreeDriveGuideArea.HasPoint(vehicle))DrawMapBus(vehicle);
         else Text("Bus is outside the route map",1053,421,13,_paper);
 
@@ -167,18 +167,40 @@ public partial class Hud
         if(trace.Arrows.Length>0)DrawMultiline(trace.Arrows,color,2.1f,true);
     }
 
-    private void DrawGuidePin(Vector2 at,string number,Vector2 vehicle)
+    private List<(Vector2 At,Vector2 Label,string Number)> GuidePins(Main.FreeDriveGuide guide,Vector2 vehicle)
     {
-        if(FreeDriveGuideArea.HasPoint(vehicle) && at.DistanceSquaredTo(vehicle)<20*20)
+        // A loop is a world-space join. Nearby endpoints still need separate leaders at low zoom.
+        bool loop=guide.Outward[0].DistanceTo(guide.Outward[^1])<.12f;
+        var pins=new List<(Vector2 At,Vector2 Label,string Number)>(4);
+        void Pin(Vector2 at,string number)
         {
-            // Leave the bus arrow at its real position and connect the label to the landmark.
-            var label=at+new Vector2(0,at.Y-FreeDriveGuideArea.Position.Y>=52?-42:42);
-            DrawLine(at,label,_paper,1.5f,true);
-            at=label;
+            float gap=number.Length==1?22:26;
+            bool Free(Vector2 p)=>FreeDriveGuideArea.Grow(-10).HasPoint(p) &&
+                (!FreeDriveGuideArea.HasPoint(vehicle) || p.DistanceTo(vehicle)>=gap) &&
+                pins.All(pin=>p.DistanceTo(pin.Label)>=gap);
+            var label=at;
+            if(!Free(at))
+                foreach(var direction in new[]{Vector2.Up,Vector2.Down,Vector2.Left,Vector2.Right})
+                {
+                    var candidate=at+direction*42;
+                    if(Free(candidate)){label=candidate;break;}
+                }
+            pins.Add((at,label,number));
         }
-        DrawCircle(at,9,_panel);
-        DrawArc(at,9,0,Mathf.Tau,24,_paper,1.5f,true);
-        Text(number,at.X-3.6f,at.Y+4,11,_paper);
+        Pin(_freeDriveOutward.Points[0],loop?"1/2":"1");
+        if(!loop)Pin(_freeDriveOutward.Points[^1],"2");
+        if(guide.Return.Length>1)
+            Pin(guide.SecondaryLandmark is {} landmark?FreeDriveGuidePoint(landmark):_freeDriveReturn.Points[^1],"3");
+        if(guide.Branch!=null)Pin(_freeDriveBranch.Points[0],"4");
+        return pins;
+    }
+
+    private void DrawGuidePin(Vector2 at,string number)
+    {
+        float radius=number.Length==1?9:13;
+        DrawCircle(at,radius,_panel);
+        DrawArc(at,radius,0,Mathf.Tau,24,_paper,1.5f,true);
+        Text(number,at.X-(number.Length==1?3.6f:9),at.Y+4,11,_paper);
     }
 
     private static string FreeDriveCabLabel(Main.FreeDriveGuide guide)
@@ -196,6 +218,15 @@ public partial class Hud
         if(guide.Branch!=null && (_freeDriveBranch.Points.Any(at=>!FreeDriveGuideArea.HasPoint(at)) ||
             _freeDriveBranch.Arrows.Length<4 || _freeDriveBranch.Dashes.Length<4))
             throw new InvalidOperationException("The shipyard approach must fit the map with a visible trace and direction arrows");
+        foreach(var vehicle in new[]{_freeDriveOutward.Points[0],_freeDriveOutward.Points[^1],Vector2.Zero})
+        {
+            var pins=GuidePins(guide,vehicle);
+            if(guide.Shortcut=="I" && pins.Count!=2 || guide.Shortcut=="J" && pins.Single().Number!="1/2")
+                throw new InvalidOperationException("Only coincident itinerary endpoints may share a pin");
+            for(int i=0;i<pins.Count;i++)
+                if(pins[i].Label.DistanceTo(vehicle)<20 || pins.Take(i).Any(p=>p.Label.DistanceTo(pins[i].Label)<21))
+                    throw new InvalidOperationException("Overlapping map labels on "+guide.Shortcut);
+        }
         void CheckFont(Font font)
         {
             float Width(string label,int size)=>font.GetStringSize(label,HorizontalAlignment.Left,-1,size).X;
@@ -203,7 +234,7 @@ public partial class Hud
                 Width($"1  {guide.StartLabel}",15)>295 || Width($"2  {guide.FinishLabel}",15)>295 ||
                 Width($"3  {guide.ReturnLabel}",15)>295 || Width(guide.SecondaryLegend,15)>250 ||
                 guide.Branch is {} branch && (Width(branch.Legend,15)>250 || Width($"4  {branch.ForkLabel}",15)>295))
-                throw new InvalidOperationException($"The free-drive itinerary labels must fit in {font.GetFontName()}");
+                throw new InvalidOperationException($"The {guide.Shortcut} itinerary labels must fit in {font.GetFontName()}");
         }
         CheckFont(_font);
         using var fallback=new SystemFont {FontNames=new[]{"DejaVu Sans","sans-serif"}};
