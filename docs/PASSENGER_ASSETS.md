@@ -2,19 +2,25 @@
 
 ## Original Blender commuters
 
-The standard checkout uses `Assets/Models/city-people.glb`. All 21 meshes use the same packed clothing and skin atlas. The eight outfits mix different hair, glasses, bags and clothing. Each design has a static queue mesh and a separate walker with eight stride poses. Four seated variants and one driver appear inside the bus. These occupants are decorative and do not change boarding, capacity or route scoring.
+The standard checkout uses `Assets/Models/city-people.glb`. All 25 meshes use the same packed clothing and skin atlas. The eight outfits mix different hair, glasses, bags and clothing. Each design has a static queue mesh and a separate walker with eight stride poses plus ten poses each for climbing and descending the door steps. The key order and root heights in `Main.Boarding.cs` follow the authored sole positions in `Tools/model_pedestrians.py`. The bus has a driver and eight matching seated variants. Each waiting figure represents a party, with the authored passenger count split between up to four parties. Their clothing follows them from the kerb to their seats and back out at a later stop.
+
+`Scripts/Main.Boarding.cs` animates the transfer relative to the stopped bus. Figures walk to the door and climb the steps. The animation switches to the matching seated pose at the aisle. The oldest party leaves via the middle door and stays on the pavement. Seating and alighting inside the aisle and on the stairs are implied. The 26 seat positions accommodate the longest current service. See [service behaviour](ROUTES.md) for the four-second stop and passenger counts.
 
 To edit the figures, open the **Street and carriage** scene in `Art/city-people.blend`. The second row shows the shape keys at successive phases of a step. To regenerate the GLB and editable lineup, run `Tools/model_pedestrians.py` through Blender MCP in a clean Blender 4.3.2 session with `ROOT` set to the absolute project directory. The script exports the figures at their local origins before arranging the source scene. Preserve morph targets and the embedded texture on import.
 
-`Scripts/Main.Pedestrians.cs` picks appearances, heights, walking speeds, initial phases and rest times at launch. Checks use a fixed seed. Each walker moves back and forth along a short, clearance-tested path beside a road. They stay on their own paths and have no collision shapes or road-crossing logic. City placement uses the footpath geometry checks. Outer sites use the scenery clearance indexes and skip elevated, sloping and tunnel sections. Both sets of paths use the city and harbour road alignments. Placement checks the full length of a walk, including room for a stride at each end. A grid limits road and building checks to nearby features. Godot creates animated meshes within 95 m of the camera and releases them beyond 105 m.
+`Scripts/Main.Pedestrians.cs` picks appearances, heights, walking speeds, initial phases and rest times at launch. Checks use a fixed seed. Each walker moves back and forth along a short, clearance-tested path beside a road. They stay on their own paths and have no collision shapes or road-crossing logic. City placement uses the footpath geometry checks. Outer sites use the scenery clearance indexes and skip elevated, sloping and tunnel sections. H2 and H3 get first choice of sites on both pavements at 10 m intervals. At these sites, the building check uses actual footprint edges. Walks range from 6 to 14 m depending on clear space. Longer pauses include a glance to one side. Both sets of paths use the city and harbour road alignments. Placement checks the full length of a walk, including room for a stride at each end. A grid limits road and building checks to nearby features. Godot creates animated meshes within 95 m of the camera and releases them beyond 105 m.
 
-Run `./run.command --headless -- --detail-check` for the imported models, stride distance, pause and return. The check also samples both baked terrain layers every 25 cm along each path to catch gaps in pavement and overlaps with asphalt. Run `./run.command --headless -- --route-check` for H1, H2 and H3. Local captures and logs are under `evidence/city-life/`.
+Run `./run.command --headless -- --detail-check` for the imported models, stride distance, pause and return. The check also samples both baked terrain layers every 25 cm along each path to catch gaps in pavement and overlaps with asphalt. Run `./run.command --headless -- --route-check` for H1, H2 and H3. The route check also interrupts and retries a transfer. Local captures and logs are under `evidence/city-life/`.
+
+The detail check samples the service lane every 5 m from the start to the last stop, skipping points more than 1 m above or below ground. It counts samples within 40 m of a walking path centre. Queues and stationary props are excluded. Path proximity does not measure line of sight. The December pass covered 216/216 samples on H1, 762/766 on H2 and 189/284 on H3. H2’s longest uncovered stretch dropped from 1,325 m to 15 m.
+
+The December drive covered all 15 stops and carried 119 passengers across H1, H2 and H3 with no contacts or red-light crossings. At H1’s second stop, two of the first eight passengers left and twelve boarded. The HUD showed 18 aboard and 20 carried. Local evidence includes the 16 in-game views in `evidence/city-life/transit-final/` and the comparison PDF, `release-routes.log` and `stepchecks.log` in `evidence/city-life/transit/`.
 
 ## Optional scanned passengers
 
 Prepared through Blender MCP on 12 September 2026 using free models from [Renderpeople](https://renderpeople.com/free-3d-people/). These are licensed scans, not imagegen outputs or original Antila character sculpts.
 
-If installed locally, each scan replaces its corresponding stationary passenger at stops and in the streetscape. Walking and seated characters always use the original Blender set.
+When installed locally, the Mei, Dennis and headphones scans can appear as stationary figures in the streetscape. The stop queues use the original Blender commuters so that each outfit has matching walking, step and seated poses. The family scan was part of the earlier static queues.
 
 | Game asset | Source model | Source version |
 | --- | --- | --- |
@@ -23,7 +29,7 @@ If installed locally, each scan replaces its corresponding stationary passenger 
 | `Assets/Models/passenger_family.glb` | `rp_fabienne_percy_posed_001` | 60k OBJ, supplied 2k diffuse texture |
 | `Assets/Models/passenger_headphones.glb` | `rp_posed_00178_29` | Supplied GLB and base-color texture |
 
-Each stop has four posed groups, including one parent-and-child group. They are representative waiting passengers; the service's existing 8/12/6 boarding counts remain unchanged. Models have no skeletal animation and disappear with their queue when boarding completes. They are rendered within 160 metres of the camera.
+The original H1 trial used four posed groups per stop, including a parent and child. These figures disappeared together at the end of boarding. The animated service retains the same 8/12/6 boarding counts.
 
 ## Source and reproduction
 
@@ -40,9 +46,9 @@ The import converts centimetres to metres for the OBJ files and corrects the sup
 
 © Renderpeople GmbH. The supplier's [terms and conditions](https://renderpeople.com/general-terms-and-conditions/) grant use of these free models for rendered imagery and computer/video games. They restrict redistribution or making the source models available as individual files. These assets are **not CC0** and are not part of the project's original generated art. Source files, the passenger Blender file and exported passenger assets are excluded from Git to avoid publishing them as a downloadable asset collection. Preserve these restrictions when distributing the game or sharing project source.
 
-## Preview and checks
+## Historical checks for the scanned queues
 
-`evidence/passengers-before.png` preserves the earlier figures. `evidence/passengers.png` is the in-game close view of the replacement queue, with the bus body hidden for an unobstructed view. The existing full-route check now also verifies four model groups per stop and that boarded queues disappear.
+`evidence/passengers-before.png` preserves the earlier figures. `evidence/passengers.png` shows the scanned queue with the bus body hidden. The full-route check at the time verified four model groups per stop and that boarded queues disappeared.
 
 The four exports were checked for one mesh, one embedded texture, finite source UVs, and grounded feet. Heights are 1.697 m (Mei), 1.871 m (Dennis), 1.714 m (family) and 1.725 m (headphones). They contain 30,004 / 30,039 / 59,961 / 50,033 triangles respectively. The final C# build completed with zero warnings and errors, and the rendered queue was visually inspected in Godot.
 

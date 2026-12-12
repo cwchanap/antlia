@@ -7,7 +7,7 @@ import random
 from pathlib import Path
 from mathutils import Vector, Euler
 
-ROOT = Path('/Users/chanwaichan/workspace/antila')
+ROOT = Path(globals().get('ROOT', '/Users/chanwaichan/workspace/antila'))
 previous_scene = bpy.context.window.scene
 only_buildings = globals().get('ONLY_BUILDINGS', False)
 only_bus_stop = globals().get('ONLY_BUS_STOP', False)
@@ -64,7 +64,7 @@ leaf.use_backface_culling = False
 leaf.surface_render_method = 'DITHERED'
 leaf_nodes = leaf.node_tree.nodes
 leaf_image = next(n for n in leaf_nodes if n.type == 'TEX_IMAGE').image
-assert leaf_image.channels == 4 and min(leaf_image.pixels[3::4]) < .01 and max(leaf_image.pixels[3::4]) > .99, 'Leaf cutouts require real transparent and opaque pixels'
+assert leaf_image.channels == 4 and min(leaf_image.pixels[:][3::4]) < .01 and max(leaf_image.pixels[:][3::4]) > .99, 'Leaf cutouts require real transparent and opaque pixels'
 leaf_alpha = leaf_nodes.new('ShaderNodeMath')
 leaf_alpha.operation = 'ROUND'  # glTF exports this as alphaMode MASK, cutoff 0.5.
 leaf.node_tree.links.new(next(n for n in leaf_nodes if n.type == 'TEX_IMAGE').outputs['Alpha'], leaf_alpha.inputs[0])
@@ -163,22 +163,29 @@ def export(name):
 
 def bus():
     begin('DoubleDecker')
-    lower = [box('lower body',(0,0,.92),(2.5,10.7,.95),cream,.16),
-             box('red skirt',(0,0,.58),(2.52,10.55,.34),red,.08)]
+    # Hollow coach shell. The saloon kit adds the textured floor skins at .66 and 2.54.
+    # Leave both step wells and the offside stair flight open, including the glass.
     box('roof',(0,0,4.13),(2.5,10.7,.30),cream,.14)
-    box('upper floor',(0,0,2.55),(2.5,10.65,.40),red,.06)
-    box('top deck windows',(0,0,3.34),(2.45,10.42,1.12),glass,.09)
-    lower.append(box('lower deck windows',(0,0,1.89),(2.44,10.4,.91),glass,.06))
-    # Cut the body as well as the glazing: the animated leaves need an actual vestibule.
-    for y in (4.2,.45):
-        cutter=box('entrance cutter',(-.88,y,1.39),(1.5,1.2,2.02),black)
-        for part in lower:
-            bpy.context.view_layer.objects.active=part
-            modifier=part.modifiers.new('Entrance opening','BOOLEAN')
-            modifier.operation='DIFFERENCE'; modifier.solver='EXACT'; modifier.object=cutter
-            bpy.ops.object.modifier_move_up(modifier=modifier.name)
-            bpy.ops.object.modifier_apply(modifier=modifier.name)
-        bpy.data.objects.remove(cutter,do_unlink=True)
+    box('lower deck',(.445,0,.53),(1.55,10.56,.22),black)
+    box('upper deck',(-.445,0,2.49),(1.55,10.56,.06),cream)
+    for start,end in ((-5.28,.55),(3.55,5.28)):
+        box('upper landing',(.77,(start+end)/2,2.49),(.88,end-start,.06),cream)
+    for side in (-1,1):
+        box('end sill',(0,side*5.27,.92),(2.5,.16,.95),cream,.075)
+        box('end skirt',(0,side*5.275,.58),(2.52,.16,.34),red,.045)
+        box('end waist',(0,side*5.25,2.55),(2.5,.15,.40),red,.045)
+        box('windscreen',(0,side*5.20,1.89),(2.44,.02,.91),glass)
+        box('upper windscreen',(0,side*5.20,3.34),(2.45,.02,1.12),glass)
+        box('upper windows',(side*1.22,0,3.34),(.02,10.4,1.12),glass)
+        box('waist',(side*1.21,0,2.55),(.08,10.46,.4),red)
+        spans=((-5.22,5.22),) if side>0 else ((-5.22,-.15),(1.05,3.6),(4.8,5.22))
+        for start,end in spans:
+            y=(start+end)/2
+            box('lower sill',(side*1.21,y,.92),(.08,end-start,.95),cream)
+            box('skirt',(side*1.218,y,.58),(.084,end-start,.34),red)
+            box('saloon glass',(side*1.21,y,1.89),(.02,end-start,.91),glass)
+            if side<0:
+                box('lower deck wing',(-.75,y,.53),(.84,end-start,.22),black)
     for side in (-1,1):
         for y in [-5,-3.7,-2.2,-.7,.8,2.3,3.8,5]:
             box('upper pillar',(side*1.24,y,3.35),(.06,.085,1.25),cream)
@@ -192,17 +199,16 @@ def bus():
             cyl('Wheel_'+str(side)+'_'+str(y),(side*1.21,y,.55),.54,.27,black,(0,math.pi/2,0),24)
             cyl('hub',(side*1.355,y,.55),.29,.026,steel,(0,math.pi/2,0),16)
     for index,y in enumerate((4.2,.45)):
-        box('vestibule back',(-.15,y,1.40),(.06,1.2,1.9),cream)
         for side in (-1,1):
-            box('entrance reveal',(-.7,y+side*.59,1.4),(1.1,.035,1.95),cream)
+            box('entrance reveal',(-.805,y+side*.59,1.36),(.89,.035,1.99),cream)
             cyl('yellow grab rail',(-.42,y+side*.48,1.48),.025,1.5,amber)
         for step in range(3):
-            x=-1.12+step*.32;top=.46+step*.15
+            x=-1.12+step*.32;top=.36+step*.15
             box('entrance step',(x,y,top-.07),(.34,1.13,.14),black)
             box('yellow step nosing',(x-.155,y,top+.004),(.035,1.13,.012),amber)
         box('entrance header',(-1.25,y,2.38),(.10,1.26,.11),cream)
         for side,yy in [('L',-.28),('R',.28)]:
-            panel=box('door panel',(-1.31,y+yy,1.36),(.04,.55,1.85),cream,.015)
+            panel=box('door panel',(-1.31,y+yy,1.31),(.04,.55,1.95),cream,.015)
             pane=box('door glazing',(-1.34,y+yy,1.55),(.02,.47,1.33),glass)
             bpy.ops.object.select_all(action='DESELECT')
             panel.select_set(True)

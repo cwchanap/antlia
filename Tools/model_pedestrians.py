@@ -172,7 +172,24 @@ def portrait(m,i,b,skin,hair,driver):
         m.oval((0,.004,b+.79),(.109,.02,.055),black)
 
 
-def outfit(m,i,phase=None,seated=False,driver=False):
+# X advances 20 cm per sample from -1.90 m on the kerb side to -0.10 in the aisle.
+# Each row gives root height and the two sole centres (X, height), in bus metres.
+# Hold one shoe on a tread while the other knee comes up over the next riser.
+steps = [
+    (.02, (-1.80,.02), (-1.94,.02)),
+    (.00, (-1.61,.02), (-1.74,.24)),
+    (.00, (-1.61,.02), (-1.48,.45)),
+    (.00, (-1.61,.02), (-1.12,.37)),
+    (.27, (-1.38,.56), (-1.12,.37)),
+    (.32, (-.80,.52),  (-1.12,.37)),
+    (.45, (-.80,.52),  (-.94,.71)),
+    (.46, (-.80,.52),  (-.48,.67)),
+    (.61, (-.43,.76),  (-.48,.67)),
+    (.66, (-.02,.66),  (-.15,.66)),
+]
+
+
+def outfit(m,i,phase=None,seated=False,driver=False,tread=None,entering=True):
     # The same topology supplies the relaxed pose and eight samples of the gait.
     skin=i
     hair=(8,9,8,11,10,13,14,9)[i]
@@ -195,6 +212,11 @@ def outfit(m,i,phase=None,seated=False,driver=False):
         else:
             forward=.052*s if phase is None else (.31-1.24*p if p<=.5 else -.31*cos(tau*(p-.5)))
             lift=.128*sin(tau*(p-.5)) if p>.5 else 0
+            if tread is not None:
+                root,left,right=steps[tread]
+                target,height=left if s<0 else right
+                forward=(target-(-1.9+tread*.2))*(1 if entering else -1)/.925-.06
+                lift=(height-root)/.925
             ankle=Vector((x,-forward,.094+lift))
             hip=Vector((x,0,b))
             axis=ankle-hip
@@ -252,6 +274,10 @@ def outfit(m,i,phase=None,seated=False,driver=False):
         hand=Vector((s*(w+.072),-.044+.217*swing,b-.09+.045*abs(swing)))
         if phone:
             hand=Vector((.106,-.222,b+.293))
+        if entering and tread in (5,6,7) and s==1:
+            # Reach to the side-mounted fare reader before clearing the aisle.
+            hand=Vector((.38,-.157+(tread-6)*.13,b+.17))
+            elbow=Vector((.309,.086,b+.168))
         if seated:
             elbow=Vector((s*.21,-.09,b+.183))
             hand=Vector((s*.196,-.348,b+.33) if driver else (s*.142,-.326,b+.107))
@@ -266,8 +292,8 @@ def outfit(m,i,phase=None,seated=False,driver=False):
         if s==1:
             m.sleeve(hand.lerp(elbow,.17),hand.lerp(elbow,.25),.035,.036,black)
         if phone:
-            m.satchel((.109,-.238,b+.349),.042,.012,.135,black)
-            m.satchel((.109,-.251,b+.381),.018,.006,.02,steel)
+            m.satchel(hand+Vector((.003,-.016,.056)),.042,.012,.135,black)
+            m.satchel(hand+Vector((.003,-.029,.088)),.018,.006,.02,steel)
     portrait(m,i,b,skin,hair,driver)
     if sway:
         m.v=[(x+sway*min(1,max(0,(z-.18)/.75)),y,z) for x,y,z in m.v]
@@ -298,12 +324,17 @@ def build(i, seated=False, driver=False):
     walk=link('Walker'+str(i),mesh.copy())
     walk.data.name=walk.name
     walk.shape_key_add(name='Basis')
-    for step in range(8):
+    def add_pose(name,**params):
         pose=Figure()
-        outfit(pose,i,phase=step/8)
+        outfit(pose,i,**params)
         assert len(pose.v)==len(base.v)
-        key=walk.shape_key_add(name='Step'+str(step),from_mix=False)
+        key=walk.shape_key_add(name=name,from_mix=False)
         key.data.foreach_set('co',np.array(pose.v,dtype='f').ravel())
+    for step in range(8):
+        add_pose('Step'+str(step),phase=step/8)
+    for direction in ('Enter','Exit'):
+        for t in range(len(steps)):
+            add_pose(direction+str(t),tread=t,entering=direction=='Enter')
 
 
 previous=bpy.context.window.scene
@@ -313,13 +344,13 @@ try:
     mat=wardrobe()
     for index in range(8):
         build(index)
-    for index in range(4):
+    for index in range(8):
         build(index,seated=True)
     build(1,seated=True,driver=True)
     bpy.context.view_layer.update()
     result=bpy.ops.export_scene.gltf(filepath=str(root/'Assets/Models/city-people.glb'),
         export_format='GLB',use_selection=True,use_active_scene=True,export_yup=True,export_apply=False,
-        export_morph=True,export_morph_normal=True,export_animations=False,export_cameras=False,export_lights=False)
+        export_morph=True,export_morph_normal=True,export_try_sparse_sk=True,export_animations=False,export_cameras=False,export_lights=False)
     assert 'FINISHED' in result
     for obj in scene.objects:
         row=1 if obj.name.startswith('Walker') else (0 if obj.name.startswith('Resident') else 2)

@@ -109,7 +109,6 @@ public partial class Main
             route.Path.FindTurns();
             Routes.Add(route);
         }
-        _kerbGrid=null;
         Route=Routes[0];
     }
 
@@ -230,16 +229,19 @@ public partial class Main
                     text.Scale=new(1,1.55f,1);text.Modulate=new("e5bd58");
                 }
                 var people=new Node3D {Visible=route==Route};AddChild(people);route.Waiting.Add(people);
+                var queue=new List<Passenger>();
+                _queues.Add(people,queue);
                 for(int p=0;p<Mathf.Min(4,stop.Passengers);p++)
                 {
-                    var at=path.At(d-3+p*1.45f,lane-(pole?3.3f:3.8f));
-                    string model=new[]{"mei","dennis","family","headphones"}[(p+i)%4];
-                    var passenger=InstantiateAsset($"passenger_{model}");
-                    people.AddChild(passenger);
-                    passenger.Position=at;
-                    passenger.Rotation=new(0,path.Heading(d)+Mathf.Pi/2+(p%2==0?-.12f:.10f),0);
-                    foreach(MeshInstance3D mesh in passenger.FindChildren("*","MeshInstance3D",true,false))
-                        mesh.VisibilityRangeEnd=160;
+                    var at=path.At(d+3.05f-p*.85f,lane-(pole?3.3f:3.8f));
+                    int outfit=_nextResident++%8;
+                    var person=Fit(people,"Resident"+outfit,at);
+                    person.Rotation=new(0,path.Heading(d)+Mathf.Pi/2+(p%2==0?-.12f:.10f),0);
+                    person.Scale=Vector3.One*(.89f+.067f*_peopleRandom.NextSingle());
+                    person.VisibilityRangeEnd=160;
+                    // Split the authored headcount between up to four representative parties.
+                    int count=stop.Passengers/4+(p<stop.Passengers%4?1:0);
+                    queue.Add(new(person,person.Transform,outfit,count));
                 }
             }
         _stopMarker=new Node3D();AddChild(_stopMarker);
@@ -266,8 +268,15 @@ public partial class Main
     }
 
     // Footprints, not their bounding boxes: Mong Kok blocks sit at an angle to the axes.
-    private bool LotClear(Vector2 p,float margin)=>!_lots.Any(l=>l.Bounds.Grow(margin).HasPoint(p) &&
-        (Geometry2D.IsPointInPolygon(p,l.Polygon) || l.Polygon.Select((a,i)=>Geometry2D.GetClosestPointToSegment(p,a,l.Polygon[(i+1)%l.Polygon.Length]).DistanceTo(p)).Min()<margin));
+    private static bool InsideLot(Vector2 p,Vector2[] polygon,float margin)
+    {
+        if(Geometry2D.IsPointInPolygon(p,polygon))return true;
+        for(int i=0;i<polygon.Length;i++)
+            if(Geometry2D.GetClosestPointToSegment(p,polygon[i],polygon[(i+1)%polygon.Length]).DistanceTo(p)<margin)return true;
+        return false;
+    }
+
+    private bool LotClear(Vector2 p,float margin)=>!_lots.Any(l=>l.Bounds.Grow(margin).HasPoint(p) && InsideLot(p,l.Polygon,margin));
 
     // Street furniture and queues need pavement: no building, scenery, carriageway or tunnel mouth underfoot.
     private bool StopSiteClear(Vector3 p,float margin)
@@ -308,6 +317,7 @@ public partial class Main
     private void PreviewRoute(int index)
     {
         _freeDriveGuide=null;
+        ResetPassengers();
         RouteIndex=index;Route=Routes[index];StopIndex=0;Passengers=0;Boarding=0;_arrivedAt=null;SetBlinds();
         foreach(var route in Routes)foreach(var group in route.Waiting)group.Visible=route==Route;
         Bus.ResetAt(Route.Path.At(Route.Start,Route.LaneAt(Route.Start)),Route.Path.Heading(Route.Start));
@@ -328,6 +338,7 @@ public partial class Main
 
     private void FinishRoute(bool abandoned)
     {
+        if(abandoned){CancelBoarding();Boarding=0;}
         Complete=true;Abandoned=abandoned;Paused=false;MapOpen=false;
         Bus.SetPhysicsProcess(false);
         Bus.StopAudio();
@@ -467,7 +478,7 @@ public partial class Main
         async Task Frames(int count){for(int i=0;i<count;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
         void Press(string action)=>_UnhandledInput(new InputEventAction {Action=action,Pressed=true});
         await Frames(1);
-        Check(_kerbGrid==null,"kerb index released after fitting scheduled routes");
+        Check(_kerbGrid==null,"kerb index released after route and pavement placement");
         Check(Routes.Select(r=>r.Number).SequenceEqual(new[]{"H1","H2","H3"}),"three services H1, H2 and H3");
         var h1=Routes[0];
         Check(h1.Nathan && h1.Path.Points.Count==231 && Mathf.Abs(h1.Path.Length-Map.Length)<.5f && h1.Stops.Count==3 && h1.TotalPassengers==26,$"H1 keeps the Nathan Road corridor and its three stops: {h1.Path.Points.Count} points, {h1.Path.Length} m");
@@ -509,8 +520,42 @@ public partial class Main
             }
             Check(route.Stops[^1].Distance>route.Path.Length-120,$"{route.Number} terminus must close the route");
         }
+        // Exercise an interruption after the first seat fills, then retry and exchange parties.
+        BeginRoute(0);
+        async Task OpenAtStop()
+        {
+            var stop=Route.Stops[StopIndex];
+            Bus.ResetAt(Route.Path.At(stop.Distance,stop.Lane),Route.Path.Heading(stop.Distance));
+            Bus.ToggleDoors();
+            AdvanceService(.1f);
+            Check(!Bus.DoorsFullyOpen && _boarding.All(e=>e.Person.Figure.Transform==e.Person.Rest),"queue moved through opening doors");
+            await Frames(45);
+            Check(Bus.DoorsFullyOpen,"doors did not fully open");
+        }
+        await OpenAtStop();
+        AdvanceService(1.78f);
+        Check(_reader.Text.Contains("OK") && _boarding[0].Person.Figure.GetBlendShapeValue(14)>.7f,
+            "lead rider must reach the reader on the top step");
+        AdvanceService(.52f);
+        Check(_boarding.Count(e=>e.Seat.Visible)==1 && _boarding.Count(e=>e.Person.Figure.Visible)==3 &&
+            _boarding.Any(e=>e.Person.Figure.Transform!=e.Person.Rest) && OnBoard==0 && Passengers==0,"boarding must be staggered before scoring");
+        Bus.ToggleDoors();AdvanceService(.1f);
+        Check(Boarding==0 && _seats.All(s=>!s.Visible) && _queues[Route.Waiting[0]].All(p=>p.Figure.Visible && p.Figure.Transform==p.Rest),
+            "interrupted stop did not restore its queue and seats");
+        await OpenAtStop();AdvanceService(3.95f);
+        int firstLoad=OnBoard;
+        Check(firstLoad==h1.Stops[0].Passengers && _riding.Count==4 && _riding.All(e=>e.Seat.Mesh==_fittings["Rider"+e.Person.Outfit]),"first load or outfit mismatch");
+        await OpenAtStop();AdvanceService(1.16f);
+        Check(_leaving is {Visible:true} && !_riding.Peek().Seat.Visible &&
+            Bus.ToLocal(_leaving.GlobalPosition).DistanceTo(new(-1.23f,.10f,-.45f))<.17f,"first party must leave by the middle door");
+        Bus.ToggleDoors();AdvanceService(.1f);
+        Check(_leaving==null && _riding.Peek().Seat.Visible && OnBoard==firstLoad,"aborted exit changed occupancy");
+        await OpenAtStop();AdvanceService(3.95f);
+        Check(_departed.Count==1 && OnBoard==Passengers-2 && _seats.Count(s=>s.Visible)==7,"second stop must keep total carried separate from the live load");
+        GD.Print("ANTILA_BOARDING_OK: staggered entry, interrupted entry and exit, matching seats and live load");
         // Route select, briefing, abandonment and the results screen run through the same input actions as play.
         ShowRouteSelect();
+        Check(OnBoard==0 && _seats.All(s=>!s.Visible) && _departed.Count==0,"route change retained riders");
         Check(Menu && !Briefing && !Bus.IsPhysicsProcessing() && Routes[RouteIndex].Waiting.All(w=>w.Visible),"route select must pause the bus on the chosen route");
         Press("menu_down");Check(Route==Routes[1] && Routes[0].Waiting.All(w=>!w.Visible) && Routes[1].Waiting.All(w=>w.Visible),"menu down must preview H2");
         Press("menu_up");Press("menu_up");Check(Route==Routes[2],"menu up must wrap to H3");
@@ -558,6 +603,9 @@ public partial class Main
         foreach(var route in Routes.Where(r=>only==null || r.Number==only))
         {
             float minY=await DriveRoute(route);var path=route.Path;
+            Check(OnBoard==_riding.Sum(r=>r.Person.Count) && _riding.Count==_seats.Count(s=>s.Visible) &&
+                _departed.Count==route.Stops.Count-1 && _riding.All(e=>e.Seat.Mesh==_fittings["Rider"+e.Person.Outfit]),
+                $"{route.Number} seat allocation does not match the final load");
             Check(Complete && !Abandoned && StopsServed==route.Stops.Count && StopsMissed==0 && Passengers==route.TotalPassengers,
                 $"{route.Number} service incomplete: stop {StopIndex+1}/{route.Stops.Count}, served {StopsServed}, at {Bus.Position}");
             Check(TripContacts==0 && TripRedLights==0,$"{route.Number} contacts {TripContacts}, red lights {TripRedLights}");

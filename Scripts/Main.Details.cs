@@ -47,18 +47,10 @@ public partial class Main
         _brakeLenses=Fit(Bus.Model,"BrakeLenses");
         _reversingLenses=Fit(Bus.Model,"ReversingLenses");
         UpdateBusLamps();
-        Seat("Driver",new(.734f,1.25f,-4.492f));
-        void Seat(string model,Vector3 at)
-        {
-            var rider=Fit(Bus.Model,model,at);
-            rider.Rotation=new(0,Mathf.Pi,0);
-            rider.VisibilityRangeEnd=75;
-        }
-        // Decorative occupants are independent from the timed service's boarding totals.
-        foreach(var (row,side,index) in new[]{(0,1,2),(1,-1,3),(2,1,0),(4,-1,1),(6,1,3),(7,-1,0),(8,1,1)})
-            Seat("Rider"+index,new(side*.893f,2.916f,row*.965f-4.515f));
-        Seat("Rider1",new(-.85f,1.243f,2.238f));
-        Seat("Rider3",new(.85f,1.243f,-1.62f));
+        var driver=Fit(Bus.Model,"Driver",new(.734f,1.25f,-4.492f));
+        driver.Rotation=new(0,Mathf.Pi,0);
+        driver.VisibilityRangeEnd=75;
+        FitPassengerSeats();
         foreach(var wheel in Bus.Model.FindChildren("Wheel_*","Node3D",true,false).Cast<Node3D>())
         {
             // Undo the imported cylinder's axis conversion once. The cap then spins with the tyre.
@@ -214,7 +206,7 @@ public partial class Main
         if(!Enumerable.Range(0,body.Mesh.GetSurfaceCount()).Any(i=>body.GetSurfaceOverrideMaterial(i) is
             StandardMaterial3D { Transparency:BaseMaterial3D.TransparencyEnum.Alpha }) ||
             !_vehicleMeshes.Any(m=>m.Mesh==_fittings["Saloon"]) || !_vehicleMeshes.Any(m=>m.Mesh==_fittings["Driver"]) ||
-            _vehicleMeshes.Count(m=>Enumerable.Range(0,4).Any(index=>m.Mesh==_fittings["Rider"+index]))!=9 ||
+            _seats.Count!=26 || _seats.Any(seat=>!_vehicleMeshes.Contains(seat)) ||
             _sideBlinds.Count!=2)
             throw new Exception("Missing bus glazing, interior, occupants or side blinds");
         var wheels=Bus.Model.FindChildren("Wheel_*","Node3D",true,false).Cast<Node3D>().ToArray();

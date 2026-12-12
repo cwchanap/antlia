@@ -429,10 +429,11 @@ public partial class Main
             {var segment=segments[id];if(p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,segment.A,segment.B))<clearance)return false;}
             return true;
         }
-        bool ClearLots(Vector2 p,float margin)
+        bool ClearLots(Vector2 p,float margin,bool precise=false)
         {
             if(!lotsByCell.TryGetValue(HarbourSceneryCellKey(p),out var candidates))return true;
-            foreach(int id in candidates)if(_lots[id].Bounds.Grow(margin).HasPoint(p))return false;
+            foreach(int id in candidates)
+                if(_lots[id].Bounds.Grow(margin).HasPoint(p) && (!precise || InsideLot(p,_lots[id].Polygon,margin)))return false;
             return true;
         }
         bool ClearDetails(Vector3 p,float margin)
@@ -472,10 +473,10 @@ public partial class Main
         }
         bool Island(Vector3 p,float margin)=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),IslandLand) &&
             CoastClear(new(p.X,p.Z),margin+2,islandCoastSegments,islandCoastByCell);
-        bool Clear(Vector3 p,float margin,bool includeWaterfront=true)=>((p.Z<0?KowloonNorthBounds.Grow(-margin-1).HasPoint(new(p.X,p.Z)):Island(p,margin)) || West(p,margin) || East(p,margin)) &&
+        bool Clear(Vector3 p,float margin,bool includeWaterfront=true,bool precise=false)=>((p.Z<0?KowloonNorthBounds.Grow(-margin-1).HasPoint(new(p.X,p.Z)):Island(p,margin)) || West(p,margin) || East(p,margin)) &&
             ClearOfServiceStops(p,margin) &&
             ClearEasternReservations(new(p.X,p.Z),margin) &&
-            ClearLots(new(p.X,p.Z),margin) &&
+            ClearLots(new(p.X,p.Z),margin,precise) &&
             ClearDetails(p,margin) &&
             ClearRoads(new(p.X,p.Z),margin,roadsByCell) && (!includeWaterfront || ClearRoads(new(p.X,p.Z),margin,waterfrontByCell)) &&
             (!placingBeacon || ClearRoads(new(p.X,p.Z),margin,beaconByCell)) &&
@@ -662,6 +663,8 @@ public partial class Main
             else RetireDetail(_islandDetails.IndexOf((position,radius)),node,kind,district);
         }
         IndexPlacedDetails();
+        BuildRouteWalks(p=>Clear(p,.82f,precise:true) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
+        _kerbGrid=null; // Release the shared lane and pavement lookup after the last placement pass.
         BuildOuterWalks(p=>Clear(p,.82f) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
         trees+=townTrees;lamps+=townLamps;
         _harbourSceneryCounts=(trees,lamps,people,kiosks);
@@ -787,6 +790,7 @@ public partial class Main
     private void EnterHarbourCab(IReadOnlyList<Vector3> points,int start,string firstId,float laneSide)
     {
         if(Menu){Menu=Briefing=false;Bus.RestartAudio();}
+        ResetPassengers();
         Passengers=0;Boarding=0;_arrivedAt=null;
         HarbourDrive=true;Complete=false;SetBlinds();
         var forward=(points[start+1]-points[start]).Normalized();

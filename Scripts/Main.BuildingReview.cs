@@ -202,16 +202,36 @@ public partial class Main
             .Cast<MeshInstance3D>().SelectMany(m=>m.Mesh.GetFaces().Select(p=>m.Transform*p))).ToArray();
         bool Intersects(Vector3 from,Vector3 to)
         {
+            var lo=from.Min(to);var hi=from.Max(to);
             for(int i=0;i<triangles.Length;i+=3)
-                if(Geometry3D.SegmentIntersectsTriangle(from,to,triangles[i],triangles[i+1],triangles[i+2]).VariantType!=Variant.Type.Nil)return true;
+            {
+                var a=triangles[i];var b=triangles[i+1];var c=triangles[i+2];
+                var min=a.Min(b).Min(c);var max=a.Max(b).Max(c);
+                if(min.X>hi.X || min.Y>hi.Y || min.Z>hi.Z || max.X<lo.X || max.Y<lo.Y || max.Z<lo.Z)continue;
+                if(Geometry3D.SegmentIntersectsTriangle(from,to,a,b,c).VariantType!=Variant.Type.Nil)return true;
+            }
             return false;
         }
         foreach(float z in new[]{-4.2f,-.45f})
         {
-            Check(!Intersects(new(-1.6f,1.35f,z),new(-.3f,1.35f,z)),"Door opening is blocked by body geometry");
-            // Check the entry mouth; the grab rails intentionally occupy the deeper side edges.
+            // Follow both shoulders through the inner trim and all the way to the aisle.
+            foreach(float side in new[]{-.24f,0,.24f})
+            foreach(float height in new[]{.73f,1.35f,2.24f})
+                Check(!Intersects(new(-1.6f,height,z+side),new(.17f,height,z+side)),$"Blocked path to aisle at {z}, {height}");
             foreach(float edge in new[]{-.5f,.5f})Check(!Intersects(new(-1.6f,.9f,z+edge),new(-.6f,.9f,z+edge)),"Wheel/body intrudes into the boarding opening");
             Check(Intersects(new(-1.12f,.8f,z),new(-1.12f,.3f,z)),"Door opening needs a modeled boarding step");
+        }
+        for(int step=0;step<10;step++)
+        {
+            float z=-1.08f-step*.26f,h=.66f+(step+1)*.188f;
+            Check(Intersects(new(.75f,h+.02f,z),new(.75f,h-.02f,z)) &&
+                !Intersects(new(.75f,h+.02f,z),new(.75f,h+1.4f,z)),$"Missing tread or blocked stair {step}");
+        }
+        foreach(var seat in _seats)
+        {
+            var sole=seat.Position+new Vector3(0,-.433f,-.5f);
+            Check(Intersects(sole+Vector3.Up*.01f,sole-Vector3.Up*.01f) &&
+                  !Intersects(sole+Vector3.Up*.01f,sole+Vector3.Up*.4f),$"Missing floor or blocked legroom at {sole}");
         }
         var glass=FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().Where(m=>m.Mesh!=null)
             .SelectMany(m=>Enumerable.Range(0,m.Mesh.GetSurfaceCount()).Select(m.Mesh.SurfaceGetMaterial))

@@ -18,7 +18,7 @@ All three services are fictional. Route numbers, stop names, stop placements and
 
 `Data/routes.json` holds the table. A leg is either `{"nathan": lane}` (the H1 corridor and its stops) or `{"drive": n, "to": metres}` (a government-derived drive from `Data/cross-harbour-runtime.json`, optionally cut short). The runtime file projects canonical `Data/cross-harbour.json`; stop distances are metres along the joined route.
 
-The table and lane fitting load before decorative scenery. The temporary carriageway index used to fit H2/H3 lanes is released after the scheduled routes are fitted; the Wong Tai Sin geometry check rebuilds and releases it when that check runs. A reserved corridor around each stop keeps shelters, waiting passengers and stop furniture clear of generated park/street objects; actual stops are still constructed after the buildings and scenery. This prevents scenery regeneration from changing the shelter/pole layout. `CheckRoutes` verifies every decorative object's clearance as well as the original stop table. The 19 October Mong Kok check caught a generated detail occupying Wong Chuk Street's shelter area; [the scenery follow-up](MONG_KOK_OPEN_SPACES.md) records the fix and driving evidence. Routes, stop distances and passenger totals remain unchanged.
+The table and lane fitting load before decorative scenery. H2 and H3 share a temporary carriageway index for lane fitting and pedestrian placement. The game releases it after placing the route walkers. The Wong Tai Sin geometry check rebuilds and releases it separately. A reserved corridor around each stop keeps shelters, waiting passengers and stop furniture clear of generated park/street objects; actual stops are still constructed after the buildings and scenery. This prevents scenery regeneration from changing the shelter/pole layout. `CheckRoutes` verifies every decorative object's clearance as well as the original stop table. The 19 October Mong Kok check caught a generated detail occupying Wong Chuk Street's shelter area; [the scenery follow-up](MONG_KOK_OPEN_SPACES.md) records the fix and driving evidence. Routes, stop distances and passenger totals remain unchanged.
 
 | H2 stop | Chinese | Distance | Furniture | Passengers |
 | --- | --- | --- | --- | --- |
@@ -48,6 +48,8 @@ The table and lane fitting load before decorative scenery. The temporary carriag
 | Results | R drives the route again, Enter or Tab returns to route select. |
 
 Pull into the green bay, stop with the bus aligned to the road and press E. After four seconds of boarding, press E again. The parking brake releases when the sliding doors finish closing. A stop left more than 30 m behind counts as missed so the trip can go on; the terminus can never be missed. Serving the terminus ends the trip. A banner warns of each junction turn on the route from 220 m ahead.
+
+The HUD distinguishes passengers aboard from the total carried. Up to four figures represent each stop’s full headcount. At each served stop after the first, the earliest party still on the bus leaves through the middle door. Each new party crosses the front step and takes a seat with the same outfit. Closing the doors early restores the original queue and seats. The counts change only at the end of the four seconds. Missed stops have no exchange. The terminus keeps its authored boarding total and ends the trip with the final load on board.
 
 The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts and red-light crossings, with a per-stop table. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Signals and taxis exist only on the original Nathan Road and Tsim Sha Tsui junctions, so H2 and H3 have no signals or traffic.
 
@@ -84,7 +86,7 @@ The minimap, expanded M map and route-select map simplify and cull their road-ba
 
 ## Limits
 
-Lane positions come from authored road widths, so H2 runs on the left of the combined twin-carriageway asphalt rather than a surveyed northbound lane. It moves toward the line before tight left turns. There are no other buses, timetables, fares, passengers alighting, or traffic on H2 and H3. The scripted test driver proves the routes can be driven cleanly; it is not a player benchmark.
+Lane positions come from authored road widths, so H2 runs on the left of the combined twin-carriageway asphalt rather than a surveyed northbound lane. It moves toward the line before tight left turns. There are no other buses, timetables, fares or traffic on H2 and H3. The scripted test driver proves the routes can be driven cleanly; it is not a player benchmark.
 
 ## Verification — 17 October 2026
 

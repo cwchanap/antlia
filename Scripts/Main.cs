@@ -501,7 +501,7 @@ public partial class Main : Node3D
         _cabSpeed=Label(_cab,"0 km/h",new(0,-.3f,-.812f),.00113f,40);
         _cabState=Label(_cab,"D  •  READY",new(0,-.372f,-.812f),.00091f,30);
         Label(_cab,"A N T I L A",new(0,-.251f,-.812f),.00065f,23);
-        Label(_cab,"拍卡  /  TAP",new(-.762f,-.146f,-.84f),.00086f,29);
+        _reader=Label(_cab,"拍卡  /  TAP",new(-.762f,-.146f,-.84f),.00086f,29);
         Label(_cab,"km/h",new(-.288f,-.362f,-.818f),.00065f,23);
         Label(_cab,"STEER",new(.288f,-.362f,-.818f),.00065f,23);
         for(int i=0;i<=6;i++)
@@ -743,12 +743,15 @@ public partial class Main : Node3D
         if(IsAtStop() && Bus.DoorsOpen && Bus.Kmh<.5f)
         {
             _arrivedAt??=Elapsed; // The results' ARRIVED column is when service first began at the bay, not when boarding finished.
+            if(Boarding==0)StartBoarding();
             Boarding+=dt;
+            AnimateBoarding();
             if(Boarding>=4)
             {
                 var (distance,lateral,_)=Route.Path.Project(Bus.GlobalPosition);
                 StopLog.Add((stop.Name,_arrivedAt.Value,new Vector2(distance-stop.Distance,lateral-stop.Lane).Length(),stop.Passengers,false));
                 _arrivedAt=null;
+                CompleteBoarding();
                 Passengers+=stop.Passengers;
                 Route.Waiting[StopIndex].Visible=false;
                 StopIndex++;
@@ -759,6 +762,7 @@ public partial class Main : Node3D
             }
             return;
         }
+        if(Boarding>0)CancelBoarding();
         Boarding=0;
         // A stop left well behind counts as missed so the trip can go on; the terminus always has to be served.
         if(StopIndex<Route.Stops.Count-1)

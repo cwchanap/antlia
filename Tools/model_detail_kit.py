@@ -290,7 +290,7 @@ def coach():
     for y in (.45,4.2):
         box((-1.289,y,2.326),(.091,1.109,.026),ice)
         for j in range(3):
-            box((-1.27+.32*j,y,.446+j*.15),(.012,1.05,.02),ice)
+            box((-1.27+.32*j,y,.346+j*.15),(.012,1.05,.02),ice)
     part('BoardingLamps')
 
     # Hub origin is the centre of the outer tyre face, X points outboard.
@@ -308,25 +308,57 @@ def coach():
         rod(bead(i,.38),bead(i+1,.38),.008,seat,5)
     part('Hub')
 
-    box((-.044,0,.19),(.014,.46,1.31),glass)
-    for z in (-.455,.678):
+    box((-.044,0,.24),(.014,.46,1.31),glass)
+    for z in (-.405,.728):
         box((-.057,0,z),(.014,.491,.049),gold)
     for z in (-.828,-.785,-.742):
         box((-.032,0,z),(.018,.498,.024),rubber)
     for y in (-.226,.226):
-        box((-.058,y,.19),(.016,.025,1.31),ink)
+        box((-.058,y,.24),(.016,.025,1.31),ink)
     part('DoorTrim')
 
 
 def saloon():
-    # Passenger seats face +Y. The lower left side stays clear at both vestibules.
-    for z in (1.205,2.887):
-        upper=z>2
+    # Floor skins match the structural cut-outs in model_assets.bus().
+    box((.445,0,.65),(1.55,10.56,.02),rubber)
+    for start,end in ((-5.22,-.15),(1.05,3.6),(4.8,5.22)):
+        box((-.75,(start+end)/2,.65),(.84,end-start,.02),rubber)
+    box((-.445,0,2.53),(1.55,10.56,.02),rubber)
+    for start,end in ((-5.28,.55),(3.55,5.28)):
+        box((.77,(start+end)/2,2.53),(.88,end-start,.02),rubber)
+    # Ten risers up the offside. Continue the rails around the upper opening,
+    # leaving a level landing and a clear turn into the aisle at each end.
+    for i in range(10):
+        y=.95+i*.26
+        z=.66+(i+1)*.188
+        box((.75,y+.13,z-.094),(.84,.26,.188),seat)
+        box((.75,y+.022,z+.003),(.84,.044,.006),gold)
+        box((.75,y-.002,z-.063),(.32,.006,.018),ice)
+        if i:
+            box((.75,y+.13,(z-.188+.66)/2),(.826,.259,z-.188-.66),signal)
+    for x in (.354,1.139):
+        rod((x,.84,1.48),(x,3.54,3.391),.025,gold)
+        for i in (0,3,6,9):
+            y=1.02+i*.26
+            rod((x,y,.84+i*.188),(x,y,1.61+i*.184),.019,alloy)
+    rod((1.16,.57,2.515),(1.16,.57,3.42),.02,gold)
+    for y in (.57,1.55,2.52,3.49):
+        rod((.34,y,2.515),(.34,y,3.42),.02,gold)
+    for z in (2.97,3.42):
+        rod((.34,.57,z),(.34,3.49,z),.024,gold)
+        rod((.34,.57,z),(1.16,.57,z),.024,gold)
+    box((.75,.573,2.72),(.82,.035,.36),signal)
+    # Feet lie .433 m below each seat origin. Both decks share the same seat pitch.
+    for floor in (.66,2.54):
+        upper=floor>2
+        z=floor+.433
         for side in (-1,1):
             for row in range(10):
                 y=4.48-row*.965
-                if not upper and (row==0 or side<0 and row in (1,4,5)):
+                if side>0 and row<=4 or not upper and side<0 and row in (0,1,4,5):
                     continue
+                box((side*.72,y,floor+.18),(.078,.27,.36),alloy)
+                box((side*.72,y,floor+.019),(.26,.32,.038),ink)
                 x=side*.735
                 panel((x,y-.186,z+.284),.831,.115,.633,.093,signal)
                 panel((x,y-.12,z+.329),.774,.038,.512,.074,seat)
@@ -336,15 +368,25 @@ def saloon():
                     panel((x+dx,y-.171,z+.588),.323,.156,.132,.047,signal)
                     box((x+dx,y-.085,z+.603),(.262,.027,.075),ivory)
                 box((x,y+.022,z-.038),(.83,.46,.087),seat)
-            box((side*.861,0,z+1.036),(.267,10.32,.078),ink)
+            ceiling=3.98 if upper else 2.46
             for y in (-4,-2,0,2,4):
-                box((side*.861,y,z+.986),(.146,1.8,.023),ice)
-            rod((side*.327,-4.95,z+.919),(side*.327,4.96,z+.919),.021,gold)
+                if not upper and side>0 and y>=0:
+                    continue
+                # Recess the lights so they clear the stair landing and seated heads.
+                box((side*.90,y,ceiling-.008),(.243,1.94,.016),ink)
+                box((side*.90,y,ceiling-.019),(.146,1.8,.008),ice)
+            # Keep the lower aisle clear through both doors and the stair landing.
+            end=.42 if side>0 else 4.96
+            rod((side*.327,-4.95,z+.919),(side*.327,end,z+.919),.021,gold)
             for y in (-4.44,-2.34,-.54,1.51,3.42,4.89):
-                rod((side*.327,y,z-.09),(side*.327,y,z+.923),.02,gold)
+                if y>end:
+                    continue
+                rod((side*.327,y,floor),(side*.327,y,z+.923),.02,gold)
                 rod((side*.327,y,z+.39),(side*.327,y,z+.48),.027,ink)
             for i in range(7):
                 y=-3.88+i*1.26
+                if y+.08>end or (not upper and side<0 and (abs(y-.45)<.76 or abs(y-4.2)<.76)):
+                    continue
                 x=side*.327
                 box((x,y,z+.858),(.021,.034,.121),rubber)
                 for s in (-1,1):
@@ -354,9 +396,6 @@ def saloon():
             box((0,-5.089,z+.485),(2.375,.084,1.132),seat)
     # Line each vestibule and mount the payment pad on the forward handrail.
     for y in (.45,4.2):
-        box((-.196,y,1.628),(.018,1.119,1.077),ink)
-        box((-.209,y,1.635),(.014,1.04,.984),glass)
-        box((-.229,y,1.155),(.035,1.04,.057),gold)
         for side in (-1,1):
             edge=y+side*.531
             box((-.794,edge,1.553),(.826,.049,1.422),seat)
@@ -371,6 +410,8 @@ def saloon():
     rod((-.566,4.63,1.468),(-.553,4.63,1.468),.056,teal,18)
     rod((-.572,4.63,1.468),(-.567,4.63,1.468),.036,gold,18)
     # Driver's station and fare equipment visible from the pavement.
+    box((.734,4.61,.7385),(.88,1.29,.157),rubber)
+    box((.734,4.492,.992),(.19,.32,.35),ink)
     panel((.734,4.284,1.568),.597,.118,.897,.085,ink)
     box((.734,4.492,1.214),(.581,.498,.088),rubber)
     panel((.62,5.026,1.494),1.125,.284,.259,.057,seat)

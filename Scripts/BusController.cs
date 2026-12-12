@@ -8,6 +8,7 @@ public partial class BusController : CharacterBody3D
     public float Steering { get; private set; }
     public bool DoorsOpen { get; private set; }
     // The service request ends on close, but the plug doors still have to slide and seat.
+    public bool DoorsFullyOpen => DoorsOpen && _doorAmount>=1;
     public bool DoorInterlock => DoorsOpen || _doorAmount>0;
     public string DoorStatus => DoorsOpen?"DOORS OPEN":DoorInterlock?"DOORS CLOSING":"DOORS CLOSED";
     public bool Braking { get; private set; }

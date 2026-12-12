@@ -251,7 +251,7 @@ public partial class Hud : Control
         }
         Text(bus.Reverse?"R":"D",51,837,23,_mint);
         Text(bus.DoorStatus,87,834,12,bus.DoorInterlock?_mint:_muted);
-        Text($"{Game.Passengers} passengers",87,852,12,_muted);
+        Text($"{Game.OnBoard} aboard  /  {Game.Passengers} carried",87,852,12,_muted);
         if(!Game.MapOpen)DrawMap(projection.Distance,street);
         Panel(330,823,722,44);
         Chip("W","Throttle",346,851);Chip("S","Brake",464,851);Chip("A/D","Steer",568,851);

@@ -40,9 +40,9 @@ public partial class Main
         // harbour texel so even a low-resolution edge cannot move under a walker's feet.
         var mask=_terrain.GetShaderParameter("harbour_mask").As<Texture2D>();
         float harbourMargin=Math.Max(.73f,(HarbourBounds.Size/mask.GetSize()).Length()*.5f);
-        const float reach=6; // Longest half-path (5 m) plus a stride and shoulder clearance.
+        const float reach=8; // Longest half-path (7 m) plus a stride and shoulder clearance.
         var roadsByCell=new Dictionary<long,List<int>>();
-        var roads=new List<(Vector2 A,Vector2 B,float Radius,Rect2 Bounds)>();
+        var roads=new List<(Vector2 A,Vector2 B,float Radius,float Paving,Rect2 Bounds)>();
         void Index(IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> segments,float margin)
         {
             foreach(var (a,b,width) in segments)
@@ -50,7 +50,7 @@ public partial class Main
                 if(a==b)continue;
                 var box=new Rect2(a,Vector2.Zero).Expand(b).Grow(width+margin+reach);
                 AddHarbourSceneryBounds(roadsByCell,box,roads.Count);
-                roads.Add((a,b,width+margin,box));
+                roads.Add((a,b,width+margin,width+2.75f,box));
             }
         }
         Index(Map.SurfaceRoads(),.73f);
@@ -70,7 +70,26 @@ public partial class Main
             }
             return false;
         }
-        _walkers.RemoveAll(w=>OverlapsRoad(w.Center,w.Direction,w.HalfLength));
+        // A straight track at a bend can also leave the outside of the 3 m paved strip.
+        bool Paved(Walker walker)
+        {
+            if(!roadsByCell.TryGetValue(HarbourSceneryCellKey(new(walker.Center.X,walker.Center.Z)),out var nearby))return false;
+            for(float t=-walker.HalfLength;t<=walker.HalfLength;t+=.5f)
+            {
+                var at=walker.Center+walker.Direction*t;
+                var p=new Vector2(at.X,at.Z);
+                bool paved=false;
+                foreach(int id in nearby)
+                {
+                    var r=roads[id];
+                    if(p.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(p,r.A,r.B))>r.Paving*r.Paving)continue;
+                    paved=true;break;
+                }
+                if(!paved)return false;
+            }
+            return true;
+        }
+        _walkers.RemoveAll(w=>OverlapsRoad(w.Center,w.Direction,w.HalfLength) || !Paved(w));
         var lotsByCell=new Dictionary<long,List<int>>();
         for(int i=0;i<_lots.Count;i++)
             if(Map.Bounds.Intersects(_lots[i].Bounds))AddHarbourSceneryBounds(lotsByCell,_lots[i].Bounds.Grow(reach),i);
@@ -100,6 +119,36 @@ public partial class Main
                 TryPlace(p+f.Cross(Vector3.Up)*side*(RoadMap.Width(name)*.5f+1.51f),f,4);
         }
         GD.Print($"ANTILA_WALKS: {_walkers.Count-prior} city and {prior} outer pavement paths");
+    }
+
+    // Sample in metres before the outer scenery pass thins out the northern streets.
+    // Look for a continuous strip beyond the outside lane, skipping narrow medians.
+    private void BuildRouteWalks(Func<Vector3,bool> clear)
+    {
+        foreach(var route in Routes.Where(r=>!r.Nathan))
+        foreach(int side in new[]{-1,1})
+        for(float d=route.Start+8;d<route.Stops[^1].Distance;d+=10)
+        {
+            var path=route.Path;
+            var p=path.At(d);
+            if(Mathf.Abs(p.Y)>.01f || Map.Bounds.Grow(10).HasPoint(new(p.X,p.Z)) ||
+               Carriageway(p) is not {Tube:false,Raised:false})continue;
+            var f=path.Forward(d);
+            if(Mathf.Abs(f.Y)>.001f || f.LengthSquared()<.99f)continue;
+            var outward=f.Cross(Vector3.Up)*side;
+            int gap=0;
+            for(float offset=.5f;offset<=32;offset+=.5f)
+            {
+                if(Carriageway(p+outward*offset)!=null){gap=0;continue;}
+                if(++gap<6)continue;
+                var at=p+outward*(offset-1.1f);
+                if(!clear(at))break;
+                int length=0;
+                while(length<8 && clear(at+f*(length+1)) && clear(at-f*(length+1)))length++;
+                if(length>=4)AddWalker(at,f,length-1);
+                break;
+            }
+        }
     }
 
     private void BuildOuterWalks(Func<Vector3,bool> clear)
@@ -158,7 +207,8 @@ public partial class Main
         float travel=Math.Min(2*w.HalfLength,t*w.Speed);
         mesh.Position=w.Center+direction*(travel-w.HalfLength);
         float turn=Mathf.SmoothStep(0,1,(t-moving-w.Dwell+.91f)/.85f);
-        mesh.Rotation=new(0,Mathf.Atan2(direction.X,direction.Z)+Mathf.Pi*turn,0);
+        float glance=w.Dwell>2.2f && t>moving ? .38f*Mathf.Sin(Mathf.Pi*Mathf.Clamp((t-moving)/(w.Dwell-.91f),0,1)) : 0;
+        mesh.Rotation=new(0,Mathf.Atan2(direction.X,direction.Z)+Mathf.Pi*turn+glance*(w.Model%2==0?1:-1),0);
         // The authored loop advances 1.24 m per cycle at unit scale. Blend to rest at each turn.
         float weight=Mathf.Clamp(Math.Min(t,moving-t)*4,0,1);
         float frame=travel*8/(1.24f*w.Height);
@@ -176,10 +226,27 @@ public partial class Main
            !_walkers.Any(w=>!Map.Bounds.HasPoint(new(w.Center.X,w.Center.Z))))
             throw new Exception("Missing city or outer pavement walks");
         CheckWalkingSurfaces();
+        foreach(var route in Routes)
+        {
+            int samples=0,covered=0,gap=0,longest=0;
+            for(float d=route.Start;d<=route.Stops[^1].Distance;d+=5)
+            {
+                var p=route.Path.At(d,route.LaneAt(d));
+                if(Mathf.Abs(p.Y)>1){gap=0;continue;}
+                samples++;
+                if(_walkers.Any(w=>w.Center.DistanceSquaredTo(p)<40*40)){covered++;gap=0;}
+                else {gap+=5;longest=Math.Max(gap,longest);}
+            }
+            GD.Print($"ANTILA_WALK_COVERAGE: {route.Number} {covered}/{samples} near walkers, longest gap {longest} m");
+            if(route.Number=="H2" && (covered<.95f*samples || longest>50))
+                throw new Exception("H2 needs walking paths along the northern service corridor");
+        }
         for(int i=0;i<8;i++)
         {
             if(_fittings["Resident"+i].GetAabb().Size.Y is <1.5f or >2 ||
-                _fittings["Walker"+i] is not ArrayMesh mesh || mesh.GetBlendShapeCount()!=8)
+                _fittings["Walker"+i] is not ArrayMesh mesh || mesh.GetBlendShapeCount()!=8+StepHeights.Length*2 ||
+                mesh.GetBlendShapeName(8)!="Enter0" || mesh.GetBlendShapeName(8+StepHeights.Length)!="Exit0" ||
+                Mathf.Abs(_fittings["Rider"+i].GetAabb().Position.Y+.433f)>.002f)
                 throw new Exception($"Missing commuter or gait poses for variant {i}");
         }
         var figure=new MeshInstance3D { Mesh=_fittings["Walker0"] };
