@@ -26,7 +26,7 @@ jobs:
           enable-cache: false
       - name: Install DVC
         run: |
-          uv venv "$RUNNER_TEMP/dvc-env"
+          uv venv --python 3.12 "$RUNNER_TEMP/dvc-env"
           uv pip install --python "$RUNNER_TEMP/dvc-env/bin/python" -r requirements-dvc.txt
           echo "$RUNNER_TEMP/dvc-env/bin" >> "$GITHUB_PATH"
       - uses: actions/cache/restore@v4
@@ -44,6 +44,7 @@ jobs:
       - name: Pull missing assets as Drive Viewer
         if: steps.offline.outputs.restored != 'true'
         env:
+          GDRIVE_NON_INTERACTIVE: "1"
           GDRIVE_CREDENTIALS_DATA: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
         run: |
           if [[ -z "$GDRIVE_CREDENTIALS_DATA" ]]; then
