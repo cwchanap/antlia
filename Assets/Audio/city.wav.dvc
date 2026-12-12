@@ -1,0 +1,5 @@
+outs:
+- md5: 12d1e3690f1bc8b2dafe664e3c6acba7
+  size: 427814
+  hash: md5
+  path: city.wav

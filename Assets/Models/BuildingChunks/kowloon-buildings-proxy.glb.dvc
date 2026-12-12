@@ -1,0 +1,5 @@
+outs:
+- md5: 2e5fbd9d0dc0e4d20a88a84a24d037d5
+  size: 5562368
+  hash: md5
+  path: kowloon-buildings-proxy.glb

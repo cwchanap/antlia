@@ -1,0 +1,5 @@
+outs:
+- md5: fd3771f15c89e69f43e996108d2c871c
+  size: 42392
+  hash: md5
+  path: taxi.glb

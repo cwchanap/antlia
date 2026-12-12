@@ -1,0 +1,5 @@
+outs:
+- md5: ecb5e3b6dbf3609ef3cad0c300395d0d
+  size: 63584
+  hash: md5
+  path: bench.glb

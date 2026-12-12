@@ -48,7 +48,14 @@ jobs:
         run: |
           test -n "$GDRIVE_CREDENTIALS_DATA"
           dvc remote modify --local gdrive_storage gdrive_use_service_account true
-          dvc pull -j 4
+          # Drive listings can lag behind newly uploaded objects.
+          for delay in 0 15 45; do
+            sleep "$delay"
+            if dvc pull -j 4; then
+              break
+            fi
+            if [[ "$delay" == 45 ]]; then exit 1; fi
+          done
           test "$(dvc status --json)" = '{}'
       - name: Prune unused local objects
         if: steps.cache.outputs.cache-hit != 'true'
