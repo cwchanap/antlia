@@ -1311,9 +1311,19 @@ public partial class Main
                     // Match the bus's floor-following pitch when probing a raised approach.
                     var basis=new Basis(Vector3.Up,Mathf.Atan2(-f.X,-f.Z))*new Basis(Vector3.Right,Mathf.Asin(f.Y));
                     // A lower road can climb onto a deck beyond its at-grade crossing (TD_107143).
-                    query.Transform=lowerRoad && Mathf.Abs(p.Y)<.05f
-                        ?new Transform3D(basis,center+Vector3.Up*.04f)*stock.Transform
-                        :new Transform3D(basis,center+basis.Y*2.55f);
+                    if(lowerRoad && Mathf.Abs(p.Y)<.05f)
+                    {
+                        var pose=new Transform3D(basis,center+Vector3.Up*.04f)*stock.Transform;
+                        if(road.Elevated)
+                        {
+                            // The rear of the bus can still be on the ramp at the first flat station.
+                            float rise=MeasureAreaProfileBodyFit(GetWorld3D().DirectSpaceState,pose.Origin,pose.Basis,((BoxShape3D)stock.Shape).Size);
+                            Check(rise<=.12f,$"{id} needs {rise:0.000} m of body lift at {center}");
+                            pose.Origin+=Vector3.Up*rise;
+                        }
+                        query.Transform=pose;
+                    }
+                    else query.Transform=new Transform3D(basis,center+basis.Y*2.55f);
                     var hit=GetWorld3D().DirectSpaceState.IntersectShape(query,1);
                     if(hit.Count>0)obstructions.Add($"{road.Name} {id} lane {lane} at {p}; {(hit[0]["collider"].AsGodotObject() as Node)?.GetPath()}");samples++;
                 }

@@ -110,7 +110,7 @@ Two surveyed decks restore the bidirectional Nam Cheong Street bridge and the we
 
 The full harbour clearance check samples three bus positions at every test station. On the Tai Po westbound merge it follows the signed lane against source order. On the single-lane K51 fork it uses the centreline and the tangent through the adjacent samples. Both checks allow up to 25 cm of lateral drift on each side, limited by lane width.
 
-On lower roads beneath surveyed decks, the check places the stock collision shape 4 cm above the pavement at stations within 5 cm of ground level. This matches the focused crossing test under the Nam Cheong Street bridge on `TD_107143`. Where the same road climbs onto the Ching Cheung deck, the probe keeps the extra height for grade changes.
+On lower roads beneath surveyed decks, the check places the stock collision shape 4 cm above the pavement at stations within 5 cm of ground level. This matches the focused crossing test under the Nam Cheong Street bridge on `TD_107143`. Where that road meets the Ching Cheung ramp, the bus can straddle flat and sloped pavement. The check measures the floor along the whole chassis and rejects any required lift over 12 cm. Higher stations keep the raised probe for grade changes.
 
 Run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test` to reproduce the CI checks.
 
