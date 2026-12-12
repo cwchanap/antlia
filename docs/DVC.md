@@ -24,6 +24,20 @@ dvc remote modify --local gdrive_storage gdrive_client_secret "$GDRIVE_CLIENT_SE
 
 Keep keys and tokens outside the repository. Keep `.dvc/config.local` private and ignored. For headless reads share the folder with a Viewer service account, set `gdrive_use_service_account true` via `dvc remote modify --local gdrive_storage`, and supply the raw service account JSON through `GDRIVE_CREDENTIALS_DATA` only for the pull. Store that value as a GitHub Actions secret. Never give CI developer credentials. Fork PRs without secrets need a warm cache.
 
+### Headless restore in a managed workspace
+
+With the Viewer key in the private environment variable `GDRIVE_SA_JSON`, run the following in a clean clone. The local setting persists in this checkout.
+
+```sh
+dvc remote modify --local gdrive_storage gdrive_use_service_account true
+GDRIVE_NON_INTERACTIVE=1 GDRIVE_CREDENTIALS_DATA="$GDRIVE_SA_JSON" dvc pull -j 4
+dvc status --json
+```
+
+If your HTTPS proxy supplies a trusted CA bundle in `SSL_CERT_FILE`, set `HTTPLIB2_CA_CERTS` to that path before pulling. To switch this checkout back to a developer account, run `dvc remote modify --local --unset gdrive_storage gdrive_use_service_account` before configuring OAuth.
+
+For the initial migration the connected Drive account uploaded DVC cache objects under `files/md5`. The Viewer account independently read them through DVC. This worked without a browser login or a developer token in the workspace. A Desktop OAuth client JSON alone does not authorize future writes. Use an authorized developer checkout for normal updates.
+
 ## Updating an asset
 
 Run `dvc add` on the specific new or edited file. Review staged changes because autostaging is enabled. For example, after editing the bus stop source, run
