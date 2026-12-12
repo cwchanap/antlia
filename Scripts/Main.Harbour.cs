@@ -1274,16 +1274,33 @@ public partial class Main
                 }
             }
         GD.Print($"ANTILA_HARBOUR_WALLS_OK: {walls} interior wall rays clear of exterior cladding");
-        var query=new PhysicsShapeQueryParameters3D {Shape=new BoxShape3D {Size=new(BusEnvelopeWidth,4.2f,BusEnvelopeLength)},CollisionMask=1};
+        var stock=Bus.GetChildren().OfType<CollisionShape3D>().Single();
+        using var query=new PhysicsShapeQueryParameters3D {Shape=stock.Shape,CollisionMask=Bus.CollisionMask};
+        var lowerRoads=_kowloonAreaLandDeckCrossings.Values.SelectMany(ids=>ids).ToHashSet();
+        var roadIds=_harbourRoadIndex.ToDictionary(pair=>pair.Value,pair=>pair.Key);
         int samples=0;var obstructions=new List<string>();
         var original=Bus.Position;bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;Vector3? lastProbe=null;
         try
         {
-            foreach(var road in HarbourRoads.Take(RetainedHarbourRoadCount))
-                for(int i=2;i<road.Points.Count-2;i+=3)
-                foreach(float lane in BusEnvelopeOffsets(road.Width,road.Elevated))
+            for(int index=0;index<RetainedHarbourRoadCount;index++)
+            {
+                var road=HarbourRoads[index];
+                string id=roadIds[index];
+                var offsets=BusEnvelopeOffsets(road.Width,road.Elevated);
+                // The westbound Tai Po merge runs against source order. The K51 fork has one centred lane.
+                bool westbound=_soUkTaiPoDeckIds.Contains(id) && id is "TD_107134" or "TD_106679" or "TD_106669";
+                bool singleLane=_kowloonAreaDeckIds.Contains(id) && road.Width<2*BusEnvelopeWidth;
+                if(westbound || singleLane)
                 {
-                    var p=road.Points[i];var f=(road.Points[i+1]-p).Normalized();
+                    float laneCenter=westbound?BusLaneCenterOffset(road.Width,true):0;
+                    float drift=Mathf.Min(BusLaneEdgeMargin,MaxBusLaneOffset(road.Width)-laneCenter);
+                    offsets=new[]{laneCenter-drift,laneCenter,laneCenter+drift};
+                }
+                for(int i=2;i<road.Points.Count-2;i+=3)
+                foreach(float lane in offsets)
+                {
+                    var p=road.Points[i];
+                    var f=(road.Points[i+1]-(singleLane?road.Points[i-1]:p)).Normalized();
                     var center=p+f.Cross(Vector3.Up).Normalized()*lane;
                     if(lastProbe==null || lastProbe.Value.DistanceSquaredTo(center)>400)
                     {
@@ -1292,10 +1309,14 @@ public partial class Main
                     }
                     // Match the bus's floor-following pitch when probing a raised approach.
                     var basis=new Basis(Vector3.Up,Mathf.Atan2(-f.X,-f.Z))*new Basis(Vector3.Right,Mathf.Asin(f.Y));
-                    query.Transform=new(basis,center+basis.Y*2.55f);
+                    // Below a surveyed deck, use the same stock chassis pose as the crossing checks.
+                    query.Transform=lowerRoads.Contains(id) && !road.Elevated && !road.Tunnel
+                        ?new Transform3D(basis,center+Vector3.Up*.04f)*stock.Transform
+                        :new Transform3D(basis,center+basis.Y*2.55f);
                     var hit=GetWorld3D().DirectSpaceState.IntersectShape(query,1);
-                    if(hit.Count>0)obstructions.Add($"{road.Name} at {p}; {(hit[0]["collider"].AsGodotObject() as Node)?.GetPath()}");samples++;
+                    if(hit.Count>0)obstructions.Add($"{road.Name} {id} lane {lane} at {p}; {(hit[0]["collider"].AsGodotObject() as Node)?.GetPath()}");samples++;
                 }
+            }
         }
         finally
         {

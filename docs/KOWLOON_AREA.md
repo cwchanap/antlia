@@ -108,6 +108,10 @@ The **`/`** shortcut connects the existing Lung Cheung Road and Butterfly Valley
 
 Two surveyed decks restore the bidirectional Nam Cheong Street bridge and the westbound Tai Po Road bridge. Eight retained road sections provide their approaches, including two shared intersections at deck level. That brings the area package to **636 road sections and 161 signed connections**. The new connections follow native Transport Department directions. [Driving directions and surveys](SHAM_SHUI_PO_DISTRICT.md#so-uk-and-tai-po-crossings) · [Archive replay](../evidence/so-uk-tai-po-crossings/official-package-replay.log)
 
+The full harbour clearance check samples three bus positions at every test station. On the Tai Po westbound merge it follows the signed lane against source order. On the single-lane K51 fork it uses the centreline and the tangent through the adjacent samples. Both checks include 25 cm of lateral drift on each side. On the lower roads beneath surveyed decks, the check places the stock collision shape 4 cm above the pavement, matching the focused crossing test. The generic raised-road probe adds extra height for grade changes and would incorrectly place the roof inside the Nam Cheong Street bridge.
+
+Run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test` to reproduce the CI checks.
+
 ## Rebuild and verify
 
 The Beacon Hill edition includes the Lung Cheung Road Lookout. The official iB1000 parcel has a surveyed area of 2,954.93 m². Two surveyed road margins separate the turning apron from the pedestrian terrace. The paths, seating and planting are fitted to the pedestrian side. The public venue listing identifies the westbound entrance and the Leisure and Cultural Services Department as the operator. [Public venue listing](https://fpf.ccidahk.gov.hk/en/location/detail.php?id=423) · [Home Affairs Department visitor guide](https://www.gohk.gov.hk/en/spots/spot_detail.php?spot=Lung+Cheung+Road+Lookout)
