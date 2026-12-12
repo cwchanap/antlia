@@ -1,0 +1,4 @@
+dvc==3.67.1
+dvc-gdrive==3.0.1
+# httplib2 needs PySocks to honor HTTPS_PROXY on managed hosts.
+PySocks==1.7.1

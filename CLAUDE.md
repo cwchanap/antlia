@@ -79,12 +79,18 @@ Rendering is **GL Compatibility**, so avoid Forward+/Vulkan-only features.
 
 `QuitGame()` forces `GC.Collect()` + `WaitForPendingFinalizers()` before `GetTree().Quit()`. This is a deliberate workaround for Godot 4.6 tearing down instance bindings while C# wrappers are still live — keep it.
 
+## DVC asset workflow
+
+Follow [docs/DVC.md](docs/DVC.md) for uv setup and Drive access. On a clean clone with DVC pointers run `dvc status`, then `dvc pull -j 4` before Godot import. In a development checkout inspect Git and DVC status and preserve pending binary edits before restoring. Never automate forced restores or remote garbage collection.
+
+Use explicit binary targets for GLB, PNG, RES, WAV, OGG, MP3, compressed survey data and editable Blender files. Keep Godot sidecars, scenes, shaders, scripts and uncompressed JSON/GeoJSON in Git. Never add mixed directories or licensed passenger content to DVC. Review autostaged pointers and ignore rules, and run `dvc push -j 4` before pushing pointer updates to GitHub.
+
 ## Asset and data pipeline
 
 The game ships fully offline with **no Python, Shapely or network dependency at runtime**. Tools are regeneration-only:
 
 - `Tools/import_map.py` (stdlib only) — TD `CENTERLINE.kmz` → `Data/roads.geojson` + `Data/nathan-road.json`
-- `Tools/import_buildings.py` — needs `.venv-geodata` (`python3 -m venv .venv-geodata && .venv-geodata/bin/pip install -r Tools/requirements-geodata.txt`); CSDI footprints → `Data/building-layout.json`
+- `Tools/import_buildings.py` — needs `.venv-geodata` (`uv venv .venv-geodata && uv pip install --python .venv-geodata/bin/python -r Tools/requirements-geodata.txt`); CSDI footprints → `Data/building-layout.json`
 - `Tools/import_open_spaces.py` — same geodata environment; selected iB1000 sites/sports → `Data/mong-kok-open-spaces.json`; source boundaries, authored planting/fittings
 - `Tools/model_*.py` / `import_passengers.py` — run **through Blender MCP**, not `python3`. Each creates its own isolated Blender scene, exports only its own objects to `Assets/Models/*.glb`, and restores the user's previous scene. Preserve that isolation in any new modeling script.
 

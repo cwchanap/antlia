@@ -1,0 +1,46 @@
+# Antlia asset storage
+
+DVC uses the [Antlia Drive folder](https://drive.google.com/drive/folders/1jRGW6PeFQ-TXdLA2DTyPAVGncvcTelMV). A checkout without tracked `.dvc` pointers still carries its binaries in Git. The following restore instructions apply to revisions with pointers.
+
+## Setup and restore
+
+Use Python 3.12 and uv. Keep the virtual environment outside the Godot project.
+
+```sh
+uv venv --python 3.12 ../antlia-dvc
+. ../antlia-dvc/bin/activate
+uv pip install -r requirements-dvc.txt
+dvc status
+```
+
+On a fresh clone, use `dvc pull -j 4` before opening Godot. Verify `dvc status --json` returns `{}`. If you already have the objects locally, `dvc checkout` works offline. In a working copy, inspect both Git and DVC status before switching branches or restoring. Preserve changed or newly generated assets outside the checkout or publish them first. Git stash alone skips ignored binaries. Never automate forced checkout or pull.
+
+Developers need write access and a Desktop OAuth client with the Drive API enabled. Use a private shell with tracing off. Set the client ID and secret in local configuration, then complete browser consent on the same computer as DVC.
+
+```sh
+dvc remote modify --local gdrive_storage gdrive_client_id "$GDRIVE_CLIENT_ID"
+dvc remote modify --local gdrive_storage gdrive_client_secret "$GDRIVE_CLIENT_SECRET"
+```
+
+Keep keys and tokens outside the repository. Keep `.dvc/config.local` private and ignored. For headless reads share the folder with a Viewer service account, set `gdrive_use_service_account true` via `dvc remote modify --local gdrive_storage`, and supply the raw service account JSON through `GDRIVE_CREDENTIALS_DATA` only for the pull. Store that value as a GitHub Actions secret. Never give CI developer credentials. Fork PRs without secrets need a warm cache.
+
+## Updating an asset
+
+Run `dvc add` on the specific new or edited file. Review staged changes because autostaging is enabled. For example, after editing the bus stop source, run
+
+```sh
+dvc add Art/bus-stop-details.blend
+git diff --cached --stat
+dvc status
+dvc push -j 4
+```
+
+Push assets successfully before publishing the corresponding Git pointers. Keep Godot sidecars in Git. Review obsolete pointers when regenerating building chunks. For an intentional deletion remove the matching stage with `dvc remove path/to/file.glb.dvc` and review the ignore rules and sidecar changes. Never run cloud garbage collection automatically. Local `dvc gc -w` prunes objects needed by other revisions, so first ensure they are backed up and the cache is private to this checkout.
+
+## CI and recovery
+
+CI on main and PRs restores a cache keyed by DVC metadata. It tries offline checkout and clean status first, then pulls missing objects as Viewer if necessary. On a prefix hit or miss it prunes the local cache and saves it before building. Record cache size, hit rate, restore time and Drive API use before expanding this pilot.
+
+History cleanup is a separate post-merge operation requiring authorization, a write freeze and a second verified backup. After cleanup use a fresh clone. Only revisions with DVC pointers can restore their assets directly. Recover earlier revisions from the pre-migration mirror.
+
+If Drive limits justify moving to R2, fetch all branches and tags in a complete clone, then run `dvc fetch -r gdrive_storage --all-commits -j 4`. Configure a second S3 remote with local credentials, push with `dvc push -r r2_storage --all-commits -j 4` and verify content and fresh restores across several revisions including an intermediate one. Older revisions need a local remote override. Keep Drive until verification succeeds.
