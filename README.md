@@ -8,6 +8,8 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Tsim Sha Tsui and Jo
 
 ## Play
 
+If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc`, [restore the assets with DVC](docs/DVC.md) before opening Godot. The game runs offline after setup.
+
 Open `project.godot` in **Godot_mono** and press **F5** after building C#, or double-click **run.command**. The launcher builds C#, imports assets and starts the game. This Mac has Godot .NET 4.6.2 and .NET 8; the ordinary `godot` command points to a different, non-Mono installation.
 
 ```sh
