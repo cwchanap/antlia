@@ -1,0 +1,5 @@
+outs:
+- md5: 6e71faffaab57d1951d922ebb19cc237
+  size: 44534
+  hash: md5
+  path: contact.wav

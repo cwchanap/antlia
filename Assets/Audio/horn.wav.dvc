@@ -1,0 +1,5 @@
+outs:
+- md5: 6668876ef8b1ddbed4e87b7ec212a126
+  size: 105884
+  hash: md5
+  path: horn.wav

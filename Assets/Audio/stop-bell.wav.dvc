@@ -1,0 +1,5 @@
+outs:
+- md5: c4f2299510a86acedacbb3ba97632bf7
+  size: 119996
+  hash: md5
+  path: stop-bell.wav

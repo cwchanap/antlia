@@ -1,0 +1,5 @@
+outs:
+- md5: c11b3f8a0a0d04503a727aed610140ea
+  size: 733203
+  hash: md5
+  path: surface_mask.png

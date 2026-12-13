@@ -1,0 +1,5 @@
+outs:
+- md5: eb3cfad8cebb3716f1fe6298f6b9f744
+  size: 734
+  hash: md5
+  path: recreation-sparse-lod.res

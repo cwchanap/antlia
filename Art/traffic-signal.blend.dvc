@@ -1,0 +1,5 @@
+outs:
+- md5: d2f504a16139d1488377260aacedf116
+  size: 355582
+  hash: md5
+  path: traffic-signal.blend

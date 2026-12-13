@@ -1,0 +1,5 @@
+outs:
+- md5: 84617b7c040f2f9c5eaddcac1bb5f809
+  size: 1003440
+  hash: md5
+  path: bus-stop-details.blend

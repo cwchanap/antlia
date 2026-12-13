@@ -1,0 +1,5 @@
+outs:
+- md5: 36559c5dcbd54d4fd572a520f1b09142
+  size: 301073
+  hash: md5
+  path: drive-direction-survey.json.gz

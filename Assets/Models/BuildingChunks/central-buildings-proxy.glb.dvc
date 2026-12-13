@@ -1,0 +1,5 @@
+outs:
+- md5: 8cb30a08f7bdf01c6281238c42305746
+  size: 6868104
+  hash: md5
+  path: central-buildings-proxy.glb

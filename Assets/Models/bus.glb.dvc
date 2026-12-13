@@ -1,0 +1,5 @@
+outs:
+- md5: 2b7a6ee4ab5eae5148e1508d885cb36f
+  size: 448920
+  hash: md5
+  path: bus.glb

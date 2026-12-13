@@ -1,0 +1,5 @@
+outs:
+- md5: 9ae992addfb03d56e3296110caa3edb4
+  size: 3952424
+  hash: md5
+  path: kowloon-infill-buildings-proxy.glb

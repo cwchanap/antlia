@@ -1,0 +1,5 @@
+outs:
+- md5: 585b8f27df49157ecfe5d537a18d5817
+  size: 277372
+  hash: md5
+  path: recreation-sparse-atlas.res

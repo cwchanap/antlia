@@ -8,6 +8,8 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Tsim Sha Tsui and Jo
 
 ## Play
 
+If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc`, [restore the assets with DVC](docs/DVC.md) before opening Godot. The game runs offline after setup.
+
 **M** shows the selected path on all 29 free drives and a numbered stop list on H1, H2 and H3. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
 
 Open `project.godot` in **Godot_mono** and press **F5** after building C#, or double-click **run.command**. The launcher builds C#, imports assets and starts the game. This Mac has Godot .NET 4.6.2 and .NET 8; the ordinary `godot` command points to a different, non-Mono installation.
