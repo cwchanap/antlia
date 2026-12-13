@@ -9,7 +9,7 @@ Use Python 3.12 and uv. Keep the virtual environment outside the Godot project.
 ```sh
 uv venv --python 3.12 ../antlia-dvc
 . ../antlia-dvc/bin/activate
-uv pip install -r requirements-dvc.txt
+uv pip install --require-hashes --build-constraints requirements-dvc.txt -r requirements-dvc.txt
 dvc status
 ```
 
@@ -54,6 +54,22 @@ Push assets successfully before publishing the corresponding Git pointers. Keep 
 ## CI and recovery
 
 CI on main and PRs restores a cache keyed by DVC metadata. It tries offline checkout and clean status first, then pulls missing objects as Viewer if necessary. On a prefix hit or miss it prunes the local cache and saves it before building. Record cache size, hit rate, restore time and Drive API use before expanding this pilot.
+
+Keep the Actions secret `GDRIVE_CREDENTIALS_DATA` as raw Viewer JSON. The restore script passes it only to `dvc pull` and suppresses that command's output because log masking can miss fragments of a JSON key. If retries fail, check Viewer access and reproduce the pull in a private checkout. Keep tracing off and do not publish the raw diagnostics.
+
+### Updating CI dependencies
+
+Pin actions to full commit SHAs and record the release tags in comments. When updating uv, also update the SHA-256 checksum for the Linux x86_64 release archive in `.github/workflows/build.yml`.
+
+Edit `requirements-dvc.in` and regenerate the lock with the uv version pinned in CI. The lock also constrains setuptools for the source build of `antlr4-python3-runtime`.
+
+```sh
+uv pip compile --python-version 3.12 --universal --generate-hashes -o requirements-dvc.txt requirements-dvc.in
+```
+
+For a targeted dependency update, add `--upgrade-package NAME`. Review version and hash changes, then test the install in a fresh environment and verify both offline checkout and a Viewer pull.
+
+### History and recovery
 
 History cleanup is a separate post-merge operation requiring authorization, a write freeze and a second verified backup. After cleanup use a fresh clone. Only revisions with DVC pointers can restore their assets directly. Recover earlier revisions from the pre-migration mirror.
 
