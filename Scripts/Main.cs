@@ -124,7 +124,7 @@ public partial class Main : Node3D
         if(args.Contains("--sha-tin-review") || args.Contains("--sun-tin-wai-review"))CallDeferred(MethodName.CaptureShaTinCountryside);
         if(args.Contains("--harbour-clearance-check"))CallDeferred(MethodName.RunHarbourClearanceCheck);
         if(args.Contains("--map-guides-check"))CallDeferred(MethodName.RunMapGuidesCheck);
-        if(args.Contains("--navigation-review"))CallDeferred(MethodName.CaptureNavigation);
+        if(args.Contains("--navigation-review") || args.Contains("--gps-check"))CallDeferred(MethodName.CaptureNavigation);
         if(args.Contains("--west-drive-check"))CallDeferred(MethodName.RunWestDriveCheck);
         if(args.Contains("--northwest-drive-routes-check"))CallDeferred(MethodName.RunNorthwestDriveRoutesCheck);
         if (SelfTest) CallDeferred(MethodName.RunChecks);

@@ -8,7 +8,7 @@ public partial class Hud
     private const float MapSimplificationTolerance=.35f;
     private const float CoveredRoadDashMinPixels=2f,CoveredRoadDashGapPixels=2.25f;
     private Vector2[][][] _rawMapLines=Array.Empty<Vector2[][]>();
-    private (Vector2[] Crossings,Vector2 Direction)[] _mapBridgeSpans=Array.Empty<(Vector2[],Vector2)>();
+    private (Vector2[] Crossings,Vector2[] Deck)[] _mapBridgeSpans=Array.Empty<(Vector2[],Vector2[])>();
     private readonly HashSet<Vector2[]> _areaCoveredMapLines=new();
 
     private sealed class MapGeometryBatch
@@ -77,12 +77,12 @@ public partial class Hud
     private Vector2[] BuildMapBridgeMarks(Vector2 pixelOffset,Vector2 pixelScale,Vector2I size,float inkScale)
     {
         var points=new List<Vector2>();
-        foreach(var (crossings,direction) in _mapBridgeSpans)
+        foreach(var (crossings,deck) in _mapBridgeSpans)
         {
             var first=pixelOffset+crossings[0]*pixelScale;
             var last=pixelOffset+crossings[^1]*pixelScale;
             var center=(first+last)/2;
-            var axis=first==last?(direction*pixelScale).Normalized():(last-first).Normalized();
+            var axis=first==last?((deck[^1]-deck[0])*pixelScale).Normalized():(last-first).Normalized();
             // At overview scale the surveyed span can be less than a pixel. Keep the bridge symbol readable.
             float half=Mathf.Max(3.4f*inkScale,first.DistanceTo(last)/2+2f*inkScale);
             var viewport=new Rect2(Vector2.Zero,(Vector2)size);
@@ -366,7 +366,7 @@ public partial class Hud
         if(BuildMapBridgeMarks(localOffset,localScale,localSize,1).Length!=6)
             throw new Exception("Local route guide must keep its nearby bridge and omit the one outside the survey view");
 
-        GD.Print($"ANTILA_SO_UK_TAI_PO_MAP_BRIDGES_OK: {_mapBridgeSpans.Length} map marks cover {crossings} crossings in cab, expanded and local maps");
+        GD.Print($"ANTILA_SO_UK_TAI_PO_MAP_BRIDGES_OK: {_mapBridgeSpans.Length} map marks cover {crossings} crossings in the overview, inset and route guide");
 
         void CheckMarks(Vector2 offset,Vector2 scale,Vector2I size,float inkScale)
         {

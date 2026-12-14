@@ -220,11 +220,11 @@ public partial class Hud
                 DrawLine(p,spot,_paper,1.5f,true);p=spot;
             }
             string number=(i+1).ToString();
-            Color color=i==Game.StopIndex?new Color("ffd084"):i<Game.StopIndex?_mint:_paper;
+            Color color=IsNextStop(i)?new Color("ffd084"):i<Game.StopIndex?_mint:_paper;
             DrawCircle(p,11,_panel);DrawCircle(p,9,color);
             DrawString(_font,p+new Vector2(-3.5f,4),number,HorizontalAlignment.Left,-1,12,_panel);
             Text($"{number}     {route.Stops[i].Name}",903,262+i*44,17,color);
-            if(i==Game.StopIndex)Text("NEXT",1244,262+i*44,12,color);
+            if(IsNextStop(i))Text("NEXT",1244,262+i*44,12,color);
         }
         if(area.HasPoint(vehicle))DrawMapBus(vehicle);
         else Text("Outside route view • Enter for local map",903,675,14,_muted);

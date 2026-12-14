@@ -6,7 +6,7 @@ public partial class Main
 {
     internal bool HasSoUkTaiPoMapBridges=>_soUkTaiPoDeckIds.Count>0;
 
-    internal IEnumerable<(Vector2[] Crossings,Vector2 Direction)> HarbourMapBridgeSpans()
+    internal IEnumerable<(Vector2[] Crossings,Vector2[] Deck)> HarbourMapBridgeSpans()
     {
         foreach(var (id,lowers) in _kowloonAreaLandDeckCrossings)
         {
@@ -19,7 +19,7 @@ public partial class Main
                 var (deck,_,_,_)=FindSoUkTaiPoCrossing(id,upper,HarbourRoads[_harbourRoadIndex[lower]].Points);
                 return new Vector2(deck.X,deck.Z);
             }).OrderBy(at=>at.Dot(direction)).ToArray();
-            yield return (crossings,direction);
+            yield return (crossings,upper.Select(p=>new Vector2(p.X,p.Z)).ToArray());
         }
     }
 

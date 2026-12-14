@@ -110,9 +110,10 @@ public partial class Main
         {
             if(DisplayServer.GetName()=="headless")throw new Exception("Navigation capture needs the native renderer");
             SelfTest=true;
-            string folder=ProjectSettings.GlobalizePath("res://evidence/navigation");
+            bool gpsCheck=OS.GetCmdlineUserArgs().Contains("--gps-check");
+            string folder=ProjectSettings.GlobalizePath(gpsCheck?"res://evidence/navigation/gps":"res://evidence/navigation");
             DirAccess.MakeDirRecursiveAbsolute(folder);
-            async Task Save(string name)
+            async Task Save(string name,Action<Image>? verify=null)
             {
                 NoticeTime=0;
                 Bus.SetPaused(true);
@@ -123,12 +124,21 @@ public partial class Main
                 }
                 using var image=GetViewport().GetTexture().GetImage();
                 if(image.SavePng($"{folder}/{name}.png")!=Error.Ok)throw new Exception("Capture failed "+name);
+                verify?.Invoke(image);
                 GD.Print($"ANTILA_NAVIGATION_CAPTURE: {name}");
             }
             void Press(Key key)
             {
                 using var input=new InputEventKey {Pressed=true,Keycode=key,PhysicalKeycode=key};
                 _UnhandledInput(input);
+            }
+            if(gpsCheck)
+            {
+                // Render the real HUD with a plain background for repeatable pixel checks.
+                GetViewport().Disable3D=true;
+                await CheckRenderedGps(Save,Press);
+                GD.Print("ANTILA_GPS_RENDER_OK: stop approaches, bridge decks, route legends and service status");
+                QuitGame();return;
             }
             ShowRouteSelect();await Save("menu");
             Press(Key.Space);await Save("locations");
@@ -145,10 +155,62 @@ public partial class Main
             SetCab(false);
             await Save("service");
             Press(Key.M);await Save("stops");
+            Press(Key.M);
+            d=Route.Stops[2].Distance-22;
+            Bus.ResetAt(Route.Path.At(d,Route.LaneAt(d)),Route.Path.Heading(d));
+            SetCab(false);await Save("approach");
+            Press(Key.M);await Save("approach-map");
             Press(Key.M);Press(Key.Tab);Press(Key.M);await Save("ended");
             GD.Print("ANTILA_NAVIGATION_REVIEW_OK");
             QuitGame();
         }
         catch(Exception error){GD.PushError(error.ToString());QuitGame(1);}
+    }
+
+    private async Task CheckRenderedGps(Func<string,Action<Image>,Task> save,Action<Key> press)
+    {
+        foreach(var key in new[]{Key.Bracketleft,Key.Bracketright,Key.Z,Key.Comma})
+        {
+            ShowRouteSelect();press(key);press(Key.M);
+            await save(key+"-map",Hud.CheckGpsLegendPixels);
+            press(Key.M);
+        }
+        ShowRouteSelect();press(Key.Space);press(Key.Enter);
+        int crossings=0;
+        foreach(var (id,lower) in new[]{("TD_106855","TD_107130"),("TD_107198","TD_107141")})
+        {
+            var deck=HarbourRoads[_harbourRoadIndex[id]];
+            var road=HarbourRoads[_harbourRoadIndex[lower]];
+            var path=new RoutePath();
+            foreach(var point in road.Points)path.Add(point,0,road.Name);
+            Vector3 Crossing(string below)=>FindSoUkTaiPoCrossing(id,deck.Points,HarbourRoads[_harbourRoadIndex[below]].Points).Ground;
+            float d=path.Project(Crossing(lower)).Distance-70;
+            Bus.ResetAt(path.At(d,-1.8f),path.Heading(d));
+            var points=_kowloonAreaLandDeckCrossings[id].Select(Crossing).ToArray();
+            crossings+=points.Length;
+            await save(id+"-corner",image=>Hud.CheckGpsBridgePixels(image,points));
+            press(Key.M);press(Key.Equal);press(Key.Equal);press(Key.Equal);
+            await save(id+"-local",image=>Hud.CheckGpsBridgePixels(image,points));
+            press(Key.M);
+        }
+        if(crossings!=5)throw new Exception("Expected five lower roads at the reviewed GPS bridges");
+
+        BeginRoute(1);StopIndex=2;
+        foreach(int metres in new[]{27,22,0})
+        {
+            float d=Route.Stops[StopIndex].Distance-metres;
+            Bus.ResetAt(Route.Path.At(d,Route.LaneAt(d)),Route.Path.Heading(d));
+            await save($"h2-{metres}-corner",Hud.CheckGpsStopPixels);
+            press(Key.M);
+            await save($"h2-{metres}-local",Hud.CheckGpsStopPixels);
+            for(int i=0;i<5;i++)press(Key.Minus);
+            await save($"h2-{metres}-wide",Hud.CheckGpsStopPixels);
+            press(Key.M);
+        }
+        press(Key.M);press(Key.Enter);
+        await save("h2-active",image=>Hud.CheckNextStopPixels(image,true));
+        press(Key.M);press(Key.Tab);press(Key.M);press(Key.Enter);
+        if(!Complete || !Abandoned || !Hud.GuideOpen)throw new Exception("Expected guide after leaving H2");
+        await save("h2-ended",image=>Hud.CheckNextStopPixels(image,false));
     }
 }

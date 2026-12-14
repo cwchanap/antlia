@@ -11,6 +11,7 @@ public partial class Hud
     private static readonly Rect2 ZoomOutButton=new(927,121,45,42),ZoomInButton=new(979,121,45,42),
         LocateButton=new(1036,121,135,42),CloseButton=new(1183,121,149,42);
     private static readonly Color GpsInk=new("102223"),GpsGold=new("ffca6c");
+    private static readonly Color BridgeColor=new("c2ded5");
     private static readonly string[] Bearings={"N","NE","E","SE","S","SW","W","NW"};
     private bool _showGuide,_dragMap;
     private Vector2? _panCentre;
@@ -124,7 +125,7 @@ public partial class Hud
             if(Game.ActiveFreeDriveGuide is {} guide)
             {
                 Text(guide.Title,108,742,16,_paper);
-                Text(guide.Return.Length>1?"Outward  /  dashed return":"Guided drive",1090,742,14,_mint);
+                DrawGpsLegend(guide);
             }
             else if(MapShowsService)
             {
@@ -143,6 +144,23 @@ public partial class Hud
             Text("HEADING   "+bearing,1286,850,12,_muted);
         }
         DrawGpsSurface(view,bus.GlobalPosition,bus.Rotation.Y,false);
+    }
+
+    private void DrawGpsLegend(Main.FreeDriveGuide guide)
+    {
+        float right=LocalArea.End.X;
+        void KeyItem(string label,Color color,bool dashed)
+        {
+            float left=right-_font.GetStringSize(label,HorizontalAlignment.Left,-1,14).X;
+            Text(label,left,742,14,color);
+            var a=new Vector2(left-38,737);var b=new Vector2(left-9,737);
+            if(dashed)DrawDashedLine(a,b,color,3,6,true,true);
+            else DrawLine(a,b,color,4,true);
+            right=a.X-24;
+        }
+        if(guide.Branch is {} branch)KeyItem(branch.Legend,FreeDriveBranchColor,true);
+        if(guide.Return.Length>1)KeyItem(guide.SecondaryLegend,FreeDriveReturnColor,true);
+        KeyItem(guide.IsInfill?"Route":"Outward",_mint,false);
     }
 
     // The overview can be drawn once. The GPS changes every frame, so retain
@@ -249,6 +267,7 @@ public partial class Hud
         Stroke(4,new("bea67a"),6*weight);
         var occupied=new List<Rect2>{new(vehicle-new Vector2(32,32),new Vector2(64,64)),
             new(area.End-new Vector2(165,50),new Vector2(165,50)),new(area.Position+new Vector2(area.Size.X-70,0),new Vector2(70,70))};
+        DrawGpsBridges(view,occupied,weight);
         if(!preview)DrawGpsRoute(view,vehicle,occupied);
         DrawStreetLabels(area,names,occupied);
         if(area.Grow(-16).HasPoint(vehicle))
@@ -270,6 +289,42 @@ public partial class Hud
         DrawPolyline(new[]{start+Vector2.Up*5,start,end,end+Vector2.Up*5},_paper,1.5f,true);
         Text(metres+" m",start.X,start.Y-9,11,_paper);
         DrawRect(area,new Color("476461"),false,1);
+    }
+
+    // Paint the deck over the lower roads, with a dark gap and a crossbar at each end.
+    private void DrawGpsBridges(GpsView view,List<Rect2> occupied,float weight)
+    {
+        float width=Mathf.Max(5,5*weight);
+        var clip=view.Area.Grow(-width/2-4);
+        foreach(var (_,deck) in _mapBridgeSpans)
+        {
+            var start=view.Project(deck[0]);var end=view.Project(deck[^1]);
+            var bounds=new Rect2(start,Vector2.Zero).Expand(end).Grow(14);
+            if(!bounds.Intersects(view.Area))continue;
+            var strokes=new List<Vector2>();
+            void Segment(Vector2 from,Vector2 to)
+            {
+                if(!ClipGps(clip,ref from,ref to))return;
+                strokes.Add(from);strokes.Add(to);
+            }
+            void Cap(Vector2 at,Vector2 neighbour)
+            {
+                var wing=(neighbour-at).Normalized().Orthogonal()*(width/2+4);
+                Segment(at-wing,at+wing);
+            }
+            var previous=start;
+            for(int i=1;i<deck.Length;i++)
+            {
+                var at=view.Project(deck[i]);
+                Segment(previous,at);previous=at;
+            }
+            Cap(start,view.Project(deck[1]));Cap(end,view.Project(deck[^2]));
+            if(strokes.Count==0)continue;
+            var pairs=strokes.ToArray();
+            DrawMultiline(pairs,GpsInk,width+6,true);
+            DrawMultiline(pairs,BridgeColor,width,true);
+            occupied.Add(bounds);
+        }
     }
 
     private void DrawCompass(Vector2 point,float rotation,float size)
@@ -324,13 +379,31 @@ public partial class Hud
         {
             var stop=route.Stops[i];
             var at=view.Project(Flat(route.Path.At(stop.Distance,stop.Lane)));
-            if(!view.Area.Grow(-13).HasPoint(at) || at.DistanceTo(vehicle)<22)continue;
             bool mini=view.Area==CornerArea;
             float radius=mini?6:11;
-            DrawCircle(at,radius+2,GpsInk);
-            DrawCircle(at,radius,i==Game.StopIndex && !Game.Complete?GpsGold:i<Game.StopIndex?_muted:_paper);
-            if(!mini)Text((i+1).ToString(),at.X-4,at.Y+5,13,GpsInk);
-            occupied.Add(new(at-new Vector2(18,18),new Vector2(36,36)));
+            var bounds=view.Area.Grow(-radius-2);
+            if(!bounds.HasPoint(at))continue;
+            var pin=at;
+            var color=IsNextStop(i)?GpsGold:i<Game.StopIndex?_muted:_paper;
+            // Offset the badge across the lane, keeping the actual bay at the end of the leader.
+            float gap=radius+28;
+            if(at.DistanceTo(vehicle)<gap && view.Area.Grow(-16).HasPoint(vehicle))
+            {
+                var side=Flat(route.Path.Forward(stop.Distance)).Normalized().Rotated(view.Turn).Orthogonal();
+                foreach(var dir in new[]{side,-side,side.Orthogonal(),-side.Orthogonal()})
+                {
+                    var candidate=at+dir*gap;
+                    if(!bounds.HasPoint(candidate) || candidate.DistanceTo(vehicle)<gap-2)continue;
+                    pin=candidate;break;
+                }
+                DrawLine(at,pin,GpsInk,4,true);
+                DrawLine(at,pin,color,2,true);
+                DrawCircle(at,3,color);
+            }
+            DrawCircle(pin,radius+2,GpsInk);
+            DrawCircle(pin,radius,color);
+            if(!mini)Text((i+1).ToString(),pin.X-4,pin.Y+5,13,GpsInk);
+            occupied.Add(new Rect2(at,Vector2.Zero).Expand(pin).Grow(radius+6));
         }
     }
 
@@ -370,6 +443,66 @@ public partial class Hud
     }
 
     internal bool GuideOpen=>_showGuide;
+
+    // Count drawn ink in virtual HUD units. At 1280x800, small glyphs blend with the panel even at their centres.
+    private static float InkArea(Image image,Rect2 region,Color ink,Vector2? excludeBus=null,bool text=false)
+    {
+        float tolerance=text?.35f:.09f;
+        var scale=new Vector2(image.GetWidth()/1440f,image.GetHeight()/900f);
+        var low=(Vector2I)(region.Position*scale).Ceil();
+        var high=(Vector2I)(region.End*scale).Floor();
+        int count=0;
+        for(int y=low.Y;y<high.Y;y++)
+        for(int x=low.X;x<high.X;x++)
+        {
+            if(excludeBus is {} bus && (new Vector2(x,y)/scale).DistanceSquaredTo(bus)<24*24)continue;
+            var pixel=image.GetPixel(x,y);
+            if(Mathf.Abs(pixel.R-ink.R)<tolerance && Mathf.Abs(pixel.G-ink.G)<tolerance && Mathf.Abs(pixel.B-ink.B)<tolerance)count++;
+        }
+        return count/(scale.X*scale.Y);
+    }
+
+    internal void CheckGpsStopPixels(Image image)
+    {
+        var bus=NavigationView(Game.MapOpen).Anchor;
+        if(InkArea(image,new Rect2(bus,Vector2.Zero).Grow(14),GpsGold)<40 ||
+            InkArea(image,new Rect2(bus,Vector2.Zero).Grow(65),GpsGold,bus)<(Game.MapOpen?90:40))
+            throw new Exception("Missing bus arrow or separate next-stop pin on the GPS");
+    }
+
+    internal void CheckGpsBridgePixels(Image image,Vector3[] crossings)
+    {
+        var view=NavigationView(Game.MapOpen);
+        foreach(var crossing in crossings)
+        {
+            var box=new Rect2(view.Project(Flat(crossing)),Vector2.Zero).Grow(3);
+            if(!view.Area.Encloses(box) || InkArea(image,box,BridgeColor)<6)
+                throw new Exception($"Missing GPS bridge over {crossing} at scale {view.Scale}");
+        }
+    }
+
+    internal void CheckGpsLegendPixels(Image image)
+    {
+        var guide=Game.ActiveFreeDriveGuide??throw new Exception("Missing guided drive");
+        float right=LocalArea.End.X;
+        void Check(string label,Color ink)
+        {
+            float width=_font.GetStringSize(label,HorizontalAlignment.Left,-1,14).X;
+            if(InkArea(image,new(right-width,724,width,22),ink,text:true)<10 ||
+                InkArea(image,new(right-width-38,733,29,8),ink)<15)
+                throw new Exception("Missing GPS legend swatch or label for "+label);
+            right-=width+62;
+        }
+        if(guide.Branch is {} branch)Check(branch.Legend,FreeDriveBranchColor);
+        Check(guide.SecondaryLegend,FreeDriveReturnColor);
+    }
+
+    internal void CheckNextStopPixels(Image image,bool active)
+    {
+        var label=new Rect2(1238,245+Game.StopIndex*44,66,22);
+        if((InkArea(image,label,new("ffd084"),text:true)>3)!=active)
+            throw new Exception("Itinerary NEXT tag disagrees with service state");
+    }
 
     internal void CheckNavigationInput()
     {
