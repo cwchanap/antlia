@@ -73,6 +73,18 @@ public partial class Main
             AddSign("TaiWaiApproach","-TD_58562",183,10,5.4f,false,("車公廟路","Che Kung Miu Road"));
         }
 
+        if(HasSunTinWaiDrive)
+        {
+            AddSign("StationTurn","TD_58101",60,-9,5.8f,true,("↖ 大圍站巴士總站","↖ Tai Wai Station"));
+            AddSign("TempleApproach","TD_260532",165,-9,5.4f,false,("車公廟","Che Kung Temple"));
+            AddSign("ChunShekTurn","TD_260532",305,-9,5.7f,true,("↗ 秦石邨","↗ Chun Shek Estate"),("↗ 新田圍","↗ Sun Tin Wai"));
+            AddSign("EstateApproach","TD_59043",145,-9,5.4f,true,("新田圍","Sun Tin Wai"));
+            AddSign("TerminusTurn","-TD_56804",245,-10,5.6f,false,("↖ 新田圍巴士總站","↖ Sun Tin Wai Bus Terminus"));
+            AddSign("EstateExit","TD_58098",95,-9,5.4f,true,("大圍","Tai Wai"));
+            AddSign("ChunShekReturn","TD_59966",45,-9,5.4f,true,("↖ 大圍","↖ Tai Wai"));
+            AddSign("TunnelReturn","TD_59920",220,-9,5.6f,true,("↖ 獅子山隧道","↖ Lion Rock Tunnel"),("↗ 大圍站","↗ Tai Wai Station"));
+        }
+
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {
@@ -80,7 +92,8 @@ public partial class Main
             const float middle=3.55f,rowHeight=.89f,face=.075f;
             float height=destinations.Length*rowHeight+.48f;
             float postHeight=middle-height*.5f+.06f;
-            float ground=name switch
+            float ground=_sunTinWaiRoads.Contains(sourceId.TrimStart('-'))?
+                ShaTinGroundHeight(new(sign.Position.X,sign.Position.Z))-sign.Position.Y:name switch
             {
                 "LionRockNorth" or "LionRockSouth" or "TaiWaiApproach" =>
                     ShaTinGroundHeight(new(sign.Position.X,sign.Position.Z))-sign.Position.Y,
@@ -100,7 +113,7 @@ public partial class Main
                 Caption(sign,chinese,new(0,row+.2f,face),width-.52f,color);
                 Caption(sign,english,new(0,row-.21f,face),width-.52f,color);
             }
-            if(name!="AustinForkAdvance")Caption(sign,"↑",new(0,middle-height*.5f+.28f,face),width-.52f,color);
+            if(name!="AustinForkAdvance" && !destinations[0].Chinese.StartsWith("↖") && !destinations[0].Chinese.StartsWith("↗"))Caption(sign,"↑",new(0,middle-height*.5f+.28f,face),width-.52f,color);
         }
 
         void AddAustinForkSign()

@@ -1,6 +1,6 @@
 # Map corrections after the 11 December 2026 review
 
-The reviewed base is `1bdb3dfd`. The expansion has 8,527 road sections and 693.20 km of horizontal centrelines. That includes 7,852 base sections, 636 sections in 22 Kowloon areas and 39 Sha Tin additions. Parallel carriageways count separately. The detailed Nathan Road map contributes another 437 side-road sections. The engine loads 43,242 government-derived building parts.
+The reviewed base is `1bdb3dfd`. At that revision the expansion had 8,527 road sections and 693.20 km of horizontal centrelines. That includes 7,852 base sections, 636 sections in 22 Kowloon areas and 39 Sha Tin additions. Parallel carriageways count separately. The detailed Nathan Road map contributes another 437 side-road sections. That edition loaded 43,242 government-derived building parts. The subsequent [Sun Tin Wai extension](SHA_TIN_COUNTRYSIDE.md#tai-wai-station-to-sun-tin-wai) adds a thirtieth free drive, 34 road sections and 299 building parts.
 
 ## Free-drive directions
 

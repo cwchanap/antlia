@@ -58,7 +58,7 @@ public partial class Main
         ("kwun_tong",Key.Key6,KwunTongDriveIndex),("kwun_tong_town_centre",Key.Key7,KwunTongTownCentreDriveIndex),
         ("west_kowloon_infill",Key.Key8,WestKowloonInfillIndex),("tsz_wan_shan",Key.Key9,TszWanShanInfillIndex),
         ("east_kowloon_infill",Key.Key0,EastKowloonInfillIndex),("choi_wan",Key.Minus,ChoiWanInfillIndex),
-        ("sha_tin",Key.Equal,ShaTinDriveIndex)};
+        ("sha_tin",Key.Equal,ShaTinDriveIndex),("sun_tin_wai",Key.Comma,SunTinWaiIndex)};
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 

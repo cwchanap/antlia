@@ -14,6 +14,7 @@ public partial class Main
     {
         public bool Tunnel=>SourceLevel<0;
         public bool Elevated=>SourceLevel>0;
+        public bool ChunShekDivider=>Id is "TD_59043" or "TD_58080";
         public List<Vector3> Points {get;set;}=new();
     }
 
@@ -35,7 +36,7 @@ public partial class Main
         return _shaTinRoads.Any(road=>road.Id==id);
     }
 
-    private void BuildShaTinRoads()
+    private void BuildShaTinRoads(JsonElement extension)
     {
         if(!FileAccess.FileExists(ShaTinRoadPath))return;
         using var data=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinRoadPath));
@@ -43,7 +44,7 @@ public partial class Main
         if(package.GetProperty("metadata").GetProperty("version").GetInt32()!=1)
             throw new Exception("Unsupported Sha Tin roads edition");
         var fresh=new Dictionary<string,ShaTinRoad>(StringComparer.Ordinal);
-        foreach(var row in package.GetProperty("roads").EnumerateArray())
+        foreach(var row in package.GetProperty("roads").EnumerateArray().Concat(extension.EnumerateArray()))
         {
             var id=row.GetProperty("id").GetString()!;
             var name=row.GetProperty("name").GetString()!;
@@ -178,6 +179,7 @@ public partial class Main
                     gradePins.Add(node);
                 }
             }
+        var roadDegree=adjacency.Select(edges=>edges.Count).ToArray();
         var forks=_shaTinRoads.Where(road=>road.SourceLevel==0)
             .SelectMany(road=>new[]{(Point:road.Alignment[0],Road:road,Start:true),
                 (Point:road.Alignment[^1],Road:road,Start:false)})
@@ -192,9 +194,10 @@ public partial class Main
                 float distance=0;
                 // Equalise the full shoulder span before the distinct grades diverge.
                 // Zero-length graph constraints also join the aprons of very short adjoining arms.
-                // Ease the climb from the level apron on Hung Mui Kuk Road. An
-                // immediate 8.5% grade here lifts the rear of a southbound bus.
-                float easing=road.Id=="TD_57201" && !start?12:0;
+                // Transition from level pavement to the hill over several bus
+                // lengths at both Sha Tin Tau forks. Keep the Hung Mui Kuk fit.
+                float easing=road.Id=="TD_57201" && !start?12:
+                    road.Id is "TD_56804" or "TD_58555" or "TD_56950"?36:0;
                 float run=0;
                 for(int i=1;i<line.Length && (distance<road.Width/2+4 || run<easing);i++)
                 {
@@ -203,7 +206,7 @@ public partial class Main
                     if(distance>=road.Width/2+4)run+=step;
                     distance+=step;
                     int neighbor=nodes[line[at]];
-                    gradePins.Add(neighbor);
+                    if(run==0 || !_sunTinWaiRoads.Contains(road.Id))gradePins.Add(neighbor);
                     float effectiveRun=run==0?0:run*run/(2*easing);
                     adjacency[center].Add((neighbor,effectiveRun));
                     adjacency[neighbor].Add((center,effectiveRun));
@@ -277,30 +280,45 @@ public partial class Main
                 Raise(neighbor,heights[node]-distance*ShaTinMaximumGrade);
         }
         gradePins.UnionWith(fixedNodes);
+        var extensionNodes=new HashSet<int>();
         foreach(var road in _shaTinRoads.Where(road=>!road.Tunnel))
         {
+            if(_sunTinWaiRoads.Contains(road.Id))
+            {
+                // Two-arm section boundaries on the hill share one height and
+                // can relax together. The level forks above remain pinned.
+                foreach(var point in road.Alignment)extensionNodes.Add(nodes[point]);
+                continue;
+            }
             gradePins.Add(nodes[road.Alignment[0]]);
             gradePins.Add(nodes[road.Alignment[^1]]);
         }
         // The slope cap still permits a steep descent immediately followed by a
         // steep climb. Ease those short vertical bends for the rigid bus body.
-        // Keep the level junctions, exact joins and measured deck controls fixed.
-        for(int pass=0;pass<12;pass++)
-            for(int i=0;i<heights.Count;i++)
+        // Keep the original twelve passes elsewhere. The closely spaced hill
+        // samples need a longer smoothing window across the estate hairpins.
+        var free=Enumerable.Range(0,heights.Count).Where(i=>!gradePins.Contains(i)).ToArray();
+        for(int pass=0;pass<100;pass++)
+        {
+            if(pass==12)free=free.Where(extensionNodes.Contains).ToArray();
+            for(int i=0;i<free.Length;i++)
             {
-                int node=pass%2==0?i:heights.Count-1-i;
-                if(gradePins.Contains(node))continue;
+                int node=free[pass%2==0?i:free.Length-1-i];
                 float lower=float.NegativeInfinity,upper=float.PositiveInfinity,sum=0,weight=0;
-                foreach(var (neighbor,distance) in adjacency[node])
+                for(int j=0;j<adjacency[node].Count;j++)
                 {
+                    var (neighbor,distance)=adjacency[node][j];
                     float height=heights[neighbor],limit=ShaTinMaximumGrade*distance;
                     lower=Mathf.Max(lower,height-limit);
                     upper=Mathf.Min(upper,height+limit);
+                    // Fork constraints cap the rise without adding new road neighbours.
+                    if(j>=roadDegree[node])continue;
                     sum+=height/distance;
                     weight+=1/distance;
                 }
                 if(lower<=upper)heights[node]=Mathf.Clamp(Mathf.Lerp(heights[node],sum/weight,.6f),lower,upper);
             }
+        }
         foreach(var (deck,deckEdge,ground,groundEdge,at) in crossings)
         {
             float upper=HeightOn(deck,deckEdge,at),lower=HeightOn(ground,groundEdge,at);
@@ -373,11 +391,16 @@ public partial class Main
         =>points.Select((_,i)=>(points[Math.Min(i+1,points.Count-1)]-points[Math.Max(0,i-1)])
             .Cross(Vector3.Up).Normalized()).ToArray();
 
-    private static List<Vector3> ShaTinMeshSamples(List<Vector3> source)
+    private static List<Vector3> ShaTinMeshSamples(ShaTinRoad road)
     {
+        var source=road.Points;
         var distance=new float[source.Count];
         for(int i=1;i<source.Count;i++)distance[i]=distance[i-1]+source[i-1].DistanceTo(source[i]);
-        int count=Mathf.CeilToInt(distance[^1]/4);
+        // At near-square terminal turns the inside miter extends up to 6 m
+        // along the street. Keep the neighbouring cross-section beyond it.
+        bool tight=road.Id is "TD_56950" or "TD_57240" or "TD_59973" or "TD_164234" or
+            "TD_164489" or "TD_164494" or "TD_164496" or "TD_268527";
+        int count=tight?Math.Max(1,Mathf.FloorToInt(distance[^1]/7)):Mathf.CeilToInt(distance[^1]/4);
         var points=new List<Vector3>(count+1){source[0]};
         int segment=1;
         for(int i=1;i<count;i++)
@@ -398,11 +421,11 @@ public partial class Main
         var right=new float[own.Count];
         float halfWidth=road.Width/2;
         float needed=BusLaneCenterOffset(road.Width,road.Elevated)+BusEnvelopeWidth/2+.2f;
-        // Keep the opposing Hung Mui Kuk Road shoulders separate through the low approach and the graded fork.
+        // Ground-level shoulders also need separation on divided roads.
         bool wideDivider=road.Id is "TD_56942" or "TD_56943";
         bool lowApproach=road.Id is "TD_57381" or "TD_59197";
         bool gradedFork=road.Id is "TD_57201" or "TD_58094";
-        bool dividedCarriageway=wideDivider || lowApproach || gradedFork;
+        bool dividedCarriageway=wideDivider || lowApproach || gradedFork || road.ChunShekDivider;
         for(int i=0;i<own.Count;i++)
         {
             var at=new Vector2(own[i].X,own[i].Z);
@@ -445,6 +468,7 @@ public partial class Main
         var marking=Material("e4decb",.95f);
         // Only surveyed opposing carriageways with overlapping modeled shoulders.
         var parallelPairs=new (string A,string B)[]{
+            ("TD_59043","TD_58080"), // Sha Tin Tau Road at Chun Shek
             ("TD_285596","TD_285602"),("TD_56943","TD_56942"),("TD_56951","TD_61350"),("TD_57201","TD_58094"),
             ("TD_57381","TD_59197"),("TD_59485","TD_60375"),("TD_59506","TD_56784"),("TD_59507","TD_58562")
         };
@@ -453,7 +477,7 @@ public partial class Main
         var roadsById=_shaTinRoads.ToDictionary(road=>road.Id,StringComparer.Ordinal);
         // Even spacing keeps narrow final source samples from folding the full-width strip.
         // The route and HUD continue to use the exact compact centreline samples.
-        var modeled=_shaTinRoads.ToDictionary(road=>road.Id,road=>ShaTinMeshSamples(road.Points),StringComparer.Ordinal);
+        var modeled=_shaTinRoads.ToDictionary(road=>road.Id,road=>ShaTinMeshSamples(road),StringComparer.Ordinal);
         var sides=modeled.ToDictionary(row=>row.Key,row=>ShaTinRoadSides(row.Value),StringComparer.Ordinal);
         var joints=new Dictionary<Vector3,List<(ShaTinRoad Road,int Index,int Sign)>>();
         foreach(var road in _shaTinRoads)
@@ -466,8 +490,12 @@ public partial class Main
                 at.Add((road,index,sign));
             }
         }
-        foreach(var arms in joints.Values)
+        foreach(var joint in joints.Values)
         {
+            // Weld the two through sections across the level terminus fork.
+            // The side road ends on this apron and keeps its own tangent.
+            var arms=joint.Count==3 && joint.Any(a=>a.Road.Id=="TD_56950")
+                ?joint.Where(a=>a.Road.Id!="TD_56950").ToList():joint;
             if(arms.Count!=2 || arms[0].Road.Id==arms[1].Road.Id)continue;
             var (a,i,asign)=arms[0];
             var (b,j,bsign)=arms[1];
@@ -497,7 +525,12 @@ public partial class Main
             (float[] Left,float[] Right)? insets=oppositeRoads.TryGetValue(road.Id,out var opposite) &&
                 roadsById.TryGetValue(opposite,out var peer)?ShaTinParallelInsets(road,points,right,peer,modeled[peer.Id]):null;
             uint layer=road.Tunnel?2u:1u;
-            BuildShaTinStrip(model,"Road_"+road.Id,points,right,stations,-edge,.035f,edge,.035f,asphalt,layer,insets:insets);
+            bool followGrade=_sunTinWaiRoads.Contains(road.Id);
+            BuildShaTinStrip(model,"Road_"+road.Id,points,right,stations,-edge,.035f,edge,.035f,asphalt,layer,
+                insets:insets,followGrade:followGrade);
+            // Close the median at the same inset as the asphalt and edge line.
+            if(road.ChunShekDivider)
+                BuildShaTinStrip(model,"Median_"+road.Id,points,right,stations,edge,.035f,edge,-3,concrete,layer,false,10,insets);
             float trim=road.Tunnel?0:3.5f;
             if(stations[^1]>trim*2+4)
             {
@@ -555,7 +588,7 @@ public partial class Main
 
     private static void BuildShaTinStrip(Node3D parent,string name,List<Vector3> points,Vector3[] right,float[] stations,
         float left,float leftHeight,float rightEdge,float rightHeight,Material material,uint layer,bool collidable=true,
-        float trim=0,(float[] Left,float[] Right)? insets=null)
+        float trim=0,(float[] Left,float[] Right)? insets=null,bool followGrade=false)
     {
         using var surface=new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -590,6 +623,7 @@ public partial class Main
         var shape=mesh.CreateTrimeshShape();
         shape.BackfaceCollision=!floor;
         var collision=new StaticBody3D {Name="Solid",Position=floor?Vector3.Down*.035f:Vector3.Zero};
+        if(followGrade)collision.CollisionLayer|=BusController.GradeSurface;
         instance.AddChild(collision);
         collision.AddChild(new CollisionShape3D {Shape=shape});
     }
@@ -696,5 +730,6 @@ public partial class Main
             drives.Add(route.Name,(path,-1f,null));
         }
         await CheckHarbourDrives(signedDrives:drives,checkShaTinChassis:true);
+        await CheckSunTinWai();
     }
 }

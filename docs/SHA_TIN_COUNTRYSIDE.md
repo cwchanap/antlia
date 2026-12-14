@@ -1,10 +1,26 @@
 # Wong Tai Sin countryside to Sha Tin
 
-**Current free drive.** The [native direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the outward drive to `-TD_107937` and the return to `-TD_107936`. The approach boards, entry arrows, spawn and route guide use that same order. At Hung Mui Kuk Road the road profile eases into the climb over the first 12 m past the level apron. The 8.5% maximum grade and the deck and tunnel clearance checks still apply.
+**Lion Rock Tunnel drive.** The [native direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the outward drive to `-TD_107937` and the return to `-TD_107936`. The approach boards, entry arrows, spawn and route guide use that same order. At Hung Mui Kuk Road the road profile eases into the climb over the first 12 m past the level apron. The 8.5% maximum grade and the deck and tunnel clearance checks still apply.
 
 The countryside layer covers the ridge from the Wong Tai Sin foothills across Lion Rock and Tate’s Cairn to the Sha Tin valley. The playable bus connection follows Lung Cheung Road, both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** from route select or while stopped with the map closed. **M** shows the outward and return paths.
 
-Bilingual advance boards and portal signs mark both approaches to Lion Rock Tunnel. Five authored residential blocks and a bilingual island marker identify the Tai Wai roundabout. These visual landmarks are excluded from the Lands Department building count. [Road signs and limits](MAP_REVIEW_FIXES.md#wayfinding)
+Bilingual advance boards and portal signs mark both approaches to Lion Rock Tunnel. A bilingual island marker identifies the Tai Wai roundabout. The surrounding buildings now use Lands Department footprints. [Road signs and limits](MAP_REVIEW_FIXES.md#wayfinding)
+
+## Tai Wai Station to Sun Tin Wai
+
+Press **comma** (`,`) at route select or while stopped with the map closed. The drive starts on Che Kung Miu Road just off the Tai Wai roundabout. Take the station turn off Che Kung Miu Road and follow the platform lane beneath The Wai. Continue past Che Kung Temple, turn towards Chun Shek Estate and climb Sha Tin Tau Road to Sun Tin Wai Bus Terminus. The return descends to Che Kung Miu Road and rejoins the Tai Wai roundabout. **M** shows both directions and **Shift+M** opens the overview. This is a free drive. H1, H2 and H3 keep their schedules.
+
+The [road extract](../Data/sun-tin-wai-road-source.geojson) contains 34 ground-level sections of the [Transport Department road network](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2), © HKSAR Government. The surveyed centrelines total 3.499 km. Following the two-way streets in both directions brings the new portion to 3.855 km over 39 traversals. Five existing roundabout sections complete a 3.98 km loop in the game. Horizontal totals in the README use the game's local projection.
+
+The WGS84 lines are stored in [CSDI native order](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) after comparing 101 points per section in each direction. The station exit continues east to avoid the prohibited direct turn from `TD_164490` to `TD_59920`. On the return, take the 32 m roundabout arc `TD_58561` to repeat the drive. The southern exit leads towards Lion Rock Tunnel and prohibits a U-turn from `TD_59507` to `TD_58562`. The entrances on `TD_164496` and `TD_164234` have franchised-bus exceptions. The reviewed speed archive has no special posting on the 34 sections, so the cab shows the default 50 km/h. The [KMB 87B inbound stop sequence](https://data.etabus.gov.hk/v1/transport/kmb/route-stop/87B/inbound/1) at stops 25–28 informed the corridor choice. The playable loop is fictional.
+
+The [building extract](../Data/sun-tin-wai-building-source.geojson) contains 297 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0), © HKSAR Government. After fitting around streets and water and separating the interchange podium, 296 records yield 299 parts. Footprints and base-to-roof measurements guide the scenery. The importer seats 28 upper parts on podiums where the height datums match and more than 99% of the upper footprint overlaps the supporting part. The game supplies the road widths, fitted grades, platforms, podium clearance, signs, temple roofs and façade treatments. The importer places 895 trees clear of buildings, water and the carriageways. The extracts include retrieval times, URLs and checksums for the 13 December 2026 Pacific time snapshot. [CSDI conditions](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) · [DATA.GOV.HK terms](https://data.gov.hk/en/terms-and-conditions)
+
+### Driving the hill
+
+At Chun Shek the two carriageways narrow along their inner edges. The road surface, edge paint and retaining wall follow the same divider. At the upper fork the through sections share one mesh edge across the entrance to the terminus.
+
+The hill profile eases into the climb over 36 m beyond the level junctions. The two ends of a long bus can be on different slopes at the same time. On the 34 new sections the controller measures the road 4.5 m ahead of and behind the bus centre to set its pitch. Both rays must hit a road on the grade query layer. The controller otherwise uses the contact normal. The bus still collides with the same road, building and scenery geometry.
 
 ## Government sources and game geometry
 
@@ -27,8 +43,16 @@ python Tools/import_sha_tin_roads.py --check
 python Tools/import_sha_tin_roads.py /path/to/CENTERLINE.kmz --turn-archive /path/to/TURN.kmz --check
 python Tools/import_sha_tin_speed_limits.py --check
 python Tools/import_sha_tin_speed_limits.py /path/to/SPEED_LIMIT.kmz --centerline /path/to/CENTERLINE.kmz --check
+python Tools/import_sun_tin_wai.py --check
+python Tools/import_sun_tin_wai.py --td-dir /path/to/td-archives --check
+./run.command --headless --disable-render-loop --fixed-fps 60 -- --sun-tin-wai-check
+./run.command -- --sun-tin-wai-review
 ./run.command --headless --disable-render-loop --fixed-fps 60 -- --sha-tin-check
 ./run.command -- --sha-tin-review
 ```
 
-The focused Godot check drives both signed routes at the normal left-lane offset and probes pavement, headroom, speed-limit changes, building roofs and foundations. It also checks the river cross-section, reservoir elevations and collision beds, the map and the route shortcut. The native review writes views of the Wong Tai Sin ridge, Tate’s Cairn landmarks, Sha Tin valley and the south portal under `evidence/sha-tin-countryside-2026-12-02/`.
+The Sun Tin Wai importer rebuilds [the runtime layout](../Data/sun-tin-wai.json) from the two offline extracts when run without `--check`. The optional directory holds the reviewed `TURN`, `PERMIT`, `PROHIBITION`, `VEHICLE_RESTRICTION` and `SPEED_LIMIT` KMZ files. The focused game check exercises the shortcut, map, eight cab readings, 41 interchange headroom probes and 33 full-body clearance probes. The test bus continues through the roundabout into the first section of the next lap. The native review writes images to `evidence/sun-tin-wai/`.
+
+The focused check also compares the generated carriageway footprints and the shared fork edge. It drives the loop at the normal 60 Hz physics step. Each tick requires ground contact and road beneath all six wheel positions. The test measures from the local ground plane at each wheel to the road collider. It rejects gaps or penetration above 5 cm, vertical steps above 3 cm and pitch changes above 0.25° per tick. These are game tolerances for the rigid chassis. The `ANTILA_SUN_TIN_WAI_RIDE_OK` log entry reports the measured maxima.
+
+The wider Sha Tin check includes the Sun Tin Wai loop, drives both signed tunnel routes at the normal left-lane offset and probes pavement, headroom, speed-limit changes, building roofs and foundations. It also checks the river cross-section, reservoir elevations and collision beds, the map and the route shortcut. The native review writes views of the Wong Tai Sin ridge, Tate’s Cairn landmarks, Sha Tin valley and the south portal under `evidence/sha-tin-countryside-2026-12-02/`.

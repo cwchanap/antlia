@@ -76,6 +76,13 @@ public partial class Main
             var road=HarbourRoads[roadIndex];
             AddRoad(entry.Name,road.Name,road.Points,road.Width,ReadRanges(entry.Value,entry.Name));
         }
+        // The Sun Tin Wai extract was checked against the newer posting archive separately.
+        foreach(string id in _sunTinWaiRoads)
+        {
+            if(!missing.Remove(id))throw new InvalidOperationException("Overlapping speed packages for "+id);
+            var road=HarbourRoads[_harbourRoadIndex[id]];
+            AddRoad(id,road.Name,road.Points,road.Width,new[]{new RoadSpeedRange(0,1,50)});
+        }
         if(missing.Count!=0)
             throw new InvalidOperationException($"The speed-limit package omits {missing.Count} installed roads, including {missing.First()}. Rebuild it for this map.");
         AddRoad("NATHAN ROAD","NATHAN ROAD",Map.RoadPoints,RoadMap.Width("NATHAN ROAD"),new[]{new RoadSpeedRange(0,1,50)});

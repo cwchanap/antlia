@@ -16,13 +16,19 @@ public partial class Main
     internal sealed record FreeDriveBranch(string Legend,string ForkLabel,Vector3[] Points);
     internal sealed record FreeDriveGuide(string Shortcut,string Title,Vector3[] Outward,Vector3[] Return,
         string StartLabel,string FinishLabel,string? ReturnLabel=null,bool IsInfill=false,string? CabTitle=null,
-        string SecondaryLegend="Return",FreeDriveBranch? Branch=null,Vector3? SecondaryLandmark=null);
+        string SecondaryLegend="Return",FreeDriveBranch? Branch=null,Vector3? SecondaryLandmark=null)
+    {
+        internal string KeyLabel=>Shortcut==","?"Comma":Shortcut;
+    }
     private FreeDriveGuide? _freeDriveGuide;
     internal FreeDriveGuide? ActiveFreeDriveGuide=>HarbourDrive?_freeDriveGuide:null;
 
     private FreeDriveGuide? BuildFreeDriveGuide(int drive)
     {
         if(drive==ShaTinDriveIndex)return BuildShaTinGuide();
+        if(drive==SunTinWaiIndex)return new(",",SunTinWaiName,_harbourRoutes[drive].Points.ToArray(),
+            SourcePath(_sunTinWaiBack).ToArray(),"Tai Wai roundabout","Sun Tin Wai Bus Terminus","Back to Tai Wai roundabout",
+            CabTitle:"Tai Wai → Sun Tin Wai");
         if(drive==StonecuttersDriveIndex)return BuildWaterfrontGuide();
         if(drive is not (KwunTongDriveIndex or KwunTongTownCentreDriveIndex))
         {

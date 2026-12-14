@@ -114,7 +114,7 @@ public partial class Hud
         PrepareFreeDriveGuide(guide);
         DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
         Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
-        Text($"{guide.Shortcut}   {guide.Title}",112,147,24);
+        Text($"{guide.KeyLabel}   {guide.Title}",112,147,24);
         Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
         Text("Shift+M  Hong Kong overview",995,169,13,_mint);
         DrawRect(FreeDriveGuideArea,new Color("0b181a"));
@@ -126,6 +126,23 @@ public partial class Hud
         DrawGuideDashes(_freeDriveReturn,FreeDriveReturnColor);
         if(guide.Branch!=null)DrawGuideDashes(_freeDriveBranch,FreeDriveBranchColor);
         var vehicle=FreeDriveGuidePoint(Game.Bus.GlobalPosition);
+        if(guide.Shortcut==",")
+        {
+            Landmark("Tai Wai Station",new(794,0,-8705),new(-130,-36));
+            Landmark("Che Kung Temple",new(1097,0,-8740),new(-55,36));
+            Landmark("Chun Shek Estate",new(1476,0,-8760),new(12,-14));
+        }
+        void Landmark(string name,Vector3 site,Vector2 offset)
+        {
+            var at=FreeDriveGuidePoint(site);
+            var label=at+offset;
+            var box=new Rect2(label-new Vector2(5,15),new(_font.GetStringSize(name,HorizontalAlignment.Left,-1,14).X+10,21));
+            if(box.Grow(12).HasPoint(vehicle) || at.DistanceTo(vehicle)<14)return;
+            DrawLine(at,box.GetCenter(),_muted,1.2f,true);
+            DrawCircle(at,3,_paper);
+            DrawRect(box,_panel);
+            Text(name,label.X,label.Y,14,_paper);
+        }
         foreach(var (at,label,number) in GuidePins(guide,vehicle))
         {
             if(at!=label)DrawLine(at,label,_paper,1.5f,true);
@@ -187,9 +204,11 @@ public partial class Hud
                 }
             pins.Add((at,label,number));
         }
-        Pin(_freeDriveOutward.Points[0],loop?"1/2":"1");
+        bool roundTrip=!loop && guide.Return.Length>1 && guide.SecondaryLandmark==null &&
+            guide.Outward[0].DistanceTo(guide.Return[^1])<.12f;
+        Pin(_freeDriveOutward.Points[0],loop?"1/2":roundTrip?"1/3":"1");
         if(!loop)Pin(_freeDriveOutward.Points[^1],"2");
-        if(guide.Return.Length>1)
+        if(guide.Return.Length>1 && !roundTrip)
             Pin(guide.SecondaryLandmark is {} landmark?FreeDriveGuidePoint(landmark):_freeDriveReturn.Points[^1],"3");
         if(guide.Branch!=null)Pin(_freeDriveBranch.Points[0],"4");
         return pins;
@@ -206,7 +225,7 @@ public partial class Hud
     private static string FreeDriveCabLabel(Main.FreeDriveGuide guide)
     {
         string separator=guide.Shortcut=="/"?"•":"/";
-        return $"{guide.Shortcut}  {separator}  {guide.CabTitle??guide.Title}";
+        return $"{guide.KeyLabel}  {separator}  {guide.CabTitle??guide.Title}";
     }
 
     internal void CheckFreeDriveGuideMap(Main.FreeDriveGuide guide)
@@ -230,7 +249,7 @@ public partial class Hud
         void CheckFont(Font font)
         {
             float Width(string label,int size)=>font.GetStringSize(label,HorizontalAlignment.Left,-1,size).X;
-            if(Width(FreeDriveCabLabel(guide),12)>346 || Width($"{guide.Shortcut}   {guide.Title}",24)>867 ||
+            if(Width(FreeDriveCabLabel(guide),12)>346 || Width($"{guide.KeyLabel}   {guide.Title}",24)>867 ||
                 Width($"1  {guide.StartLabel}",15)>295 || Width($"2  {guide.FinishLabel}",15)>295 ||
                 Width($"3  {guide.ReturnLabel}",15)>295 || Width(guide.SecondaryLegend,15)>250 ||
                 guide.Branch is {} branch && (Width(branch.Legend,15)>250 || Width($"4  {branch.ForkLabel}",15)>295))
@@ -239,7 +258,7 @@ public partial class Hud
         CheckFont(_font);
         using var fallback=new SystemFont {FontNames=new[]{"DejaVu Sans","sans-serif"}};
         if(fallback.GetFontName()!=_font.GetFontName())CheckFont(fallback);
-        if(guide.IsInfill)GD.Print($"ANTILA_KOWLOON_INFILL_GUIDE_OK: {guide.Shortcut}, signed route arrows, endpoint labels and normal/fallback fonts");
-        else GD.Print($"ANTILA_KWUN_TONG_ROUTE_GUIDE_OK: {guide.Shortcut}, selected map with outward arrows, dashed return and distinct map landmarks");
+        if(guide.IsInfill)GD.Print($"ANTILA_KOWLOON_INFILL_GUIDE_OK: {guide.KeyLabel}, signed route arrows, endpoint labels and normal/fallback fonts");
+        else GD.Print($"ANTILA_KWUN_TONG_ROUTE_GUIDE_OK: {guide.KeyLabel}, selected map with outward arrows, dashed return and distinct map landmarks");
     }
 }

@@ -67,7 +67,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
-        SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--detail-check");
+        SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
         Map = new RoadMap();
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
         PrepareParkEntrances();
@@ -120,7 +120,7 @@ public partial class Main : Node3D
         if(args.Contains("--kai-tak-review"))CallDeferred(MethodName.CaptureKaiTak);
         if(args.Contains("--diamond-hill-review"))CallDeferred(MethodName.CaptureDiamondHill);
         if(args.Contains("--kowloon-grade-review"))CallDeferred(MethodName.CaptureKowloonGrades);
-        if(args.Contains("--sha-tin-review"))CallDeferred(MethodName.CaptureShaTinCountryside);
+        if(args.Contains("--sha-tin-review") || args.Contains("--sun-tin-wai-review"))CallDeferred(MethodName.CaptureShaTinCountryside);
         if(args.Contains("--harbour-clearance-check"))CallDeferred(MethodName.RunHarbourClearanceCheck);
         if(args.Contains("--map-guides-check"))CallDeferred(MethodName.RunMapGuidesCheck);
         if(args.Contains("--west-drive-check"))CallDeferred(MethodName.RunWestDriveCheck);
@@ -890,6 +890,13 @@ public partial class Main : Node3D
             if(OS.GetCmdlineUserArgs().Contains("--map-buffer-check")){Hud.CheckMapGeometry();await CheckMapBufferBudget();QuitGame();return;}
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             if(OS.GetCmdlineUserArgs().Contains("--detail-check")){CheckAssetDetails();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--sun-tin-wai-check"))
+            {
+                CheckTaiWaiArrival();
+                Hud.CheckExpandedMapFooter();
+                await CheckSunTinWai();
+                QuitGame();return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-check"))
             {
                 CheckShaTinTerrain();

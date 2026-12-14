@@ -71,6 +71,28 @@ public partial class BusController : CharacterBody3D
         return Mathf.MoveToward(speed, 0, .27f * dt);
     }
 
+    // This extra query layer marks continuous road profiles. Ordinary collision
+    // still uses layer 1, so a wall or podium cannot set the road pitch.
+    internal const uint GradeSurface=1u<<2;
+    private readonly PhysicsRayQueryParameters3D _gradeRay=new() {CollisionMask=GradeSurface};
+
+    private float? RoadPitch(Vector3 forward)
+    {
+        // A single contact normal can alternate between the nose and tail on
+        // a crest. Measure the chord just inside the 10.55 m collision box.
+        const float span=4.5f;
+        var space=GetWorld3D().DirectSpaceState;
+        float? Height(Vector3 at)
+        {
+            _gradeRay.From=at+Vector3.Up;
+            _gradeRay.To=at-Vector3.Up;
+            using var hit=space.IntersectRay(_gradeRay);
+            return hit.Count==0?null:hit["position"].AsVector3().Y;
+        }
+        return Height(GlobalPosition+forward*span) is float front && Height(GlobalPosition-forward*span) is float rear
+            ?Mathf.Atan2(front-rear,span*2):null;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         BeforePhysics?.Invoke();
@@ -95,7 +117,8 @@ public partial class BusController : CharacterBody3D
         var prior = Rotation;
         var flatForward=new Vector3(-Mathf.Sin(Rotation.Y),0,-Mathf.Cos(Rotation.Y));
         // Follow the floor grade so the long bus nose cannot catch a rising road triangle.
-        float pitch=IsOnFloor()?Mathf.Asin(flatForward.Slide(GetFloorNormal()).Normalized().Y):Rotation.X;
+        float? grade=IsOnFloor()?RoadPitch(flatForward):null;
+        float pitch=grade??(IsOnFloor()?Mathf.Asin(flatForward.Slide(GetFloorNormal()).Normalized().Y):Rotation.X);
         Rotation=new(pitch,Rotation.Y+yaw,0);
         if (TestMove(GlobalTransform, -GlobalBasis.Z * Speed * dt, _steeringHit, .01f) && Mathf.Abs(_steeringHit.GetNormal().Y)<.6f)
             Rotation = prior;
@@ -103,6 +126,8 @@ public partial class BusController : CharacterBody3D
         Velocity = (IsOnFloor()?forward:flatForward) * Speed + Vector3.Up * (IsOnFloor() ? -.4f : Velocity.Y - 20 * dt);
         var before = GlobalPosition;
         MoveAndSlide();
+        // Uphill velocity can disable automatic snapping even at a gentle crest.
+        if(grade.HasValue && !IsOnFloor())ApplyFloorSnap();
         Moved?.Invoke(beforeMove, GlobalTransform);
         DistanceDriven += new Vector2(GlobalPosition.X - before.X, GlobalPosition.Z - before.Z).Length();
         for (int i = 0; i < GetSlideCollisionCount(); i++)

@@ -44,7 +44,10 @@ public partial class Main
         }
 
         LoadShaTinLandscape();
-        BuildShaTinRoads();
+        using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
+        var sunTinWai=extension.RootElement;
+        LoadSunTinWai(sunTinWai);
+        BuildShaTinRoads(sunTinWai.GetProperty("roads"));
         BuildShaTinTerrain();
         BuildShaTinLandscape();
         BuildShaTinVegetation();
@@ -54,6 +57,9 @@ public partial class Main
             throw new Exception("The Sha Tin route must follow the retained free drives");
         _harbourRoutes.Add((ShaTinDriveName,SourcePath(_shaTinOutwardIds)));
         _harbourRouteSources.Add(_shaTinOutwardIds);
+        _harbourRoutes.Add((SunTinWaiName,SourcePath(_sunTinWaiOut)));
+        _harbourRouteSources.Add(_sunTinWaiOut);
+        BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
     }
 
     private FreeDriveGuide BuildShaTinGuide()=>new("=",ShaTinDriveName,_harbourRoutes[ShaTinDriveIndex].Points.ToArray(),
@@ -466,7 +472,8 @@ public partial class Main
             float entrance=portal.Zip(portal.Skip(1),(a,b)=>a.DistanceTo(b)).Sum();
             var from=GradeReviewPoint(portal,entrance-18)+Vector3.Up*2.55f;
             var aim=GradeReviewPoint(SourcePath("-TD_107937"),23)+Vector3.Up*2.2f;
-            var directory=ProjectSettings.GlobalizePath("res://evidence/sha-tin-countryside-2026-12-02");
+            bool estate=OS.GetCmdlineUserArgs().Contains("--sun-tin-wai-review");
+            var directory=ProjectSettings.GlobalizePath(estate?"res://evidence/sun-tin-wai":"res://evidence/sha-tin-countryside-2026-12-02");
             System.IO.Directory.CreateDirectory(directory);
             var shots=new (string Name,Vector3 From,Vector3 Target)[] {
                 ("wong-tai-sin-ridge",new(2450,255,-5520),new(2570,210,-6960)),
@@ -474,8 +481,32 @@ public partial class Main
                 ("sha-tin-valley",new(3130,290,-9680),new(1110,68,-8370)),
                 ("lion-rock-south-portal",from,aim),
             };
+            if(estate)
+            {
+                ShowRouteSelect();StartHarbourDrive(SunTinWaiIndex);
+                SetCab(false);Bus.SetPaused(true);
+                var terminus=new RoutePath();
+                foreach(var point in SourcePath("TD_164234"))terminus.Add(point,0,"SUN TIN WAI");
+                Bus.ResetAt(terminus.At(47,-3.8f),terminus.Heading(47));
+                Bus.Position-=Vector3.Up*.09f;
+                var bus=Bus.Position;
+                shots=new (string,Vector3,Vector3)[]{
+                    ("sun-tin-wai",bus+Bus.Basis*new Vector3(6.8f,3.6f,-14),bus+Bus.Basis*new Vector3(-1.65f,2,0)),
+                    ("estate-loop",new(1660,127,-8182),new(1420,20,-8450)),
+                    ("tai-wai-station",new(779,2.4f,-8690),new(804,2.6f,-8710)),
+                    ("che-kung-miu-road",new(1105,3,-8823),new(1192,5,-8851)),
+                    ("che-kung-temple",new(1100,11,-8805),new(1098,8,-8745)),
+                    ("route-guide",bus+Vector3.Up*80+Vector3.Back*65,bus),
+                };
+            }
             foreach(var (name,position,target) in shots)
             {
+                if(name=="route-guide")
+                {
+                    using var key=new InputEventKey {Keycode=Key.M,PhysicalKeycode=Key.M,Pressed=true};
+                    _UnhandledInput(key);
+                    Hud.Visible=true;Hud.QueueRedraw();
+                }
                 EnsureBuildingsAt(position);
                 Camera.Position=position;Camera.LookAt(target);UpdateKowloonAreaCameraFog();
                 for(int i=0;i<4;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

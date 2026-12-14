@@ -779,6 +779,7 @@ public partial class Main
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             KwunTongTownCentreDriveIndex=>HasKwunTongTownCentre && _harbourRoutes[route].Name==KwunTongTownCentreDriveName &&
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
+            SunTinWaiIndex=>_harbourRoutes[route].Name==SunTinWaiName,
             ShaTinDriveIndex=>HasShaTinRoads && _harbourRoutes[route].Name==ShaTinDriveName,
             >=WestKowloonInfillIndex=>HasKowloonInfillDrive(route),
             _=>true
@@ -825,7 +826,7 @@ public partial class Main
         EnterHarbourCab(points,start,firstId,-1);
         bool infill=HasKowloonInfillDrive(route);
         if(infill || route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
-            DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex or KwunTongDriveIndex or KwunTongTownCentreDriveIndex or ShaTinDriveIndex)
+            DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex or KwunTongDriveIndex or KwunTongTownCentreDriveIndex or ShaTinDriveIndex or SunTinWaiIndex)
         {
             ShowNotice(name+(infill?" • M map":$" • M map • R returns to {Route.Number}"));
             return;
@@ -1192,7 +1193,7 @@ public partial class Main
         await CheckGovernmentMap();
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         int expectedRoutes=HasKwunTongTownCentre?22+_kowloonInfillRouteCount:HasKwunTongStarter?21:HasWongTaiSinConnections?20:HasShamShuiPoWaterfront?18:HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14;
-        Check(_harbourRoutes.Count==expectedRoutes+(HasShaTinDrive?1:0) &&
+        Check(_harbourRoutes.Count==expectedRoutes+(HasShaTinDrive?2:0) && HasSunTinWaiDrive==HasShaTinDrive &&
             (!HasKwunTongTownCentre || (HasKwunTongTownCentreDrive && HasKwunTongStarter)) &&
             (!HasKwunTongStarter || (HasKwunTongDrive && HasWongTaiSinConnections)) &&
             (!HasWongTaiSinConnections || (HasStonecuttersDrive && HasDiamondHillInterchangeDrive && HasPrinceEdwardRoadEastDrive)) &&
@@ -1332,7 +1333,7 @@ public partial class Main
 
     private async Task CheckHarbourDrives(int? driveIndex=null,
         IReadOnlyDictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)>? signedDrives=null,
-        bool checkShaTinChassis=false)
+        bool checkShaTinChassis=false,Action<int>? checkRide=null)
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         SetPhysicsProcess(false);HarbourDrive=true;Bus.AutomaticTest=true;Engine.TimeScale=4;
@@ -1420,7 +1421,7 @@ public partial class Main
             var signedIds=signedDrives?[route.Name].SourceIds.Select(id=>id.TrimStart('-')).ToHashSet(StringComparer.Ordinal);
             bool checkCrossingChassis=signedIds!=null && signedIds.Overlaps(_soUkTaiPoDeckIds);
             // The short crest transitions need the same physics step used during play.
-            Engine.TimeScale=checkCrossingChassis?1:4;
+            Engine.TimeScale=checkCrossingChassis || checkRide!=null?1:4;
             var crossingAprons=checkCrossingChassis?_kowloonAreaTrimmedSegments
                 .Where(entry=>signedIds!.Contains(entry.Key.Id) && _chingCheungModelJunctions.Contains(entry.Value.Name))
                 .Select(entry=>entry.Value.Name).ToHashSet(StringComparer.Ordinal):null;
@@ -1437,7 +1438,8 @@ public partial class Main
             for(int frame=0;frame<10;frame++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             int contacts=Bus.Collisions,closest=0,supportedChassis=0;float driven=Bus.DistanceDriven,minY=0;
             float exitStation=0,exitClearance=float.PositiveInfinity;
-            for(int tick=0;tick<Mathf.Max(22000,path.Count*20) && closest<path.Count-(guided?2:3);tick++)
+            int tickLimit=Mathf.Max(22000,path.Count*20)*(checkRide!=null?4:1);
+            for(int tick=0;tick<tickLimit && closest<path.Count-(guided?2:3);tick++)
             {
                 float best=float.MaxValue;
                 for(int i=Mathf.Max(0,closest-4),end=Mathf.Min(path.Count,closest+20);i<end;i++)
@@ -1498,6 +1500,7 @@ public partial class Main
                 minY=Mathf.Min(minY,Bus.Position.Y);
                 if(tick%1500==0)GD.Print($"ANTILA_HARBOUR_PROGRESS: {route.Name} {closest}/{path.Count}, speed {Bus.Kmh:0} km/h");
                 Check(Bus.Collisions==contacts,$"Harbour contact on {route.Name}: {Bus.Position}, node {closest}, road {path[closest]}, off-centre {best}, pitch {Bus.Rotation.X}");
+                checkRide?.Invoke(closest);
                 if(leftLaneExit!=null)
                 {
                     var (station,clearance)=KowloonAreaExitLanePose(leftLaneExit);
