@@ -1,6 +1,6 @@
 # Kowloon infill
 
-Start these free drives from route select or while stopped. Press **M** to see the local route and its direction arrows, **Shift+M** to switch between the local route and the Hong Kong overview, and **R** to return to the selected service.
+Start these guided drives from the menu or while stopped. Press **M** for nearby streets, then **Enter** for the route and its direction arrows. **Shift+M** opens the Hong Kong overview. After closing the map, press **R** to return to the selected service.
 
 | Key | Drive | Distance | Added roads |
 | --- | --- | ---: | ---: |
@@ -23,7 +23,7 @@ The compiler appends 134 level-zero Transport Department centreline sections and
 
 The 19 November 2026 WGS84 centreline archive SHA-256 is `ebdc7052bbd07fbc3f6f068012ba8354e62c9f3c21c080d6cd43f334b1169adf`. The TURN archive SHA-256 is `b6911192e9cfc9c719ec317d3a5c2a7e6db01fc27d751af952546203ac7a9bc4`.
 
-The checked northwest itineraries use existing mapped roads to bypass three prohibited turns in the original route snapshots. **B** covers 5.573 km to Kwai Chung, **U** covers 3.644 km to Tsuen Wan, and **O** covers 8.386 km to Sham Tseng. The launches and destinations match the original drives. Press **M** to see the active itinerary on the Hong Kong overview. The infill compiler publishes the signed itinerary file alongside its historical harbour snapshot and checks both during replay. [Transport Department TURN archive](https://static.data.gov.hk/td/road-network-v2/TURN.kmz) · [Signed northwest routes](../Data/northwest-drive-routes.json)
+The checked northwest itineraries use existing mapped roads to bypass three prohibited turns in the original route snapshots. **B** covers 5.573 km to Kwai Chung, **U** covers 3.644 km to Tsuen Wan, and **O** covers 8.386 km to Sham Tseng. The launches and destinations match the original drives. Press **Shift+M** to see the active itinerary on the Hong Kong overview. The infill compiler publishes the signed itinerary file alongside its historical harbour snapshot and checks both during replay. [Transport Department TURN archive](https://static.data.gov.hk/td/road-network-v2/TURN.kmz) · [Signed northwest routes](../Data/northwest-drive-routes.json)
 
 **N** follows a 3.495 km legal-direction route from Sham Shui Po through Cheung Sha Wan to Lai Chi Kok, keeping both original endpoints. The compiler compares the retained centreline samples with the Transport Department’s native vertex order for all 46 sections before checking one-way directions and turns. [Native direction survey](../Data/northwest-drive-road-directions.json)
 

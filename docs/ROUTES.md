@@ -2,9 +2,9 @@
 
 **Scheduled alignments.** H2 and H3 reference the original harbour indices and distances in `Data/routes.json`. The game saves these alignments before applying [surveyed free-drive directions](MAP_REVIEW_FIXES.md#free-drive-directions). Service stop locations, lane fitting and passenger totals stay on the original fictional alignments. The free-drive direction audit covers the 29 shortcuts and their branches.
 
-The game opens on a route select screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. Free drives remain on the same screen for exploring without stops or scoring.
+The game opens on the drive selection screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. The fourth card starts Free drive. Pick Tsim Sha Tsui, Mong Kok, Hung Hom, Wan Chai, Kai Tak, Tsuen Wan, Sham Tseng or Tai Wai. The starting positions use Nathan Road and the existing directed drive approaches. A route-free bus has no scheduled stops, passengers or scoring. The guided drives are still available through their shortcuts.
 
-Press **M** during a service to see the numbered stops, the bus and the next stop. **Shift+M** switches to the Hong Kong overview. The bus stays paused while either map is open. [Map controls and tests](MAP_REVIEW_FIXES.md#route-guides)
+Press **M** during a service to see the nearby streets, the bus and the next stop. Press **Enter** on that map to see the complete stop list and route. **Shift+M** switches to the Hong Kong overview. The bus stays paused while either map is open. [Map controls and tests](MAP_REVIEW_FIXES.md#route-guides)
 
 All three services are fictional. Route numbers, stop names, stop placements and waiting passengers are authored prototype data, not published bus routes, timetables or surveyed bus stops. Stop names reference a nearby street in the bundled Transport Department centreline data.
 
@@ -42,7 +42,8 @@ The table and lane fitting load before decorative scenery. H2 and H3 share a tem
 
 | Screen | Keys |
 | --- | --- |
-| Route select | Up / Down or 1–3 choose, Enter opens the briefing, a click selects a card. T, I, J, K, L, N, B, U, O, P and Y start the free drives. A free drive has no service, so the bus blinds read NOT IN SERVICE and the map shows no route or stops. |
+| Route select | Use Up / Down or click a card. Keys 1–3 select a service and Enter opens its briefing. The [guided shortcuts](../README.md#play) start immediately. |
+| Free drive | Space on the menu or click the card. Left / Right or a click selects a start. Enter or the start button launches. R resets to that start. Tab returns to the previously selected service. |
 | Briefing | Enter starts, C picks chase or cab view, Escape returns. |
 | Driving | Tab ends the route early. R restarts the same route. Escape pauses. |
 | Results | R drives the route again, Enter or Tab returns to route select. |
@@ -67,11 +68,15 @@ The harbour roads are government centrelines given authored widths: 12 m on the 
 
 ## Map drawing
 
-The minimap, expanded M map and route-select map simplify and cull their road-background lines for HUD rendering. Polyline endpoints are preserved exactly, and simplified linework stays within 0.35 physical output pixel of its source. Viewport culling keeps segments that can touch the padded canvas; same-class lines are batched into `DrawMultiline` calls. Resizing the presentation refreshes the map canvases and textures. This affects map drawing only; road data, route geometry, collision and driving physics keep their existing source geometry. The native `--map-buffer-check` passed its 2880 × 1800 resize and texture-refresh check; see [startup performance](STARTUP_PERFORMANCE.md) for the render-buffer readings.
+The live GPS draws the nearby part of the street network, including the Nathan Road model, with the bus facing up. The local map starts north-up, about 1.7 km wide. Both use the same road lines and bus pose. The HUD caches roads inside a padded area and clips each stroke to the current view. The service line follows the driving lane through each stop bay. Zooming around the cursor preserves the selected world position. Panning affects only the paused local view.
+
+The regional overview, its inset and the route-select map simplify and cull their road-background lines for HUD rendering. Polyline endpoints are preserved exactly, and simplified linework stays within 0.35 physical output pixel of its source. Viewport culling keeps segments that can touch the padded canvas; same-class lines are batched into `DrawMultiline` calls. Resizing the presentation refreshes the map canvases and textures. This affects map drawing only; road data, route geometry, collision and driving physics keep their existing source geometry. The native `--map-buffer-check` passed its 2880 × 1800 resize and texture-refresh check; see [startup performance](STARTUP_PERFORMANCE.md) for the render-buffer readings.
 
 ## Reproduce checks and views
 
 ```sh
+./run.command --headless -- --map-guides-check       # free drive starts, GPS controls, 30 guided drives and three services
+./run.command -- --navigation-review                 # drive picker, GPS, zoom, route guide and stop screenshots
 ./run.command --headless -- --route-check            # data, menu flow, missed stop, abandoned trip, then H1, H2 and H3 driven
 ./run.command --headless -- --route-check --route=H2 # the same, driving only H2
 ./run.command --headless -- --stop-survey            # candidate stop sites and fitted lanes for H2 and H3
@@ -113,7 +118,7 @@ Runs used Godot 4.6.2 .NET on Linux in a cloud container. Captures used Xvfb wit
 - **Expanded-map legend.** On the M map, H2's eight stop labels started at y=600 and ran down into the footer lines at y=759 and y=784. The same column holds the Yau Ma Tei, Jordan, Tsim Sha Tsui East and tunnel names. The labels already crossed the last two, and ending the list above the footer made them cross all four. Stop labels now list the terminus first in the clear north-east corner of the map, with leader lines to each stop. District names get a panel-coloured backing so those lines pass behind them. `--route-check` asserts that every route's labels stay inside the map and clear of the district names and of each other. `--route-capture` adds `h2-map.png` and `h3-map.png`.
 - **Capture boarding.** `--route-capture` is not a self-test launch, so `_Process` advanced the service as well as the scripted driver, and each stop in `results-h1.png` boarded in about 2 s instead of 4 s. The capture now sets `SelfTest`, as `--capture` already did.
 - `--route-check` passes with the new label assertion, again driving H1, H2 and H3 with every stop served. `--route-capture` exits 0, and its H2 map, H3 map and H1 results were inspected. Build: **0 warnings / 0 errors**.
-- **Free drive presentation.** Starting a free drive used to keep the last previewed service on the bus blinds and on the map. The front blind now reads NOT IN SERVICE, the rear one is blank, and the minimap and M map show no route line, stops or stop list. This applies from route select and from the in-game shortcuts. `--route-check` covers both entry points, and `--route-capture` saves `free-drive-map.png`.
+- **Free drive presentation.** Starting a free drive used to keep the last previewed service on the bus blinds and on the map. The front blind now reads NOT IN SERVICE and the rear one is blank. Free drive shows nearby streets without a service line or stops. Guided shortcuts draw the selected itinerary. `--route-check` covers both entry points, and `--route-capture` saves `free-drive-map.png`.
 - **Arrival times.** The results table's ARRIVED time was logged when boarding finished, at least 4 s after the bus reached the bay. It is now logged when the doors first open in the bay. `--route-check` requires each arrival to come more than 3.5 s before that stop's boarding finishes.
 - On the second round, `--route-check` passed with the same drives as above, every stop served. `--route-capture` exits 0 with eleven images. `free-drive-map.png` and `results-h1.png` were inspected: the free-drive map has no route, and the H1 terminus arrives at 03:38 in a 03:42 journey. Build: **0 warnings / 0 errors**.
 

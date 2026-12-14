@@ -35,8 +35,10 @@ public partial class Hud
         {
             var road=Game.HarbourRoads[index];
             var points=road.Points.Select(Flat).ToArray();
+            int layer=road.Width>=14?4:2;
             if(!coverage.TryGetValue(index,out var covered))
             {
+                IndexGpsLine(points,road.Name,road.Tunnel?3:layer);
                 (road.Tunnel?tunnels:streets).Add(points);
                 continue;
             }
@@ -48,6 +50,7 @@ public partial class Hud
                 if(end<covered.Length && covered[end]==covered[start])continue;
                 var run=points[start..(end+1)];
                 if(covered[start])_areaCoveredMapLines.Add(run);
+                IndexGpsLine(run,road.Name,covered[start]?3:layer);
                 (covered[start]?tunnels:streets).Add(run);
                 start=end;
             }
@@ -57,6 +60,9 @@ public partial class Hud
             Game.Map.SideRoads.Select(road=>road.Points.Select(Flat).ToArray()).ToArray(),
             streets.ToArray(),tunnels.ToArray()
         };
+        foreach(var coast in _rawMapLines[0])IndexGpsLine(coast,"",0);
+        for(int i=0;i<Game.Map.SideRoads.Count;i++)IndexGpsLine(_rawMapLines[1][i],Game.Map.SideRoads[i].Name,1);
+        IndexGpsLine(Game.Map.RoadPoints.Select(Flat).ToArray(),"NATHAN ROAD",4);
     }
 
     private void DrawMapBridgeMarks(Control canvas,Vector2 pixelOffset,Vector2 pixelScale,Vector2I size,float inkScale,Color roadColor)

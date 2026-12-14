@@ -788,17 +788,29 @@ public partial class Main
 
     private bool CanStartHarbourDrive=>!Paused && !Complete && !MapOpen && Bus.Kmh<=.5f;
 
-    private void EnterHarbourCab(IReadOnlyList<Vector3> points,int start,string firstId,float laneSide)
+    private (Vector3 Position,float Heading) HarbourStart(IReadOnlyList<Vector3> points,int start,string firstId,float laneSide)
     {
-        if(Menu){Menu=Briefing=false;Bus.RestartAudio();}
-        ResetPassengers();
-        Passengers=0;Boarding=0;_arrivedAt=null;
-        HarbourDrive=true;Complete=false;SetBlinds();
         var forward=(points[start+1]-points[start]).Normalized();
         var first=HarbourRoads[_harbourRoadIndex[firstId.TrimStart('-')]];
         var offset=laneSide*BusLaneCenterOffset(first.Width,first.Elevated);
-        Bus.ResetAt(points[start]+forward.Cross(Vector3.Up)*offset,Mathf.Atan2(-forward.X,-forward.Z));
-        Bus.SetPaused(false);SetCab(true);
+        return (points[start]+forward.Cross(Vector3.Up)*offset,Mathf.Atan2(-forward.X,-forward.Z));
+    }
+
+    private void StartOffDuty(Vector3 position,float heading,bool cab)
+    {
+        Menu=Briefing=ChoosingFreeDrive=false;
+        ResetPassengers();
+        foreach(var route in Routes)foreach(var group in route.Waiting)group.Visible=false;
+        Passengers=0;Boarding=0;_arrivedAt=null;
+        HarbourDrive=true;Complete=false;SetBlinds();
+        Bus.ResetAt(position,heading);
+        Bus.SetPaused(false);Bus.RestartAudio();SetCab(cab);
+    }
+
+    private void EnterHarbourCab(IReadOnlyList<Vector3> points,int start,string firstId,float laneSide)
+    {
+        var pose=HarbourStart(points,start,firstId,laneSide);
+        StartOffDuty(pose.Position,pose.Heading,true);
     }
 
     private void StartHarbourDrive(int route=0,bool linCheung=false)

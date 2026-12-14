@@ -109,6 +109,7 @@ public partial class Main : Node3D
         _vehicleMeshes=Bus.Model.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
         var layer = new CanvasLayer();
         AddChild(layer);
+        LoadFreeDriveStarts();
         Hud = new Hud { Game = this };
         layer.AddChild(Hud);
         UpdateCamera(1, true);
@@ -123,6 +124,7 @@ public partial class Main : Node3D
         if(args.Contains("--sha-tin-review") || args.Contains("--sun-tin-wai-review"))CallDeferred(MethodName.CaptureShaTinCountryside);
         if(args.Contains("--harbour-clearance-check"))CallDeferred(MethodName.RunHarbourClearanceCheck);
         if(args.Contains("--map-guides-check"))CallDeferred(MethodName.RunMapGuidesCheck);
+        if(args.Contains("--navigation-review"))CallDeferred(MethodName.CaptureNavigation);
         if(args.Contains("--west-drive-check"))CallDeferred(MethodName.RunWestDriveCheck);
         if(args.Contains("--northwest-drive-routes-check"))CallDeferred(MethodName.RunNorthwestDriveRoutesCheck);
         if (SelfTest) CallDeferred(MethodName.RunChecks);
@@ -530,18 +532,26 @@ public partial class Main : Node3D
         _cabState.Modulate=new Color(Bus.DoorInterlock?"f3bb55":"9fdbbb");
     }
 
+    internal void CloseMap()
+    {
+        MapOpen=_showMapOverview=false;
+        Hud.ResetLocalMap();
+        Bus.SetPaused(Paused || Complete);
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if(Menu){MenuInput(e);return;}
         if(e.IsActionPressed("pause"))
         {
-            if(MapOpen)MapOpen=false; else Paused=!Paused;
+            if(MapOpen){CloseMap();return;}
+            Paused=!Paused;
             Bus.SetPaused(Paused || Complete);
             return;
         }
         if(e.IsActionPressed("map"))
         {
-            var guide=ActiveFreeDriveGuide;
+            Hud.ResetLocalMap();
             if(e is InputEventKey {ShiftPressed:true})
             {
                 _showMapOverview=!MapOpen || !_showMapOverview;
@@ -553,8 +563,12 @@ public partial class Main : Node3D
                 _showMapOverview=false;
             }
             Bus.SetPaused(Paused || Complete || MapOpen);
-            if(MapOpen && !_showMapOverview && guide!=null)Hud.PrepareFreeDriveGuide(guide);
             return;
+        }
+        if(MapOpen)
+        {
+            if(!MapOverview && Hud.HandleMapInput(e))return;
+            if(!e.IsActionPressed("mute") && e is not InputEventKey {Keycode:Key.F12})return;
         }
         if(TryFreeDriveShortcut(e))return;
         if(e.IsActionPressed("routes") && !MapOpen)
@@ -565,6 +579,7 @@ public partial class Main : Node3D
         if(Complete && e.IsActionPressed("confirm")){ShowRouteSelect();return;}
         if(e.IsActionPressed("restart"))
         {
+            if(Roaming){BeginRoaming();return;}
             _pendingRoute=RouteIndex;
             // As on quit, finish temporary C# wrappers before replacing their native scene/resources.
             GC.Collect();GC.WaitForPendingFinalizers();

@@ -316,7 +316,7 @@ public partial class Main
 
     private void PreviewRoute(int index)
     {
-        _freeDriveGuide=null;
+        ChoosingFreeDrive=false;_freeDriveGuide=null;
         ResetPassengers();
         RouteIndex=index;Route=Routes[index];StopIndex=0;Passengers=0;Boarding=0;_arrivedAt=null;SetBlinds();
         foreach(var route in Routes)foreach(var group in route.Waiting)group.Visible=route==Route;
@@ -351,7 +351,7 @@ public partial class Main
         StartHarbourDrive(drive,linCheung);
     }
 
-    private void RunMapGuidesCheck()
+    private async void RunMapGuidesCheck()
     {
         void Press(Key key,bool shift=false)
         {
@@ -362,7 +362,11 @@ public partial class Main
         {
             var start=Bus.Position;
             Press(Key.M);
-            if(!MapOpen || MapOverview || Bus.IsPhysicsProcessing())throw new Exception(name+" local guide failed");
+            if(!MapOpen || MapOverview || Hud.GuideOpen || Bus.IsPhysicsProcessing())throw new Exception(name+" local map failed");
+            Press(Key.Enter);
+            if(!Hud.GuideOpen || Bus.IsPhysicsProcessing())throw new Exception(name+" itinerary failed");
+            Press(Key.Enter);
+            if(Hud.GuideOpen || !MapOpen)throw new Exception(name+" local map restore failed");
             Press(Key.M,true);
             if(!MapOverview || Bus.IsPhysicsProcessing())throw new Exception(name+" overview failed");
             Press(Key.M,true);
@@ -374,6 +378,7 @@ public partial class Main
         {
             SelfTest=true;
             CheckAustinSurfaceWarning();
+            await CheckRoaming();
             var shortcuts=FreeDriveShortcuts.Select(s=>(s.Key,false))
                 .Concat(new[]{(Key.Z,true),(Key.Bracketleft,false),(Key.Bracketright,false),(Key.Slash,false),(Key.Backslash,false)});
             int count=0;
@@ -446,8 +451,9 @@ public partial class Main
             else if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click && Hud.StartButton.HasPoint(Hud.Virtual(click.Position)))BeginRoute(RouteIndex);
             return;
         }
-        if(e.IsActionPressed("menu_up"))PreviewRoute((RouteIndex+Routes.Count-1)%Routes.Count);
-        else if(e.IsActionPressed("menu_down"))PreviewRoute((RouteIndex+1)%Routes.Count);
+        if(FreeDriveMenuInput(e))return;
+        if(e.IsActionPressed("menu_up"))SelectDriveCard(-1);
+        else if(e.IsActionPressed("menu_down"))SelectDriveCard(1);
         else if(e.IsActionPressed("confirm"))Briefing=true;
         else if(TryFreeDriveShortcut(e))return;
         else if(e is InputEventKey {Pressed:true,Echo:false} key && key.Keycode>=Key.Key1 && key.Keycode<Key.Key1+Routes.Count)
@@ -456,7 +462,7 @@ public partial class Main
         {
             var at=Hud.Virtual(click.Position);
             for(int i=0;i<Routes.Count;i++)
-                if(Hud.RouteCard(i).HasPoint(at)){if(i==RouteIndex)Briefing=true;else PreviewRoute(i);}
+                if(Hud.RouteCard(i).HasPoint(at)){if(!ChoosingFreeDrive && i==RouteIndex)Briefing=true;else PreviewRoute(i);}
         }
     }
 
@@ -558,7 +564,9 @@ public partial class Main
         Check(OnBoard==0 && _seats.All(s=>!s.Visible) && _departed.Count==0,"route change retained riders");
         Check(Menu && !Briefing && !Bus.IsPhysicsProcessing() && Routes[RouteIndex].Waiting.All(w=>w.Visible),"route select must pause the bus on the chosen route");
         Press("menu_down");Check(Route==Routes[1] && Routes[0].Waiting.All(w=>!w.Visible) && Routes[1].Waiting.All(w=>w.Visible),"menu down must preview H2");
-        Press("menu_up");Press("menu_up");Check(Route==Routes[2],"menu up must wrap to H3");
+        Press("menu_up");Press("menu_up");Check(ChoosingFreeDrive,"menu up must wrap to free drive");
+        Press("menu_up");Check(Route==Routes[2] && !ChoosingFreeDrive,"menu up from free drive must select H3");
+        Press("menu_down");Check(ChoosingFreeDrive,"menu down from H3 must select free drive");
         Press("menu_down");Press("confirm");Check(Briefing && Route==Routes[0],"enter must open the briefing");
         Press("pause");Check(Menu && !Briefing,"escape must return from the briefing");
         Press("menu_down");Press("confirm");Press("confirm");

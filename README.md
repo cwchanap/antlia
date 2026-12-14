@@ -1,6 +1,6 @@
 # Antila — Kowloon Bus
 
-A playable **Godot 4.6 .NET / C#** bus-driving scene across Tsim Sha Tsui and Jordan, Hong Kong. Pick one of three fictional services on the route select screen, drive an original cream-and-red double-decker stop by stop to its terminus, and read the trip results: H1 runs up Nathan Road from Tsim Sha Tsui to Jordan, H2 continues through Mong Kok to Sham Shui Po, and H3 crosses the harbour from Hung Hom to Wan Chai. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
+A playable **Godot 4.6 .NET / C#** bus-driving scene across Tsim Sha Tsui and Jordan, Hong Kong. Explore in Free drive or pick one of three fictional services and drive a cream-and-red double-decker to its terminus. H1 runs up Nathan Road from Tsim Sha Tsui to Jordan, H2 continues through Mong Kok to Sham Shui Po, and H3 crosses the harbour from Hung Hom to Wan Chai. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
 
 ![Expanded Kowloon and Cross-Harbour map](evidence/lai-chi-kok-expansion-2026-10-12/map.png)
 
@@ -10,7 +10,9 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Tsim Sha Tsui and Jo
 
 If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc`, [restore the assets with DVC](docs/DVC.md) before opening Godot. The game runs offline after setup.
 
-**M** shows the selected path on all 30 free drives and a numbered stop list on H1, H2 and H3. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
+**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of eight starting points with a click or **Left / Right**, then press **Enter**. **R** resets to that starting point and **Tab** returns to the menu. The 30 guided drives still have their own shortcuts.
+
+The corner GPS follows the bus with the road ahead at the top. **M** opens a north-up street map centered on your position. Drag or press the arrow keys to pan. Zoom with the wheel or **+ / −** and press **Home** to recenter. On a service or guided drive, press **Enter** on the map for the complete itinerary. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
 
 Open `project.godot` in **Godot_mono** and press **F5** after building C#, or double-click **run.command**. The launcher builds C#, imports assets and starts the game. This Mac has Godot .NET 4.6.2 and .NET 8; the ordinary `godot` command points to a different, non-Mono installation.
 
@@ -20,11 +22,12 @@ Open `project.godot` in **Godot_mono** and press **F5** after building C#, or do
 
 On another machine set `GODOT_BIN` to a Godot 4.6 .NET executable. The SDK may require an initial NuGet restore; the game runs offline once built.
 
-The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C picks the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, average speed, stops served and missed, passengers, bay accuracy, contacts and red lights. R drives the route again; Enter returns to the menu. Free drives start from the same screen. See [routes, stops and checks](docs/ROUTES.md).
+The game opens on **Choose a drive**. Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C picks the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, average speed, stops served and missed, passengers, bay accuracy, contacts and red lights. R drives the route again; Enter returns to the menu. Free drives start from the same screen. See [routes, stops and checks](docs/ROUTES.md).
 
 | Key | Action |
 | --- | --- |
-| Up / Down, 1–3 | Choose a route on the route select screen |
+| Up / Down, 1–3 | Move between the four cards or select a numbered service |
+| Space on the menu | Choose Free drive. Left / Right selects a starting point. |
 | Enter | Open the briefing, start the route, or leave the results |
 | W / Up | Accelerate |
 | S / Down | Brake |
@@ -33,7 +36,9 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 | E | Open / close left-side doors, while stopped |
 | Q | Drive / reverse, while stopped |
 | C | Chase / right-hand cab camera |
-| M | Pause and open the local map for any service or free drive. Press again to resume. |
+| M | Open the nearby street map. M or Escape closes it and restores the previous pause state. |
+| Enter on the map | Switch between the local map and the full itinerary for a service or guided drive |
+| Arrows, + / −, Home on the local map | Pan, zoom, recenter. Mouse drag and wheel also work. |
 | Shift+M | Open the Hong Kong overview or switch between the overview and local map |
 | I | Start island free drive through Wan Chai / Causeway Bay while stopped |
 | J | Start the Admiralty / Central loop while stopped |
@@ -63,19 +68,19 @@ The game opens on **route select**. Choose H1, H2 or H3 with Up / Down or 1–3,
 | 0 | Start the Kowloon Bay → Kai Tak commercial drive from route select or while stopped |
 | Minus (-) | Start the Choi Wan → Choi Hung drive via New Clear Water Bay Road from route select or while stopped |
 | F | Start the Kai Tak Cruise Terminal → Kai Tak drive from route select or while stopped |
-| T | Start a Cross-Harbour free drive while stopped in an active game |
+| T | Start the Cross-Harbour drive from the menu or while stopped |
 | H | Horn |
 | V | Mute / unmute all game audio |
 | Escape | Pause / resume |
 | Tab | End the route early; from a free drive or the results, return to route select |
-| R | Restart the current route |
+| R | Reset to your chosen Free drive start, restart a service, or leave a guided drive for the selected service |
 | F12 | Save the current view to `evidence/` |
 
 Traffic lights control fourteen junctions: ten on Nathan Road from Peking Road to Jordan Road, plus Canton / Haiphong, Canton / Austin, Chatham / Granville and Chatham / Mody. Brake behind the white stop line on red or red-and-amber; amber means stop if safe. The next-signal panel shows the relevant approach and distance from the bus nose. Taxis wait at signals; the bus remains under your control, with red-light crossings recorded in the completion summary.
 
 Press **T** while stopped to start on the Hung Hom approach in cab view. Each tunnel tube follows about **1.857 km** of government centreline geometry. Depth and interior dimensions are authored. **M** shows the local route and **Shift+M** opens the Hong Kong overview. **R** returns to the selected service. See [Cross-Harbour data, limits and verification](docs/CROSS_HARBOUR.md).
 
-Turn onto side streets to explore the wider district; **M** shows your position, the current route and its stops.
+Turn onto side streets to explore the wider district. **M** shows your position and any nearby service stops.
 
 Follow the route in the **kerbside left lane**. Pull into the green stop marker, align with the road, stop completely and open the doors. Boarding takes four seconds. Close the doors before accelerating. A stop passed by more than 30 m counts as missed; the terminus ends the trip. H1, H2 and H3 are fictional prototype services with authored stops, not actual published bus routes.
 
@@ -88,8 +93,8 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - A connected 2.122 km Wong Tai Sin → Kowloon City drive, with 552 added government road sections and a northern building asset containing 1,666 parts. Press **Y while stopped**; [sources, authored grades and checks](docs/WONG_TAI_SIN_EXPANSION.md).
 - A connected 3.140 km Diamond Hill → Wong Tai Sin drive through Tsz Wan Shan and Po Kong Village Road, with government-sourced streets, building massing and public spaces. Press **G** from route select or while stopped. [District coverage and government sources](docs/DIAMOND_HILL_EXPANSION.md)
 - A 1.600 km Hammer Hill → Choi Hung drive with 35 added road sections, two raised Hammer Hill carriageways and surveyed hillside relief at east Tsz Wan Shan. Press **X** from route select or while stopped. [Full-district sources and coverage](docs/WONG_TAI_SIN_DISTRICT.md)
-- The northern countryside extends across Lion Rock and Tate’s Cairn into Sha Tin District. The 8.08 km return drive uses both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** to start and **M** for the guide. [Sha Tin countryside sources and verification](docs/SHA_TIN_COUNTRYSIDE.md)
-- Press **comma** to enter the Tai Wai Station interchange under The Wai, pass Che Kung Temple and Chun Shek, and climb to Sun Tin Wai. Press **M** to see the return along Sha Tin Tau Road and complete the 3.98 km loop. [Sun Tin Wai drive and sources](docs/SHA_TIN_COUNTRYSIDE.md#tai-wai-station-to-sun-tin-wai)
+- The northern countryside extends across Lion Rock and Tate’s Cairn into Sha Tin District. The 8.08 km return drive uses both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** to start and **M** then **Enter** for the guide. [Sha Tin countryside sources and verification](docs/SHA_TIN_COUNTRYSIDE.md)
+- Press **comma** to enter the Tai Wai Station interchange under The Wai, pass Che Kung Temple and Chun Shek, and climb to Sun Tin Wai. Press **M** then **Enter** to see the return along Sha Tin Tau Road and complete the 3.98 km loop. [Sun Tin Wai drive and sources](docs/SHA_TIN_COUNTRYSIDE.md#tai-wai-station-to-sun-tin-wai)
 - A 426 m drive through Diamond Hill Station Public Transport Interchange and a 930 m drive from Prince Edward Road East to Choi Hung. Press **4** or **5** from route select or while stopped. [Surveyed alignments and rebuild instructions](docs/WONG_TAI_SIN_DISTRICT.md#diamond-hill-interchange-and-choi-hung-connections)
 - A connected 6.111 km Kowloon City → To Kwa Wan → Whampoa → Hung Hom drive, adding 1,507 government road sections and 6,840 building parts. Press **P while stopped**; [sources, terrain limits and checks](docs/EAST_KOWLOON_EXPANSION.md).
 - A 3.017 km Kai Tak drive from the Cruise Terminal approach to the Shing Kai Road junction, with government-sourced roads, shoreline and building massing. Press **F** from route select or while stopped. The same update restores surveyed recreation areas in Ho Man Tin. [District coverage and government sources](docs/KOWLOON_CITY_DISTRICT_REVIEW.md)
@@ -97,7 +102,7 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - A connected 3.644 km Tsuen Wan → Kwai Chung drive. The Tsuen Wan expansion added 424 government road sections and 4,996 building parts. Press **U while stopped**. [Sources, terrain limits and checks](docs/TSUEN_WAN_EXPANSION.md)
 - A connected 5.573 km Kwai Chung → Lai King → Mei Foo drive. The Kwai Chung expansion added 1,191 government road sections and 3,422 building parts. Press **B while stopped**. [Sources, terrain limits and checks](docs/KWAI_CHUNG_EXPANSION.md)
 - A connected 3.495 km Sham Shui Po → Cheung Sha Wan → Lai Chi Kok exploration drive, with 445 added government road sections and three new building GLBs. See [sources, boundaries and checks](docs/LAI_CHI_KOK_EXPANSION.md).
-- Drive both carriageways of Lung Cheung Road at Beacon Hill. Press **[** for the eastbound fork or **]** for the westbound drive past the public lookout. Press **M** to see the local route and its alternate. Eleven additional government road sections cover 1.302 km. [Beacon Hill directions and sources](docs/SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
+- Drive both carriageways of Lung Cheung Road at Beacon Hill. Press **[** for the eastbound fork or **]** for the westbound drive past the public lookout. Press **M** then **Enter** to see the route and its alternate. Eleven additional government road sections cover 1.302 km. [Beacon Hill directions and sources](docs/SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
 - Explore the Sham Shui Po waterfront with **Z** for the Stonecutters Island drive and its Lai Po Road and shipyard detours. Press **Shift+Z** to start on westbound Lin Cheung Road. Both launches follow the Transport Department’s one-way directions. [Waterfront driving directions](docs/SHAM_SHUI_PO_DISTRICT.md#hing-wah-street-west-and-lai-po-road)
 - Drive through the So Uk and Mei Foo Sun Chuen bus termini and two new Stonecutters connections. Press **`\`** for the eastbound link from Lai Po Road to Hing Wah Street West. [Sham Shui Po local connections](docs/SHAM_SHUI_PO_DISTRICT.md#western-connections-and-bus-termini)
 - Press **`/`** for the westbound Ching Cheung Road drive from Lung Cheung Road to Butterfly Valley Road. The signed corridor adds 15 Transport Department sections and restores the raised crossings and approaches. [Ching Cheung Road sources and driving guide](docs/SHAM_SHUI_PO_DISTRICT.md#ching-cheung-road-westbound)

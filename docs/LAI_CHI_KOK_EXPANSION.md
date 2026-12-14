@@ -1,6 +1,6 @@
 # Cheung Sha Wan / Lai Chi Kok expansion
 
-The map continues north and west from Sham Shui Po through Cheung Sha Wan to Lai Chi Kok. Press **N while stopped** to start the **3.495 km exploration drive**. Press **M** for the route on the Hong Kong overview and **R** to return to the selected service. The drive starts at the existing Mong Kok → Sham Shui Po endpoint and finishes at the Lai Wan Road junction. [Signed itinerary and rebuild](KOWLOON_INFILL.md#government-data-and-game-geometry)
+The map continues north and west from Sham Shui Po through Cheung Sha Wan to Lai Chi Kok. Press **N while stopped** to start the **3.495 km exploration drive**. Press **Shift+M** for the route on the Hong Kong overview and **R** to return to the selected service. The drive starts at the existing Mong Kok → Sham Shui Po endpoint and finishes at the Lai Wan Road junction. [Signed itinerary and rebuild](KOWLOON_INFILL.md#government-data-and-game-geometry)
 
 Overall bounds are **6.81 km east–west × 8.23 km north–south**, `[-4680,-6080,2130,2150]` in world X/Z. The added selection rectangle is `[-4600,-6000,650,-3900]`. This is approximately metre scale: the established local projection stretches north–south distances by about 0.53%. Bounds describe the loaded region, not uninterrupted drivable roads or surveyed terrain.
 

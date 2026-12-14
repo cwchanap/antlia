@@ -116,7 +116,7 @@ public partial class Hud
         Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
         Text($"{guide.KeyLabel}   {guide.Title}",112,147,24);
         Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
-        Text("Shift+M  Hong Kong overview",995,169,13,_mint);
+        Text("Enter  Local map     Shift+M  Overview",995,169,13,_mint);
         DrawRect(FreeDriveGuideArea,new Color("0b181a"));
         DrawTextureRect(_freeDriveGuideMap.GetTexture(),FreeDriveGuideArea,false);
         Text("N ↑",FreeDriveGuideArea.End.X-38,214,13,_mint);

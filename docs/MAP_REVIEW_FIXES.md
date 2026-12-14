@@ -60,7 +60,11 @@ The scan covers retained harbour roads. Sha Tin has its own road and chassis tes
 
 ## Route guides
 
-**M** pauses driving and opens the selected local guide for every free-drive shortcut and H1–H3. **Shift+M** opens the regional map directly or switches views without resuming. **M** or **Esc** closes the map. Endpoints within 12 cm in the world share a pin. **J** closes at its start. **I** ends 56.24 m from its start, so two numbered pins with leaders identify the separate positions even at low zoom. The service map pairs numbered markers with a stop list. A short line moves a covered number clear of the bus.
+The corner GPS follows the bus and rotates with its heading. The amber arrow shows the bus, the compass points north and the header names the current street. Up to two cross streets are labelled when there is room. On a service, the numbered stops are visible on the larger map. Guided drives show the outward path and a dashed return where one exists.
+
+**M** pauses driving and opens the north-up street map at the bus. Drag or press the arrows to move the map, zoom with the wheel or **+ / −**, and press **Home** or click **Recenter** to return to the bus. **Enter** switches between this view and the itinerary on a scheduled or guided drive. **Shift+M** opens the optional regional overview with the list of shortcuts. **M** or **Esc** closes the map and restores the pause state.
+
+On the full itinerary, endpoints within 12 cm in the world share a pin. **J** closes at its start. **I** ends 56.24 m from its start, so two numbered pins with leaders identify the separate positions even at low zoom. The service map pairs numbered markers with a stop list. A short line moves a covered number clear of the bus.
 
 ## Wayfinding
 
@@ -77,7 +81,8 @@ Run with Godot 4.6.2 .NET after building and importing the project. Pass each fl
 | `--west-drive-check` | L drive, lane and body probes |
 | `--northwest-drive-routes-check` | N, B, U and O launches, traces and drives |
 | `--harbour-clearance-check` | Gloucester and Kai Tak approaches, retained-road scan and eight moving junction and ramp checks |
-| `--map-guides-check` | All 29 shortcuts and three services, launch position and heading, both map modes, pause and resume, marker spacing, font fit and the Austin warning |
+| `--navigation-review` | Native screenshots of the drive picker, GPS, guided and service views in `evidence/navigation/` |
+| `--map-guides-check` | Eight route-free starts, all 30 guided shortcuts and three services, launch position and heading, GPS controls, itinerary, overview, pause and resume, marker spacing and the Austin warning |
 | `--route-check` | H1, H2 and H3 service flow and driving |
 | `--sha-tin-check` | Terrain, building supports, landmark clearance, both tunnel drives and chassis |
 | `--kwun-tong-check` | Outward and return paths and switching to the tunnel guide |

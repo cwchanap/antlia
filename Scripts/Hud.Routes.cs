@@ -12,6 +12,7 @@ public partial class Hud
     private float RouteScale=>RouteMapArea.Size.X/_routeBounds.Size.X;
     public Rect2 StartButton=>new(60,764,520,52);
     public Rect2 RouteCard(int i)=>new(60,190+i*124,520,108);
+    internal Rect2 PlaceButton(int i)=>new(640+i%2*365,582+i/2*56,354,47);
     public Vector2 Virtual(Vector2 p)=>p*new Vector2(1440,900)/GetViewportRect().Size;
     private static string TitleCase(string name)=>CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     private static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
@@ -76,15 +77,15 @@ public partial class Hud
         var route=Game.Route;
         DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.5f));
         Text("ANTILA  /  BUS DRIVING",60,62,14,_mint);
-        Text(Game.Briefing?"Route briefing":"Choose a route",60,110,36);
-        Text(Game.Briefing?"Check the stops, pick a camera, then start.":"Drive to the terminus, then see your trip statistics.",60,144,16,_muted);
+        Text(Game.Briefing?"Route briefing":"Choose a drive",60,110,36);
+        Text(Game.Briefing?"Check the stops, pick a camera, then start.":"Run a scheduled service or explore Hong Kong at your own pace.",60,144,16,_muted);
         if(Game.Briefing)DrawBriefing(route);
         else
         {
             for(int i=0;i<Game.Routes.Count;i++)
             {
                 var r=RouteCard(i);var card=Game.Routes[i];
-                Card(r,i==Game.RouteIndex);
+                Card(r,!Game.ChoosingFreeDrive && i==Game.RouteIndex);
                 DrawRect(new(r.Position,new(76,r.Size.Y)),card.Color);
                 Text(card.Number,r.Position.X+12,r.Position.Y+67,34);
                 Text(card.Name,r.Position.X+96,r.Position.Y+34,20);
@@ -93,31 +94,55 @@ public partial class Hud
                 Text($"{card.Path.Length/1000:0.00} km   •   {card.Stops.Count} stops   •   {card.Difficulty}",r.Position.X+96,r.Position.Y+80,13,_mint);
                 Text(card.Summary,r.Position.X+96,r.Position.Y+99,12,_muted);
             }
-            var connections=DistrictConnectionShortcuts("   ");
-            var infill=KowloonInfillShortcutRow("   ");
-            var regional=RegionalDriveShortcuts("   ",compact:true);
-            var northern=NorthernDriveShortcuts();
-            int northernHeight=northern.Length>0?16:0;
-            var free=new Rect2(60,190+Game.Routes.Count*124,520,(connections.Length>0?136:120)+(infill.Length>0?16:0)+
-                (regional.Length>0?16:0)+northernHeight);
-            Card(free,false);
-            DrawRect(new(free.Position,new(76,free.Size.Y)),new Color("41504b"));
-            Text("HK",free.Position.X+16,free.Position.Y+64,26);
-            Text("Free drive",free.Position.X+96,free.Position.Y+34,20);
-            Text("No stops or scoring. Choose a shortcut below.",free.Position.X+96,free.Position.Y+57,13,_muted);
-            Text(RouteSelectFirstShortcuts(),free.Position.X+96,free.Position.Y+80,12,_paper);
-            string stonecutters=Game.HasStonecuttersDrive?"   Z Stonecutters":"";
-            Text("N Lai Chi Kok   B Kwai Chung   U Tsuen Wan"+stonecutters,free.Position.X+96,free.Position.Y+95,11,_paper);
-            string kaiTak=Game.HasKaiTakDrive?"   F Kai Tak":"";
-            string diamondHill=Game.HasDiamondHillDrive?"   G Diamond Hill":"";
-            string choiHung=Game.HasChoiHungDrive?"   X Choi Hung":"";
-            Text("O Coast   P East   Y Wong Tai Sin"+kaiTak+diamondHill+choiHung,free.Position.X+96,free.Position.Y+108,11,_paper);
-            if(connections.Length>0)Text(connections,free.Position.X+96,free.Position.Y+123,11,_paper);
-            if(infill.Length>0)Text(infill,free.Position.X+96,free.Position.Y+139,11,_paper);
-            if(regional.Length>0)Text(regional,free.Position.X+96,free.End.Y-13-northernHeight,11,_paper);
-            if(northernHeight>0)Text(northern,free.Position.X+96,free.End.Y-13,11,_paper);
+            var free=RouteCard(Game.Routes.Count);
+            Card(free,Game.ChoosingFreeDrive);
+            DrawRect(new(free.Position,new(76,free.Size.Y)),new Color("29695e"));
+            DrawCompass(free.Position+new Vector2(38,54),-.53f,22);
+            Text("Free drive",156,free.Position.Y+35,21);
+            Text("SPACE",518,free.Position.Y+32,12,_mint);
+            Text("Choose a starting point and drive anywhere.",156,free.Position.Y+62,15);
+            Text("No timetable, stops or scoring",156,free.Position.Y+86,13,_mint);
+            if(Game.ChoosingFreeDrive)
+            {
+                DrawRect(StartButton,_mint);
+                Text("ENTER    Start free drive",80,798,19,new Color("12201f"));
+            }
+            else
+            {
+                Text("GUIDED DRIVES",60,712,13,_mint);
+                Text("T  Cross-Harbour     F  Kai Tak     ,  Sun Tin Wai",60,740,15);
+                Text("Use Shift+M while driving for all guided shortcuts.",60,771,14,_muted);
+            }
         }
         Panel(620,64,760,756);
+        if(Game.ChoosingFreeDrive)DrawPlacePicker();
+        else DrawServicePreview(route);
+        Panel(60,836,1320,40);
+        Text(Game.Briefing?"ENTER  Start driving        C  Camera        ESC  Back to routes        V  Sound":
+            Game.ChoosingFreeDrive?"← / →  Starting point        ENTER  Start free drive        ↑ / ↓  Change mode        ESC  Back":
+            $"↑ / ↓  Choose        1–{Game.Routes.Count}  Service        SPACE  Free drive        ENTER  Briefing        V  "+(AudioServer.IsBusMute(0)?"Unmute":"Sound"),80,862,13,_paper);
+        Text(DataCredit,31,889,9,_muted);
+    }
+
+    private void DrawPlacePicker()
+    {
+        var (position,heading)=Game.FreeDrivePose;
+        Text("STARTING POINT",640,102,14,_mint);
+        Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],640,145,29);
+        var area=new Rect2(640,169,720,390);
+        DrawGpsSurface(new(area,Flat(position),.72f,0,area.GetCenter()),position,heading,true);
+        for(int i=0;i<Game.FreeDrivePlaces.Count;i++)
+        {
+            var r=PlaceButton(i);
+            bool selected=i==Game.FreeDrivePlace;
+            Card(r,selected);
+            DrawCircle(r.Position+new Vector2(24,23),6,selected?_mint:new Color("516c67"));
+            Text(Game.FreeDrivePlaces[i],r.Position.X+45,r.Position.Y+30,17,selected?_mint:_paper);
+        }
+    }
+
+    private void DrawServicePreview(ServiceRoute route)
+    {
         Text($"{route.Number}   {route.Name}",640,98,18);
         SizeRouteMap();
         DrawRect(RouteMapArea,new Color(.03f,.07f,.07f,.9f));
@@ -127,10 +152,6 @@ public partial class Hud
         Text($"STOPS   •   {route.Path.Length/1000:0.00} km   •   {route.TotalPassengers} passengers waiting",640,690,12,_mint);
         for(int i=0;i<route.Stops.Count;i++)
             Text($"{i+1}   {route.Stops[i].Name}",640+(i%2)*362,718+(i/2)*24,14,i==route.Stops.Count-1?_paper:_muted);
-        Panel(60,836,1320,40);
-        Text(Game.Briefing?"ENTER  Start driving        C  Camera        ESC  Back to routes        V  Sound":
-            $"↑ / ↓  Choose        1–{Game.Routes.Count}  Pick        ENTER  Briefing        Click a card to select        V  "+(AudioServer.IsBusMute(0)?"Unmute":"Sound"),80,862,13,_paper);
-        Text(DataCredit,31,889,9,_muted);
     }
 
     private void DrawBriefing(ServiceRoute route)
@@ -178,7 +199,7 @@ public partial class Hud
         Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
         Text($"{route.Number}   {route.Name}",135,147,24);
         Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
-        Text("Shift+M  Hong Kong overview",995,169,13,_mint);
+        Text("Enter  Local map     Shift+M  Overview",995,169,13,_mint);
         DrawRect(area,new Color("0b181a"));
         DrawTextureRect(_routeMap.GetTexture(),area,false,new Color(.58f,.65f,.66f));
         Text("N ↑",area.End.X-34,area.Position.Y+23,13,_mint);
@@ -206,7 +227,7 @@ public partial class Hud
             if(i==Game.StopIndex)Text("NEXT",1244,262+i*44,12,color);
         }
         if(area.HasPoint(vehicle))DrawMapBus(vehicle);
-        else Text("Outside route view • Shift+M for overview",903,675,14,_muted);
+        else Text("Outside route view • Enter for local map",903,675,14,_muted);
         Text($"{route.Path.Length/1000:0.00} km    •    {route.Stops.Count} stops",903,711,14,_muted);
     }
 

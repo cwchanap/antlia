@@ -193,12 +193,12 @@ public partial class Hud : Control
         if(Game.Menu){DrawRouteSelect();return;}
         var bus=Game.Bus;
         var projection=Game.Route.Path.Project(bus.GlobalPosition);
-        string street=Game.HarbourDrive || !Game.MapOpen?Game.CurrentStreet():"";
+        string street=Game.CurrentStreet();
         Panel(30,28,382,80);
         DrawRect(new(30,28,76,80),Game.HarbourDrive?new Color("c75236"):Game.Route.Color);
         Text(Game.HarbourDrive?"HK":Game.Route.Number,Game.HarbourDrive?34:44,81,Game.HarbourDrive?26:37);
-        Text(Game.HarbourDrive?"FREE DRIVE":Game.Route.Area,123,61,22);
-        Text(Game.HarbourDrive?"KOWLOON · WEST COAST · HK ISLAND":Game.Route.Heading,124,87,13,_muted);
+        Text(Game.HarbourDrive?(Game.Roaming?"FREE DRIVE":"GUIDED DRIVE"):Game.Route.Area,123,61,22);
+        Text(Game.HarbourDrive?"EXPLORE HONG KONG":Game.Route.Heading,124,87,13,_muted);
         Panel(1118,28,292,60);
         Text("ANTILA  /  BUS DRIVING",1135,51,16);
         Text("10:24 AM     •     HONG KONG",1135,73,12,_muted);
@@ -206,9 +206,9 @@ public partial class Hud : Control
         {
             var guide=Game.ActiveFreeDriveGuide;
             Panel(30,121,382,95);
-            Text(guide==null?"FREE DRIVE  /  REAL-SCALE ALIGNMENT":FreeDriveCabLabel(guide),48,149,12,_mint);
+            Text(guide==null?"CURRENT STREET":FreeDriveCabLabel(guide),48,149,12,_mint);
             Text(street,48,178,15);
-            Text(guide==null?$"Follow signs • M map • R returns to {Game.Route.Number}":$"M Route guide • R returns to {Game.Route.Number}",48,200,14,_muted);
+            Text(guide==null?"M  Local map    •    R  Reset    •    Tab  Routes":"M  Local map    •    Then Enter for guide",48,200,14,_muted);
         }
         else if(!Game.Complete)
         {
@@ -251,8 +251,8 @@ public partial class Hud : Control
         }
         Text(bus.Reverse?"R":"D",51,837,23,_mint);
         Text(bus.DoorStatus,87,834,12,bus.DoorInterlock?_mint:_muted);
-        Text($"{Game.OnBoard} aboard  /  {Game.Passengers} carried",87,852,12,_muted);
-        if(!Game.MapOpen)DrawMap(projection.Distance,street);
+        Text(Game.Roaming?$"{Game.TripDistance/1000:0.00} km driven":Game.HarbourDrive?"Not in service":$"{Game.OnBoard} aboard  /  {Game.Passengers} carried",87,852,12,_muted);
+        if(!Game.MapOpen)DrawNavigation(street,false);
         Panel(330,823,722,44);
         Chip("W","Throttle",346,851);Chip("S","Brake",464,851);Chip("A/D","Steer",568,851);
         Chip("E","Doors",684,851);Chip("C","Camera",788,851);Chip("Q","Gear",912,851);
@@ -282,22 +282,19 @@ public partial class Hud : Control
             DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.65f));
             Panel(460,282,520,302);
             Text("TAKE A BREATHER",495,330,14,_mint);
-            Text("Service paused.",495,377,32);
+            Text(Game.HarbourDrive?"Drive paused.":"Service paused.",495,377,32);
             Text("Your bus is safely paused.",495,417,17,_muted);
             Text("ESC   Resume     R   Restart",495,462,19,_paper);
             Text(Game.HarbourDrive?"TAB   Back to route select":$"TAB   End {Game.Route.Number} and see your stats",495,496,15,_paper);
             Text("W / S  Throttle / brake     A / D  Steer",495,530,14,_muted);
             Text("E  Doors    C  Camera    Q  Gear    H  Horn",495,557,14,_muted);
         }
-        if(Game.MapOpen)DrawMap(projection.Distance,street,true);
+        if(Game.MapOpen)DrawExpandedMap(projection.Distance,street);
     }
 
     // Free drives have no stops or scoring, so the map leaves the last previewed service off.
     public bool MapShowsService=>!Game.HarbourDrive;
     internal int? SpeedLimitBadge=>Game.PostedRoadLimit(Game.Bus.GlobalPosition,-Game.Bus.GlobalTransform.Basis.Z);
-
-    private string RouteSelectFirstShortcuts()=>"T Tunnel   I Island   J Central   K Nathan   L West"+
-        (Game.HasKwunTongTownCentreDrive?"   7 Town Centre":"");
 
     private string DistrictConnectionShortcuts(string separator)
     {
@@ -331,31 +328,29 @@ public partial class Hud : Control
         return string.Join(separator,shortcuts);
     }
 
-    private string RegionalDriveShortcuts(string separator,bool compact=false)
+    private string RegionalDriveShortcuts(string separator)
     {
         var shortcuts=new List<string>(4);
-        if(Game.HasShaTinDrive)shortcuts.Add(compact && Game.HasBeaconHillDrives?"= Sha Tin":"= Sha Tin via Lion Rock");
-        bool shortNames=compact && Game.HasHingWahLinkDrive;
+        if(Game.HasShaTinDrive)shortcuts.Add(Game.HasBeaconHillDrives?"= Sha Tin":"= Sha Tin via Lion Rock");
+        bool shortNames=Game.HasHingWahLinkDrive;
         if(Game.HasLinCheungWaterfrontDrive)shortcuts.Add(shortNames?"Shift+Z Lin Cheung":"Shift+Z Lin Cheung Road");
         if(Game.HasBeaconHillDrives)shortcuts.Add(shortNames?"Beacon Hill [ East ] West":"Beacon Hill  [ East  ] West");
         if(Game.HasHingWahLinkDrive)shortcuts.Add("\\ Hing Wah");
         return string.Join(separator,shortcuts);
     }
 
-    private string NorthernDriveShortcuts(bool compact=false)=>string.Join("   ",new[]{
+    private string NorthernDriveShortcuts()=>string.Join("   ",new[]{
         Game.HasChingCheungDrive?"/ Ching Cheung":"",
-        Game.HasSunTinWaiDrive?(compact?"[,] Sun Tin Wai":"Comma  Tai Wai to Sun Tin Wai"):""
+        Game.HasSunTinWaiDrive?"[,] Sun Tin Wai":""
     }.Where(s=>s.Length>0));
 
     private string ExpandedMapNorthernShortcuts()=>string.Join(" • ",
-        new[]{KowloonInfillShortcutRow(" • "),RegionalDriveShortcuts(" • ",compact:true),NorthernDriveShortcuts(compact:true)}.Where(row=>row.Length>0));
+        new[]{KowloonInfillShortcutRow(" • "),RegionalDriveShortcuts(" • "),NorthernDriveShortcuts()}.Where(row=>row.Length>0));
 
     internal void CheckExpandedMapFooter()
     {
         var (first,second)=ExpandedMapShortcuts();
-        var connections=DistrictConnectionShortcuts("   ");
         var infill=ExpandedMapNorthernShortcuts();
-        string regional=RegionalDriveShortcuts("   ",compact:true);
         float available=ExpandedMapPanel.End.X-MapShortcutLeft-(MapShortcutLeft-ExpandedMapPanel.Position.X);
         void CheckFont(Font font)
         {
@@ -366,78 +361,45 @@ public partial class Hud : Control
                 MapShortcutSecondBaseline+descent>ExpandedMapPanel.End.Y)
                 throw new InvalidOperationException($"Expanded-map shortcuts do not fit the panel in {font.GetFontName()}");
             GD.Print($"ANTILA_MAP_SHORTCUT_FOOTER_OK: {font.GetFontName()}, widest row {widest:0.#}/{available:0.#} px");
-            if(connections.Length>0)
-            {
-                const float menuWidth=520-96-12;
-                float menuRow=font.GetStringSize(connections,HorizontalAlignment.Left,-1,11).X;
-                if(menuRow>menuWidth || 123+font.GetDescent(11)>136)
-                    throw new InvalidOperationException($"District shortcuts do not fit the route select card in {font.GetFontName()}");
-                GD.Print($"ANTILA_DISTRICT_SHORTCUT_CARD_OK: {font.GetFontName()}, {menuRow:0.#}/{menuWidth} px");
-            }
-            if(Game.HasKwunTongTownCentreDrive)
-            {
-                const float menuWidth=520-96-12;
-                float firstMenuRow=font.GetStringSize(RouteSelectFirstShortcuts(),HorizontalAlignment.Left,-1,12).X;
-                if(firstMenuRow>menuWidth)
-                    throw new InvalidOperationException($"Town Centre shortcut does not fit the route select card in {font.GetFontName()}");
-                GD.Print($"ANTILA_TOWN_CENTRE_SHORTCUT_CARD_OK: {font.GetFontName()}, {firstMenuRow:0.#}/{menuWidth} px");
-            }
+            float longest=Game.FreeDrivePlaces.Max(place=>font.GetStringSize(place,HorizontalAlignment.Left,-1,17).X);
+            if(longest>PlaceButton(0).Size.X-55 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>820 ||
+                RouteCard(Game.Routes.Count).End.Y>StartButton.Position.Y)
+                throw new InvalidOperationException($"Free drive picker does not fit in {font.GetFontName()}");
             if(infill.Length>0)
             {
                 float extraRow=Width(infill);
-                float menuRow=font.GetStringSize(KowloonInfillShortcutRow("   "),HorizontalAlignment.Left,-1,11).X;
-                if(extraRow>available || menuRow>412 || MapShortcutSecondBaseline+descent>MapInfillShortcutBaseline-ascent ||
-                    MapInfillShortcutBaseline+descent>ExpandedMapPanel.End.Y+20 || 139+font.GetDescent(11)>152)
-                    throw new InvalidOperationException($"Kowloon infill shortcuts do not fit the route select card or expanded map in {font.GetFontName()}");
-                GD.Print($"ANTILA_KOWLOON_INFILL_SHORTCUTS_OK: {font.GetFontName()}, map {extraRow:0.#}/{available:0.#} px and menu {menuRow:0.#}/412 px");
+                if(extraRow>available || MapShortcutSecondBaseline+descent>MapInfillShortcutBaseline-ascent ||
+                    MapInfillShortcutBaseline+descent>ExpandedMapPanel.End.Y+20)
+                    throw new InvalidOperationException($"Kowloon infill shortcuts do not fit the expanded map in {font.GetFontName()}");
+                GD.Print($"ANTILA_KOWLOON_INFILL_SHORTCUTS_OK: {font.GetFontName()}, map {extraRow:0.#}/{available:0.#} px");
             }
-            if(regional.Length>0)
-            {
-                float menuRow=font.GetStringSize(regional,HorizontalAlignment.Left,-1,11).X;
-                if(menuRow>412 || font.GetDescent(11)>13)
-                    throw new InvalidOperationException($"Regional shortcuts do not fit the route select card in {font.GetFontName()}");
-                GD.Print($"ANTILA_REGIONAL_SHORTCUT_CARD_OK: {font.GetFontName()}, {regional}, {menuRow:0.#}/412 px");
-            }
-            if(Game.HasChingCheungDrive && (font.GetStringSize(NorthernDriveShortcuts(),HorizontalAlignment.Left,-1,11).X>412 ||
-                font.GetDescent(11)>13))
-                throw new InvalidOperationException($"The northern shortcut row does not fit the route select card in {font.GetFontName()}");
         }
         CheckFont(_font);
         using var fallback=new SystemFont {FontNames=new[]{"DejaVu Sans","sans-serif"}};
         if(fallback.GetFontName()!=_font.GetFontName())CheckFont(fallback);
     }
 
-    private void DrawMap(float distance,string street,bool expanded=false)
+    private void DrawExpandedMap(float distance,string street)
     {
-        if(expanded && !Game.MapOverview && MapShowsService)
-        {
-            DrawServiceGuide(distance);
-            return;
-        }
-        if(expanded && !Game.MapOverview && Game.ActiveFreeDriveGuide is {} guide)
-        {
-            DrawFreeDriveGuide(guide);
-            return;
-        }
-        if(expanded)
-        {
-            DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
-            Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y+(Game.HasKowloonInfill?20:0));
-            Text("KOWLOON · TSUEN WAN · WEST COAST · HONG KONG ISLAND",112,147,24,_paper);
-            Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
-            Text("Close the map and stop before using a free-drive shortcut",112,169,13,_muted);
-            if(Game.MapOverview)Text("Shift+M  Route guide",995,169,13,_mint);
-        }
-        else
-        {
-            Panel(1090,553,320,314);
-            Text("HONG KONG   /   M MAP",1109,583,14,_paper);
-        }
+        if(Game.MapOverview)DrawOverview(distance);
+        else if(_showGuide && MapShowsService)DrawServiceGuide(distance);
+        else if(_showGuide && Game.ActiveFreeDriveGuide is {} guide)DrawFreeDriveGuide(guide);
+        else DrawNavigation(street,true);
+    }
+
+    private void DrawOverview(float distance)
+    {
+        DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
+        Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y+(Game.HasKowloonInfill?20:0));
+        Text("HONG KONG   /   REGIONAL OVERVIEW",112,147,24,_paper);
+        Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
+        Text("Close the map and stop before using a free-drive shortcut",112,169,13,_muted);
+        Text("Shift+M  Local map",995,169,13,_mint);
         var bounds=Game.HarbourBounds;
-        var (origin,scale)=MapTransform(expanded);
+        var (origin,scale)=MapTransform(true);
         Vector2 Point(Vector3 p)=>origin+new Vector2(p.X,p.Z)*scale;
-        Text("N ↑",expanded?1292:1363,expanded?179:606,13,_mint);
-        var area=MapArea(expanded);var map=expanded?_fullMap:_miniMap;
+        Text("N ↑",1292,179,13,_mint);
+        var area=MapArea(true);var map=_fullMap;
         var pixels=(Vector2I)(area.Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
         if(map.Size!=pixels)
         {
@@ -450,45 +412,38 @@ public partial class Hud : Control
         {
             var line=path.Points.Select(Point).ToArray();
             int reached=path.Along.FindLastIndex(a=>a<distance);
-            DrawPolyline(line,new Color("5e897c"),expanded?6:3,true);
-            if(reached>0)DrawPolyline(line[..(reached+1)],_mint,expanded?3:2,true);
+            DrawPolyline(line,new Color("5e897c"),6,true);
+            if(reached>0)DrawPolyline(line[..(reached+1)],_mint,3,true);
             for(int i=0;i<stops.Count;i++)
             {
                 var stop=stops[i];var p=Point(path.At(stop.Distance));
-                DrawCircle(p,expanded?2:1,i<Game.StopIndex?_mint:_paper);
-                if(expanded)
-                {
-                    var labelAt=MapStopLabelAt(stops.Count,i);
-                    DrawLine(p,labelAt+new Vector2(-8,-4),new Color(.55f,.66f,.62f,.6f),1,true);
-                    Text($"{Game.Route.Number} · {stop.Name}",labelAt.X,labelAt.Y,13,i==Game.StopIndex?_paper:_muted);
-                }
+                DrawCircle(p,2,i<Game.StopIndex?_mint:_paper);
+                var labelAt=MapStopLabelAt(stops.Count,i);
+                DrawLine(p,labelAt+new Vector2(-8,-4),new Color(.55f,.66f,.62f,.6f),1,true);
+                Text($"{Game.Route.Number} · {stop.Name}",labelAt.X,labelAt.Y,13,i==Game.StopIndex?_paper:_muted);
             }
         }
         if(Game.ActiveFreeDriveGuide is {} active)
         {
-            DrawPolyline(active.Outward.Select(Point).ToArray(),_mint,expanded?3:2,true);
-            if(active.Return.Length>1)DrawPolyline(active.Return.Select(Point).ToArray(),FreeDriveReturnColor,expanded?2:1,true);
+            DrawPolyline(active.Outward.Select(Point).ToArray(),_mint,3,true);
+            if(active.Return.Length>1)DrawPolyline(active.Return.Select(Point).ToArray(),FreeDriveReturnColor,2,true);
         }
-        if(expanded)
+        foreach(var (label,at,offset) in DistrictLabels())
         {
-            foreach(var (label,at,offset) in DistrictLabels())
-            {
-                var p=Point(at);var labelAt=p+offset;
-                float width=_font.GetStringSize(label,HorizontalAlignment.Left,-1,13).X;
-                DrawLine(p,labelAt+new Vector2(offset.X<0?width+6:-6,-4),new Color(.55f,.66f,.62f,.6f),1,true);
-                // A panel-coloured halo keeps stop leader lines from striking through district names.
-                DrawRect(new(labelAt.X-3,labelAt.Y-13,width+6,17),new Color(_panel,1));
-                Text(label,labelAt.X,labelAt.Y,13,_muted);
-            }
-            Text($"Approx. {bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",MapShortcutLeft,752,16,_paper);
-            var (first,second)=ExpandedMapShortcuts();
-            Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize,_mint);
-            Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize,_mint);
-            if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize,_mint);
+            var p=Point(at);var labelAt=p+offset;
+            float width=_font.GetStringSize(label,HorizontalAlignment.Left,-1,13).X;
+            DrawLine(p,labelAt+new Vector2(offset.X<0?width+6:-6,-4),new Color(.55f,.66f,.62f,.6f),1,true);
+            // A panel-coloured halo keeps stop leader lines from striking through district names.
+            DrawRect(new(labelAt.X-3,labelAt.Y-13,width+6,17),new Color(_panel,1));
+            Text(label,labelAt.X,labelAt.Y,13,_muted);
         }
+        Text($"Approx. {bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",MapShortcutLeft,752,16,_paper);
+        var (first,second)=ExpandedMapShortcuts();
+        Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize,_mint);
+        Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize,_mint);
+        if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize,_mint);
         var bus=Point(Game.Bus.GlobalPosition);
         DrawMapBus(bus);
-        if(!expanded)Text(street,1109,850,12,_muted);
     }
 
     private void DrawMapBus(Vector2 bus)
