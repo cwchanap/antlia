@@ -9,6 +9,38 @@ public partial class Main
 {
     private string? _kowloonAreaLayoutSha256;
 
+    // Index the bundled UTF-8 source without creating a document tree for every coordinate.
+    // Slices share the input bytes and die with the loading pass.
+    private static Dictionary<string,ReadOnlyMemory<byte>> MapFields(ReadOnlyMemory<byte> bytes)
+    {
+        var fields=new Dictionary<string,ReadOnlyMemory<byte>>(StringComparer.Ordinal);
+        var reader=new Utf8JsonReader(bytes.Span);
+        if(!reader.Read() || reader.TokenType!=JsonTokenType.StartObject)throw new JsonException("Expected a map object");
+        while(reader.Read() && reader.TokenType==JsonTokenType.PropertyName)
+        {
+            string key=reader.GetString()!;
+            reader.Read();
+            int start=(int)reader.TokenStartIndex;
+            reader.Skip();
+            fields.Add(key,bytes[start..(int)reader.BytesConsumed]);
+        }
+        if(reader.TokenType!=JsonTokenType.EndObject || reader.Read())throw new JsonException("Invalid map object");
+        return fields;
+    }
+
+    private static void ReadMapRows(ReadOnlyMemory<byte> rows,Action<JsonElement> visit)
+    {
+        var reader=new Utf8JsonReader(rows.Span);
+        if(!reader.Read() || reader.TokenType!=JsonTokenType.StartArray)throw new JsonException("Expected map rows");
+        while(reader.Read() && reader.TokenType!=JsonTokenType.EndArray)
+        {
+            int start=(int)reader.TokenStartIndex;
+            reader.Skip();
+            using var row=JsonDocument.Parse(rows[start..(int)reader.BytesConsumed]);
+            visit(row.RootElement);
+        }
+    }
+
     private void BuildGovernmentBuildings()
     {
         _city=new Node3D {Name="GovernmentBuildings"};AddChild(_city);
@@ -21,34 +53,34 @@ public partial class Main
         var areaCells=new HashSet<string>(StringComparer.Ordinal);
         foreach(var layout in layouts)
         {
-        var bytes=FileAccess.GetFileAsBytes($"res://Data/{layout}.json");
-        if(layout==AreaBuildingLayout)_kowloonAreaLayoutSha256=Convert.ToHexString(SHA256.HashData(bytes));
-        using var data=JsonDocument.Parse(bytes);
-        var cells=layout switch{"kowloon-infill-layout"=>infillCells,AreaBuildingLayout=>areaCells,_=>null};
-        foreach(var patch in data.RootElement.GetProperty("pavement_patches").EnumerateArray())
-        {
-            var center=patch.GetProperty("center");
-            _pavementPatches.Add((new(center[0].GetSingle(),center[1].GetSingle()),patch.GetProperty("polygon").EnumerateArray()
-                .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray()));
-        }
-        foreach(var b in data.RootElement.GetProperty("buildings").EnumerateArray())
-        {
-            var center=b.GetProperty("center");
-            cells?.Add(FormattableString.Invariant($"{Math.Floor(center[0].GetDouble()/128)}_{Math.Floor(center[1].GetDouble()/128)}"));
-            if(b.TryGetProperty("open_top_support",out var openTopSupport)&&openTopSupport.GetBoolean())continue;
-            var polygon=b.GetProperty("rings")[0].EnumerateArray()
-                .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
-            var bounds=new Rect2(polygon[0],Vector2.Zero);
-            foreach(var point in polygon)bounds=bounds.Expand(point);
-            // Courtyards remain paved; street furniture conservatively avoids the outer ring.
-            var at=new Vector2(center[0].GetSingle(),center[1].GetSingle());
-            float height=b.GetProperty("height").GetSingle();
-            _lots.Add((new(at.X,0,at.Y),height,polygon,bounds));
-            if(layout=="east-kowloon-layout" && HasShaTinCountryside &&
-                at.X is >4100 and <5000 && at.Y is > -7150 and < -6610)
-                RegisterShaTinBuildingSeat(b.GetProperty("id").GetInt32(),at,height,polygon,bounds);
-            else if(height>8)FitShops(b,polygon);
-        }
+            var bytes=FileAccess.GetFileAsBytes($"res://Data/{layout}.json");
+            if(layout==AreaBuildingLayout)_kowloonAreaLayoutSha256=Convert.ToHexString(SHA256.HashData(bytes));
+            var fields=MapFields(bytes);
+            var cells=layout switch{"kowloon-infill-layout"=>infillCells,AreaBuildingLayout=>areaCells,_=>null};
+            ReadMapRows(fields["pavement_patches"],patch=>
+            {
+                var center=patch.GetProperty("center");
+                _pavementPatches.Add((new(center[0].GetSingle(),center[1].GetSingle()),patch.GetProperty("polygon").EnumerateArray()
+                    .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray()));
+            });
+            ReadMapRows(fields["buildings"],b=>
+            {
+                var center=b.GetProperty("center");
+                cells?.Add(FormattableString.Invariant($"{Math.Floor(center[0].GetDouble()/128)}_{Math.Floor(center[1].GetDouble()/128)}"));
+                if(b.TryGetProperty("open_top_support",out var openTopSupport)&&openTopSupport.GetBoolean())return;
+                var polygon=b.GetProperty("rings")[0].EnumerateArray()
+                    .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
+                var bounds=new Rect2(polygon[0],Vector2.Zero);
+                foreach(var point in polygon)bounds=bounds.Expand(point);
+                // Courtyards remain paved; street furniture conservatively avoids the outer ring.
+                var at=new Vector2(center[0].GetSingle(),center[1].GetSingle());
+                float height=b.GetProperty("height").GetSingle();
+                _lots.Add((new(at.X,0,at.Y),height,polygon,bounds));
+                if(layout=="east-kowloon-layout" && HasShaTinCountryside &&
+                    at.X is >4100 and <5000 && at.Y is > -7150 and < -6610)
+                    RegisterShaTinBuildingSeat(b.GetProperty("id").GetInt32(),at,height,polygon,bounds);
+                else if(height>8)FitShops(b,polygon);
+            });
         }
         BuildShaTinBuildingFoundations();
         BuildBuildingStreaming(infillCells,areaCells);

@@ -26,21 +26,26 @@ public partial class Main
 
     private void BuildEasternOpenSpaces()
     {
-        using var data=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/east-kowloon-open-spaces.json"));
-        using var mongKok=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/mong-kok-open-spaces.json"));
-        var root=data.RootElement;var bounds=root.GetProperty("bounds");
-        _hasShamShuiPoRecreation=root.GetProperty("metadata").TryGetProperty("source_manifests",out var manifests) &&
+        var fields=MapFields(FileAccess.GetFileAsBytes("res://Data/east-kowloon-open-spaces.json"));
+        using var extent=JsonDocument.Parse(fields["bounds"]);
+        using var metadata=JsonDocument.Parse(fields["metadata"]);
+        var bounds=extent.RootElement;
+        _hasShamShuiPoRecreation=metadata.RootElement.TryGetProperty("source_manifests",out var manifests) &&
             manifests.EnumerateArray().Any(source=>source.GetProperty("path").GetString()=="Data/sham-shui-po-open-spaces-source.geojson");
         _recreationBounds=_recreationBounds.Merge(new Rect2(bounds[0].GetSingle(),bounds[1].GetSingle(),bounds[2].GetSingle(),bounds[3].GetSingle()));
         Vector2[] Points(JsonElement row)=>row.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
         _terrain.SetShaderParameter("recreation_mask",TerrainMask("recreation_mask",_recreationBounds,
-            ()=>CreateRecreationMask(_recreationBounds,mongKok.RootElement,root)));
+            ()=>CreateRecreationMask(_recreationBounds)));
         _terrain.SetShaderParameter("recreation_origin",_recreationBounds.Position);
         _terrain.SetShaderParameter("recreation_size",_recreationBounds.Size);
-        foreach(var triangle in root.GetProperty("paving").EnumerateArray())_harbourPaving.Add(Points(triangle));
-        foreach(var garden in root.GetProperty("gardens").EnumerateArray())
+        if(_terrainMaskMode!=TerrainMaskMode.Runtime)
         {
-            if(garden.TryGetProperty("exclusions",out var exclusions))
+            using var paving=JsonDocument.Parse(fields["paving"]);
+            foreach(var triangle in paving.RootElement.EnumerateArray())_harbourPaving.Add(Points(triangle));
+        }
+        ReadMapRows(fields["gardens"],garden=>
+        {
+            if(_terrainMaskMode!=TerrainMaskMode.Runtime && garden.TryGetProperty("exclusions",out var exclusions))
                 foreach(var pond in exclusions.EnumerateArray().Where(e=>e.GetProperty("kind").GetString()=="pond"))
                     _harbourPavingExclusions.Add(pond.GetProperty("rings").EnumerateArray().Select(Points).ToArray());
             foreach(string zone in new[]{"rings","access"})
@@ -50,14 +55,15 @@ public partial class Main
                     foreach(var point in polygon)area=area.Expand(point);
                     _eastParkReservations.Add((area,polygon));
                 }
-        }
+        });
         _eastRecreation=Asset("east-kowloon-recreation",Vector3.Zero);
         foreach(var mesh in _eastRecreation.FindChildren("Collision*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
             mesh.Visible=false;var body=new StaticBody3D();mesh.AddChild(body);
             body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
         }
-        foreach(var fixture in root.GetProperty("fixtures").EnumerateArray())
+        using var fixtures=JsonDocument.Parse(fields["fixtures"]);
+        foreach(var fixture in fixtures.RootElement.EnumerateArray())
         {
             var xy=fixture.GetProperty("position");var at=new Vector3(xy[0].GetSingle(),0,xy[1].GetSingle());
             float radius=fixture.GetProperty("radius").GetSingle(),scale=fixture.GetProperty("scale").GetSingle();
@@ -66,13 +72,15 @@ public partial class Main
             foreach(var mesh in asset.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())mesh.VisibilityRangeEnd=900;
             _islandDetails.Add((at,radius));_eastRecreationProps.Add((fixture.GetProperty("site").GetString()!,at,radius));
         }
-        GD.Print($"ANTILA_EAST_OPEN_SPACES: {root.GetProperty("sites").GetArrayLength()} sourced parks/waterfront sites; {_eastRecreationProps.Count} fixtures; {root.GetProperty("sports").GetArrayLength()} fitted courts");
+        using var sites=JsonDocument.Parse(fields["sites"]);
+        using var sports=JsonDocument.Parse(fields["sports"]);
+        GD.Print($"ANTILA_EAST_OPEN_SPACES: {sites.RootElement.GetArrayLength()} sourced parks/waterfront sites; {_eastRecreationProps.Count} fixtures; {sports.RootElement.GetArrayLength()} fitted courts");
     }
 
     // Shared by bake/check paths so exports regenerate the exact source mask from bundled JSON.
     private Image CreateRecreationMask(Rect2 bounds)
     {
-        using var eastern=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/east-kowloon-open-spaces.json"));
+        using var eastern=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/east-kowloon-open-spaces.json"));
         using var mongKok=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/mong-kok-open-spaces.json"));
         return CreateRecreationMask(bounds,mongKok.RootElement,eastern.RootElement);
     }
@@ -113,7 +121,7 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         var model=_eastRecreation??throw new Exception("Eastern parks must load their sourced recreation surfaces and fittings");
-        using var data=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/east-kowloon-open-spaces.json"));
+        using var data=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/east-kowloon-open-spaces.json"));
         var root=data.RootElement;
         var metadata=root.GetProperty("metadata");
         var sourcePaths=metadata.GetProperty("source_manifests").EnumerateArray()

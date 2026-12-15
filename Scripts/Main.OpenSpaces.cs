@@ -22,7 +22,9 @@ public partial class Main
         var play=root.GetProperty("play_areas").EnumerateArray().Single();var pc=play.GetProperty("center");var pf=play.GetProperty("forward");
         _terrain.SetShaderParameter("play_area",new Vector4(pc[0].GetSingle(),pc[1].GetSingle(),play.GetProperty("width").GetSingle()/2,play.GetProperty("length").GetSingle()/2));
         _terrain.SetShaderParameter("play_forward",new Vector2(pf[0].GetSingle(),pf[1].GetSingle()));
-        foreach(var triangle in root.GetProperty("paving").EnumerateArray())_harbourPaving.Add(Polygon(triangle));
+        SelectTerrainMaskMode();
+        if(_terrainMaskMode!=TerrainMaskMode.Runtime)
+            foreach(var triangle in root.GetProperty("paving").EnumerateArray())_harbourPaving.Add(Polygon(triangle));
         _recreation=Asset("mong-kok-recreation",Vector3.Zero);
         foreach(var mesh in _recreation.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {

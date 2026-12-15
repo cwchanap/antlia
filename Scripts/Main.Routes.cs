@@ -112,32 +112,42 @@ public partial class Main
         Route=Routes[0];
     }
 
-    private Dictionary<(int,int),List<(Vector2 A,Vector2 B,float Ya,float Yb,float Half,float Width,bool Tube,bool Raised)>>? _kerbGrid;
+    // A segment overlaps at least nine cells. Store its geometry once, keeping the surveyed order in every cell.
+    private sealed class KerbGrid
+    {
+        internal readonly List<(Vector2 A,Vector2 B,float Ya,float Yb,float Half,float Width,bool Tube,bool Raised)> Segments;
+        internal readonly Dictionary<(int,int),List<int>> Cells=new();
+        internal KerbGrid(int capacity)=>Segments=new(capacity);
+    }
+    private KerbGrid? _kerbGrid;
 
     // Same-level carriageway covering a point: its kind, or null where the ground is paving or a drop.
     private (bool Tube,bool Raised,float Width)? Carriageway(Vector3 p)
     {
         if(_kerbGrid==null)
         {
-            _kerbGrid=new();
+            _kerbGrid=new(HarbourRoads.Sum(r=>r.Points.Count));
             foreach(var r in HarbourRoads)
                 for(int j=1;j<r.Points.Count;j++)
                 {
                     var a=r.Points[j-1];var b=r.Points[j];
                     // Tube ledges stand 3.95 m out; the carriageway between them is the drivable width.
                     var segment=(new Vector2(a.X,a.Z),new Vector2(b.X,b.Z),a.Y,b.Y,r.Tunnel?3.95f:r.Width/2,r.Tunnel?7.9f:r.Width,r.Tunnel,r.Elevated);
+                    int index=_kerbGrid.Segments.Count;
+                    _kerbGrid.Segments.Add(segment);
                     for(int x=Mathf.FloorToInt(Mathf.Min(a.X,b.X)/32)-1;x<=Mathf.FloorToInt(Mathf.Max(a.X,b.X)/32)+1;x++)
                         for(int z=Mathf.FloorToInt(Mathf.Min(a.Z,b.Z)/32)-1;z<=Mathf.FloorToInt(Mathf.Max(a.Z,b.Z)/32)+1;z++)
                         {
-                            if(!_kerbGrid.TryGetValue((x,z),out var cell))_kerbGrid[(x,z)]=cell=new();
-                            cell.Add(segment);
+                            if(!_kerbGrid.Cells.TryGetValue((x,z),out var cell))_kerbGrid.Cells[(x,z)]=cell=new();
+                            cell.Add(index);
                         }
                 }
         }
         var flat=new Vector2(p.X,p.Z);(bool Tube,bool Raised,float Width)? hit=null;float nearest=float.MaxValue;
-        if(_kerbGrid.TryGetValue((Mathf.FloorToInt(p.X/32),Mathf.FloorToInt(p.Z/32)),out var near))
-            foreach(var s in near)
+        if(_kerbGrid.Cells.TryGetValue((Mathf.FloorToInt(p.X/32),Mathf.FloorToInt(p.Z/32)),out var near))
+            foreach(int index in near)
             {
+                var s=_kerbGrid.Segments[index];
                 var closest=Geometry2D.GetClosestPointToSegment(flat,s.A,s.B);float gap=flat.DistanceTo(closest);
                 float t=s.A.DistanceTo(s.B)<.01f?0:s.A.DistanceTo(closest)/s.A.DistanceTo(s.B);
                 if(gap<s.Half && gap<nearest && Mathf.Abs(Mathf.Lerp(s.Ya,s.Yb,t)-p.Y)<1.5f){nearest=gap;hit=(s.Tube,s.Raised,s.Width);}

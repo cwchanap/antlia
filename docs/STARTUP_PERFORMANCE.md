@@ -324,3 +324,27 @@ Matched runs used Godot 4.6.2 .NET, Linux, the Compatibility renderer with Mesa 
 At the menu the change saved about **621 MiB (16%)**. Both runs reported 391.9 MiB of textures and about 256 MiB of rendering buffers. Both managed heaps measured 199 MiB after collection. The headless baseline measured 1,671.9 MiB at frame 12. The graphics backend and the first rendered frames account for a substantial part of the remaining working set on this software renderer. A matching macOS comparison is still needed to quantify the savings there.
 
 Local measurements and launcher checks are in `evidence/startup-refresh/`. See `native.log` and `lights.log` for the paired runs, `harbour.log` for the temporarily instrumented scenery pass, and `final-memory.log` for a repeat through the launcher.
+
+### Survey loading and startup collection
+
+The building loader indexes the top-level fields of each UTF-8 layout and parses one building or pavement patch at a time. Each row uses the original bytes and releases its JSON metadata before the next row. The eastern park loader uses the same approach for gardens. During play the terrain comes from the baked masks, so the park loaders skip constructing the paving triangles and pond cutouts used only by the generator. Baking and checking still use the complete source geometry.
+
+The kerb lookup stores each road segment once. Nearby grid cells hold integer indices in the original traversal order, preserving the order of distance comparisons. After the world is built, a single blocking .NET collection compacts the heap before the first frame. This can add work to scene loading, including a scene reload. Driving and building streaming do not trigger this explicit collection.
+
+The following readings use the Linux setup above with the tunnel light fix already applied. Memory is process RSS in MiB. The menu reading precedes the profiler's separate diagnostic collection.
+
+| Checkpoint | Before | Survey and kerb changes | With startup collection |
+| --- | ---: | ---: | ---: |
+| Buildings loaded | 879.3 | 837.2 | 838.7 |
+| Parks loaded | 1,190.6 | 976.7 | 978.0 |
+| Ready | 1,846.2 | 1,592.2 | 1,451.5 |
+| Menu | 3,199.2 | 2,951.2 | 2,830.4 |
+| Menu after diagnostic collection | 3,133.3 | 2,903.3 | 2,822.8 |
+
+A repeat measured 2,872.5 MiB at the menu. Across the two runs, the menu used **327–369 MiB less (10.2–11.5%)** than the baseline. The managed heap after diagnostic collection fell from 199.0 to 51.7 MiB. All runs had 68,342 nodes, 391.9 MiB of textures and about 256 MiB of render buffers. The first rendered frames still add roughly 1.3 GiB on llvmpipe. These measurements do not establish macOS physical footprint, frame rate or long-session memory use. Some tests ran concurrently, so elapsed times are unsuitable for comparison.
+
+Local logs in `evidence/startup-refresh/` are named `round2-baseline.log`, `round2-data.log` and `round2-compact.log` in column order. The repeat is in `round2-repeat.log`.
+
+All 62 startup reports outside the memory counters matched the baseline. The three terrain masks matched the generator, including mipmaps. The eastern parks check covered 92 sites, 4,765 fixtures and 149 court colliders. H1, H2 and H3 completed all 15 stops without contacts or red-light violations. The map checks covered all eight Free Drive starts with mouse and keyboard input, restart and GPS. Eight 1280 × 800 UI captures with 3D disabled matched the prior PNGs byte for byte. See `round2-verify.log`, `round2-terrain.log`, `round2-parks.log`, `round2-routes.log`, `round2-guides.log` and `round2-input.log`.
+
+The native building checks passed 1,072 roof collision probes, 325,548 facade edges, 72 rendered terrain boundary probes and the footpath and tunnel lighting checks. Streaming passed seven teleports, including background loading, eviction and return. See `round2-buildings.log` and `round2-streaming.log`.
