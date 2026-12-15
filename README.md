@@ -14,13 +14,14 @@ If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc
 
 The corner GPS follows the bus with the road ahead at the top. **M** opens a north-up street map centered on your position. Drag or press the arrow keys to pan. Zoom with the wheel or **+ / −** and press **Home** to recenter. On a service or guided drive, press **Enter** on the map for the complete itinerary. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
 
-Open `project.godot` in **Godot_mono** and press **F5** after building C#, or double-click **run.command**. The launcher builds C#, imports assets and starts the game. This Mac has Godot .NET 4.6.2 and .NET 8; the ordinary `godot` command points to a different, non-Mono installation.
+Use **Godot .NET 4.6.2** and **.NET 8**. Run `just run` or double-click **run.command**. Both print the project directory and local Git revision, rebuild the C# project from the files on disk, import assets and start the game. A failed build stops the launch. Git and DVC updates stay manual. If you use **F5** in the editor, build C# first.
 
 ```sh
-./run.command
+just run       # or ./run.command without just
+just memory    # measure startup and the menu, then quit
 ```
 
-On another machine set `GODOT_BIN` to a Godot 4.6 .NET executable. The SDK may require an initial NuGet restore; the game runs offline once built.
+Set `GODOT_BIN` if Godot .NET is installed outside the default macOS location. The SDK may require an initial NuGet restore. See [startup memory](docs/STARTUP_PERFORMANCE.md#local-rebuilds-and-startup-memory) for the measurements and how to interpret them.
 
 The game opens on **Choose a drive**. Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C picks the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, average speed, stops served and missed, passengers, bay accuracy, contacts and red lights. R drives the route again; Enter returns to the menu. Free drives start from the same screen. See [routes, stops and checks](docs/ROUTES.md).
 

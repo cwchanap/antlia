@@ -330,6 +330,9 @@ public partial class Main
         var light=new OmniLight3D {Position=position,LightColor=new("d5e8e8"),LightEnergy=.8f,LightCullMask=2,
             OmniRange=24,ShadowEnabled=false,DistanceFadeEnabled=true,DistanceFadeBegin=70,DistanceFadeLength=30};
         AddChild(light);
+        // Removing displaced scenery flushes the renderer before the first frame.
+        // Publish each light's position now to avoid pairing them all with meshes at the origin.
+        light.ForceUpdateTransform();
         return light;
     }
 

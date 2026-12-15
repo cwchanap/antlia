@@ -296,3 +296,31 @@ Nine paired native captures compare original PNG `ImageTexture` references with 
 The focused native `--building-check` exits cleanly offscreen, including shared-material ownership, mip retention, **985 roof probes**, **320,031 facade edges**, **72 rendered terrain-boundary probes**, open spaces, asset details and footpaths. The C# build has **0 warnings / 0 errors**. Evidence is local under `evidence/building-compression-2026-11-17/`.
 
 The local universal macOS .NET debug export passes the same **3,155,464-byte** atlas budget and filtered H3 offscreen: **3,385 m, four stops, 33 passengers**, no contacts, red-light violations, engine warnings or errors. It runs from `/private/tmp` without a source-project argument or external game script. Apple ad-hoc signing and final deep/strict verification pass. All **70 recorded source/data inputs** are unchanged; all **3,322 import sidecars** were checked, with only the three selected imports differing from baseline. Temporary export/project settings and solution/preset files were removed. The full self-test, manual driving, motion stability, other GPUs and distribution/notarization were not rerun for this change.
+
+## Local rebuilds and startup memory
+
+`just run` and `./run.command` print the checkout and HEAD, then use `dotnet build Antila.csproj --no-incremental` before Godot imports and launches. The rebuild includes uncommitted source files on disk even if their timestamps predate the last build. The revision identifies the checked-out commit only. The launcher leaves Git branches, the DVC cache and the Godot import cache in place. Godot can reuse unchanged imports. A build or import command that exits with an error stops the launch.
+
+Run `just memory` (or `./run.command -- --startup-memory`) for a local report. It loads the normal world, samples the menu after at least twelve process frames and five seconds from the early sample, performs a diagnostic .NET collection, prints a final reading and quits. Ordinary play skips the diagnostic collection. Use `just run --headless -- --startup-memory` to isolate the cost of loading the scene with the dummy renderer.
+
+- `rss` is the game process working set in MiB. The build and editor import run in separate processes. The macOS Activity Monitor Memory column measures physical footprint, which can differ from RSS.
+- `managed` estimates .NET heap usage. The first readings include temporary objects. `godot` is Godot's debug static allocation counter. The renderer reports textures and buffers separately. These quantities overlap, so adding them does not yield process memory.
+- Compare the same window size, renderer and machine. A short menu sample does not establish a steady driving budget or rule out later leaks.
+
+### Tunnel lights during startup
+
+Godot normally batches transform updates. During harbour scenery placement the game frees objects displaced by surveyed roads before the first frame. With pending light positions, the first removal coincided with a jump of about 638 MiB in Godot's allocation counter. Calling `ForceUpdateTransform()` immediately after adding each tunnel light reduced that jump to 14 MiB. This is consistent with avoiding temporary light and geometry pairings at the origin. Positions, ranges, shadows and layer masks are unchanged.
+
+Matched runs used Godot 4.6.2 .NET, Linux, the Compatibility renderer with Mesa llvmpipe, a 1280 × 800 window, dummy audio and a fixed 60 Hz simulation step. The same 68,342 scene nodes were present at startup. The values below are process RSS in MiB.
+
+| Checkpoint | Before | After |
+| --- | ---: | ---: |
+| Parks loaded | 1,190.4 | 1,190.8 |
+| Harbour scenery placed | 1,958.9 | 1,378.6 |
+| Ready, before the first menu frame | 2,426.7 | 1,846.5 |
+| Menu, frame 12 | 3,776.9 | 3,155.8 |
+| Menu after diagnostic collection | 3,707.3 | 3,086.4 |
+
+At the menu the change saved about **621 MiB (16%)**. Both runs reported 391.9 MiB of textures and about 256 MiB of rendering buffers. Both managed heaps measured 199 MiB after collection. The headless baseline measured 1,671.9 MiB at frame 12. The graphics backend and the first rendered frames account for a substantial part of the remaining working set on this software renderer. A matching macOS comparison is still needed to quantify the savings there.
+
+Local measurements and launcher checks are in `evidence/startup-refresh/`. See `native.log` and `lights.log` for the paired runs, `harbour.log` for the temporarily instrumented scenery pass, and `final-memory.log` for a repeat through the launcher.

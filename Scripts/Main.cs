@@ -44,6 +44,8 @@ public partial class Main : Node3D
     private void BuildScene()
     {
         var args=OS.GetCmdlineUserArgs();
+        _profileStartup=args.Contains("--startup-memory");
+        StartupMemory("initial");
         BeforeKowloonGradeReview=args.Contains("--kowloon-grade-review") && args.Contains("--before");
         if(args.Contains("--sparse-recreation-bake")){Map=new RoadMap();BakeSparseRecreation();QuitGame();return;}
         if(args.Contains("--sparse-recreation-check")){Map=new RoadMap();SelfTest=true;SetProcessUnhandledInput(false);CallDeferred(MethodName.RunSparseRecreationCheck);return;}
@@ -72,26 +74,36 @@ public partial class Main : Node3D
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
         PrepareParkEntrances();
         LoadFittings();
+        StartupMemory("fittings");
         BuildEnvironment();
+        StartupMemory("environment");
         BuildGovernmentBuildings();
+        StartupMemory("buildings");
         LoadRoutes(); // Reserve service stop space before placing decorative street furniture.
+        StartupMemory("services");
         BuildMongKokOpenSpaces();
         BuildEasternOpenSpaces();
         BuildKowloonAreaParks();
+        StartupMemory("parks");
         BuildHarbourScenery();
+        StartupMemory("harbour-scenery");
         BuildKowloonAreaWayfinding();
         BuildStreet();
         BuildNeighborhoods();
         BuildStops();
         BuildTrafficLights();
+        StartupMemory("streets");
         BuildRoads();
         BuildRoadDetails();
         BuildFootpaths();
         BuildKowloonAreaRoadPaint();
+        StartupMemory("road-geometry");
         FinishStreetMeshes();
         FinishFittings();
+        StartupMemory("terrain");
         if(FinishTerrainMasks())return;
         BuildCityWalks();
+        StartupMemory("walks");
         _roadSpeedIndex=BuildRoadSpeedIndex();
         Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
         AddChild(Bus);
@@ -106,6 +118,7 @@ public partial class Main : Node3D
         AddChild(Camera);
         FitBus();
         BuildCab();
+        StartupMemory("vehicle");
         _vehicleMeshes=Bus.Model.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
         var layer = new CanvasLayer();
         AddChild(layer);
@@ -136,6 +149,8 @@ public partial class Main : Node3D
         // A restart replays the chosen route; a fresh launch opens route select unless a check or capture drives it.
         if(_pendingRoute>=0)BeginRoute(_pendingRoute);
         else if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--sha-tin-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
+        StartupMemory("ready");
+        if(_profileStartup)MeasureMenuMemory();
         GD.Print($"ANTILA_READY: government map loaded; {Routes.Count} routes, {Routes.Sum(r=>r.Stops.Count)} stops; Blender GLBs; C# driving");
     }
 
