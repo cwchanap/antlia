@@ -52,14 +52,7 @@ public partial class Main
         var points=HarbourRoads[index].Points;
         _rampGroundAlignments.Add(index,new(points));
         var fitted=points.ToDictionary(p=>p,fit);
-        foreach(string strip in new[]{"Road","DeckSoffit","DeckLeft","DeckRight","DeckRailLeft","DeckRailRight","Paint"})
-        {
-            if(strip=="Paint" && HarbourRoads[index].Width<5)continue; // Single lane, no divider.
-            var node=_harbour.GetNodeOrNull<MeshInstance3D>(strip+"_"+id);
-            if(node!=null)FitHarbourStrip(node,fit);
-            else if(!strip.StartsWith("DeckRail",StringComparison.Ordinal))
-                throw new InvalidOperationException("Missing ramp strip: "+strip+"_"+id);
-        }
+        _rampFits.Add((id,fit));
         for(int i=0;i<points.Count;i++)points[i]=fitted[points[i]];
         for(int route=0;route<_harbourRouteSources.Count;route++)
         {
@@ -69,7 +62,10 @@ public partial class Main
         }
     }
 
-    private void FitHarbourJunctions()
+    // Fit the route geometry for previews now. Apply the same transforms to the GLB at first drive.
+    private readonly List<(string Id,Func<Vector3,Vector3> Fit)> _rampFits=new();
+
+    private void FitHarbourAlignments()
     {
         // Clear the Gloucester lower carriageway and keep a turning bus on
         // the 3 m Fung Mo approach clear of the neighbouring TD_103731 deck.
@@ -81,7 +77,7 @@ public partial class Main
         void EaseMerge(string id,bool fromEnd,float flat,float transition)
         {
             if(!_harbourRoadIndex.TryGetValue(id,out int index))return;
-            var road=HarbourRoads[index].Points;
+            var road=HarbourRoads[index].Points.ToList();
             var origin=fromEnd?road[^1]:road[0];
             var axis=((fromEnd?road[^2]:road[1])-origin).Slide(Vector3.Up).Normalized();
             var stations=road.Select(p=>(p-origin).Dot(axis)).ToArray();
@@ -100,7 +96,20 @@ public partial class Main
         }
         EaseMerge("TD_103022",true,12,37);
         EaseMerge("TD_103877",false,26,53);
+    }
 
+    private void FitHarbourJunctions()
+    {
+        foreach(var (id,fit) in _rampFits)
+        foreach(string strip in new[]{"Road","DeckSoffit","DeckLeft","DeckRight","DeckRailLeft","DeckRailRight","Paint"})
+        {
+            if(strip=="Paint" && HarbourRoads[_harbourRoadIndex[id]].Width<5)continue; // Single lane, no divider.
+            var node=_harbour.GetNodeOrNull<MeshInstance3D>(strip+"_"+id);
+            if(node!=null)FitHarbourStrip(node,fit);
+            else if(!strip.StartsWith("DeckRail",StringComparison.Ordinal))
+                throw new InvalidOperationException("Missing ramp strip: "+strip+"_"+id);
+        }
+        _rampFits.Clear();
         if(!_kowloonAreaUnderpassIds.Contains("TD_260964"))return;
         // Set back the inside corner of the depressed junction along the eastern arm.
         // Move both ends of the vertical wall and the adjoining floor seams together.

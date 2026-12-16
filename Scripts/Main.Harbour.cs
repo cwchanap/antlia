@@ -110,7 +110,9 @@ public partial class Main
         GD.Print($"ANTILA_HARBOUR_RUNTIME_DATA_OK: {fields} fields match canonical data; authoring triangles omitted");
     }
 
-    private MeshInstance3D BuildHarbour()
+    private string[] _tubeIds=Array.Empty<string>();
+
+    private void LoadHarbourMap()
     {
         if(!FileAccess.FileExists(RuntimeHarbourPath))throw new Exception("Missing harbour runtime export: "+RuntimeHarbourPath+"; run Tools/export_runtime_harbour.py");
         var baseRuntime=FileAccess.GetFileAsBytes(RuntimeHarbourPath);
@@ -164,12 +166,17 @@ public partial class Main
         BindAreaDrives();
         _fullWongTaiSinDistrict=IsFullWongTaiSinDistrict(root) || HasChoiHungDrive;
         if(SelfTest && _fullWongTaiSinDistrict)RequireWongTaiSinRelief();
+        _tubeIds=root.GetProperty("tubes").EnumerateArray().Select(t=>t.GetProperty("model_source_ids")[0].GetString()!).ToArray();
+        FitHarbourAlignments();
+    }
+
+    private MeshInstance3D BuildHarbour()
+    {
         _harbour=Asset("cross-harbour",Vector3.Zero);_harbour.Name="CrossHarbour";
         FitHarbourJunctions();
         if(_chingCheungModelDeckIds.Count>0)AttachChingCheungDecks();
         _harbourPaint=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-paint.gdshader")};
         _harbourPaint.SetShaderParameter("map_origin",Map.Bounds.Position);_harbourPaint.SetShaderParameter("map_size",Map.Bounds.Size);
-        var tubeIds=root.GetProperty("tubes").EnumerateArray().Select(t=>t.GetProperty("model_source_ids")[0].GetString()!).ToArray();
         var exterior=Formwork();
         var ceiling=Formwork();
         ceiling.AlbedoColor=new("969e9b");
@@ -182,7 +189,7 @@ public partial class Main
             string name=mesh.Name;
             bool deckRail=name.StartsWith("DeckRail",StringComparison.Ordinal);
             // Render layer 2 receives tunnel lamps/ambient, never direct sunlight past the shadow range.
-            if((!name.StartsWith("Exterior") && tubeIds.Any(id=>name.EndsWith("_"+id))) || IsKowloonAreaInteriorMesh(name))mesh.Layers=2;
+            if((!name.StartsWith("Exterior") && _tubeIds.Any(id=>name.EndsWith("_"+id))) || IsKowloonAreaInteriorMesh(name))mesh.Layers=2;
             // A shared underpass floor runs from the daylight approach into the covered span.
             if(IsKowloonAreaUnderpassFloor(name))mesh.Layers=3;
             if(name.StartsWith("Ceiling"))
@@ -318,7 +325,49 @@ public partial class Main
         }
     }
 
-    private void BuildHarbourScenery()
+    private readonly record struct LampPart(Vector3 Offset,BoxMesh Mesh,Material Material);
+    private readonly List<(Vector3 At,BoxMesh Box)> _lampChecks=new();
+
+    // Keep individual placements through the clearance pass. Only signs need a scene node afterwards.
+    private void BatchStreetLamps(Dictionary<Node3D,List<LampPart>> lamps)
+    {
+        var root=new Node3D {Name="StreetLamps"};AddChild(root);
+        bool headless=DisplayServer.GetName()=="headless";
+        var batches=new Dictionary<(int X,int Z,BoxMesh Mesh,Material Material),List<Transform3D>>();
+        foreach(var (lamp,parts) in lamps)
+        {
+            if(!GodotObject.IsInstanceValid(lamp))continue;
+            int x=Mathf.FloorToInt(lamp.Position.X/256),z=Mathf.FloorToInt(lamp.Position.Z/256);
+            foreach(var part in parts)
+            {
+                var key=(x,z,part.Mesh,part.Material);
+                if(!batches.TryGetValue(key,out var transforms))batches[key]=transforms=new();
+                transforms.Add(lamp.Transform.TranslatedLocal(part.Offset));
+            }
+            if(lamp.GetChildCount()==0)lamp.Free();
+        }
+        foreach(var ((_,_,mesh,material),transforms) in batches)
+        {
+            var batch=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh=mesh,InstanceCount=transforms.Count};
+            for(int i=0;i<transforms.Count;i++)batch.SetInstanceTransform(i,transforms[i]);
+            var group=new MultiMeshInstance3D {Multimesh=batch,MaterialOverride=material};
+            root.AddChild(group);
+            if(!SelfTest)continue;
+            if(!group.IsVisibleInTree() || group.MaterialOverride!=material || batch.Mesh!=mesh || batch.InstanceCount!=transforms.Count)
+                throw new Exception("Street lamp batch lost its geometry, material or visibility");
+            // The dummy renderer discards transforms. Native checks also read back every rendered part.
+            for(int i=0;i<transforms.Count;i++)
+            {
+                var pose=headless?transforms[i]:batch.GetInstanceTransform(i);
+                if(!pose.IsEqualApprox(transforms[i]))throw new Exception("Street lamp transform changed during batching");
+                _lampChecks.Add((group.ToGlobal(pose.Origin),mesh));
+            }
+        }
+        GD.Print($"ANTILA_STREET_LAMPS: {batches.Values.Sum(b=>b.Count)} parts in {batches.Count} batches");
+    }
+
+    private IEnumerable<int> BuildHarbourScenery()
     {
         // shortcut: scenery margins stay at or below 3 m; widen these broad-phase pads if a larger clearance is added.
         var lotsByCell=new Dictionary<long,List<int>>();
@@ -497,6 +546,7 @@ public partial class Main
         var kioskSites=new List<Vector3>();var districtKiosks=new int[11];
         bool KioskSpacingClear(Vector3 p)
         {foreach(var site in kioskSites)if(site.DistanceTo(p)<160)return false;return true;}
+        var streetLamps=new Dictionary<Node3D,List<LampPart>>();
         int lampSequence=0;
         void PlaceRoadside(int index,Random streetRng)
         {
@@ -520,9 +570,13 @@ public partial class Main
                     if(!ClearRoads(lampGround,.6f,waterfrontByCell))continue;
                     int district=at.X>=550 && at.X<3150 && at.Z<=-4864?10:at.X>650 && at.Z<0?9:at.X < -8500 || at.Z < -11000?8:at.X < -6500 || at.Z < -8500?7:at.X < -4600 || at.Z < -6000?6:at.X < -2700 || at.Z < -4800?5:at.Z<0?(KowloonNorthBounds.HasPoint(new(at.X,at.Z))?2:at.Z < -3350?4:3):at.X < -300?1:0;
                     var lamp=new Node3D {Name="IslandStreetLamp",Position=at,Rotation=new(0,yaw,0)};AddChild(lamp);
-                    Box(lamp,new(0,4.2f,0),new(.12f,8.4f,.12f),"89918a");
-                    Box(lamp,new(-.9f*side,8.3f,0),new(1.9f,.10f,.10f),"89918a");
-                    Box(lamp,new(-1.75f*side,8.25f,0),new(.55f,.12f,.35f),"e7d6ad");
+                    var parts=new List<LampPart>(4)
+                    {
+                        new(new(0,4.2f,0),SharedBox(new(.12f,8.4f,.12f)),Material("89918a")),
+                        new(new(-.9f*side,8.3f,0),SharedBox(new(1.9f,.10f,.10f)),Material("89918a")),
+                        new(new(-1.75f*side,8.25f,0),SharedBox(new(.55f,.12f,.35f)),Material("e7d6ad"))
+                    };
+                    streetLamps.Add(lamp,parts);
                     RegisterDetail(at,.3f,lamp,"lamp",district);_harbourDistrictLamps[district]++;
                     if(town)townLamps++;else lamps++;
                     if(lampNumber%3==(town?1:0) && !road.Name.StartsWith("&"))
@@ -531,7 +585,7 @@ public partial class Main
                         // Enclose the 12 cm post so it cannot obscure the center letters on either face.
                         float boardDepth=twoSided?.16f:.06f;
                         float textOffset=boardDepth/2+.01f;
-                        Box(lamp,new(0,5.4f,0),new(3.4f,.5f,boardDepth),"e2e3d1");
+                        parts.Add(new(new(0,5.4f,0),SharedBox(new(3.4f,.5f,boardDepth)),Material("e2e3d1")));
                         var label=Label(lamp,road.Name,new(0,5.4f,textOffset),.006f,30);label.Modulate=new("203631");
                         if(twoSided)
                         {
@@ -562,9 +616,15 @@ public partial class Main
                 }
             }
         }
-        var roadIndexes=Enumerable.Range(0,RetainedHarbourRoadCount);
-        foreach(int index in roadIndexes.Where(index=>!waterfrontIndexes.Contains(index) && !beaconIndexes.Contains(index) &&
-            !localIndexes.Contains(index) && (index<_kowloonAreaRoadStart || !chingCheungIndexes.Contains(index))))PlaceRoadside(index,rng);
+        // Frame breaks must preserve survey order and the seeded placement sequence.
+        int roadCount=RetainedHarbourRoadCount;
+        for(int index=0;index<roadCount;index++)
+        {
+            if(index>0 && index*10/roadCount!=(index-1)*10/roadCount)yield return index*10/roadCount;
+            if(!waterfrontIndexes.Contains(index) && !beaconIndexes.Contains(index) && !localIndexes.Contains(index) &&
+                (index<_kowloonAreaRoadStart || !chingCheungIndexes.Contains(index)))PlaceRoadside(index,rng);
+        }
+        yield return 10;
         // Authored waterside groves occupy clear spaces between the promenade and street network.
         for(float x=IslandBounds.Position.X+24;x<IslandBounds.End.X-24;x+=48)
             foreach(float z in new[]{1148f,1200f})
@@ -651,21 +711,24 @@ public partial class Main
                 continue;
             }
             var spans=chingDecksByCell[HarbourSceneryCellKey(new(position.X,position.Z))];
-            var overlaps=node.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>()
-                .Where(mesh=>spans.Any(id=>chingDecks[id].Intersects(mesh))).ToArray();
-            if(overlaps.Length==0)continue;
-            // Keep the lamp when its street-name board is the only part that reaches the raised road.
-            if(kind=="lamp" && overlaps.All(ChingLampNameBoard))
+            if(kind=="lamp")
             {
-                foreach(var mesh in overlaps)mesh.Free();
-                foreach(var label in node.GetChildren().OfType<Label3D>())label.Free();
+                var parts=streetLamps[node];
+                bool HitsDeck(LampPart part)=>spans.Any(id=>chingDecks[id].Intersects(part.Mesh,node.GlobalTransform.TranslatedLocal(part.Offset)));
+                if(parts.Any(part=>!ChingLampNameBoard(part) && HitsDeck(part)))RetireDetail(_islandDetails.IndexOf((position,radius)),node,kind,district);
+                else if(parts.RemoveAll(part=>ChingLampNameBoard(part) && HitsDeck(part))>0)
+                    foreach(var label in node.GetChildren().OfType<Label3D>())label.Free();
             }
-            else RetireDetail(_islandDetails.IndexOf((position,radius)),node,kind,district);
+            else if(node.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>()
+                .Any(mesh=>mesh.Mesh!=null && spans.Any(id=>chingDecks[id].Intersects(mesh.Mesh,mesh.GlobalTransform))))
+                RetireDetail(_islandDetails.IndexOf((position,radius)),node,kind,district);
         }
         IndexPlacedDetails();
+        yield return 11;
         BuildRouteWalks(p=>Clear(p,.82f,precise:true) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
         _kerbGrid=null; // Release the shared lane and pavement lookup after the last placement pass.
         BuildOuterWalks(p=>Clear(p,.82f) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
+        BatchStreetLamps(streetLamps);
         trees+=townTrees;lamps+=townLamps;
         _harbourSceneryCounts=(trees,lamps,people,kiosks);
         // Outer north/east barriers and the sourced coastline are batched in the harbour GLB.

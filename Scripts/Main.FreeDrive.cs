@@ -27,6 +27,8 @@ public partial class Main
         }
     }
 
+    private void LaunchRoaming()=>LaunchDrive($"Free drive    {FreeDrivePlaces[FreeDrivePlace]}",BeginRoaming);
+
     private void BeginRoaming()
     {
         var pose=FreeDrivePose;
@@ -54,7 +56,7 @@ public partial class Main
             var at=Hud.Virtual(click.Position);
             if(Hud.RouteCard(Routes.Count).HasPoint(at)){ChoosingFreeDrive=true;return true;}
             if(!ChoosingFreeDrive)return false;
-            if(Hud.StartButton.HasPoint(at)){BeginRoaming();return true;}
+            if(Hud.StartButton.HasPoint(at)){LaunchRoaming();return true;}
             for(int i=0;i<FreeDrivePlaces.Count;i++)
                 if(Hud.PlaceButton(i).HasPoint(at)){FreeDrivePlace=i;return true;}
         }
@@ -63,7 +65,7 @@ public partial class Main
             ChoosingFreeDrive=true;return true;
         }
         if(!ChoosingFreeDrive)return false;
-        if(e.IsActionPressed("confirm")){BeginRoaming();return true;}
+        if(e.IsActionPressed("confirm")){LaunchRoaming();return true;}
         if(e.IsActionPressed("pause")){ChoosingFreeDrive=false;return true;}
         if(e is InputEventKey {Pressed:true,Keycode:Key.Left or Key.Right} arrow)
         {

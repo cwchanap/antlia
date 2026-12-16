@@ -36,7 +36,7 @@ public partial class Main
         return _shaTinRoads.Any(road=>road.Id==id);
     }
 
-    private void BuildShaTinRoads(JsonElement extension)
+    private void LoadShaTinRoads(JsonElement extension)
     {
         if(!FileAccess.FileExists(ShaTinRoadPath))return;
         using var data=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinRoadPath));
@@ -106,7 +106,6 @@ public partial class Main
         }
         if(SourcePath(_shaTinOutwardIds)[^1].DistanceTo(SourcePath(_shaTinReturnIds)[0])>=.12f)
             throw new Exception("The Sha Tin outward and return itineraries must meet in Tai Wai");
-        BuildShaTinRoadMeshes();
         GD.Print($"ANTILA_SHA_TIN_ROADS: {_shaTinRoads.Count} official road sections, 2 covered bores, "+
             $"{anchors.Count} retained connections and {_shaTinPhysicalDrivePaths.Length} signed witnesses");
     }

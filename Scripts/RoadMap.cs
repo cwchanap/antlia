@@ -10,6 +10,17 @@ public sealed class RoadMap
     public readonly List<Vector3> RoadPoints = new();
     public int SourceSections { get; private set; }
     private readonly List<(int Road,string Name,Vector2 A,Vector2 B,float HalfWidth)> _segments = new();
+    // Index the road envelope plus the largest clearance used for lane markings.
+    // Larger queries fall back to the complete list. Exact distances still decide every hit.
+    private const float PaintPad=4;
+    private readonly Dictionary<Vector2I,List<int>> _paintCells=new();
+    private static Vector2I PaintCell(Vector2 p)=>new(Mathf.FloorToInt(p.X/32),Mathf.FloorToInt(p.Y/32));
+    private IEnumerable<int> PaintCandidates(Vector2 p,float margin)
+    {
+        if(margin>PaintPad)return Enumerable.Range(0,_segments.Count);
+        return _paintCells.TryGetValue(PaintCell(p),out var indices)?indices:Array.Empty<int>();
+    }
+
     public readonly List<(string Name, List<Vector3> Points)> SideRoads = new();
     public readonly List<(string Name, string Chinese, float Distance, int Passengers)> Stops = new();
     public Rect2 Bounds { get; private set; }
@@ -42,6 +53,19 @@ public sealed class RoadMap
         }
         AddSegments(-1,"NATHAN ROAD",RoadPoints,20);
         for(int i=0;i<SideRoads.Count;i++)AddSegments(i,SideRoads[i].Name,SideRoads[i].Points,Width(SideRoads[i].Name));
+        for(int i=0;i<_segments.Count;i++)
+        {
+            var segment=_segments[i];
+            var pad=Vector2.One*(segment.HalfWidth+PaintPad+.01f);
+            var min=PaintCell(segment.A.Min(segment.B)-pad);
+            var max=PaintCell(segment.A.Max(segment.B)+pad);
+            for(int x=min.X;x<=max.X;x++)for(int y=min.Y;y<=max.Y;y++)
+            {
+                var cell=new Vector2I(x,y);
+                if(!_paintCells.TryGetValue(cell,out var indices))_paintCells[cell]=indices=new();
+                indices.Add(i);
+            }
+        }
         foreach (var s in doc.RootElement.GetProperty("stops").EnumerateArray())
             Stops.Add((s.GetProperty("name").GetString()!, s.GetProperty("zh").GetString()!,
                 s.GetProperty("distance").GetSingle(), s.GetProperty("passengers").GetInt32()));
@@ -139,7 +163,12 @@ public sealed class RoadMap
     public bool NearOtherRoad(Vector3 position,int road,float margin)
     {
         var p=new Vector2(position.X,position.Z);
-        return _segments.Any(s=>s.Road!=road && p.DistanceTo(Closest(p,s.A,s.B))<s.HalfWidth+margin);
+        foreach(int i in PaintCandidates(p,margin))
+        {
+            var s=_segments[i];
+            if(s.Road!=road && p.DistanceTo(Closest(p,s.A,s.B))<s.HalfWidth+margin)return true;
+        }
+        return false;
     }
 
     public static int LanesPerDirection(float width) => width>=26?3:width>=16?2:1;
@@ -190,11 +219,12 @@ public sealed class RoadMap
     {
         var p=new Vector2(position.X,position.Z);var f=new Vector2(forward.X,forward.Z);
         string name=road<0?"NATHAN ROAD":SideRoads[road].Name;
-        foreach(var s in _segments)
+        foreach(int i in PaintCandidates(p,PaintPad))
         {
+            var s=_segments[i];
             if(s.Road==road)continue;
             float distance=p.DistanceTo(Closest(p,s.A,s.B));
-            if(distance>s.HalfWidth+4)continue;
+            if(distance>s.HalfWidth+PaintPad)continue;
             // Parallel same-name segments share one lane layout; preserve real forks and crossings.
             if(s.Name==name && Mathf.Abs(f.Dot((s.B-s.A).Normalized()))>=.96f)continue;
             if(Mathf.Abs(f.Dot((s.B-s.A).Normalized()))<.94f || (distance<2 && s.Road<road))return false;
@@ -205,7 +235,12 @@ public sealed class RoadMap
     public bool ClearOfRoads(Vector3 position,float margin)
     {
         var p=new Vector2(position.X,position.Z);
-        return _segments.All(s=>p.DistanceTo(Closest(p,s.A,s.B))>s.HalfWidth+margin);
+        foreach(int i in PaintCandidates(p,margin))
+        {
+            var s=_segments[i];
+            if(p.DistanceTo(Closest(p,s.A,s.B))<=s.HalfWidth+margin)return false;
+        }
+        return true;
     }
 
     public (string Name,float Distance,Vector3 Point,Vector3 Forward) NearestStreet(Vector3 position,string? name=null)

@@ -72,41 +72,28 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
         Map = new RoadMap();
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
-        PrepareParkEntrances();
-        LoadFittings();
-        StartupMemory("fittings");
-        BuildEnvironment();
-        StartupMemory("environment");
-        BuildGovernmentBuildings();
-        StartupMemory("buildings");
-        LoadRoutes(); // Reserve service stop space before placing decorative street furniture.
+        // Route selection needs the road network and stops, but no playable scene.
+        LoadHarbourMap();
+        LoadShaTinMap();
+        LoadRoutes();
+        LoadFreeDriveStarts();
         StartupMemory("services");
-        BuildMongKokOpenSpaces();
-        BuildEasternOpenSpaces();
-        BuildKowloonAreaParks();
-        StartupMemory("parks");
-        BuildHarbourScenery();
-        StartupMemory("harbour-scenery");
-        BuildKowloonAreaWayfinding();
-        BuildStreet();
-        BuildNeighborhoods();
-        BuildStops();
-        BuildTrafficLights();
-        StartupMemory("streets");
-        BuildRoads();
-        BuildRoadDetails();
-        BuildFootpaths();
-        BuildKowloonAreaRoadPaint();
-        StartupMemory("road-geometry");
-        FinishStreetMeshes();
-        FinishFittings();
-        StartupMemory("terrain");
-        if(FinishTerrainMasks())return;
-        BuildCityWalks();
-        StartupMemory("walks");
-        _roadSpeedIndex=BuildRoadSpeedIndex();
-        Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
-        AddChild(Bus);
+        bool loadingCheck=args.Contains("--loading-check");
+        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check"))
+        {
+            _kerbGrid=null; // Rebuild the placement lookup only when a drive starts.
+            CreateHud();
+            ShowRouteSelect();
+            ReleaseStartupBuffers();
+            GD.Print($"ANTILA_MENU_READY: {Routes.Count} routes, {FreeDrivePlaces.Count} free drive starts");
+            if(loadingCheck)CallDeferred(MethodName.RunLoadingCheck);
+            else if(_profileStartup)MeasureMenuMemory();
+            return;
+        }
+
+        // Direct launches, replays and developer checks need the world synchronously.
+        foreach(var _ in BuildWorld()){}
+        if(Bus==null)return; // Terrain mask baking and verification stop before the vehicle.
         // Load the replayed service directly; an H1 detour would evict chunks during construction.
         if(_pendingRoute>=0)
         {
@@ -114,17 +101,7 @@ public partial class Main : Node3D
             Bus.ResetAt(start.Path.At(start.Start,start.LaneAt(start.Start)),start.Path.Heading(start.Start));
         }
         else Bus.ResetAt(Map.At(22, -7.3f), Map.Heading(22));
-        Camera = new Camera3D { Fov = 62, Far = 3200, Near = .7f, Current = true };
-        AddChild(Camera);
-        FitBus();
-        BuildCab();
-        StartupMemory("vehicle");
-        _vehicleMeshes=Bus.Model.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
-        var layer = new CanvasLayer();
-        AddChild(layer);
-        LoadFreeDriveStarts();
-        Hud = new Hud { Game = this };
-        layer.AddChild(Hud);
+        CreateHud();
         UpdateCamera(1, true);
         UpdateWalkers(0);
         if(!_harbourLaunchConsumed && OS.GetCmdlineUserArgs().Contains("--harbour"))
@@ -149,12 +126,85 @@ public partial class Main : Node3D
         // A restart replays the chosen route; a fresh launch opens route select unless a check or capture drives it.
         if(_pendingRoute>=0)BeginRoute(_pendingRoute);
         else if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--sha-tin-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
+        ReleaseStartupBuffers();
+        if(_profileStartup)MeasureMenuMemory();
+    }
+
+    private void ReleaseStartupBuffers()
+    {
         // Release the large, short-lived survey buffers before the renderer uploads the first frame.
         // This runs only at scene construction, never while driving or streaming districts.
         GC.Collect(GC.MaxGeneration,GCCollectionMode.Aggressive,blocking:true,compacting:true);
         StartupMemory("ready");
-        if(_profileStartup)MeasureMenuMemory();
-        GD.Print($"ANTILA_READY: government map loaded; {Routes.Count} routes, {Routes.Sum(r=>r.Stops.Count)} stops; Blender GLBs; C# driving");
+        if(Bus!=null)GD.Print($"ANTILA_READY: government map loaded; {Routes.Count} routes, {Routes.Sum(r=>r.Stops.Count)} stops; Blender GLBs; C# driving");
+    }
+
+    private void CreateHud()
+    {
+        var layer = new CanvasLayer();
+        AddChild(layer);
+        Hud = new Hud { Game = this };
+        layer.AddChild(Hud);
+    }
+
+    private IEnumerable<(int Percent,string Stage)> BuildWorld()
+    {
+        yield return (0,"Preparing street fixtures");
+        PrepareParkEntrances();
+        LoadFittings();
+        StartupMemory("fittings");
+        yield return (6,"Loading terrain and harbour crossings");
+        BuildEnvironment();
+        yield return (12,"Shaping the Sha Tin hills");
+        BuildShaTinCountryside();
+        IndexStreetNames();
+        StartupMemory("environment");
+        yield return (20,"Building the skyline");
+        BuildGovernmentBuildings();
+        StartupMemory("buildings");
+        yield return (29,"Planting parks and gardens");
+        BuildMongKokOpenSpaces();
+        BuildEasternOpenSpaces();
+        BuildKowloonAreaParks();
+        StartupMemory("parks");
+        yield return (35,"Placing street lights and scenery");
+        foreach(int step in BuildHarbourScenery())
+            yield return (35+step,step<10?"Placing street lights and scenery":"Preparing the waterfront");
+        StartupMemory("harbour-scenery");
+        yield return (48,"Setting up street signs");
+        BuildKowloonAreaWayfinding();
+        BuildStreet();
+        BuildNeighborhoods();
+        yield return (53,"Preparing bus stops and passengers");
+        BuildStops();
+        BuildTrafficLights();
+        StartupMemory("streets");
+        yield return (58,"Painting road markings");
+        BuildRoads();
+        yield return (65,"Marking junctions and crossings");
+        BuildRoadDetails();
+        yield return (72,"Laying footpaths");
+        BuildFootpaths();
+        BuildKowloonAreaRoadPaint();
+        StartupMemory("road-geometry");
+        yield return (80,"Finishing street surfaces");
+        FinishStreetMeshes();
+        FinishFittings();
+        StartupMemory("terrain");
+        if(FinishTerrainMasks())yield break;
+        yield return (87,"Preparing pedestrian paths");
+        BuildCityWalks();
+        StartupMemory("walks");
+        yield return (93,"Preparing your bus and starting area");
+        _roadSpeedIndex=BuildRoadSpeedIndex();
+        Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
+        AddChild(Bus);
+        Camera = new Camera3D { Fov = 62, Far = 3200, Near = .7f, Current = true };
+        AddChild(Camera);
+        FitBus();
+        BuildCab();
+        StartupMemory("vehicle");
+        _vehicleMeshes=Bus.Model.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
     }
 
     private static void RegisterInput()
@@ -188,9 +238,15 @@ public partial class Main : Node3D
         return material;
     }
 
-    private MeshInstance3D Box(Node3D parent, Vector3 at, Vector3 size, string color, bool solid = false)
+    private BoxMesh SharedBox(Vector3 size)
     {
         if(!_boxMeshes.TryGetValue(size,out var mesh))_boxMeshes[size]=mesh=new BoxMesh {Size=size};
+        return mesh;
+    }
+
+    private MeshInstance3D Box(Node3D parent, Vector3 at, Vector3 size, string color, bool solid = false)
+    {
+        var mesh=SharedBox(size);
         var box = new MeshInstance3D { Position = at, Mesh = mesh, MaterialOverride = Material(color) };
         parent.AddChild(box);
         if (solid)
@@ -266,8 +322,6 @@ public partial class Main : Node3D
         _terrain.SetShaderParameter("paving",GD.Load<Texture2D>("res://Assets/Textures/paving.png"));
         _terrain.SetShaderParameter("grass",GD.Load<Texture2D>("res://Assets/Textures/park-ground.png"));
         _terrain.SetShaderParameter("stone",GD.Load<Texture2D>("res://Assets/Textures/pavement-stone.png"));
-        BuildShaTinCountryside();
-        IndexStreetNames();
     }
 
     private static void Triangle(SurfaceTool surface,Vector3 a,Vector3 b,Vector3 c)
@@ -559,7 +613,12 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if(Menu){MenuInput(e);return;}
+        if(IsLoading)return;
+        if(Menu)
+        {
+            if(e is InputEventKey or InputEventMouseButton or InputEventAction){MenuInput(e);Hud.QueueRedraw();}
+            return;
+        }
         if(e.IsActionPressed("pause"))
         {
             if(MapOpen){CloseMap();return;}
@@ -720,7 +779,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
-        if(Bus==null)return;
+        if(IsLoading || Bus==null)return;
         float dt=(float)delta;
         if(!Paused && !Complete && !MapOpen && !Menu)
         {
@@ -739,7 +798,7 @@ public partial class Main : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if(Bus==null || Paused || Complete || MapOpen)return;
+        if(IsLoading || Bus==null || Paused || Complete || MapOpen)return;
         _signalClock=Mathf.PosMod(_signalClock+(float)delta,54);
         UpdateSignals();
         // ponytail: fixed-speed lane followers; add junction decisions with network traffic routing.

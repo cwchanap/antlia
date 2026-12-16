@@ -19,7 +19,7 @@ public partial class Main
     public bool HasShaTinDrive=>HasHarbourDrive(ShaTinDriveIndex);
     private int RetainedHarbourRoadCount=>HarbourRoads.Count-_shaTinRoads.Count;
 
-    private void BuildShaTinCountryside()
+    private void LoadShaTinMap()
     {
         if(!FileAccess.FileExists(ShaTinTerrainPath))return;
         using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinTerrainPath));
@@ -43,22 +43,31 @@ public partial class Main
                 throw new Exception("Invalid Lands Department terrain north of Sha Tin");
         }
 
-        LoadShaTinLandscape();
         using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
         var sunTinWai=extension.RootElement;
         LoadSunTinWai(sunTinWai);
-        BuildShaTinRoads(sunTinWai.GetProperty("roads"));
-        BuildShaTinTerrain();
-        BuildShaTinLandscape();
-        BuildShaTinVegetation();
+        LoadShaTinRoads(sunTinWai.GetProperty("roads"));
         if(!HasShaTinRoads)return;
-        BuildTaiWaiArrival();
         if(_harbourRoutes.Count!=ShaTinDriveIndex || _harbourRouteSources.Count!=ShaTinDriveIndex)
             throw new Exception("The Sha Tin route must follow the retained free drives");
         _harbourRoutes.Add((ShaTinDriveName,SourcePath(_shaTinOutwardIds)));
         _harbourRouteSources.Add(_shaTinOutwardIds);
         _harbourRoutes.Add((SunTinWaiName,SourcePath(_sunTinWaiOut)));
         _harbourRouteSources.Add(_sunTinWaiOut);
+    }
+
+    private void BuildShaTinCountryside()
+    {
+        if(_shaTinSurvey.Length==0)return;
+        LoadShaTinLandscape();
+        if(HasShaTinRoads)BuildShaTinRoadMeshes();
+        BuildShaTinTerrain();
+        BuildShaTinLandscape();
+        BuildShaTinVegetation();
+        if(!HasShaTinRoads)return;
+        BuildTaiWaiArrival();
+        using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
+        var sunTinWai=extension.RootElement;
         BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
     }
 

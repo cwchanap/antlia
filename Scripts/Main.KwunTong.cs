@@ -183,27 +183,22 @@ public partial class Main
 
     private void CheckKwunTongTownStreetScenery()
     {
-        var lamps=GetChildren().OfType<Node3D>().Where(node=>
-        {
-            var at=node.Position;
-            return at.X>4900 && at.X<5670 && at.Z>-2350 && at.Z<-1825 &&
-                node.GetChildren().OfType<MeshInstance3D>().Any(mesh=>mesh.IsVisibleInTree() &&
-                    mesh.Mesh is BoxMesh pole && pole.Size==new Vector3(.12f,8.4f,.12f));
-        }).ToArray();
-        if(lamps.Length==0 || !lamps.Any(lamp=>lamp.GetChildren().OfType<Label3D>().Any(label=>
-            label.IsVisibleInTree() && !string.IsNullOrWhiteSpace(label.Text))))
+        var lamps=_lampChecks.Where(p=>p.Box.Size==new Vector3(.12f,8.4f,.12f))
+            .Select(p=>p.At-Vector3.Up*4.2f)
+            .Where(at=>at.X>4900 && at.X<5670 && at.Z>-2350 && at.Z<-1825).ToHashSet();
+        if(lamps.Count==0 || !GetChildren().OfType<Node3D>().Any(node=>lamps.Contains(node.GlobalPosition) &&
+            node.GetChildren().OfType<Label3D>().Any(label=>label.IsVisibleInTree() && !string.IsNullOrWhiteSpace(label.Text))))
             throw new Exception("Kwun Tong Town Centre needs visible roadside lamps and street-name signs on the added land");
         var space=GetWorld3D().DirectSpaceState;
-        foreach(var lamp in lamps)
+        foreach(var at in lamps)
         {
-            var at=lamp.GlobalPosition;
             using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.4f,at+Vector3.Down*.4f,1);
             using var hit=space.IntersectRay(ray);
             if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="HarbourGround" ||
                 !LotClear(new(at.X,at.Z),2.1f))
                 throw new Exception($"Kwun Tong Town Centre lamp at {at} needs solid ground and clearance from building shells");
         }
-        GD.Print($"ANTILA_KWUN_TONG_TOWN_STREET_SCENERY_OK: {lamps.Length} visible lamps and street-name signs on the added land");
+        GD.Print($"ANTILA_KWUN_TONG_TOWN_STREET_SCENERY_OK: {lamps.Count} visible lamps and street-name signs on the added land");
     }
 
     private void CheckKwunTongTownCentreBackdrop()

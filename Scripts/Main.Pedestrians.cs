@@ -40,7 +40,6 @@ public partial class Main
         // harbour texel so even a low-resolution edge cannot move under a walker's feet.
         var mask=_terrain.GetShaderParameter("harbour_mask").As<Texture2D>();
         float harbourMargin=Math.Max(.73f,(HarbourBounds.Size/mask.GetSize()).Length()*.5f);
-        const float reach=8; // Longest half-path (7 m) plus a stride and shoulder clearance.
         var roadsByCell=new Dictionary<long,List<int>>();
         var roads=new List<(Vector2 A,Vector2 B,float Radius,float Paving,Rect2 Bounds)>();
         void Index(IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> segments,float margin)
@@ -48,7 +47,7 @@ public partial class Main
             foreach(var (a,b,width) in segments)
             {
                 if(a==b)continue;
-                var box=new Rect2(a,Vector2.Zero).Expand(b).Grow(width+margin+reach);
+                var box=new Rect2(a,Vector2.Zero).Expand(b).Grow(width+margin+FootpathReach);
                 AddHarbourSceneryBounds(roadsByCell,box,roads.Count);
                 roads.Add((a,b,width+margin,width+2.75f,box));
             }
@@ -90,9 +89,6 @@ public partial class Main
             return true;
         }
         _walkers.RemoveAll(w=>OverlapsRoad(w.Center,w.Direction,w.HalfLength) || !Paved(w));
-        var lotsByCell=new Dictionary<long,List<int>>();
-        for(int i=0;i<_lots.Count;i++)
-            if(Map.Bounds.Intersects(_lots[i].Bounds))AddHarbourSceneryBounds(lotsByCell,_lots[i].Bounds.Grow(reach),i);
         int prior=_walkers.Count;
         void TryPlace(Vector3 at,Vector3 forward,float half)
         {
@@ -101,8 +97,7 @@ public partial class Main
             var footprint=new Vector2(.49f,half+.58f);
             var path=FootpathPolygon(pose,footprint);
             if(path.Any(p=>!Map.Bounds.HasPoint(p)))return;
-            var lots=lotsByCell.GetValueOrDefault(HarbourSceneryCellKey(new(at.X,at.Z)));
-            if(!FootpathObjectsClear(pose,footprint,path,(lots??[]).Select(i=>_lots[i])))return;
+            if(!FootpathObjectsClear(pose,footprint,path))return;
             if(_footpathDetails.Any(d=>d.Pose.Origin.DistanceSquaredTo(at)<100 &&
                 Geometry2D.IntersectPolygons(path,FootpathPolygon(d.Pose,d.Half)).Count>0))return;
             for(int j=-1;j<=1;j++)

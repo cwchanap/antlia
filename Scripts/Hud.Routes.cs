@@ -72,10 +72,42 @@ public partial class Hud
         DrawStyleBox(style,r);
     }
 
+    private void DrawMapBackdrop()
+    {
+        DrawRect(new(0,0,1440,900),new Color("122e30"));
+        DrawTextureRect(_routeMap.GetTexture(),new(0,-87,1440,1074),false,new Color(1,1,1,.14f));
+    }
+
+    private void DrawLoading()
+    {
+        DrawMapBackdrop();
+        Panel(184,308,1072,284);
+        var (percent,stage)=Game.LoadingStep;
+        Text("ANTILA   /   HONG KONG",240,366,15,_mint);
+        DrawString(_font,new(240,424),Game.LoadingTitle,HorizontalAlignment.Left,960,32,_paper);
+        // A route line with a bus at the latest completed milestone.
+        float x=240+9.6f*percent;
+        DrawLine(new(240,492),new(1200,492),new Color("385351"),5,true);
+        DrawLine(new(240,492),new(x,492),_mint,5,true);
+        for(int i=0;i<=5;i++)
+            DrawCircle(new(240+i*192,492),7,percent>=20*i?_mint:new Color("54716e"),true,-1,true);
+        DrawRect(new(x-24,464,48,23),new Color("edaa47"));
+        for(int i=0;i<4;i++)DrawRect(new(x-20+i*11,468,8,10),new Color("142626"));
+        foreach(int offset in new[]{-14,14})
+        {
+            DrawCircle(new(x+offset,487),6,_panel,true,-1,true);
+            DrawCircle(new(x+offset,487),3,_paper,true,-1,true);
+        }
+        Text(stage,240,544,18,_muted);
+        DrawString(_font,new(1100,544),$"{percent}%",HorizontalAlignment.Right,100,18,_mint);
+        Text(DataCredit,31,889,9,_muted);
+    }
+
     private void DrawRouteSelect()
     {
         var route=Game.Route;
-        DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.5f));
+        if(Game.Bus==null)DrawMapBackdrop();
+        else DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.5f));
         Text("ANTILA  /  BUS DRIVING",60,62,14,_mint);
         Text(Game.Briefing?"Route briefing":"Choose a drive",60,110,36);
         Text(Game.Briefing?"Check the stops, pick a camera, then start.":"Run a scheduled service or explore Hong Kong at your own pace.",60,144,16,_muted);

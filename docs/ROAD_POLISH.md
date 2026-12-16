@@ -1,5 +1,7 @@
 # Road polish — 12–13 September 2026
 
+During [first-drive loading](STARTUP_PERFORMANCE.md#first-drive-loading), a 32 m grid narrows lane and edge paint checks to nearby segments. Each segment covers its half-width plus 4 m clearance and a 1 cm rounding allowance. Wider queries still scan all segments. The original distance and alignment tests decide placement. The road check in `evidence/ram4/roads.log` covers 4,907 asphalt markings and 1,910 studs.
+
 - Corrected reversed paint triangles. White lines, crossing studs and yellow bay/junction markings now receive light from above; the mesh check verifies winding.
 - Added lane divisions and mesh arrows following left-hand traffic. Connected parallel segments of the same road now share one lane layout: for example, the 30.1 m Chatham section has six lanes around a single centre divide. Separate road branches remain separate.
 - Centre divides follow connected samples around bends. Full marking footprints are checked against the asphalt at tapers and forks. Crossings and signal approaches use the combined carriageway width; every approach lane is checked for the correct signal. Crossing studs are trimmed at the kerbs. The corrected crossing edges support 82 pavement landings, up from 73.

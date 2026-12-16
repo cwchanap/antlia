@@ -20,6 +20,7 @@ Godot user args (all defined in `Main._Ready`):
 
 | Flag | Effect |
 | --- | --- |
+| `--loading-check` | Exercise cold map previews, first-drive loading, repeated input and warm service switching |
 | `--surface-check` | Early terrain-image budget, world-space coverage and shared-box geometry checks, before constructing the world |
 | `--sparse-recreation-bake` | Regenerate the compact recreation atlas, lookup, native-LOD helper and hashed metadata from bundled source data |
 | `--sparse-recreation-check` | Exact source/page round-trip and native filtering checks, including seams, mip transitions and oblique views; requires the native renderer |
@@ -41,14 +42,16 @@ There is no unit-test framework. `RunChecks` in `Scripts/Main.cs` **is** the tes
 
 ## Architecture
 
-**The scene is built entirely in code.** `Main.tscn` is a bare `Node3D` with one script attached; there are no other `.tscn` files, no editor-authored nodes, and no `[Export]` inspector wiring. `Main._Ready()` constructs the whole world in a fixed, order-dependent sequence:
+**The scene is built entirely in code.** `Main.tscn` is a bare `Node3D` with one script attached; there are no other `.tscn` files, no editor-authored nodes, and no `[Export]` inspector wiring. `Main._Ready()` prepares the selector on a fresh launch. `Main.Loading.cs` advances `BuildWorld()` between rendered frames after confirmation. Replays, direct launches and world checks consume the same steps synchronously.
 
 ```
-RoadMap → PrepareParkEntrances → BuildEnvironment → BuildGovernmentBuildings → LoadRoutes
+RoadMap → LoadHarbourMap → LoadShaTinMap → LoadRoutes → LoadFreeDriveStarts
+→ Hud and drive selection on a fresh launch
+→ PrepareParkEntrances → BuildEnvironment → BuildShaTinCountryside → BuildGovernmentBuildings
 → BuildMongKokOpenSpaces → BuildHarbourScenery → BuildStreet
 → BuildNeighborhoods → BuildStops → BuildTrafficLights → BuildRoads → BuildRoadDetails
-→ BuildFootpaths → FinishStreetMeshes → BusController → Camera → BuildCab → Hud
-→ route select (or BeginRoute when R reloads the scene)
+→ BuildFootpaths → FinishStreetMeshes → BuildCityWalks → BusController → Camera → BuildCab
+→ selected drive and local building detail
 ```
 
 Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`, `_paint`, the terrain mask), so reordering these calls breaks placement. `FinishStreetMeshes` commits the batched `SurfaceTool` road paint — geometry added to `_paint` after it is lost.
@@ -65,7 +68,7 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 
 Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `BusController : CharacterBody3D`, `Hud : Control` (partial; `Hud.Routes.cs` draws route select, briefing, turn banner and results; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
 
-`LoadRoutes` runs after the harbour roads and buildings are ready, before decorative scenery. `ClearOfServiceStops` reserves shelter, queue and furniture space during decoration placement. `BuildStops` later fits and constructs the actual stops against the finished lots and scenery; do not load the route table a second time there. H1 reuses RoadMap's 5 m stations exactly; H2/H3 run on a smoothed reference line with lanes fitted to the carriageway widths (see `docs/ROUTES.md`). `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`.
+`LoadRoutes` runs after the harbour and Sha Tin road alignments are ready, before buildings and decorative scenery. `ClearOfServiceStops` reserves shelter, queue and furniture space during decoration placement. `BuildStops` later fits and constructs the actual stops against the finished lots and scenery; do not load the route table a second time there. H1 reuses RoadMap's 5 m stations exactly; H2/H3 run on a smoothed reference line with lanes fitted to the carriageway widths (see `docs/ROUTES.md`). `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`.
 
 **`RoadMap`** is the geometric authority. It parses `Data/nathan-road.json` at construction, joins same-name segments into polylines, and exposes the queries the rest of the build depends on: `At(distance, lane)`, `Forward`/`Heading`, `Project(position)`, `CanPaintLane`, `ClearOfRoads`, `LotClear`, `NearSideRoad`. It also generates the three-channel terrain surface mask (asphalt / paving / park) at 3 px per metre, consumed by `Assets/Materials/terrain.gdshader`. One blended terrain surface replaces stacked road meshes — do not add coplanar road geometry.
 

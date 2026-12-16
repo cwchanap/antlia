@@ -15,15 +15,22 @@ public partial class Hud : Control
     public override void _Ready()
     {
         MouseFilter=MouseFilterEnum.Ignore;SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _miniMap=BuildMapRoads(false);_fullMap=BuildMapRoads(true);
         BuildRouteMap();
+        if(Game.Bus!=null)BuildDrivingMaps();
         GetViewport().SizeChanged+=RefreshMapCanvases;
+    }
+
+    internal void BuildDrivingMaps()
+    {
+        _miniMap=BuildMapRoads(false);
+        _fullMap=BuildMapRoads(true);
     }
 
     private void RefreshMapCanvases()
     {
         foreach(var map in new[]{_miniMap,_fullMap,_routeMap})
         {
+            if(map==null)continue;
             map.GetChild<Control>(0).QueueRedraw();
             map.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
         }
@@ -187,10 +194,11 @@ public partial class Hud : Control
 
     public override void _Draw()
     {
-        if(Game.Bus==null)return;
         var viewport=GetViewportRect().Size;
         DrawSetTransform(Vector2.Zero,0,new(viewport.X/1440,viewport.Y/900));
+        if(Game.IsLoading){DrawLoading();return;}
         if(Game.Menu){DrawRouteSelect();return;}
+        if(Game.Bus==null)return;
         var bus=Game.Bus;
         var projection=Game.Route.Path.Project(bus.GlobalPosition);
         string street=Game.CurrentStreet();

@@ -23,7 +23,9 @@ just memory    # measure startup and the menu, then quit
 
 Set `GODOT_BIN` if Godot .NET is installed outside the default macOS location. The SDK may require an initial NuGet restore. See [startup memory](docs/STARTUP_PERFORMANCE.md#local-rebuilds-and-startup-memory) for the measurements and how to interpret them.
 
-The game opens on **Choose a drive**. Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C picks the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, average speed, stops served and missed, passengers, bay accuracy, contacts and red lights. R drives the route again; Enter returns to the menu. Free drives start from the same screen. See [routes, stops and checks](docs/ROUTES.md).
+The game opens on **Choose a drive**. You can browse the maps, starting points and briefings before the 3D city loads. Confirm your first drive to see a loading screen with your destination and progress. Returning to the menu keeps the world in memory so you can switch drives quickly.
+
+Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C picks the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, average speed, stops served and missed, passengers, bay accuracy, contacts and red lights. R drives the route again; Enter returns to the menu. Free drives start from the same screen. See [routes, stops and checks](docs/ROUTES.md).
 
 | Key | Action |
 | --- | --- |

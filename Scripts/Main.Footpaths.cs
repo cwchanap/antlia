@@ -39,6 +39,10 @@ public partial class Main
         new[]{new Vector3(-half.X,0,-half.Y),new(half.X,0,-half.Y),new(half.X,0,half.Y),new(-half.X,0,half.Y)}
             .Select(p=>pose*p).Select(p=>new Vector2(p.X,p.Z)).ToArray();
 
+    // Both pavement fixtures and walking paths fit within 8 m of their centre.
+    private const float FootpathReach=8;
+    private readonly Dictionary<long,List<int>> _footpathLots=new();
+
     private bool FootpathClear(Transform3D pose,Vector2 half)
     {
         for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)
@@ -46,11 +50,10 @@ public partial class Main
             var p=pose*new Vector3(x*half.X,0,z*half.Y);
             if(!Map.Bounds.HasPoint(new(p.X,p.Z)) || !Map.ClearOfRoads(p,.08f))return false;
         }
-        return FootpathObjectsClear(pose,half,FootpathPolygon(pose,half),_lots);
+        return FootpathObjectsClear(pose,half,FootpathPolygon(pose,half));
     }
 
-    private bool FootpathObjectsClear(Transform3D pose,Vector2 half,Vector2[] polygon,
-        IEnumerable<(Vector3 Center,float Height,Vector2[] Polygon,Rect2 Bounds)> lots)
+    private bool FootpathObjectsClear(Transform3D pose,Vector2 half,Vector2[] polygon)
     {
         var poleClearance=FootpathPolygon(pose,half+Vector2.One*.35f);
         var bounds=new Rect2(polygon[0],Vector2.Zero);
@@ -60,8 +63,11 @@ public partial class Main
             var local=inverse*o.Center;var p=new Vector2(local.X,local.Z);
             return p.DistanceTo(p.Clamp(-half,half))<o.Radius+.1f;
         }))return false;
-        return !lots.Any(l=>bounds.Intersects(l.Bounds) && Geometry2D.IntersectPolygons(polygon,l.Polygon).Count>0)
-            && !_signalPoles.Any(p=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),poleClearance));
+        if(half.Length()>FootpathReach)throw new InvalidOperationException("Pavement detail exceeds the lot search radius");
+        if(_footpathLots.TryGetValue(HarbourSceneryCellKey(new(pose.Origin.X,pose.Origin.Z)),out var lots))
+            foreach(int i in lots)
+                if(bounds.Intersects(_lots[i].Bounds) && Geometry2D.IntersectPolygons(polygon,_lots[i].Polygon).Count>0)return false;
+        return !_signalPoles.Any(p=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),poleClearance));
     }
 
     private bool AddFootpathDetail(string model,Vector3 p,float heading,Vector2 half)
@@ -76,6 +82,8 @@ public partial class Main
 
     private void BuildFootpaths()
     {
+        for(int i=0;i<_lots.Count;i++)
+            if(Map.Bounds.Intersects(_lots[i].Bounds))AddHarbourSceneryBounds(_footpathLots,_lots[i].Bounds.Grow(FootpathReach),i);
         foreach(var signal in _signals)
         {
             float heading=Mathf.Atan2(-signal.Forward.X,-signal.Forward.Z);

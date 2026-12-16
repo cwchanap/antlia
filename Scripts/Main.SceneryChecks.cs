@@ -28,15 +28,13 @@ public partial class Main
                 new(Vector3.Up,BusHeight),new(Vector3.Forward,width),new(Vector3.Back,width)};
         }
 
-        public bool Intersects(MeshInstance3D mesh)
+        public bool Intersects(Mesh mesh,Transform3D transform)
         {
-            if(mesh.Mesh==null)return false;
-            var transform=mesh.GlobalTransform;
             var bounds=transform*mesh.GetAabb();
             if(bounds.End.Y<_low || bounds.Position.Y>_high ||
                 !Bounds.Intersects(new Rect2(new(bounds.Position.X,bounds.Position.Z),new(bounds.Size.X,bounds.Size.Z))))
                 return false;
-            var faces=mesh.Mesh.GetFaces();
+            var faces=mesh.GetFaces();
             for(int i=0;i<faces.Length;i++)
             {
                 var at=transform*faces[i]-_from;
@@ -54,7 +52,7 @@ public partial class Main
         }
     }
 
-    private static bool ChingLampNameBoard(MeshInstance3D mesh)=>Mathf.IsEqualApprox(mesh.Position.Y,5.4f);
+    private static bool ChingLampNameBoard(LampPart part)=>Mathf.IsEqualApprox(part.Offset.Y,5.4f);
 
     private void CheckSharedBoxMeshes()
     {
@@ -136,14 +134,16 @@ public partial class Main
         var retainedCounts=_harbourSceneryBeforeLocal??_harbourSceneryCounts;
         Check(retainedCounts==expectedCounts,
             $"Retained harbour scenery placement changed: {retainedCounts.Trees} trees, {retainedCounts.Lamps} lamps, {retainedCounts.People} pedestrians, {retainedCounts.Kiosks} kiosks");
+        var parts=_lampChecks;
+        foreach(var size in new[]{new Vector3(.12f,8.4f,.12f),new Vector3(1.9f,.10f,.10f),new Vector3(.55f,.12f,.35f)})
+            Check(parts.Count(p=>p.Box.Size==size)==_harbourSceneryCounts.Lamps,"Missing street lamp parts of size "+size);
         void CheckStreetNameBoard(Vector3 site,string name,Vector3 travel)
         {
             var pole=GetChildren().OfType<Node3D>().Single(node=>node.Position.DistanceSquaredTo(site)<.001f &&
                 node.GetChildren().OfType<Label3D>().Any(label=>label.Text==name));
             var center=pole.ToGlobal(new(0,5.4f,0));
-            var boxes=pole.GetChildren().OfType<MeshInstance3D>().Where(node=>node.Mesh is BoxMesh);
-            var board=(BoxMesh)boxes.Single(node=>Mathf.IsEqualApprox(node.Position.Y,5.4f)).Mesh;
-            var post=(BoxMesh)boxes.Single(node=>Mathf.IsEqualApprox(node.Position.Y,4.2f)).Mesh;
+            var board=parts.Single(p=>p.At.DistanceSquaredTo(center)<.001f).Box;
+            var post=parts.Single(p=>p.At.DistanceSquaredTo(pole.ToGlobal(new(0,4.2f,0)))<.001f).Box;
             Check(board.Size.Z>post.Size.Z,$"The lamp post must not protrude through the {name} board at {site}");
             var labels=pole.GetChildren().OfType<Label3D>().Where(label=>label.Text==name && !label.DoubleSided && label.IsVisibleInTree()).ToArray();
             foreach(var viewer in new[]{-travel,travel})
@@ -184,10 +184,10 @@ public partial class Main
             Check(_islandDetails.Any(detail=>detail.Radius==1 && detail.Position.DistanceSquaredTo(rampPlanter)<.001f),
                 "Ching Cheung must preserve the planter below the Lung Cheung Road ramp");
             var deckLamp=new Vector3(-2554.2578f,0,-5024.433f);
-            var lamp=GetChildren().OfType<Node3D>().SingleOrDefault(node=>node.Position.DistanceSquaredTo(deckLamp)<.001f &&
-                node.GetChildren().OfType<MeshInstance3D>().Any(mesh=>mesh.Mesh is BoxMesh post && Mathf.IsEqualApprox(post.Size.Y,8.4f)));
-            Check(lamp!=null && !lamp.GetChildren().OfType<MeshInstance3D>().Any(ChingLampNameBoard) &&
-                !lamp.GetChildren().OfType<Label3D>().Any(),"Ching Cheung must clear the flyover nameboard and preserve its lamp");
+            Check(parts.Any(p=>p.At.DistanceSquaredTo(deckLamp+Vector3.Up*4.2f)<.001f && Mathf.IsEqualApprox(p.Box.Size.Y,8.4f)) &&
+                !parts.Any(p=>p.At.DistanceSquaredTo(deckLamp+Vector3.Up*5.4f)<.001f) &&
+                !GetChildren().OfType<Node3D>().Any(node=>node.Position.DistanceSquaredTo(deckLamp)<.001f &&
+                    node.GetChildren().OfType<Label3D>().Any()),"Ching Cheung must clear the flyover nameboard and preserve its lamp");
             GD.Print("ANTILA_CHING_CHEUNG_SCENERY_OK: clear grade-level roads, retained under-ramp planter, and clear flyover nameboard");
         }
         GD.Print("ANTILA_HARBOUR_SCENERY_FILTER_OK: negative coordinates, cell edges, exact road/lot/detail matches and deterministic source ordering");

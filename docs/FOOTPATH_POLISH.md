@@ -4,6 +4,8 @@ The pavement review found edging only on Nathan Road, no tactile crossing landin
 
 ## Changes
 
+Pavement fixtures and city walking paths now share a building lot index during [first-drive loading](STARTUP_PERFORMANCE.md#first-drive-loading). The search includes lots within 8 m of each cell so it covers the full footprint of the longest path. The same polygon and obstacle checks still decide placement. The in-engine check in `evidence/ram4/footpaths.log` verified pavement clearance, crossing access, park entrances and 2,920 walking paths.
+
 - Continuous stone borders follow the combined road/pavement mask, including side streets and park paths. The old disconnected Nathan Road kerb boxes are replaced by the shared ground treatment, avoiding overlapping road surfaces at junctions.
 - 73 clear crossing landing areas use five tactile pavers each. Six additional pavers mark unobstructed boarding positions at the three bus stops.
 - 164 pedestrian railing panels flank crossing approaches. Placement leaves the landings open and avoids building lots, signal poles, tree trunks, shelters and other recorded street furniture.

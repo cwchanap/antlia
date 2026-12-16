@@ -303,7 +303,9 @@ public partial class Main
     public void ShowRouteSelect()
     {
         Menu=true;Briefing=false;Paused=false;MapOpen=false;HarbourDrive=false;Complete=false;Abandoned=false;
-        NoticeTime=0;SetCab(false);PreviewRoute(RouteIndex);
+        NoticeTime=0;
+        if(Bus!=null)SetCab(false);
+        PreviewRoute(RouteIndex);
     }
 
     private Label3D? _frontBlind,_rearBlind;
@@ -327,12 +329,14 @@ public partial class Main
     private void PreviewRoute(int index)
     {
         ChoosingFreeDrive=false;_freeDriveGuide=null;
-        ResetPassengers();
-        RouteIndex=index;Route=Routes[index];StopIndex=0;Passengers=0;Boarding=0;_arrivedAt=null;SetBlinds();
+        if(Bus!=null)ResetPassengers();
+        RouteIndex=index;Route=Routes[index];StopIndex=0;Passengers=0;Boarding=0;_arrivedAt=null;
+        Hud.ShowRouteMap(Route);
+        if(Bus==null)return;
+        SetBlinds();
         foreach(var route in Routes)foreach(var group in route.Waiting)group.Visible=route==Route;
         Bus.ResetAt(Route.Path.At(Route.Start,Route.LaneAt(Route.Start)),Route.Path.Heading(Route.Start));
         Bus.SetPaused(true);
-        Hud.ShowRouteMap(Route);
     }
 
     public void BeginRoute(int index)
@@ -425,40 +429,42 @@ public partial class Main
         if(e.IsActionPressed("ching_cheung_westbound",exactMatch:true) || fallback==Key.Slash &&
             e is InputEventKey {AltPressed:false,CtrlPressed:false,ShiftPressed:false,MetaPressed:false})
         {
-            StartChingCheungDrive();
+            if(HasChingCheungDrive)LaunchDrive(ChingCheungDriveName,StartChingCheungDrive);
             return true;
         }
         if(e.IsActionPressed("hing_wah_link") || fallback==Key.Backslash)
         {
-            StartHingWahLinkDrive();
+            if(HasHingWahLinkDrive)LaunchDrive("Hing Wah Street",StartHingWahLinkDrive);
             return true;
         }
         bool east=e.IsActionPressed("beacon_hill_east") || fallback==Key.Bracketleft;
         if(east || e.IsActionPressed("beacon_hill_west") || fallback==Key.Bracketright)
         {
-            StartBeaconHillDrive(east);
+            if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
         foreach(var (action,key,drive) in FreeDriveShortcuts)
             if(e.IsActionPressed(action) || fallback==key)
             {
-                StartFreeDrive(drive,drive==StonecuttersDriveIndex && e is InputEventKey {ShiftPressed:true});
+                bool linCheung=drive==StonecuttersDriveIndex && e is InputEventKey {ShiftPressed:true};
+                if(HasHarbourDrive(drive) && (!linCheung || HasLinCheungWaterfrontDrive))
+                    LaunchDrive(linCheung?"Lin Cheung Road":_harbourRoutes[drive].Name,()=>StartFreeDrive(drive,linCheung));
                 return true;
             }
         return false;
     }
 
-    // Route select and briefing take keys and clicks only; the city keeps moving behind them.
+    private void LaunchService()=>LaunchDrive($"{Route.Number}    {Route.Name}",()=>BeginRoute(RouteIndex));
     private void MenuInput(InputEvent e)
     {
         if(e.IsActionPressed("mute")){AudioServer.SetBusMute(0,!AudioServer.IsBusMute(0));return;}
         if(e is InputEventKey {Pressed:true,Keycode:Key.F12}){Capture();return;}
         if(Briefing)
         {
-            if(e.IsActionPressed("confirm"))BeginRoute(RouteIndex);
+            if(e.IsActionPressed("confirm"))LaunchService();
             else if(e.IsActionPressed("pause") || e.IsActionPressed("routes"))Briefing=false;
             else if(e.IsActionPressed("camera"))BriefingCab=!BriefingCab;
-            else if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click && Hud.StartButton.HasPoint(Hud.Virtual(click.Position)))BeginRoute(RouteIndex);
+            else if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click && Hud.StartButton.HasPoint(Hud.Virtual(click.Position)))LaunchService();
             return;
         }
         if(FreeDriveMenuInput(e))return;

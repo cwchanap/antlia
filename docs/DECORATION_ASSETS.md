@@ -84,3 +84,11 @@ The C# build passed with zero warnings and errors. The complete 1.08 km driving 
 ## Island street details — 20 September 2026
 
 The island expansion adds a Blender-modeled news kiosk and compact street-tree variant, using the generated kiosk display and existing bark/foliage textures. Runtime placement includes 18 kiosks, 122 trees, 170 lamp posts and 64 posed pedestrians, plus street-name boards and promenade furniture. [Exact prompt, files and verification](ISLAND_EXPANSION.md#street-detail).
+
+### Harbour street lamps
+
+The 5,375 harbour lamps retain their surveyed-road placements, box dimensions, materials, shadow settings and street-name text. Placement keeps the parts separate until road and flyover clearance is complete. The Ching Cheung check clips the original box faces against each sloping span so an obstructing board and its text can be removed while keeping a clear pole.
+
+`BatchStreetLamps` groups the remaining 17,913 pieces by 256 m cell, shared box mesh and material. Each of the 2,829 groups uses a Godot `MultiMesh`. Nearby parts share a draw call and Godot can cull whole cells. Labels keep their original parents and orientations. The cell boundary does not set a viewing distance. No collision shapes, driving rules or asset files changed.
+
+Run `just run -- --building-check` to compare every native instance transform with its placement, including the double-sided street signs and the board removed under the flyover. Headless checks use the submitted transforms because the dummy renderer discards instance data. `just run --headless -- --kwun-tong-town-centre-check` also verifies sign visibility, ground support and building clearance. See [startup measurements](STARTUP_PERFORMANCE.md#street-lamp-batches).

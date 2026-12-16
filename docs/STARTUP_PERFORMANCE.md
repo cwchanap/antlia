@@ -1,6 +1,6 @@
 # Startup memory and scenery placement — 30–31 October 2026
 
-The earlier sections document the eager-world terrain and scenery fixes. The [building-streaming change](BUILDING_STREAMING.md) bounds detailed-building residency; the final combined-source startup measurement and verification are recorded below.
+See [first-drive loading](#first-drive-loading) for the current launch flow and measurements. The earlier sections document the eager-world terrain and scenery fixes. The [building-streaming change](BUILDING_STREAMING.md) bounds detailed-building residency; the final combined-source startup measurement and verification are recorded below.
 
 The 29 October native `just run` investigation reproduced a menu that had not appeared after three minutes. Scenery placement took 154.22 seconds and allocated 12.83 GiB cumulatively in C#. Terrain construction later raised the process's macOS physical footprint to 9.83 GiB before the diagnostic monitor stopped it. Those were bounded diagnostic runs, not an observed out-of-memory crash or a steady-state measurement. [Investigation](../evidence/startup-memory-investigation-2026-10-29/REPORT.md).
 
@@ -301,7 +301,7 @@ The local universal macOS .NET debug export passes the same **3,155,464-byte** a
 
 `just run` and `./run.command` print the checkout and HEAD, then use `dotnet build Antila.csproj --no-incremental` before Godot imports and launches. The rebuild includes uncommitted source files on disk even if their timestamps predate the last build. The revision identifies the checked-out commit only. The launcher leaves Git branches, the DVC cache and the Godot import cache in place. Godot can reuse unchanged imports. A build or import command that exits with an error stops the launch.
 
-Run `just memory` (or `./run.command -- --startup-memory`) for a local report. It loads the normal world, samples the menu after at least twelve process frames and five seconds from the early sample, performs a diagnostic .NET collection, prints a final reading and quits. Ordinary play skips the diagnostic collection. Use `just run --headless -- --startup-memory` to isolate the cost of loading the scene with the dummy renderer.
+Run `just memory` (or `./run.command -- --startup-memory`) for a local report. It opens the initial map-only selector, samples the menu after at least twelve process frames and five seconds from the early sample, performs a diagnostic .NET collection, prints a final reading and quits. Ordinary play skips the diagnostic collection. Use `just run --headless -- --startup-memory` to measure the same selector with the dummy renderer.
 
 - `rss` is the game process working set in MiB. The build and editor import run in separate processes. The macOS Activity Monitor Memory column measures physical footprint, which can differ from RSS.
 - `managed` estimates .NET heap usage. The first readings include temporary objects. `godot` is Godot's debug static allocation counter. The renderer reports textures and buffers separately. These quantities overlap, so adding them does not yield process memory.
@@ -348,3 +348,47 @@ Local logs in `evidence/startup-refresh/` are named `round2-baseline.log`, `roun
 All 62 startup reports outside the memory counters matched the baseline. The three terrain masks matched the generator, including mipmaps. The eastern parks check covered 92 sites, 4,765 fixtures and 149 court colliders. H1, H2 and H3 completed all 15 stops without contacts or red-light violations. The map checks covered all eight Free Drive starts with mouse and keyboard input, restart and GPS. Eight 1280 × 800 UI captures with 3D disabled matched the prior PNGs byte for byte. See `round2-verify.log`, `round2-terrain.log`, `round2-parks.log`, `round2-routes.log`, `round2-guides.log` and `round2-input.log`.
 
 The native building checks passed 1,072 roof collision probes, 325,548 facade edges, 72 rendered terrain boundary probes and the footpath and tunnel lighting checks. Streaming passed seven teleports, including background loading, eviction and return. See `round2-buildings.log` and `round2-streaming.log`.
+
+### Street lamp batches
+
+The [harbour street lamps](DECORATION_ASSETS.md#harbour-street-lamps) now share render instances by cell, shape and material. This removes 18,670 scene nodes at the menu. The number and placement of lamps are unchanged. Culling happens per group, so an intersecting cell can submit a few parts beyond the edge of the view.
+
+The comparison uses a separate build of `af4c1434` and the same imported assets, Godot 4.6.2 .NET, Linux Compatibility renderer with Mesa llvmpipe, 1280 × 800 window, dummy audio and fixed 60 Hz step. The process readings come from `--startup-memory` before the diagnostic collection. macOS physical footprint and long-session memory use remain unmeasured.
+
+| Measurement | Before | With batches |
+| --- | ---: | ---: |
+| Ready RSS, MiB | 1,493.1 | 1,389.5 |
+| Menu RSS, MiB | 2,873.4 | 2,758.1 |
+| Godot static allocations at menu, MiB | 624.3 | 545.1 |
+| Scene nodes | 68,342 | 49,672 |
+| Draw calls in the captured menu frame | 10,107 | 7,220 |
+
+The menu used **115.3 MiB less RSS (4.0%)**. Another run with the same lamp rendering measured 2,758.2 MiB. Both versions reported 391.9 MiB of textures. Rendering buffers increased from 255.9 to 256.6 MiB. A separate trial grouping district trees and signal housings reached 2,770.6 MiB, so those changes were dropped. Draw counts are frame samples and do not establish a frame rate.
+
+All three service routes and the Kwun Tong Town Centre drive completed without contacts. Native checks verified the submitted lamp transforms, 3,110 bus clearance queries, 1,072 roof probes, 72 rendered terrain edge probes and pedestrian paths. The Lai Po Road sign close-up matched at every pixel. The menu captures differed at 1,652 of 1,024,000 pixels with the live 3D scene behind the UI.
+
+Local evidence in `evidence/ram3/` includes `original.log`, `final.log`, `direct.log`, `original-sign.log`, `final-sign.log`, the paired PNGs, `image-comparison.log`, `buildings.log`, `routes2.log`, `town2.log` and `guides.log`.
+
+### First-drive loading
+
+A fresh launch reads the street network, service alignments, stops and starting poses used by the map previews. The selector draws a map backdrop and one preview viewport. It releases the temporary kerb lookup after fitting service lanes. The driving overview maps, 3D models, terrain materials, building proxies, traffic, bus and audio wait for confirmation. The launcher still builds and imports the local checkout before starting the game.
+
+The first service, Free drive start or guided shortcut runs the same ordered construction steps as the in-engine checks. Godot presents the loading screen between steps on the main thread. Percentages track construction milestones. A large asset can hold the indicator at one step for several seconds. The first bus reset loads detailed buildings at the chosen start. The bus and trip stay paused while the renderer prepares the first view. Returning to the selector keeps the shared world and resumes live previews. [Building details](BUILDING_STREAMING.md) continue to stream around the bus.
+
+The following comparison uses the lamp batches in both runs, Godot 4.6.2 .NET on Linux, Mesa llvmpipe, Compatibility rendering, a 1280 × 800 window and dummy audio. It excludes the build and import processes.
+
+| Before the first drive | Live city behind menu | Map-only menu |
+| --- | ---: | ---: |
+| Ready RSS, MiB | 1,389.5 | 291.1 |
+| Rendered menu RSS, MiB | 2,758.1 | 347.9 |
+| Scene nodes | 49,672 | 6 |
+| Renderer textures, MiB | 391.9 | 13.0 |
+| Renderer buffers, MiB | 256.6 | 8.2 |
+
+The rendered menu used **2,410.2 MiB less RSS (87.4%)**. A repeat measured 347.7 MiB. The full `just memory` launcher measured 349.1 MiB after rebuilding and importing on the same system. Linux fell back to dummy audio on this machine. The menu became ready roughly 2.8 seconds after process launch in this run. The previous launch built the entire scene in about 50 seconds before showing the menu.
+
+Driving still needs the shared city. The Tai Wai check measured 1,916.2 MiB after three process frames in Free drive. The first H1 service measured about 2,776 MiB in an external RSS sample after seven driving frames. These short samples depend on camera, location and renderer. They do not establish a sustained driving budget or a macOS physical footprint.
+
+Run `just memory` for the cold menu. Run `just run -- --startup-memory --loading-check` to trace construction and measure the first Tai Wai frames, then check reuse on H2. The headless regression command is `just run --headless --fixed-fps 60 -- --loading-check`. The latter two commands automatically choose the drive.
+
+Local evidence includes `evidence/ram3/final.log` for the baseline and `evidence/ram4/` for the new measurements. See `final.log`, `repeat.log`, `tai-wai.log`, `h1.csv`, `h1-loading11.png`, `h1-loading24.png`, `h1-drive.png`, `roam-location.png` and `shortcut-drive.png`. All 63 world construction reports matched the prior build after excluding diagnostic, selector and screenshot messages and allowing for the changed load order.
