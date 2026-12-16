@@ -172,7 +172,9 @@ public partial class Main
 
     private MeshInstance3D BuildHarbour()
     {
-        _harbour=Asset("cross-harbour",Vector3.Zero);_harbour.Name="CrossHarbour";
+        // This scene is instantiated once. Caching it would retain the original paint meshes after batching.
+        using var harbourScene=GD.Load<PackedScene>("res://Assets/Models/cross-harbour.glb");
+        _harbour=harbourScene.Instantiate<Node3D>();_harbour.Name="CrossHarbour";AddChild(_harbour);
         FitHarbourJunctions();
         if(_chingCheungModelDeckIds.Count>0)AttachChingCheungDecks();
         _harbourPaint=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-paint.gdshader")};
@@ -253,6 +255,54 @@ public partial class Main
         foreach(float x in new[]{-3.7f,3.7f})Box(worksSign,new(x,1.3f,0),new(.2f,2.6f,.2f),"a3aaa5");
         Label(worksSign,"市政局百週年紀念花園\nCENTENARY GARDEN\nDRAINAGE WORKS IN PROGRESS",new(0,2.25f,.11f),.012f,40);
         return ground;
+    }
+
+    // Run after ramp fitting and grade markings have finished editing individual dividers.
+    private void BatchHarbourPaint()
+    {
+        var cells=new Dictionary<(int X,int Z),List<MeshInstance3D>>();
+        int strips=0,batches=0,triangles=0;
+        foreach(var strip in _harbour.GetChildren().OfType<MeshInstance3D>())
+        {
+            if(!strip.Name.ToString().StartsWith("Paint_",StringComparison.Ordinal) ||
+                !strip.Visible || strip.MaterialOverride!=_harbourPaint || strip.GetChildCount()!=0 ||
+                strip.Mesh is not ArrayMesh source || source.GetSurfaceCount()!=1 ||
+                source.SurfaceGetPrimitiveType(0)!=Mesh.PrimitiveType.Triangles)continue;
+            var center=strip.Transform*strip.GetAabb().GetCenter();
+            var key=(Mathf.FloorToInt(center.X/384),Mathf.FloorToInt(center.Z/384));
+            if(!cells.TryGetValue(key,out var group))cells[key]=group=new();
+            group.Add(strip);
+        }
+        foreach(var group in cells.Values)
+        {
+            if(group.Count<2)continue;
+            using var surface=new SurfaceTool();
+            foreach(var strip in group)
+                surface.AppendFrom(strip.Mesh,0,strip.Transform);
+            var mesh=surface.Commit();
+            if(SelfTest)
+            {
+                var faces=mesh.GetFaces();
+                int index=0;
+                foreach(var strip in group)
+                {
+                    var transform=strip.Transform;
+                    foreach(var vertex in strip.Mesh.GetFaces())
+                        if(index>=faces.Length || !faces[index++].IsEqualApprox(transform*vertex))
+                            throw new Exception("Harbour marking geometry changed during batching: "+strip.Name);
+                }
+                if(index!=faces.Length)throw new Exception("Harbour marking batch contains additional faces");
+                triangles+=index/3;
+            }
+            _harbour.AddChild(new MeshInstance3D {Mesh=mesh,MaterialOverride=_harbourPaint});
+            foreach(var strip in group)strip.Free();
+            strips+=group.Count;batches++;
+        }
+        if(SelfTest)
+        {
+            if(batches==0 || triangles==0)throw new Exception("Missing harbour road marking batches");
+            GD.Print($"ANTILA_PAINT_BATCHES_OK: {strips} strips, {batches} batches, {triangles} matching triangles");
+        }
     }
 
     private void AttachChingCheungDecks()

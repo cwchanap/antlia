@@ -34,3 +34,9 @@ Carriageway follow-up verification: build passed with zero warnings/errors. The 
 ## Extension continuity — 20 September 2026
 
 The harbour's separate flat asphalt mesh produced a lighter 12 m strip over the original wider roads. It is now hidden and the extension uses the same terrain material, combining a separate 2 px/m road/pavement mask with the original district mask. A small paint shader suppresses extension centre lines wherever the original district already has asphalt. This keeps one visible flat surface and carries paving and kerb edging through the district boundary. The source road paths, authored widths and collision ground remain unchanged. [Before/after area review](AREA_REVIEW.md#implementation-follow-up).
+
+### Harbour marking batches
+
+The harbour model supplies thousands of individual divider strips. Ramp fitting and grade separation need the individual names and transforms. Once those passes finish, the loader joins visible exterior strips using the same district paint shader within 384 m cells. It leaves tunnel layers, hidden markings, nested models and standalone strips alone. The loader releases the original scene after instantiation so its cached resources cannot keep the old strips alive.
+
+The current map combines 6,303 strips into 343 batches. The in-engine check compares each vertex in triangle order against the source transformed into harbour coordinates. All 85,936 triangles matched. Run `just run --headless -- --streaming-check` to check that comparison and `just run --headless -- --building-check` to include asphalt markings, kerbs and pavement. See [gameplay memory](STARTUP_PERFORMANCE.md#building-and-road-marking-memory).

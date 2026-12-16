@@ -6,7 +6,8 @@ using System.Text.Json;
 
 public partial class Main
 {
-    private const float BuildingLoadRadius=1000, BuildingKeepRadius=1500;
+    // At the 50 m streaming cadence this leaves four steps between loading and eviction.
+    private const float BuildingLoadRadius=700, BuildingKeepRadius=900;
     private const string InfillBuildingSource="kowloon-infill-buildings";
     private const string InfillBuildingPath="res://Assets/Models/"+InfillBuildingSource+".glb";
     private const string AreaBuildingLayout="kowloon-area-layout";
@@ -82,6 +83,9 @@ public partial class Main
             string name=System.IO.Path.GetFileNameWithoutExtension(source.GetProperty("path").GetString()!);
             proxies[name]=model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().ToDictionary(m=>m.Name.ToString());
         }
+        var skylineShader=GD.Load<Shader>("res://Assets/Materials/skyline.gdshader");
+        var skylineMaterials=new Dictionary<(Color,float),ShaderMaterial>();
+        int compacted=0,verticesSaved=0;
         foreach(var row in rows)
         {
             var min=row.GetProperty("min");var max=row.GetProperty("max");
@@ -90,8 +94,30 @@ public partial class Main
             // Godot's glTF importer replaces Blender's .001 suffix separator with an underscore.
             chunk.Proxy=proxies[chunk.Source][row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
             SeatShaTinBuildingMesh(chunk.Id,chunk.Proxy);
+            // Godot already welded the corners of these flat, untextured buildings for
+            // shadow rendering. Reuse that geometry and derive each face normal in the shader.
+            // Adjusted ridge meshes have no matching shadow mesh and keep their original shading.
+            if(chunk.Proxy.Mesh is ArrayMesh {ShadowMesh: ArrayMesh compact} original &&
+                original.GetSurfaceCount()==1 && compact.GetSurfaceCount()==1 &&
+                original.SurfaceGetMaterial(0) is StandardMaterial3D {ResourceName:"Proxy neutral concrete",AlbedoTexture:null} material &&
+                original.SurfaceGetArrayIndexLen(0)>0 && original.SurfaceGetArrayIndexLen(0)==compact.SurfaceGetArrayIndexLen(0))
+            {
+                var key=(material.AlbedoColor,material.Roughness);
+                if(!skylineMaterials.TryGetValue(key,out var skyline))
+                {
+                    skylineMaterials[key]=skyline=new ShaderMaterial {Shader=skylineShader};
+                    skyline.SetShaderParameter("concrete",material.AlbedoColor);
+                    skyline.SetShaderParameter("roughness",material.Roughness);
+                }
+                verticesSaved+=original.SurfaceGetArrayLen(0)-compact.SurfaceGetArrayLen(0);
+                chunk.Proxy.MaterialOverride=skyline;
+                chunk.Proxy.Mesh=compact;
+                compacted++;
+            }
             _buildingChunks.Add(chunk);
         }
+        if(SelfTest && (compacted==0 || verticesSaved<=0))throw new Exception("Skyline import lost its shared-corner meshes");
+        GD.Print($"ANTILA_SKYLINE: {compacted}/{rows.Length} compact meshes, {verticesSaved} fewer render vertices");
         int expected=rows.Length;
         if(expected==0 || proxies.Count!=sources.Length || _buildingChunks.Count!=expected ||
             _buildingChunks.Select(c=>c.Id).Distinct().Count()!=expected || proxies.Sum(p=>p.Value.Count)!=expected ||

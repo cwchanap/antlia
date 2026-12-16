@@ -424,3 +424,42 @@ These are short local measurements. The software renderer contributes to process
 Run `just run -- --loading-check` to check the cold selector, Tai Wai, H2, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for all three services. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
 
 The final headless `--self-test` passed, including 76 physical harbour and district drives, both side-street turns, the six wheel hubs, all 14 signal junctions, collision and service checks. See `evidence/ram5/self-test.log`. The final rendered service repeat is in `finish.csv` and `finish.log`.
+
+## Building and road marking memory
+
+The game now switches detailed buildings to [skyline geometry](BUILDING_STREAMING.md#distant-skyline) beyond the local driving area. A 700 m loading radius and 900 m eviction radius replace 1,000 m and 1,500 m. The 250 m synchronous collision window is unchanged. The loader also [groups nearby harbour paint](ROAD_POLISH.md#harbour-marking-batches) after fitting ramps. Building facades can switch to the simpler model sooner, and distant lighting can differ slightly.
+
+The first H1 camera comparison used the same 1280 × 800 window, 12 draws and no driving input. These are single-run measurements. The rows below add one change at a time.
+
+| H1 view | Process RSS, MiB | Render buffers, MiB | Nodes | Draw calls |
+| --- | ---: | ---: | ---: | ---: |
+| `b037aafa` | 2,398 | 256.6 | 29,358 | 5,595 |
+| Smaller detail window | 2,300 | 246.9 | 29,188 | 5,451 |
+| Grouped harbour markings | 2,245 | 244.4 | 23,228 | 4,135 |
+| Compact skyline | 2,128 | 180.5 | 23,228 | 4,132 |
+
+A separate elevated view rendered 79,323 primitives with both the original and compact Kowloon skyline. The mean absolute colour difference was 0.18% of the channel range. The renderer retained the full original mesh for the seven ridge sections with adjusted heights.
+
+### Service and Free Drive results
+
+The following comparison uses the same Linux RSS and driving protocol as the [matched driving runs](#matched-driving-runs). The service baseline is the final `b037aafa` repeat. The earlier Free Drive baseline predates the wheel animation correction. The software renderer contributes to process memory, so these figures cannot predict macOS physical footprint. Each row reports peak RSS during a drive.
+
+| Drive | Before, MiB | After, MiB | Reduction |
+| --- | ---: | ---: | ---: |
+| H1 | 2,613.7 | 2,339.5 | 10.5% |
+| H2 | 2,765.6 | 2,396.8 | 13.3% |
+| H3 | 2,766.4 | 2,397.9 | 13.3% |
+| Free Drive, Tai Wai | 1,753.8 | 1,598.1 | 8.9% |
+| Free Drive, Tsim Sha Tsui | 2,465.1 | 2,271.3 | 7.9% |
+| Free Drive, Tai Wai return | 2,544.7 | 2,273.9 | 10.6% |
+| Free Drive, Tsim Sha Tsui return | 2,723.8 | 2,418.4 | 11.2% |
+
+The three rendered services peaked at 2.34 GiB. The headless driving peak fell from 1,345 to 1,170 MiB. The corresponding distance, time, elevation, passenger totals, stop indices and contact counts matched at all 1,235 scheduled checkpoints. Both modes served all 119 passengers at 15 stops without contacts or red-light violations.
+
+Including transitions, the Free Drive process peaked at 2,506 MiB. A separate ten-switch test ended at 2,367 MiB in Tai Wai, down from 2,492 MiB. That was still 799 MiB above its first visit despite returning to the same 22,562 nodes. The changes lowered peak use while leaving substantial memory resident after a switch. Dense districts still exceed 2 GiB.
+
+The native streaming check passed seven teleports, background loading, collision, eviction and return. The building check verified 1,072 roof probes and 145,920 facade edges. Eight approach drives and 499,327 bus envelope queries found no obstructions. Run `just run -- --streaming-check`, `just run --headless -- --building-check` and `just run --headless -- --harbour-clearance-check` to repeat these checks.
+
+Local evidence in `evidence/ram6/` includes `report.html`, `summary.csv`, `baseline-summary.csv`, `validation.log` and `README.md` with reproduction commands. See `baseline.csv`, `r700.csv`, `batch.csv`, `sky.csv` and the standalone `flat.gd` renderer comparison for the individual changes.
+
+A rendered repeat with verbose logging peaked at 2,310.8 MiB and matched the first run on all 1,235 gameplay checkpoints. The first run reported live Godot objects at exit. The verbose repeat exited cleanly. Both used the sampler that stops at the H3 terminus, so the warning is intermittent and its cause remains unconfirmed. The comparison uses the higher peak.

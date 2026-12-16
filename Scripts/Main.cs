@@ -186,6 +186,7 @@ public partial class Main : Node3D
         yield return (72,"Laying footpaths");
         BuildFootpaths();
         BuildKowloonAreaRoadPaint();
+        BatchHarbourPaint();
         StartupMemory("road-geometry");
         yield return (80,"Finishing street surfaces");
         FinishStreetMeshes();

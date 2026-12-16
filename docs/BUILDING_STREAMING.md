@@ -1,10 +1,16 @@
 # Building streaming — 30 October 2026
 
-Detailed buildings load around the bus instead of retaining every district model. The 3,170 render/collision pairs are independent assets. Selection uses their actual world-space mesh bounds, including buildings extending beyond nominal 128 m cells. Detail loads within 1,000 m and remains until 1,500 m to avoid repeated loading at the edge. Up to eight background requests prepare approaching chunks; at most two completed chunks are instantiated per physics tick. A synchronous 250 m critical window prevents physics from outrunning collision loading.
+Detailed buildings load around the bus instead of retaining every district model. The current manifest contains 3,687 independently loadable render and collision pairs. Selection uses their actual world-space mesh bounds, including buildings extending beyond nominal 128 m cells. Detail loads within 700 m and remains until 900 m to avoid repeated loading at the edge. The 200 m gap spans four 50 m movement checks. Up to eight background requests prepare approaching chunks; at most two completed chunks are instantiated per physics tick. A synchronous 250 m critical window prevents physics from outrunning collision loading.
 
 The [cold selector](STARTUP_PERFORMANCE.md#first-drive-loading) uses only the road map. Detailed chunks and skyline proxies first load when a drive is confirmed. Every `BusController.ResetAt` prepares the destination before changing position, covering subsequent live previews, service starts and exploration shortcuts. Reload cleanup drains pending requests, frees detailed nodes and disposes their owned mesh/material/shape wrappers. Three shared facade/shopfront textures survive chunk eviction. Global road, roof and stop checks prepare their probe regions; camera-only captures prepare the viewed region. Checks continue to use real imported collision, with no all-city detail mode.
 
 Low-detail skyline proxies remain globally resident and use the original collision wall/roof geometry without physics or textures. Each proxy hides while its detailed counterpart is resident. Distant storefronts, facade colours, parapets and rooftop fittings are intentionally omitted from these proxies. The government footprint/height data, detailed vertices, UVs, materials and collider geometry remain unchanged.
+
+## Distant skyline
+
+Godot imports a second mesh for shadows that shares corners between neighbouring walls and roofs. For flat, untextured neutral concrete, the skyline can render that smaller mesh directly. The shader derives the face normal from the view-space triangle and uses the original concrete colour and roughness. The shader can produce minor lighting differences. The seven meshes adjusted to match the surveyed ridge terrain keep their adjusted geometry. Near buildings, physical collision shapes and the camera far plane stay unchanged.
+
+The current pack reuses the compact geometry for 3,680 of 3,687 proxies, removing 3,171,067 render vertices from their main geometry. The engine checks that vertex use falls and that building detail replaces each corresponding proxy. The original Blender and glTF assets are unchanged. See [the gameplay comparison](STARTUP_PERFORMANCE.md#building-and-road-marking-memory).
 
 ## Regeneration
 
