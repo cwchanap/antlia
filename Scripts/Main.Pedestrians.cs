@@ -38,8 +38,8 @@ public partial class Main
     {
         // Both masks contribute asphalt inside the city. Include the half-diagonal of a
         // harbour texel so even a low-resolution edge cannot move under a walker's feet.
-        var mask=_terrain.GetShaderParameter("harbour_mask").As<Texture2D>();
-        float harbourMargin=Math.Max(.73f,(HarbourBounds.Size/mask.GetSize()).Length()*.5f);
+        var size=_harbourTail==null?_terrain.GetShaderParameter("harbour_mask").As<Texture2D>().GetSize():(Vector2)_harbourPixels;
+        float harbourMargin=Math.Max(.73f,(HarbourBounds.Size/size).Length()*.5f);
         var roadsByCell=new Dictionary<long,List<int>>();
         var roads=new List<(Vector2 A,Vector2 B,float Radius,float Paving,Rect2 Bounds)>();
         void Index(IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> segments,float margin)
@@ -270,7 +270,7 @@ public partial class Main
         // Independently check the baked data used by terrain.gdshader. Red is asphalt,
         // green is paving. Both textures contribute even inside the Nathan Road district.
         using var city=_terrain.GetShaderParameter("surface_mask").As<Texture2D>().GetImage();
-        using var harbour=_terrain.GetShaderParameter("harbour_mask").As<Texture2D>().GetImage();
+        using var harbour=HarbourSurveyImage();
         static Color Sample(Image image,Rect2 bounds,Vector2 point)
         {
             if(!bounds.HasPoint(point))return default;

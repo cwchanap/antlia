@@ -134,7 +134,7 @@ public partial class Main
             SetCab(false);Hud.Visible=false;Bus.Model.Visible=false;Camera.Far=3400;
             // Frame the Lung Poon Street arrival with Nan Lian, Chi Lin and Hammer Hill to the east.
             var overview=DiamondHillDriveStart+new Vector3(415,12,125);
-            EnsureBuildingsAt(overview);
+            PrepareWorldAt(overview);
             Camera.Position=overview+new Vector3(180,750,620);Camera.LookAt(overview);
             await Save("diamond-hill-overview");
             GD.Print("ANTILA_DIAMOND_HILL_REVIEW_OK: route select, G launch, cab, map and overview captured");

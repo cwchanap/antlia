@@ -154,6 +154,7 @@ public partial class Main : Node3D
         LoadFittings();
         StartupMemory("fittings");
         yield return (6,"Loading terrain and harbour crossings");
+        PrepareHarbourPages();
         BuildEnvironment();
         yield return (12,"Shaping the Sha Tin hills");
         BuildShaTinCountryside();
@@ -198,7 +199,7 @@ public partial class Main : Node3D
         StartupMemory("walks");
         yield return (93,"Preparing your bus and starting area");
         _roadSpeedIndex=BuildRoadSpeedIndex();
-        Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = EnsureBuildingsAt, BeforePhysics = UpdateBuildingStreaming };
+        Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = PrepareWorldAt, BeforePhysics = UpdateWorldPhysics };
         AddChild(Bus);
         Camera = new Camera3D { Fov = 62, Far = 3200, Near = .7f, Current = true };
         AddChild(Camera);
@@ -531,6 +532,7 @@ public partial class Main : Node3D
         _terrain.SetShaderParameter("harbour_mask",TerrainMask("harbour_mask",HarbourBounds,
             ()=>Map.CreateSurfaceMask(Array.Empty<Vector2>(),Array.Empty<(Vector3,Vector3)>(),pads.Concat(_harbourPaving),HarbourBounds,
                 HarbourSurfaceRoads(),2,pavingExclusions:_harbourPavingExclusions,surveyedRoads:surveyedRoads)));
+        BindHarbourPages();
         _terrain.SetShaderParameter("harbour_origin",HarbourBounds.Position);_terrain.SetShaderParameter("harbour_size",HarbourBounds.Size);
     }
 
@@ -730,7 +732,7 @@ public partial class Main : Node3D
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("res://evidence/park-stop.png"));
         SetProcess(false);
-        EnsureBuildingsAt(Map.At(parkStop,-9.5f));
+        PrepareWorldAt(Map.At(parkStop,-9.5f));
         Camera.Position=Map.At(parkStop+18,-9.8f)+Vector3.Up*3.5f;
         Camera.LookAt(Map.At(parkStop,-9.5f)+Vector3.Up*1.8f);
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -768,7 +770,7 @@ public partial class Main : Node3D
         Hud.Visible=false;
         // A clear survey view makes the full extent readable above the street-level haze.
         GetChildren().OfType<WorldEnvironment>().First().Environment.FogEnabled=false;
-        EnsureBuildingsAt(new(0,0,-600));
+        PrepareWorldAt(new(0,0,-600));
         Camera.Near=10;Camera.Far=3200;Camera.Position=new(20,1200,200);Camera.LookAt(new(0,0,-600));
         await ToSignal(GetTree().CreateTimer(.5f),SceneTreeTimer.SignalName.Timeout);
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -778,7 +780,7 @@ public partial class Main : Node3D
             ("junction-chatham",new Vector3(485,95,-390),new Vector3(355,0,-510)),
             ("density-block",new Vector3(80,175,-780),new Vector3(-210,0,-1030))})
         {
-            EnsureBuildingsAt(target);
+            PrepareWorldAt(target);
             Camera.Position=position;Camera.LookAt(target);
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath($"res://evidence/{name}.png"));
@@ -800,8 +802,7 @@ public partial class Main : Node3D
         _stopMarker.Visible=!Complete && !HarbourDrive;
         if(!Complete)_stopMarker.Position=Route.Path.At(Route.Stops[StopIndex].Distance,Route.Stops[StopIndex].Lane)+Vector3.Up*.08f;
         if(Menu)UpdateMenuCamera(dt); else UpdateCamera(dt,false);
-        UpdateDistrictMask(Camera.GlobalPosition);
-        UpdateSceneryStreaming(Camera.GlobalPosition);
+        UpdateWorldView(Camera.GlobalPosition,StreamLead(Bus.GlobalBasis,Bus.Speed),false);
         if(!Paused && !Complete && !MapOpen && !Menu)UpdateWalkers(dt);
         UpdateVehicleLighting();
         UpdateCabInstruments();
@@ -982,7 +983,7 @@ public partial class Main : Node3D
                 if(hits.Count>0)throw new Exception($"road obstructed near {Map.NearestStreet(p).Name}: {p}; {(hits[0]["collider"].AsGodotObject() as Node)?.GetPath()}");roadSamples++;
             }
         }
-        finally{EnsureBuildingsAt(Bus.Position);_buildingStreamingCheck=streamingCheck;}
+        finally{PrepareWorldAt(Bus.Position);_buildingStreamingCheck=streamingCheck;}
         GD.Print($"ANTILA_ROAD_AUDIT_OK: {roadSamples} bus-sized road clearance queries, including both former Nathan Road barriers");
     }
 

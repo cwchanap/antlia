@@ -89,7 +89,7 @@ public partial class Main
 
     private async System.Threading.Tasks.Task CheckBuildings()
     {
-        var original=Bus.Position;EnsureBuildingsAt(original);
+        var original=Bus.Position;PrepareWorldAt(original);
         var meshes=_city.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().ToArray();
         var visual=meshes.Where(m=>m.Name.ToString().StartsWith("District")).ToArray();
         var collision=meshes.Where(m=>m.Name.ToString().StartsWith("Collision")).ToArray();
@@ -140,7 +140,7 @@ public partial class Main
             }
         if(facadeEdges<5000)throw new Exception("Too few facade edges checked");
         using(var mask=((Texture2D)_terrain.GetShaderParameter("surface_mask").AsGodotObject()).GetImage())
-        using(var harbourMask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage())
+        using(var harbourMask=HarbourSurveyImage())
             foreach(var patch in _pavementPatches)
             {
                 bool district=Map.Bounds.HasPoint(patch.Center);var bounds=district?Map.Bounds:HarbourBounds;
@@ -187,7 +187,7 @@ public partial class Main
         }
         finally
         {
-            try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
+            try { PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
             finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
         return checkedRoofs;
@@ -313,7 +313,7 @@ public partial class Main
             ("district-skyline",new Vector3(600,330,110),new Vector3(0,0,-600)) };
         foreach(var (name,position,target) in views)
         {
-            EnsureBuildingsAt(position.Y<20?position:target);
+            PrepareWorldAt(position.Y<20?position:target);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Camera.Near=.7f;Camera.Position=position;Camera.LookAt(target);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

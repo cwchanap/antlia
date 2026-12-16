@@ -67,6 +67,7 @@ public partial class Main
 
     private void CheckEastMapFixes()
     {
+        using var survey=new RoadSurvey(this);
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         var seam=new Vector3(Map.Bounds.End.X+22,0,-550);
         using(var query=new PhysicsShapeQueryParameters3D {
@@ -120,7 +121,7 @@ public partial class Main
             Check(hit.Count>0 && (hit["collider"].AsGodotObject() as Node)!.GetParent().Name=="HarbourGround",
                 "Former inland cut beside Shek Kip Mei must have mainland ground at "+point);
         }
-        using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
+        using var mask=HarbourSurveyImage();
         // Interior probes on surveyed pier decks 1513000311 and 1108329108.
         foreach(var point in new[]{new Vector2(-767.5f,66.5f),new Vector2(-480.5f,-256.5f)})
         {
@@ -199,14 +200,7 @@ public partial class Main
         Check(_islandDetails.Count(d=>d.Position.X>650 && d.Position.Z<0)>80,"East Kowloon street detail missing");
         var route=_harbourRoutes[12].Points;
         Check(route[^1].DistanceTo(_harbourRoutes[2].Points[^1])<.12f && route.Max(p=>p.X)>1900 && route.Min(p=>p.Z)<-3900,"East Kowloon drive must connect Hung Hom, Whampoa, To Kwa Wan and Kowloon City");
-        int support=0;
-        for(int i=0;i<route.Count-1;i+=7)
-            foreach(float lane in new[]{-1.8f,0,1.8f})
-            {
-                var at=route[i]+(route[i+1]-route[i]).Normalized().Cross(Vector3.Up)*lane;
-                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
-                Check(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0,$"East Kowloon route lacks ground support at {at}");support++;
-            }
+        int support=CheckRouteSupport(route,"East Kowloon");
         var coast=KowloonCoastline.SelectMany(line=>Enumerable.Range(1,line.Length-1)
             .Where(i=>line[i-1].DistanceTo(line[i])>=5).Select(i=>(line[i-1]+line[i])/2))
             .Where(p=>p.X>1000 && p.Y< -500).ToArray();
@@ -240,7 +234,7 @@ public partial class Main
             ("hong-chong-stop",Routes[2].Path.At(Routes[2].Stops[0].Distance-22,Routes[2].Stops[0].Lane+6)+Vector3.Up*9,
                 Routes[2].Path.At(Routes[2].Stops[0].Distance,Routes[2].Stops[0].Lane-3.8f)+Vector3.Up*2)})
         {
-            EnsureBuildingsAt(p.Y<20?p:target);
+            PrepareWorldAt(p.Y<20?p:target);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Camera.Position=p;Camera.LookAt(target);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);RenderingServer.ForceDraw(false);

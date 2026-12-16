@@ -22,10 +22,14 @@ public partial class Main
         var source=GetTerrainMaskMetadata("harbour_mask",HarbourBounds);
         if(_terrain.GetShaderParameter("harbour_mask").AsGodotObject() is not ImageTexture texture)
             throw new Exception("Harbour mask binding is not an ImageTexture/RG8 resource");
+        int scale=_harbourTail==null?1:4;
+        if(_harbourTail!=null && (texture!=_harbourTail || _terrain.GetShaderParameter("harbour_pages").AsGodotObject()!=_harbourPages ||
+            _terrain.GetShaderParameter("harbour_lookup").AsGodotObject()!=_pageLookup))
+            throw new Exception("Missing paged harbour mask binding");
         using var image=texture.GetImage();
-        if(texture.GetFormat()!=Image.Format.Rg8 || texture.GetWidth()!=source.Width || texture.GetHeight()!=source.Height ||
-           image.GetFormat()!=Image.Format.Rg8 || image.GetWidth()!=source.Width || image.GetHeight()!=source.Height ||
-           image.GetMipmapCount()+1!=source.MipLevels)
+        if(texture.GetFormat()!=Image.Format.Rg8 || texture.GetWidth()!=source.Width/scale || texture.GetHeight()!=source.Height/scale ||
+           image.GetFormat()!=Image.Format.Rg8 || image.GetWidth()!=texture.GetWidth() || image.GetHeight()!=texture.GetHeight() ||
+           image.GetMipmapCount()+1+(_harbourTail==null?0:2)!=source.MipLevels)
             throw new Exception($"Harbour mask binding differs from RGB manifest metadata: {texture.GetFormat()} {texture.GetWidth()}x{texture.GetHeight()}, {image.GetMipmapCount()+1} mips");
         CheckHarbourRg8RejectsBlueChannel();
         CheckChiManStreetSurface(image);

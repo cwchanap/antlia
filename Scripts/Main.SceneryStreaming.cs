@@ -1,59 +1,85 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 public partial class Main
 {
     // Placement and clearance remain global. Only the render nodes follow the camera.
-    private sealed class SceneryCell
+    private sealed class SceneryCell:StreamCell
     {
-        public Rect2 Bounds;
-        public int Range;
-        public readonly List<(string Asset,Vector3 Position,float Yaw,Vector3 Scale)> Props=new();
-        public Node3D? Live;
+        public readonly List<Func<Node3D>> Props=new();
+
+        protected override Node3D Create()
+        {
+            var root=new Node3D();
+            foreach(var create in Props)root.AddChild(create());
+            return root;
+        }
     }
 
     private readonly Dictionary<(long Cell,int Range),SceneryCell> _sceneryCells=new();
-    private Vector3 _sceneryFocus=new(float.PositiveInfinity,0,0);
+
+    private void RegisterScenery(Rect2 bounds,int range,Func<Node3D> create)
+    {
+        var key=(HarbourSceneryCellKey(bounds.GetCenter()),range);
+        if(!_sceneryCells.TryGetValue(key,out var cell))
+        {
+            _sceneryCells[key]=cell=new SceneryCell {Bounds=bounds,Range=range,Parent=this};
+            _visuals.Cells.Add(cell);
+        }
+        cell.Bounds=cell.Bounds.Merge(bounds);
+        cell.Props.Add(create);
+    }
 
     private void PlaceScenery(string name,Vector3 at,float heading,Vector3 scale,int range=350)
     {
         RegisterFootpathObstacle(name,at,scale.X);
-        var point=new Vector2(at.X,at.Z);
-        var key=(HarbourSceneryCellKey(point),range);
-        if(!_sceneryCells.TryGetValue(key,out var cell))
-            _sceneryCells[key]=cell=new SceneryCell {Bounds=new(point,Vector2.Zero),Range=range};
-        cell.Bounds=cell.Bounds.Expand(point);
-        cell.Props.Add((name,at,heading,scale));
+        RegisterScenery(new Rect2(at.X,at.Z,0,0),range,()=>
+        {
+            var model=InstantiateAsset(name);
+            model.Position=at;model.Rotation=new(0,heading,0);model.Scale=scale;
+            foreach(var mesh in model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
+                mesh.VisibilityRangeEnd=range;
+            return model;
+        });
     }
 
-    private void UpdateSceneryStreaming(Vector3 position)
+    private sealed record SceneryBatch(Mesh Mesh,Transform3D[] Poses,int Range,int Margin=0,
+        uint Layers=1,Material? Material=null,Color[]? Colors=null,bool Shadows=false)
     {
-        // Prefetch beyond the visibility cutoff, including the offset to each mesh's AABB center.
-        if(_sceneryFocus.DistanceSquaredTo(position)<32*32)return;
-        _sceneryFocus=position;
-        foreach(var cell in _sceneryCells.Values)
+        public MultiMeshInstance3D Create()
         {
-            float distance=BuildingDistanceSquared(cell.Bounds,position);
-            if(cell.Live!=null)
+            using var batch=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors=Colors!=null,Mesh=Mesh,InstanceCount=Poses.Length};
+            for(int i=0;i<Poses.Length;i++)
             {
-                int keep=cell.Range+128;
-                if(distance>keep*keep){cell.Live.Free();cell.Live=null;}
-                continue;
+                batch.SetInstanceTransform(i,Poses[i]);
+                if(Colors!=null)batch.SetInstanceColor(i,Colors[i]);
             }
-            int load=cell.Range+64;
-            if(distance>load*load)continue;
-            var root=new Node3D();
-            foreach(var (name,at,yaw,scale) in cell.Props)
-            {
-                var model=InstantiateAsset(name);
-                model.Position=at;model.Rotation=new(0,yaw,0);model.Scale=scale;
-                foreach(var mesh in model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
-                    mesh.VisibilityRangeEnd=cell.Range;
-                root.AddChild(model);
-            }
-            AddChild(root);
-            cell.Live=root;
+            return new MultiMeshInstance3D {Multimesh=batch,MaterialOverride=Material,Layers=Layers,
+                VisibilityRangeEnd=Range,VisibilityRangeEndMargin=Margin,
+                CastShadow=Shadows?GeometryInstance3D.ShadowCastingSetting.On:GeometryInstance3D.ShadowCastingSetting.Off};
         }
+    }
+
+    private void RegisterBatch(SceneryBatch batch)
+    {
+        var at=batch.Poses[0].Origin;
+        var bounds=new Rect2(at.X,at.Z,0,0);
+        foreach(var pose in batch.Poses)bounds=bounds.Expand(new(pose.Origin.X,pose.Origin.Z));
+        RegisterScenery(bounds,batch.Range+batch.Margin,batch.Create);
+    }
+
+    private void RegisterPaint(ArrayMesh mesh)
+    {
+        var bounds=_harbour.GlobalTransform*mesh.GetAabb();
+        var arrays=mesh.SurfaceGetArrays(0);
+        RegisterScenery(new Rect2(bounds.Position.X,bounds.Position.Z,bounds.Size.X,bounds.Size.Z),1800,()=>
+        {
+            using var paint=new ArrayMesh();
+            paint.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+            return new MeshInstance3D {Mesh=paint,Transform=_harbour.Transform,MaterialOverride=_harbourPaint};
+        });
     }
 }

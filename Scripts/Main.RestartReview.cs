@@ -24,7 +24,7 @@ public partial class Main
         int meshes,shapes,detailed;var original=Bus.Position;bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
         try
         {
-            EnsureBuildingsAt(original);
+            PrepareWorldAt(original);
             meshes=_city.FindChildren("*","MeshInstance3D",true,false).Count;
             shapes=_city.FindChildren("*","CollisionShape3D",true,false).Count;
             detailed=_buildingChunks.Count(c=>c.Instance!=null);
@@ -58,7 +58,7 @@ public partial class Main
         if(_restartCycle==9)
         {
             OS.RemoveLogger(_restartLog);_restartLog.Dispose();_restartLog=null;
-            GD.Print("ANTILA_RESTART_CHECKS_OK: 9 reloads from paused map, island drive, northwest drive, Kwai Chung drive, Tsuen Wan drive, west coast drive, east Kowloon drive, Wong Tai Sin drive and completed service; no engine errors");
+            GD.Print("ANTILA_RESTART_CHECKS_OK: 9 reloads after closing a paused map, island drive, northwest drive, Kwai Chung drive, Tsuen Wan drive, west coast drive, east Kowloon drive, Wong Tai Sin drive and completed service; no engine errors");
             if(OS.GetCmdlineUserArgs().Contains("--restart-capture")){CaptureEastKowloon();return;}
             QuitGame();return;
         }
@@ -66,6 +66,11 @@ public partial class Main
         {
             _UnhandledInput(new InputEventAction {Action="pause",Pressed=true});
             _UnhandledInput(new InputEventAction {Action="map",Pressed=true});
+            if(!MapOpen || !Paused)throw new Exception("Restart setup did not open the map from pause");
+            // The GPS consumes driving actions while open. Escape closes it
+            // and restores the pause that was active before opening the map.
+            _UnhandledInput(new InputEventAction {Action="pause",Pressed=true});
+            if(MapOpen || !Paused || Bus.IsPhysicsProcessing())throw new Exception("Closing the GPS lost the paused state");
         }
         else if(_restartCycle==1)StartHarbourDrive(3);
         else if(_restartCycle==2)StartHarbourDrive(8);
@@ -84,6 +89,8 @@ public partial class Main
             if(!Complete || Passengers!=26)throw new Exception("Restart completion setup failed");
         }
         _restartCycle++;
+        var tree=GetTree();
         _UnhandledInput(new InputEventAction {Action="restart",Pressed=true});
+        if(tree.CurrentScene==this)throw new Exception($"Restart input did not reload the scene on cycle {_restartCycle}");
     }
 }

@@ -40,9 +40,9 @@ public partial class Main
         SelectDrive("Tai Po Road bridge westbound","-TD_107135","-TD_107198","-TD_107134","-TD_106669");
         SelectDrive("Tai Po Road retained feeder","-TD_106679","-TD_106669");
 
-        CheckHarbourDeckRailSides();
-        CheckSoUkTaiPoApronRails();
-        using(var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage())
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        CheckSoUkTaiPoRails();
+        using(var mask=HarbourSurveyImage())
         {
             await CheckSoUkTaiPoClearances(mask);
             foreach(var (name,drive) in drives)
@@ -71,6 +71,13 @@ public partial class Main
         }
         if(failures.Count>0)throw new AggregateException($"{failures.Count} of {drives.Count} So Uk and Tai Po drives failed",failures);
         GD.Print($"ANTILA_SO_UK_TAI_PO_DRIVE_SUITE_OK: {drives.Count} physical drive paths");
+    }
+
+    private void CheckSoUkTaiPoRails()
+    {
+        using var survey=new RoadSurvey(this);
+        CheckHarbourDeckRailSides();
+        CheckSoUkTaiPoApronRails();
     }
 
     private void CheckHarbourDeckRailSides()
@@ -232,7 +239,7 @@ public partial class Main
                 GD.Print($"ANTILA_SO_UK_TAI_PO_PARALLEL_CLEARANCE_OK: {lowerId}, {stations.Length} stock-bus poses at the lower pavement edge");
             }
         }
-        finally{EnsureBuildingsAt(original);_buildingStreamingCheck=previous;}
+        finally{PrepareWorldAt(original);_buildingStreamingCheck=previous;}
     }
 
     private static (Vector3 Deck,Vector3 DeckForward,Vector3 Ground,Vector3 GroundForward) FindSoUkTaiPoCrossing(

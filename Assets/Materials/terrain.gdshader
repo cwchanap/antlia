@@ -1,6 +1,16 @@
 shader_type spatial;
 
+#ifdef CHECK_HARBOUR_PAGES
+render_mode unshaded;
+uniform sampler2D dense_reference : filter_linear_mipmap, repeat_disable;
+uniform vec2 sample_center;
+uniform vec2 sample_span;
+#endif
+
 uniform sampler2D surface_mask : filter_linear_mipmap, repeat_disable;
+uniform vec2 harbour_pixels = vec2(0.0);
+uniform sampler2DArray harbour_pages : filter_linear, repeat_disable;
+uniform sampler2D harbour_lookup : filter_nearest, repeat_disable;
 uniform sampler2D harbour_mask : filter_linear_mipmap, repeat_disable;
 uniform vec2 harbour_origin;
 uniform vec2 harbour_size;
@@ -87,17 +97,59 @@ void vertex() {
     world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
+// The lookup stacks mip 0 above mip 1. Zero selects the resident coarse
+// texture, so a missing page can never sample a recycled layer.
+vec2 harbour_level(vec2 uv, int level, vec2 fallback) {
+    vec2 size = floor(harbour_pixels / float(1 << level));
+    vec2 pixel = clamp(uv*size,vec2(0.5),size-0.5);
+    vec2 tile = floor(pixel/256.0);
+    ivec2 key = ivec2(tile) + ivec2(0,level*int(ceil(harbour_pixels.y/256.0)));
+    float slot = round(texelFetch(harbour_lookup,key,0).r*255.0)-1.0;
+    if (slot<0.0) return fallback;
+    return textureLod(harbour_pages,vec3((pixel-tile*256.0+1.0)/258.0,slot),0.0).rg;
+}
+
+vec3 harbour_coverage(vec2 uv) {
+    if (harbour_pixels.x==0.0) return texture(harbour_mask,uv).rgb;
+    vec2 scale = harbour_pixels/vec2(textureSize(sparse_recreation_lod_ramp,0));
+    float lod = sparse_decode_lod(texture(sparse_recreation_lod_ramp,uv*scale));
+    // Preserve the native mip blend. Level 2 rounds down to whole pixels,
+    // so convert the original derivatives to texels before normalizing them.
+    vec2 tail_size = vec2(textureSize(harbour_mask,0));
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    vec2 coarse;
+    // At a diagonal map edge, clamping can give adjacent fragments different
+    // gradients. The ramp already contains the original sampler's mip choice.
+    if (dx*dy != vec2(0.0) && any(lessThanEqual(min(uv,1.0-uv),abs(dx)+abs(dy)))) {
+        coarse = textureLod(harbour_mask,uv,max(0.0,lod-2.0)).rg;
+    } else {
+        coarse = textureGrad(harbour_mask,uv,
+            dx*harbour_pixels*0.25/tail_size,
+            dy*harbour_pixels*0.25/tail_size).rg;
+    }
+    if (lod>=2.0) return vec3(coarse,0.0);
+    vec2 medium = harbour_level(uv,1,coarse);
+    if (lod>=1.0) return vec3(mix(medium,coarse,lod-1.0),0.0);
+    return vec3(mix(harbour_level(uv,0,medium),medium,lod),0.0);
+}
+
 vec3 coverage(vec2 p) {
     vec2 uv = (p - map_origin) / map_size;
     vec3 city = texture(surface_mask, clamp(uv,vec2(0.0),vec2(1.0))).rgb;
     if (any(lessThan(uv,vec2(0.0))) || any(greaterThan(uv,vec2(1.0)))) city=vec3(0.0);
     vec2 huv = (p-harbour_origin)/harbour_size;
-    vec3 harbour = texture(harbour_mask,clamp(huv,vec2(0.0),vec2(1.0))).rgb;
+    vec3 harbour = harbour_coverage(clamp(huv,vec2(0.0),vec2(1.0)));
     if (any(lessThan(huv,vec2(0.0))) || any(greaterThan(huv,vec2(1.0)))) harbour=vec3(0.0);
     return max(city,harbour);
 }
 
 void fragment() {
+#ifdef CHECK_HARBOUR_PAGES
+    vec2 uv = clamp(sample_center+(UV-vec2(0.5))*sample_span,vec2(0.0),vec2(1.0));
+    vec2 dense = texture(dense_reference,uv).rg;
+    vec2 delta = abs(harbour_coverage(uv).rg-dense);
+    ALBEDO = vec3(step(1.0,max(delta.r,delta.g)*255.0),step(0.01,max(dense.r,dense.g)),1.0);
+#else
     vec3 masks = coverage(world_xz);
     vec2 surface_uv = world_xz / 2.0;
     vec3 turf = texture(grass, surface_uv).rgb;
@@ -146,4 +198,5 @@ void fragment() {
     ROUGHNESS = 0.96;
     SPECULAR = 0.15;
     }
+#endif
 }

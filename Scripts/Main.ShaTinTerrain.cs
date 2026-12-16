@@ -516,7 +516,7 @@ public partial class Main
                     _UnhandledInput(key);
                     Hud.Visible=true;Hud.QueueRedraw();
                 }
-                EnsureBuildingsAt(position);
+                PrepareWorldAt(position);
                 Camera.Position=position;Camera.LookAt(target);UpdateKowloonAreaCameraFog();
                 for(int i=0;i<4;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 RenderingServer.ForceDraw(false);

@@ -22,13 +22,20 @@ public partial class Main
             throw new Exception("Kwun Tong Town Centre needs the 30 reviewed at-grade sections from Ngau Tau Kok through Hoi Yuen Road");
         if(points[0].DistanceTo(SourcePath(KwunTongTownCentreRejoin)[^1])>=.12f)
             throw new Exception("The town-centre loop must rejoin the retained Kwun Tong Road carriageway");
-        int support=CheckSourceDriveLanes(KwunTongTownCentreDriveIndex);
-        CheckKwunTongTownCentreTerrain();
-        CheckKwunTongTownStreetScenery();
+        int support=CheckKwunTongTownCentreSurfaces();
         await CheckKwunTongStationClearance();
         Hud.CheckExpandedMapFooter();
         await CheckKwunTongShortcut(KwunTongTownCentreDriveIndex,Key.Key7);
         GD.Print($"ANTILA_KWUN_TONG_TOWN_CENTRE_READY_OK: physical 7 from menu and stopped driving; {ids.Length} signed sections; {support} lane-support probes; retained road rejoin; map, pause, completed-service and motion guards");
+    }
+
+    private int CheckKwunTongTownCentreSurfaces()
+    {
+        using var survey=new RoadSurvey(this);
+        int support=CheckSourceDriveLanes(KwunTongTownCentreDriveIndex);
+        CheckKwunTongTownCentreTerrain();
+        CheckKwunTongTownStreetScenery();
+        return support;
     }
 
     private void CheckKwunTongTownCentreTerrain()
@@ -96,7 +103,7 @@ public partial class Main
             if(space.IntersectShape(envelope,1).Count!=0)
                 throw new Exception("The full bus must fit beneath Kwun Tong Station on the surveyed carriageway");
         }
-        finally{EnsureBuildingsAt(Bus.Position);_buildingStreamingCheck=previous;}
+        finally{PrepareWorldAt(Bus.Position);_buildingStreamingCheck=previous;}
         GD.Print("ANTILA_KWUN_TONG_STATION_CLEARANCE_OK: supported ground, lower support wall, full bus envelope, 5.8 m underside and 13.6 m roof");
     }
 }

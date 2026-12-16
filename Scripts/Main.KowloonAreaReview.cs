@@ -45,7 +45,7 @@ public partial class Main
                 var ground=GradeReviewPoint(path,from);
                 var forward=(GradeReviewPoint(path,from+2)-ground).Normalized();
                 var position=ground+forward.Cross(Vector3.Up).Normalized()*lane;
-                EnsureBuildingsAt(position);
+                PrepareWorldAt(position);
                 Camera.Position=position+Vector3.Up*2.55f;
                 Camera.LookAt(GradeReviewPoint(path,from+look)+Vector3.Up*2.05f);
                 UpdateKowloonAreaCameraFog();

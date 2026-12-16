@@ -195,7 +195,7 @@ The [commuters](docs/PASSENGER_ASSETS.md) in `Art/city-people.blend` include eig
 
 ## Verification
 
-The [latest gameplay memory comparison](docs/STARTUP_PERFORMANCE.md#building-and-road-marking-memory) covers H1–H3, Free Drive and repeated district switches. Buildings now show simpler facades sooner in the distance. The skyline uses shared vertices and the harbour combines nearby road markings after fitting ramps. The camera far plane and the 250 m collision safety window are unchanged.
+The [latest gameplay memory comparison](docs/STARTUP_PERFORMANCE.md#world-streaming) covers H1–H3, Free Drive and repeated district switches. The game streams local terrain detail, road collision, markings, street fixtures and woodland as you drive. The GPS retains the whole road network. The [building loader](docs/BUILDING_STREAMING.md) keeps its 250 m collision safety window.
 
 The HUD uses a spatial index for street names. It returned the same labels as the full road search at all 450 sampled positions, including tunnels and grid boundaries. Across the same 80 uncached lookups, median thread CPU time fell from 12.26 ms to 0.31 ms. [Label comparison](evidence/all-area-fixes-2026-12-02/street-and-taxi.log) · [Before](evidence/all-area-fixes-2026-12-02/street-cpu-before.log) · [After](evidence/all-area-fixes-2026-12-02/street-cpu.log)
 

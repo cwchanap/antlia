@@ -105,7 +105,7 @@ public partial class Main
         }
         finally
         {
-            try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
+            try { PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
             finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
         GD.Print($"ANTILA_RESTORED_ROOFS_OK: {roofs} probes across the four reported building IDs");
@@ -128,7 +128,7 @@ public partial class Main
             var points=Points(r);
             return points.Select((a,i)=>p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,a,points[(i+1)%points.Length])));
         }).Min();
-        using var paving=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
+        using var paving=HarbourSurveyImage();
         int samples=0;
         foreach(var garden in gardens)
         {
@@ -218,6 +218,7 @@ public partial class Main
                 GD.Print($"ANTILA_PLAY_BOUNDARY_OK: {probes} rendered inside/outside probes across all four edges; centre retained");
             }
             // A road covering this same point must still win after play/paving blending.
+            material.SetShaderParameter("harbour_pixels",Vector2.Zero);
             material.SetShaderParameter("harbour_mask",Solid(new Color(1,1,0)));await Draw();
             using(var image=viewport.GetTexture().GetImage())
             {

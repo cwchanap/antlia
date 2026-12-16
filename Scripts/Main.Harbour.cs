@@ -215,12 +215,13 @@ public partial class Main
             if(deckRail)mesh.MaterialOverride=deckRailMaterial;
             else if(name.StartsWith("Exterior") || name.StartsWith("Portal") || name.StartsWith("Deck") || name.EndsWith("Seawall") || name.EndsWith("Boundary"))mesh.MaterialOverride=exterior;
             if(name is "RoadSurface" or "HarbourWater" or "WongTaiSinNorthBackdrop" or "KwunTongTownBackdrop" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
-            var body=new StaticBody3D {Name="Solid",Position=name.StartsWith("Road_") || name.StartsWith("CoveredRoad_") ||
-                name.StartsWith("Deck")?Vector3.Down*.035f:Vector3.Zero};mesh.AddChild(body);
-            var shape=mesh.Mesh.CreateTrimeshShape();
-            // Rail strips have one surface, and buses can approach it from either side.
-            if(deckRail)shape.BackfaceCollision=true;
-            body.AddChild(new CollisionShape3D {Shape=shape});
+            if(name.StartsWith("Road_") || name.StartsWith("CoveredRoad_") || name.StartsWith("Deck"))
+            {
+                RegisterRoadCollision(mesh,deckRail);
+                continue;
+            }
+            var body=new StaticBody3D {Name="Solid"};mesh.AddChild(body);
+            body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
         }
         if(_hasKowloonAreaTerrain && _kowloonAreaGround==null)
             throw new Exception("Kowloon area model is missing the reviewed ground mesh");
@@ -279,7 +280,7 @@ public partial class Main
             using var surface=new SurfaceTool();
             foreach(var strip in group)
                 surface.AppendFrom(strip.Mesh,0,strip.Transform);
-            var mesh=surface.Commit();
+            using var mesh=surface.Commit();
             if(SelfTest)
             {
                 var faces=mesh.GetFaces();
@@ -294,7 +295,7 @@ public partial class Main
                 if(index!=faces.Length)throw new Exception("Harbour marking batch contains additional faces");
                 triangles+=index/3;
             }
-            _harbour.AddChild(new MeshInstance3D {Mesh=mesh,MaterialOverride=_harbourPaint});
+            RegisterPaint(mesh);
             foreach(var strip in group)strip.Free();
             strips+=group.Count;batches++;
         }
@@ -381,7 +382,7 @@ public partial class Main
     // Keep individual placements through the clearance pass. Only signs need a scene node afterwards.
     private void BatchStreetLamps(Dictionary<Node3D,List<LampPart>> lamps)
     {
-        var root=new Node3D {Name="StreetLamps"};AddChild(root);
+
         bool headless=DisplayServer.GetName()=="headless";
         var batches=new Dictionary<(int X,int Z,BoxMesh Mesh,Material Material),List<Transform3D>>();
         foreach(var (lamp,parts) in lamps)
@@ -398,12 +399,12 @@ public partial class Main
         }
         foreach(var ((_,_,mesh,material),transforms) in batches)
         {
-            var batch=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh=mesh,InstanceCount=transforms.Count};
-            for(int i=0;i<transforms.Count;i++)batch.SetInstanceTransform(i,transforms[i]);
-            var group=new MultiMeshInstance3D {Multimesh=batch,MaterialOverride=material};
-            root.AddChild(group);
+            var recipe=new SceneryBatch(mesh,transforms.ToArray(),1500,0,Material:material,Shadows:true);
+            RegisterBatch(recipe);
             if(!SelfTest)continue;
+            var group=recipe.Create();
+            AddChild(group);
+            using var batch=group.Multimesh;
             if(!group.IsVisibleInTree() || group.MaterialOverride!=material || batch.Mesh!=mesh || batch.InstanceCount!=transforms.Count)
                 throw new Exception("Street lamp batch lost its geometry, material or visibility");
             // The dummy renderer discards transforms. Native checks also read back every rendered part.
@@ -413,6 +414,7 @@ public partial class Main
                 if(!pose.IsEqualApprox(transforms[i]))throw new Exception("Street lamp transform changed during batching");
                 _lampChecks.Add((group.ToGlobal(pose.Origin),mesh));
             }
+            group.Free();
         }
         GD.Print($"ANTILA_STREET_LAMPS: {batches.Values.Sum(b=>b.Count)} parts in {batches.Count} batches");
     }
@@ -969,9 +971,9 @@ public partial class Main
         ShowNotice((route==13?"Kowloon City / Wong Tai Sin • M map • R returns to H1":route==12?"Hung Hom / Whampoa / To Kwa Wan / Kowloon City • M map • R returns to H1":route==11?"Ting Kau / Sham Tseng • M map • R returns to H1":route==10?"Kwai Chung / Tsuen Wan • M map • R returns to H1":route==9?"Mei Foo / Lai King / Kwai Chung • M map • R returns to H1":route==8?"Sham Shui Po / Cheung Sha Wan / Lai Chi Kok • M map • R returns to H1":route==6?"Sham Shui Po / Tai Kok Tsui / West Kowloon • M map • R returns to H1":route==5?"Jordan / Yau Ma Tei / Mong Kok • M map • R returns to H1":route==4?"Admiralty / Central • M map • R returns to H1":route==0?"Follow the tunnel signs. M opens the map; R returns to H1.":"Wan Chai / Causeway Bay • M map • R returns to H1").Replace("H1",Route.Number));
     }
 
-    private async Task CheckGovernmentMap()
+    private int CheckGovernmentRoads(List<string> failures)
     {
-        var failures=new List<string>();
+        using var survey=new RoadSurvey(this);
         foreach(var p in new[]{new Vector3(549.97f,0,1662.43f),new Vector3(555.78f,0,1663.72f),
             new Vector3(-1483.04f,0,-2909.95f),new Vector3(-1436.30f,0,-2939.52f),
             new Vector3(-1523.75f,0,-2972.54f),new Vector3(-1478.03f,0,-3002.60f)})
@@ -982,34 +984,6 @@ public partial class Main
             var lower=GetWorld3D().DirectSpaceState.IntersectRay(lowerRay);
             if(upper.Count==0 || Mathf.Abs(upper["position"].AsVector3().Y-7)>.1f || lower.Count==0 || Mathf.Abs(lower["position"].AsVector3().Y)>.1f)
                 failures.Add($"Missing separate elevated deck and ground road at {p}");
-        }
-        var original=Bus.Position;bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
-        try
-        {
-            if(PrepareBuildingProbe(new(-1343.35f,390,1079.88f)))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            using(var ray=PhysicsRayQueryParameters3D.Create(new(-1343.35f,410,1079.88f),new(-1343.35f,390,1079.88f),1))
-            {
-                var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
-                if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-402.5f)>.1f)
-                    failures.Add("Two IFC tower roof is clipped by the island land boundary");
-            }
-            foreach(var (name,a,b) in new[]{("Ping An Tower",new Vector3(-761.5552f,160,-1164.2289f),new Vector3(-756.2598f,160,-1201.3289f)),
-                ("One IGC",new Vector3(-811.1124f,130,-1181.1583f),new Vector3(-805.3707f,130,-1217.0359f))})
-            {
-                if(PrepareBuildingProbe(a))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                if(PrepareBuildingProbe(b))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                using var rayA=PhysicsRayQueryParameters3D.Create(a,a-Vector3.Up*30,1);
-                using var rayB=PhysicsRayQueryParameters3D.Create(b,b-Vector3.Up*30,1);
-                var roofA=GetWorld3D().DirectSpaceState.IntersectRay(rayA);
-                var roofB=GetWorld3D().DirectSpaceState.IntersectRay(rayB);
-                if(roofA.Count==0 || roofB.Count==0 || Mathf.Abs(roofA["position"].AsVector3().Y-roofB["position"].AsVector3().Y)>.05f)
-                    failures.Add($"{name} roof height differs across the regional boundary");
-            }
-        }
-        finally
-        {
-            try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
-            finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
         foreach(var z in new[]{-1310.2907f,-1313.7907f,-1316.2907f})
         {
@@ -1055,8 +1029,59 @@ public partial class Main
                 walls++;
             }
         if(walls==0)failures.Add("No island seawall probes ran");
+        return walls;
+    }
+
+    private async Task CheckGovernmentMap()
+    {
+        var failures=new List<string>();
+        int walls=CheckGovernmentRoads(failures);
+        var original=Bus.Position;bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
+        try
+        {
+            if(PrepareBuildingProbe(new(-1343.35f,390,1079.88f)))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            using(var ray=PhysicsRayQueryParameters3D.Create(new(-1343.35f,410,1079.88f),new(-1343.35f,390,1079.88f),1))
+            {
+                var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-402.5f)>.1f)
+                    failures.Add("Two IFC tower roof is clipped by the island land boundary");
+            }
+            foreach(var (name,a,b) in new[]{("Ping An Tower",new Vector3(-761.5552f,160,-1164.2289f),new Vector3(-756.2598f,160,-1201.3289f)),
+                ("One IGC",new Vector3(-811.1124f,130,-1181.1583f),new Vector3(-805.3707f,130,-1217.0359f))})
+            {
+                if(PrepareBuildingProbe(a))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                if(PrepareBuildingProbe(b))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                using var rayA=PhysicsRayQueryParameters3D.Create(a,a-Vector3.Up*30,1);
+                using var rayB=PhysicsRayQueryParameters3D.Create(b,b-Vector3.Up*30,1);
+                var roofA=GetWorld3D().DirectSpaceState.IntersectRay(rayA);
+                var roofB=GetWorld3D().DirectSpaceState.IntersectRay(rayB);
+                if(roofA.Count==0 || roofB.Count==0 || Mathf.Abs(roofA["position"].AsVector3().Y-roofB["position"].AsVector3().Y)>.05f)
+                    failures.Add($"{name} roof height differs across the regional boundary");
+            }
+        }
+        finally
+        {
+            try { PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
+            finally { _buildingStreamingCheck=priorStreamingCheck; }
+        }
         if(failures.Count>0)throw new Exception(string.Join("; ",failures));
         GD.Print($"ANTILA_GOVERNMENT_MAP_OK: six grade-separated crossings retain lower roads; Two IFC roof restored; Hong Chong carriageway supported; 2 regional roof seams level; 4 tunnel entrances supported; 6 raised joins supported; 4 island land / sea and {walls} seawall probes");
+    }
+
+    private int CheckRouteSupport(List<Vector3> route,string name)
+    {
+        using var survey=new RoadSurvey(this);
+        int support=0;
+        for(int i=0;i<route.Count-1;i+=7)
+            foreach(float lane in new[]{-1.8f,0,1.8f})
+            {
+                var at=route[i]+(route[i+1]-route[i]).Normalized().Cross(Vector3.Up)*lane;
+                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
+                using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                if(hit.Count==0)throw new Exception($"{name} route lacks ground support at {at}");
+                support++;
+            }
+        return support;
     }
 
     private async Task CheckNorthwest()
@@ -1084,14 +1109,7 @@ public partial class Main
         Check(_islandDetails.Count(d=>d.Position.X < -2700 || d.Position.Z < -4800)>80,"Lai Chi Kok street detail missing");
         var route=_harbourRoutes[8].Points;
         Check(route[0].DistanceTo(_harbourRoutes[7].Points[0])<.12f && route.Min(p=>p.X)<-3300 && route.Min(p=>p.Z)<-4800,"Northwest drive must connect Sham Shui Po to Lai Chi Kok");
-        int support=0;
-        for(int i=0;i<route.Count-1;i+=7)
-            foreach(float lane in new[]{-1.8f,0,1.8f})
-            {
-                var at=route[i]+(route[i+1]-route[i]).Normalized().Cross(Vector3.Up)*lane;
-                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
-                Check(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0,$"Northwest route lacks ground support at {at}");support++;
-            }
+        int support=CheckRouteSupport(route,"Northwest");
         GD.Print($"ANTILA_NORTHWEST_READY_OK: N shortcut and four guards; regional massing/detail; {support} lane-support probes");
     }
 
@@ -1125,14 +1143,7 @@ public partial class Main
         Check(_islandDetails.Count(d=>d.Position.X < -4600 || d.Position.Z < -6000)>80,"Kwai Chung street detail missing");
         var route=_harbourRoutes[9].Points;
         Check(route[^1].DistanceTo(_harbourRoutes[8].Points[^1])<.12f && route.Min(p=>p.X)<-4500 && route.Min(p=>p.Z)<-6800,"Kwai Chung drive must connect Mei Foo to Kwai Chung");
-        int support=0;
-        for(int i=0;i<route.Count-1;i+=7)
-            foreach(float lane in new[]{-1.8f,0,1.8f})
-            {
-                var at=route[i]+(route[i+1]-route[i]).Normalized().Cross(Vector3.Up)*lane;
-                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
-                Check(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0,$"Kwai Chung route lacks ground support at {at}");support++;
-            }
+        int support=CheckRouteSupport(route,"Kwai Chung");
         GD.Print($"ANTILA_KWAI_CHUNG_READY_OK: B shortcut and four guards; regional massing/detail; {support} lane-support probes");
     }
 
@@ -1162,14 +1173,7 @@ public partial class Main
         Check(_islandDetails.Count(d=>d.Position.X < -6500 || d.Position.Z < -8500)>80,"Tsuen Wan street detail missing");
         var route=_harbourRoutes[10].Points;
         Check(route[^1].DistanceTo(_harbourRoutes[9].Points[0])<.12f && route.Min(p=>p.X)<-6600 && route.Min(p=>p.Z)<-9000,"Tsuen Wan drive must connect Kwai Chung to Tsuen Wan");
-        int support=0;
-        for(int i=0;i<route.Count-1;i+=7)
-            foreach(float lane in new[]{-1.8f,0,1.8f})
-            {
-                var at=route[i]+(route[i+1]-route[i]).Normalized().Cross(Vector3.Up)*lane;
-                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
-                Check(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0,$"Tsuen Wan route lacks ground support at {at}");support++;
-            }
+        int support=CheckRouteSupport(route,"Tsuen Wan");
         GD.Print($"ANTILA_TSUEN_WAN_READY_OK: U shortcut and four guards; regional massing/detail; {support} lane-support probes");
     }
 
@@ -1199,14 +1203,7 @@ public partial class Main
         Check(_islandDetails.Count(d=>d.Position.X < -8500 || d.Position.Z < -11000)>80,"West coast street detail missing");
         var route=_harbourRoutes[11].Points;
         Check(route[^1].DistanceTo(_harbourRoutes[10].Points[0])<.12f && route.Min(p=>p.X)<-11700,"West coast drive must connect Tsuen Wan to Sham Tseng");
-        int support=0;
-        for(int i=0;i<route.Count-1;i+=7)
-            foreach(float lane in new[]{-1.8f,0,1.8f})
-            {
-                var at=route[i]+(route[i+1]-route[i]).Normalized().Cross(Vector3.Up)*lane;
-                using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
-                Check(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0,$"West coast route lacks ground support at {at}");support++;
-            }
+        int support=CheckRouteSupport(route,"West coast");
         GD.Print($"ANTILA_WEST_COAST_READY_OK: O shortcut and four guards; regional massing/detail; {support} lane-support probes");
     }
 
@@ -1215,12 +1212,13 @@ public partial class Main
 
     private int CheckSourceDriveLanes((string Name,List<Vector3> Points) itinerary,string[] ids)
     {
-        using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
+        using var mask=HarbourSurveyImage();
         return CheckSourceDriveLanes(itinerary,ids,mask);
     }
 
     private int CheckSourceDriveLanes((string Name,List<Vector3> Points) itinerary,string[] ids,Image mask,float laneSide=-1)
     {
+        using var survey=new RoadSurvey(this);
         var (name,points)=itinerary;
         void Check(bool valid,string message){if(!valid)throw new Exception($"{name}: {message}");}
         int position=0;
@@ -1312,7 +1310,15 @@ public partial class Main
         // Surveyed SPCA frontage: the offset towards the building enters its footprint.
         var center=new Vector3(557.6121f,0,-1814.7086f);
         var offset=new Vector3(-3.3202f,0,3.0375f);
-        Color At(Vector3 p)=>SampleHarbourSurface(mask,HarbourBounds,p);
+        Color At(Vector3 p)
+        {
+            if(_harbourTail==null)return SampleHarbourSurface(mask,HarbourBounds,p);
+            var step=HarbourBounds.Size/(Vector2)_harbourPixels;
+            var key=(Vector2I)((new Vector2(p.X,p.Z)-HarbourBounds.Position)/step/PageSize).Floor();
+            using var tile=DecodeHarbourTile(key);
+            var origin=HarbourBounds.Position+step*(Vector2)(key*PageSize-Vector2I.One);
+            return SampleHarbourSurface(tile,new Rect2(origin,step*PageEdge),p);
+        }
         if(At(center).R<=.95f || At(center-offset).G<=.9f || At(center+offset).R>.05f || road.Width!=5f)
             throw new Exception("Chi Man Street must retain asphalt and pavement without painting asphalt through the surveyed SPCA frontage");
         GD.Print("ANTILA_CHI_MAN_SURFACE_OK: 5 m carriageway, roadside paving and an asphalt-free SPCA frontage");
@@ -1357,7 +1363,7 @@ public partial class Main
         Check(KowloonCoastline.Count>0 && KowloonCoastline.SelectMany(p=>p).Min(p=>p.X)<-2500,"Sourced western coast missing");
         Check(_harbourRoutes[6].Points.Min(p=>p.X)<-1800 && _harbourRoutes[6].Points.Min(p=>p.Z)<-3900,"West drive must reach the coast and Sham Shui Po");
         Check(_harbourRoutes[7].Points[^1].DistanceTo(_harbourRoutes[5].Points[0])<.12f && _harbourRoutes[7].Points.Min(p=>p.Z)<-4000,"Mong Kok continuation must join Sham Shui Po");
-        using(var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage())
+        using(var mask=HarbourSurveyImage())
         {
             Color Surface(Vector3 p)=>SampleHarbourSurface(mask,HarbourBounds,p);
             int paved=0;
@@ -1405,6 +1411,26 @@ public partial class Main
         Check(HarbourDrive && CabView && Bus.Position.DistanceTo(_harbourRoutes[0].Points[0])<3,"tunnel shortcut must start at the approach in cab view");
         HarbourDrive=false;SetCab(false);Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        CheckHarbourWalls();
+        await CheckApproachLanes();
+        await CheckHarbourClearance();
+        var cameraProbe=new PhysicsShapeQueryParameters3D {Shape=new SphereShape3D {Radius=.4f},CollisionMask=1};
+        foreach(var tube in CanonicalHarbourTunnels().Where(r=>r.Points.Count>100))
+        {
+            var p=tube.Points[tube.Points.Count/2];var f=(tube.Points[tube.Points.Count/2+1]-p).Normalized();
+            Bus.ResetAt(p+f.Cross(Vector3.Up)*1.8f,Mathf.Atan2(-f.X,-f.Z));
+            SetCab(false);UpdateCamera(1,true);
+            cameraProbe.Transform=new(Basis.Identity,Camera.Position);
+            Check(GetWorld3D().DirectSpaceState.IntersectShape(cameraProbe,1).Count==0,"Chase camera intersects tunnel shell");
+            Check(Camera.Position.Y<p.Y+5,"Chase camera must stay below the tunnel roof");
+        }
+        await CheckHarbourDrives();
+    }
+
+    private void CheckHarbourWalls()
+    {
+        using var survey=new RoadSurvey(this);
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         foreach(var (p,land) in new[]{(new Vector3(-1600,0,-700),true),(new Vector3(-700,0,-4000),true),
             (new Vector3(-2000,0,-800),false),(new Vector3(-2600,0,-1000),false)})
         {
@@ -1435,19 +1461,6 @@ public partial class Main
                 }
             }
         GD.Print($"ANTILA_HARBOUR_WALLS_OK: {walls} interior wall rays clear of exterior cladding");
-        await CheckApproachLanes();
-        await CheckHarbourClearance();
-        var cameraProbe=new PhysicsShapeQueryParameters3D {Shape=new SphereShape3D {Radius=.4f},CollisionMask=1};
-        foreach(var tube in CanonicalHarbourTunnels().Where(r=>r.Points.Count>100))
-        {
-            var p=tube.Points[tube.Points.Count/2];var f=(tube.Points[tube.Points.Count/2+1]-p).Normalized();
-            Bus.ResetAt(p+f.Cross(Vector3.Up)*1.8f,Mathf.Atan2(-f.X,-f.Z));
-            SetCab(false);UpdateCamera(1,true);
-            cameraProbe.Transform=new(Basis.Identity,Camera.Position);
-            Check(GetWorld3D().DirectSpaceState.IntersectShape(cameraProbe,1).Count==0,"Chase camera intersects tunnel shell");
-            Check(Camera.Position.Y<p.Y+5,"Chase camera must stay below the tunnel roof");
-        }
-        await CheckHarbourDrives();
     }
 
     private List<Vector3> SourcePath(params string[] ids)
@@ -1569,6 +1582,7 @@ public partial class Main
                     pointLaneData.TryGetValue(p,out var pointInfo)?pointInfo:(12,false);
             float LaneWidth(Vector3 p){var lane=LaneInfo(p);return BusLaneCenterOffset(lane.Width,lane.Elevated);}
             Bus.ResetAt(path[0]+f.Cross(Vector3.Up)*side*LaneWidth(path[0]),Mathf.Atan2(-f.X,-f.Z));
+            int peakRoadBodies=CheckDriveRoadWindow();
             Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;
             for(int frame=0;frame<10;frame++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             int contacts=Bus.Collisions,closest=0,supportedChassis=0;float driven=Bus.DistanceDriven,minY=0;
@@ -1633,6 +1647,7 @@ public partial class Main
                 if(guided)speed=Mathf.Min(speed,3);
                 Bus.TestBrake=Bus.Speed>speed?1:0;Bus.TestThrottle=Bus.TestBrake==0?1:0;
                 minY=Mathf.Min(minY,Bus.Position.Y);
+                if(tick%120==0)peakRoadBodies=Math.Max(peakRoadBodies,CheckDriveRoadWindow());
                 if(tick%1500==0)GD.Print($"ANTILA_HARBOUR_PROGRESS: {route.Name} {closest}/{path.Count}, speed {Bus.Kmh:0} km/h");
                 Check(Bus.Collisions==contacts,$"Harbour contact on {route.Name}: {Bus.Position}, node {closest}, road {path[closest]}, off-centre {best}, pitch {Bus.Rotation.X}");
                 checkRide?.Invoke(closest);
@@ -1696,6 +1711,7 @@ public partial class Main
                 Check(closest>=route.Points.Count,"Kwun Tong Town Centre must physically rejoin the retained Kwun Tong Road carriageway");
                 GD.Print($"ANTILA_KWUN_TONG_TOWN_CENTRE_REJOIN_OK: bus reached retained {KwunTongTownCentreRejoin}");
             }
+            GD.Print($"ANTILA_DRIVE_STREAMING_OK: {route.Name}, peak {peakRoadBodies}/{_roads.Cells.Count} road bodies sampled");
             GD.Print($"ANTILA_HARBOUR_DRIVE_OK: {route.Name}; {Bus.DistanceDriven-driven:0} m; minimum y={minY:0.0}; no contacts");
             if(checkShaTinChassis)GD.Print($"ANTILA_SHA_TIN_CHASSIS_OK: {supportedChassis} grounded poses confirmed along the pitched bus body");
             if(checkCrossingChassis)GD.Print($"ANTILA_SO_UK_TAI_PO_CHASSIS_OK: {supportedChassis} grounded poses confirmed along the pitched bus body");
@@ -1724,7 +1740,7 @@ public partial class Main
             ("island-exit",new Vector3(1150,22,1320),new Vector3(1070,0,1220)),
             ("harbour-overview",new Vector3(1800,1350,1100),new Vector3(500,0,260))})
         {
-            EnsureBuildingsAt(p.Y<20?p:target);
+            PrepareWorldAt(p.Y<20?p:target);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Camera.Position=p;Camera.LookAt(target);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);RenderingServer.ForceDraw(false);

@@ -279,7 +279,7 @@ public partial class Main
             var points=Points(r);
             return points.Select((a,i)=>p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,a,points[(i+1)%points.Length])));
         }).Min();
-        using var paving=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
+        using var paving=HarbourSurveyImage();
         using var recreation=RecreationMaskForChecks();
         long recreationBytes=(long)recreation.GetWidth()*recreation.GetHeight()*3;
         Check(recreation.GetFormat()==Image.Format.Rgb8 && recreation.GetWidth()<=8192 && recreation.GetHeight()<=8192 && recreationBytes<=192L*1024*1024,

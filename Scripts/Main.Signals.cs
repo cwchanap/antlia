@@ -245,7 +245,7 @@ public partial class Main
         }
         finally
         {
-            try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
+            try { PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
             finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
         for (float t = 0; t < 108; t += .25f)

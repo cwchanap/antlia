@@ -68,6 +68,72 @@ public partial class Main
         };
     }
 
+    // Exercise the production page lookup, bilinear gutters and mip selection
+    // together. Dense-to-dense validation alone cannot catch a blend error.
+    private async Task CheckHarbourPageFiltering(ImageTexture reference,Vector3 original)
+    {
+        const int edge=256;
+        var root=GetViewport();
+        bool disabled=root.Disable3D,processing=IsProcessing();
+        using var shader=new Shader {Code="#define CHECK_HARBOUR_PAGES\n"+_terrain.Shader.Code};
+        using var material=new ShaderMaterial {Shader=shader};
+        foreach(string name in new[]{"harbour_pixels","harbour_pages","harbour_lookup","harbour_mask","sparse_recreation_lod_ramp"})
+            material.SetShaderParameter(name,_terrain.GetShaderParameter(name));
+        material.SetShaderParameter("dense_reference",reference);
+        var view=new SubViewport {Size=new(edge,edge),World3D=new World3D(),RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
+        AddChild(view);
+        try
+        {
+            // The main camera must not move the window back between test draws.
+            SetProcess(false);root.Disable3D=true;
+            view.AddChild(new MeshInstance3D {Mesh=new PlaneMesh {Size=Vector2.One*4},MaterialOverride=material});
+            var camera=new Camera3D {Projection=Camera3D.ProjectionType.Orthogonal,Size=1,Position=Vector3.Up*5,Current=true};
+            view.AddChild(camera);
+            camera.LookAt(Vector3.Zero,Vector3.Forward);
+            int views=0;
+            var pixels=(Vector2)_harbourPixels;
+            async Task Probe(Vector2 site,Vector2 aspect,float[] levels)
+            {
+                var center=site*PageSize/pixels;
+                var at=HarbourBounds.Position+center*HarbourBounds.Size;
+                UpdateHarbourPages(new(at.X,0,at.Y),true);
+                material.SetShaderParameter("sample_center",center);
+                int covered=0;
+                foreach(float lod in levels)
+                {
+                    material.SetShaderParameter("sample_span",aspect*(4*edge*Mathf.Pow(2,lod))/pixels);
+                    await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                    RenderingServer.ForceDraw(false);
+                    using var result=view.GetTexture().GetImage();
+                    result.Convert(Image.Format.Rgba8);
+                    var data=result.GetData();
+                    int failed=0;
+                    for(int i=0;i<data.Length;i+=4)
+                    {
+                        if(data[i]>=128 || data[i+2]<128)failed++;
+                        if(data[i+1]>=128)covered++;
+                    }
+                    if(failed!=0)throw new Exception($"Harbour page filtering mismatch at {site}, aspect {aspect}, LOD {lod}, {failed} pixels");
+                    views++;
+                }
+                if(covered==0)throw new Exception($"Harbour filter probe at {site} did not cover a road");
+            }
+            var levels=new[]{-2f,-.01f,0f,.5f,.99f,1f,1.2f,1.5f,1.9f,2f,2.5f,3.5f};
+            foreach(var site in new Vector2[]{new(27,21),new(25,14),new(13,3),new(27,21)})
+                await Probe(site,Vector2.One,levels);
+            // Cross the outer clamp diagonally at three different distances.
+            camera.RotateObjectLocal(Vector3.Back,.673f);
+            await Probe(new(27,21),new(.33f,1),new[]{3.5f,5.8f,6.4f});
+            GD.Print($"ANTILA_HARBOUR_FILTER_OK: {views} seam and mip views, {views*edge*edge} pixels below 1/255 error");
+        }
+        finally
+        {
+            view.Free();
+            root.Disable3D=disabled;SetProcess(processing);
+            UpdateHarbourPages(original,true);
+        }
+    }
+
     private void RunHarbourRg8Check()=>_ = RunHarbourRg8CheckAsync();
 
     private async Task RunHarbourRg8CheckAsync()
@@ -89,7 +155,9 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
 
-        // The check starts before world construction, so use the manifest bounds and production loader.
+        // This standalone check runs before LoadKowloonArea. Supply the actual
+        // road hash so the production loader can still reject a stale mask.
+        if(FileAccess.FileExists(KowloonAreaRoadPath))_kowloonAreaRoadSha256=FileAccess.GetSha256(KowloonAreaRoadPath);
         _terrainMaskManifest=ReadTerrainMaskManifest();
         var metadata=_terrainMaskManifest.TryGetValue("harbour_mask",out var recorded) && recorded is not null
             ? recorded : throw new Exception("Harbour mask metadata is missing");

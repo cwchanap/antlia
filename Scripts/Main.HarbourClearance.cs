@@ -136,7 +136,7 @@ public partial class Main
         SetPhysicsProcess(false);Bus.AutomaticTest=true;
         try
         {
-            EnsureBuildingsAt(start);
+            PrepareWorldAt(start);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             foreach(float offset in BusEnvelopeOffsets(road.Width,road.Elevated))
             {
@@ -239,7 +239,7 @@ public partial class Main
         {
             foreach(var (cell,group) in samples.OrderBy(k=>k.Key.X).ThenBy(k=>(k.Key.X%2==0?1:-1)*k.Key.Y))
             {
-                EnsureBuildingsAt(new Vector3(cell.X*tile,0,cell.Y*tile));
+                PrepareWorldAt(new Vector3(cell.X*tile,0,cell.Y*tile));
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 var space=GetWorld3D().DirectSpaceState;
                 foreach(var (j,i) in group)
@@ -283,7 +283,7 @@ public partial class Main
         }
         finally
         {
-            try {EnsureBuildingsAt(Bus.Position);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
+            try {PrepareWorldAt(Bus.Position);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
             finally {_buildingStreamingCheck=prior;}
         }
         GD.Print($"ANTILA_HARBOUR_CLEARANCE: {count} poses, {margin} margin only, {support} pavement contacts, {obstructions.Count} obstructions");

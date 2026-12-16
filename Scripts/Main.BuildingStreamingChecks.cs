@@ -47,6 +47,146 @@ public partial class Main
         GD.Print("ANTILA_BUILDING_LOADER_RECOVERY_OK: failed token drained; repaired asset loads on retry");
     }
 
+    private void CheckPageStreaming(ImageTexture texture,Vector3 original)
+    {
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+        using var reference=texture.GetImage();
+        var data=reference.GetData();
+        // Check each interior row and both gutters, including partial edge tiles.
+        int rows=PageCount(_harbourPixels.Y);
+        foreach(var key in _harbourTiles.Keys)
+        {
+            int level=key.Y>=rows?1:0;
+            int width=_harbourPixels.X>>level,height=_harbourPixels.Y>>level;
+            using var decoded=DecodeHarbourTile(key);
+            var page=decoded.GetData();
+            Check(page.Length==PageBytes,$"Harbour tile {key} has unexpected size");
+            int left=key.X*PageSize-1,top=(key.Y-level*rows)*PageSize-1;
+            int first=Math.Max(0,left),length=Math.Min(width,left+PageEdge)-first;
+            for(int j=0;j<PageEdge;j++)
+            {
+                int y=Math.Clamp(top+j,0,height-1);
+                int from=(int)reference.GetMipmapOffset(level)+2*(width*y+first);
+                if(!data.AsSpan(from,length*2).SequenceEqual(page.AsSpan(2*(PageEdge*j+first-left),length*2)))
+                    throw new Exception($"Harbour tile {key} differs at row {j}");
+            }
+        }
+        using var tail=_harbourTail!.GetImage();
+        Check(data.AsSpan((int)reference.GetMipmapOffset(2)).SequenceEqual(tail.GetData()),"Distant harbour levels changed");
+        var initial=_residentTiles.ToArray();
+        var approach=original-Vector3.Right*(PageSize*HarbourBounds.Size.X/_harbourPixels.X);
+        UpdateHarbourPages(approach,false);
+        Check(initial.Where((key,i)=>_residentTiles[i]!=key).Count()==2 && _tileUploads.Count>0,
+            "Moving across a tile boundary must budget the entering strip");
+        for(int i=0;i<PageSlots && _tileUploads.Count>0;i++)UpdateHarbourPages(approach,false);
+        Check(_tileUploads.Count==0,"Stationary tile queue stalled");
+        foreach(var key in _harbourTiles.Keys)
+        {
+            int slot=Mathf.RoundToInt(_pageTable.GetPixelv(key).R*255)-1;
+            Check(slot==Array.IndexOf(_residentTiles,key),"Recycled tile left a stale lookup");
+        }
+        if(DisplayServer.GetName()!="headless")
+        {
+            using var lookup=_pageLookup!.GetImage();
+            Check(lookup.GetData().SequenceEqual(_pageTable.GetData()),"Native harbour lookup does not match resident slots");
+            for(int slot=0;slot<PageSlots;slot++)
+            {
+                if(_residentTiles[slot] is not Vector2I key)continue;
+                using var page=_harbourPages.GetLayerData(slot);
+                using var decoded=DecodeHarbourTile(key);
+                Check(page.GetData().SequenceEqual(decoded.GetData()),$"Native harbour tile {key} is stale");
+            }
+        }
+        // Move both rings far enough to replace every layer. A regression
+        // to per-tile byte[] decoding adds more than 9 MiB to a single jump.
+        UpdateHarbourPages(original+Vector3.Forward*7000,true);
+        Check(initial.All(key=>key==null || !Array.Exists(_residentTiles,other=>other==key)),
+            "Harbour allocation probe did not replace the whole window");
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        UpdateHarbourPages(original,true);
+        long allocated=GC.GetAllocatedBytesForCurrentThread()-before;
+        Check(allocated<512*1024,$"Harbour tile refresh allocated {allocated} managed bytes");
+        Check(initial.SequenceEqual(_residentTiles),"Harbour page return did not restore the starting window");
+        GD.Print($"ANTILA_HARBOUR_PAGES_OK: {_harbourTiles.Count} tiles and gutters, mip tail, two uploads per frame and slot reuse, {allocated} managed bytes per full refresh");
+    }
+
+    private int CheckDriveRoadWindow()
+    {
+        if(_roads.Surveying || _buildingStreamingCheck)
+            throw new Exception("Physical drive started with automatic road streaming disabled");
+        int live=0;
+        var position=Bus.GlobalPosition;
+        foreach(var cell in _roads.Cells)
+        {
+            if(cell.Live!=null)live++;
+            else if(BuildingDistanceSquared(cell.Bounds,position)<=cell.Range*cell.Range)
+                throw new Exception($"Road collision {cell.Parent.Name} missing near the bus at {position}");
+        }
+        if(live==_roads.Cells.Count)throw new Exception("Physical drive retained the entire road survey");
+        return live;
+    }
+
+    private async Task CheckWorldStreaming(Vector3 original)
+    {
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+        if(_harbourTail!=null) // The full bake check uses the canonical dense image.
+        {
+            using var texture=LoadHarbourRg8(HarbourBounds);
+            CheckPageStreaming(texture,original);
+            if(DisplayServer.GetName()!="headless")await CheckHarbourPageFiltering(texture,original);
+        }
+        Check(StreamLead(Basis.Identity,20)==Vector3.Forward*96 && StreamLead(Basis.Identity,-4)==Vector3.Back*24,
+            "Streaming lead must follow forward and reverse travel");
+        int bridgeBodies=0;
+        var target=new Vector3(549.97f,7,1662.43f);
+        // Approach and leave the same deck without ResetAt's synchronous
+        // preload. Exercise the normal distance gates and the queued work.
+        void MoveRoadWindow(Vector3 from,Vector3 to)
+        {
+            var lead=from.DirectionTo(to)*96;
+            int steps=Mathf.CeilToInt(from.DistanceTo(to)/16);
+            for(int step=1;step<=steps;step++)
+            {
+                var at=from.Lerp(to,(float)step/steps);
+                _roads.Update(at,at+lead,false);
+                if(_roads.Cells.Any(c=>c.Live==null && BuildingDistanceSquared(c.Bounds,at)<=c.Range*c.Range))
+                    throw new Exception($"Late road collision during approach at {at}");
+            }
+            _roads.Update(to,to,false);
+            for(int i=0;i<_roads.Cells.Count && _roads.Busy;i++)_roads.Update(to,to,false);
+            Check(!_roads.Busy,"Stationary road streaming stalled");
+        }
+        for(int pass=0;pass<3;pass++)
+        {
+            if(pass==0)MoveRoadWindow(original,target);
+            else Bus.ResetAt(target,0);
+            bridgeBodies=_roads.Cells.Count(c=>c.Live!=null);
+            Check(bridgeBodies>0 && bridgeBodies<_roads.Cells.Count,"Expected a local road collision window at the bridge");
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            using var ray=PhysicsRayQueryParameters3D.Create(target+Vector3.Up*7,target-Vector3.Up*1.5f,1);
+            using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            Check(hit.Count>0 && Mathf.Abs(hit["position"].AsVector3().Y-target.Y)<.1f,"Streamed bridge has no collision");
+            var retired=hit["collider"].As<Node>();
+            Check(_roads.Cells.Any(c=>c.Live==retired),"Bridge probe missed the streamed body");
+            if(pass==0)MoveRoadWindow(target,original);
+            else Bus.ResetAt(original,Map.Heading(22));
+            Check(!GodotObject.IsInstanceValid(retired),"Distant bridge collision remained resident");
+        }
+        // Start from a settled window at the bus, independent of any camera
+        // updates between physics frames. Only the lead can request new cells.
+        _visuals.Update(original,original,true);
+        var ahead=original+StreamLead(Basis.Identity,20);
+        var expected=_visuals.Cells.Where(c=>c.Live==null &&
+            BuildingDistanceSquared(c.Bounds,ahead)<=(c.Range+64)*(c.Range+64)).ToArray();
+        _visuals.Update(original,ahead,false);
+        int loaded=expected.Count(c=>c.Live!=null);
+        Check(expected.Length>4 && loaded==4,$"Expected four visual prefetches, loaded {loaded} of {expected.Length}");
+        for(int i=0;i<_visuals.Cells.Count && _visuals.Busy;i++)_visuals.Update(original,ahead,false);
+        Check(!_visuals.Busy && expected.All(c=>c.Live!=null),"Stationary visual prefetch stalled");
+        _visuals.Update(original,original,true);
+        GD.Print($"ANTILA_WORLD_STREAMING_OK: {bridgeBodies}/{_roads.Cells.Count} road bodies near the bridge, bridge collision and eviction on two jumps and a gradual approach, {expected.Length} predicted visual cells");
+    }
+
     private async Task CheckBuildingStreaming()
     {
         await CheckBuildingLoaderRecovery();
@@ -63,13 +203,17 @@ public partial class Main
         int peak=0,teleports=0;
         int obstacles=_footpathObstacles.Count,placements=_sceneryCells.Values.Sum(cell=>cell.Props.Count);
         Check(placements>=_recreationProps.Count+_eastRecreationProps.Count,"Missing park scenery placements");
-        var oldScenery=_sceneryCells.Values.First(cell=>cell.Live!=null).Live!;
         void Window(Vector3 position)
         {
             Check(_buildingChunks.All(c=>BuildingDistanceSquared(c.Bounds,position)>BuildingLoadRadius*BuildingLoadRadius || c.Instance!=null),"Nearby building chunk missing after destination preparation");
             Check(_buildingChunks.All(c=>c.Instance==null || BuildingDistanceSquared(c.Bounds,position)<=BuildingKeepRadius*BuildingKeepRadius),"Distant detail was not evicted");
             Check(_buildingChunks.All(c=>c.Proxy.Visible==(c.Instance==null)),"Building detail/proxy handoff left a hole or duplicate");
             Check(!headless || !_buildingChunks.Any(c=>c.Requested),"Headless streaming must not create mesh resources on loader threads");
+            Check(_buildingVertices==_buildingChunks.Where(c=>c.Instance!=null).Sum(c=>c.Vertices) &&
+                (_buildingVertices<=BuildingVertexBudget || _buildingChunks.All(c=>c.Instance==null ||
+                BuildingDistanceSquared(c.Bounds,position)<=BuildingLoadRadius*BuildingLoadRadius)),"Building cache exceeded its optional geometry budget");
+            Check(_roads.Cells.All(c=>c.Live==null ? BuildingDistanceSquared(c.Bounds,position)>c.Range*c.Range :
+                BuildingDistanceSquared(c.Bounds,position)<=(c.Range+128)*(c.Range+128)),"Road collision window has a hole or stale body");
             Check(obstacles==_footpathObstacles.Count,"Streaming changed pedestrian clearance");
             foreach(var cell in _sceneryCells.Values)
             {
@@ -86,7 +230,9 @@ public partial class Main
         }
         try
         {
+            await CheckWorldStreaming(original);
             var retired=_buildingChunks.First(c=>c.Instance!=null);
+            var oldScenery=_sceneryCells.Values.First(cell=>cell.Live!=null).Live!;
             var oldModel=retired.Instance!;var oldMesh=retired.Resources.OfType<Mesh>().First();
             var destinations=new List<Vector3>{_harbourRoutes[10].Points[^1],_harbourRoutes[13].Points[^1]};
             if(HasKaiTakDrive)destinations.Add(KaiTakDriveStart);
@@ -109,7 +255,7 @@ public partial class Main
             var center=new Vector3(next.Bounds.GetCenter().X,0,next.Bounds.GetCenter().Y);
             var approach=original+(center-original).Normalized()*200;
             int beforeApproach=_buildingChunks.Count(c=>c.Instance!=null);
-            Bus.Position=approach;_buildingStreamingCheck=false;UpdateBuildingStreaming();_buildingStreamingCheck=true;
+            Bus.Position=approach;_buildingStreamingCheck=false;UpdateWorldPhysics();_buildingStreamingCheck=true;
             int background=0;
             if(headless)
             {
@@ -120,7 +266,7 @@ public partial class Main
                 for(int frame=0;frame<3 && NearbyMissing(approach);frame++)
                 {
                     await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                    _buildingStreamingCheck=false;UpdateBuildingStreaming();_buildingStreamingCheck=true;
+                    _buildingStreamingCheck=false;UpdateWorldPhysics();_buildingStreamingCheck=true;
                     int current=_buildingChunks.Count(c=>c.Instance!=null);
                     Check(current>previous && !_buildingChunks.Any(c=>c.Requested),"Headless stationary focus stopped synchronous chunk loading");
                     previous=current;
@@ -131,7 +277,7 @@ public partial class Main
                 Check(_buildingChunks.Any(c=>c.Requested),"Approaching a new chunk did not request background loading");
                 for(int frame=0;frame<600 && next.Instance==null;frame++)
                 {
-                    _buildingStreamingCheck=false;UpdateBuildingStreaming();_buildingStreamingCheck=true;
+                    _buildingStreamingCheck=false;UpdateWorldPhysics();_buildingStreamingCheck=true;
                     background=Math.Max(background,_buildingChunks.Count(c=>c.Instance!=null));
                     await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 }

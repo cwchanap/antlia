@@ -85,18 +85,15 @@ public partial class Main
         batch.Add(new(basis,at));
     }
 
+    private readonly List<SceneryBatch> _streetFittings=new();
+
     private void FinishFittings()
     {
-        var fittings=new Node3D {Name="StreetFittings"};
-        AddChild(fittings);
-        foreach(var ((part,x,z,layer),items) in _fittingBatches)
+        foreach(var ((part,_,_,layer),items) in _fittingBatches)
         {
-            var batch=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh=_fittings[part],InstanceCount=items.Count};
-            for(int i=0;i<items.Count;i++)batch.SetInstanceTransform(i,items[i]);
-            fittings.AddChild(new MultiMeshInstance3D {Name=$"{part}_{x}_{z}",Multimesh=batch,Layers=layer,
-                VisibilityRangeEnd=layer==2?420:265,VisibilityRangeEndMargin=25,
-                CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+            var batch=new SceneryBatch(_fittings[part],items.ToArray(),layer==2?420:265,25,layer);
+            RegisterBatch(batch);
+            _streetFittings.Add(batch);
         }
         GD.Print("ANTILA_FITTINGS: "+string.Join(", ",_fittingBatches.GroupBy(row=>row.Key.Part)
             .Select(group=>$"{group.Key} {group.Sum(row=>row.Value.Count)}"))+$" in {_fittingBatches.Count} batches");
@@ -227,7 +224,7 @@ public partial class Main
         var atlas=(_fittings["Coachwork"].SurfaceGetMaterial(0) as StandardMaterial3D)?.AlbedoTexture;
         if(atlas==null || atlas.GetWidth()!=1024 || _vehicleMeshes.Count(m=>m.Mesh==_fittings["Needle"])!=2)
             throw new Exception("Missing fleet texture or cab instruments");
-        var batches=GetNode("StreetFittings").GetChildren().Cast<MultiMeshInstance3D>().ToArray();
+        var batches=_streetFittings.Select(recipe=>recipe.Create()).ToArray();
         foreach(var part in new[]{"WallRun","WallLight","ServiceBox","CrossBeam","RoadStud","DeckJoint","DeckDrain","Jade","Coral","Condenser"})
         {
             uint layer=part is "WallRun" or "WallLight" or "ServiceBox" or "CrossBeam"?2u:1u;
@@ -235,6 +232,7 @@ public partial class Main
             if(groups.Length==0 || groups.Any(g=>g.Layers!=layer || g.Multimesh.InstanceCount==0))
                 throw new Exception($"Missing or incorrectly lit {part} batch");
         }
+        foreach(var batch in batches)batch.Free();
         if(_fittings["CrossBeam"].GetAabb().Position.Y<5.25f)
             throw new Exception("Ceiling fittings intrude into tunnel clearance");
         GD.Print($"ANTILA_FITTINGS_OK: six hubs, four clear door sweeps, cab gauges, atlas and {batches.Length} scenery batches");

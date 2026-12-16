@@ -128,7 +128,7 @@ public partial class Main
                     throw new Exception($"Diamond Hill interchange portal blocks the bus at {portal}");
             }
         }
-        finally{EnsureBuildingsAt(Bus.Position);_buildingStreamingCheck=previous;}
+        finally{PrepareWorldAt(Bus.Position);_buildingStreamingCheck=previous;}
         GD.Print("ANTILA_DIAMOND_HILL_INTERCHANGE_PODIUM_OK: two open portals, supported ground, 5.8 m soffit and 31.8 m retained roof");
     }
 
@@ -149,14 +149,15 @@ public partial class Main
         GD.Print("ANTILA_WONG_TAI_SIN_BACKDROP_OK: visible northern mesh coverage and no ground collider at (3900, -7150)");
     }
 
-    private async Task CheckWongTaiSinDistrictScenery()
+    private void CheckWongTaiSinTerrain()
     {
+        using var survey=new RoadSurvey(this);
         RequireWongTaiSinRelief();
         var space=GetWorld3D().DirectSpaceState;
         foreach(var id in new[]{"TD_103871","TD_103672"})
             if(!_harbourRoadIndex.ContainsKey(id))
                 throw new Exception($"Hammer Hill grade check requires district road {id}");
-        using(var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage())
+        using(var mask=HarbourSurveyImage())
         {
             foreach(var at in new[]{new Vector3(3353.723f,0,-4768.874f),new Vector3(3364.130f,0,-4762.624f)})
             {
@@ -187,6 +188,12 @@ public partial class Main
                 throw new Exception($"Tsz Wan Shan needs continuous ground at {p}");
         }
         GD.Print($"ANTILA_TSZ_WAN_SHAN_RELIEF_OK: hillside collision at {hillside["position"].AsVector3().Y:0.00} m, with supported seam and nearby road");
+        if(HasWongTaiSinConnections)CheckWongTaiSinNorthBackdrop();
+    }
+
+    private async Task CheckWongTaiSinDistrictScenery()
+    {
+        CheckWongTaiSinTerrain();
         if(FileAccess.FileExists("res://Data/ma-chai-hang-building-source.geojson"))
         {
             var at=new Vector3(1613.7103f,0,-5529.2389f);
@@ -199,15 +206,11 @@ public partial class Main
                 if(roof.Count==0 || Mathf.Abs(roof["position"].AsVector3().Y-10)>.1f)
                     throw new Exception("Ma Chai Hang expanded surveyed footprint lacks its roof collider");
             }
-            finally{EnsureBuildingsAt(Bus.Position);_buildingStreamingCheck=previous;}
+            finally{PrepareWorldAt(Bus.Position);_buildingStreamingCheck=previous;}
             GD.Print("ANTILA_MA_CHAI_HANG_ROOF_OK: 10 m roof collider on the expanded footprint");
         }
         CheckWongTaiSinConnectionDrives();
-        if(HasWongTaiSinConnections)
-        {
-            await CheckDiamondHillInterchangePodium();
-            CheckWongTaiSinNorthBackdrop();
-        }
+        if(HasWongTaiSinConnections)await CheckDiamondHillInterchangePodium();
     }
 
     public void CheckWongTaiSinReady()
@@ -254,6 +257,7 @@ public partial class Main
                 $"Resident building visual and collision inventory differs for {chunk.Id}");
         }
 
+        using var survey=new RoadSurvey(this);
         if(!HasDiamondHillDrive)
         {
             var north=KowloonEastLand.Min(p=>p.Y);
@@ -270,7 +274,7 @@ public partial class Main
                 "Wong Tai Sin northern map cut must have boundary collision");
         }
 
-        using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
+        using var mask=HarbourSurveyImage();
         var routeLaneData=RouteLaneData(13);
         int support=0;
         for(int i=0;i<route.Count-1;i+=12)

@@ -165,7 +165,7 @@ public partial class Main
         try
         {
             var center=seats.First(s=>s.Id==193976).Center;
-            EnsureBuildingsAt(new(center.X,0,center.Y));
+            PrepareWorldAt(new(center.X,0,center.Y));
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var space=GetWorld3D().DirectSpaceState;
             var foundation=_city.GetNode<StaticBody3D>("TatesCairnFoundations/FoundationSupport");
@@ -204,7 +204,7 @@ public partial class Main
         }
         finally
         {
-            try {EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
+            try {PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
             finally {_buildingStreamingCheck=priorStreamingCheck;}
         }
         GD.Print($"ANTILA_SHA_TIN_BUILDING_SEATS_OK: {seats.Count} surveyed roofs and terrain-connected foundations");

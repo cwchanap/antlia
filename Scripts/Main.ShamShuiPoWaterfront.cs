@@ -154,6 +154,7 @@ public partial class Main
 
     private void CheckShamShuiPoWaterfront()
     {
+        using var survey=new RoadSurvey(this);
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         Check(HasShamShuiPoWaterfront,"The Sham Shui Po waterfront check requires the surveyed waterfront map");
         var space=GetWorld3D().DirectSpaceState;

@@ -166,7 +166,7 @@ public partial class Main
                 sampled++;
             }
         }
-        finally{EnsureBuildingsAt(original);_buildingStreamingCheck=previous;}
+        finally{PrepareWorldAt(original);_buildingStreamingCheck=previous;}
         if(sampled==0)throw new Exception($"{name} provided no bus-clearance samples");
         if(fitAreaProfile)GD.Print($"ANTILA_KOWLOON_AREA_PROFILE_BODY_FIT: {name}; {deckFits} full-length poses aligned with the modeled floor; maximum lift {largestFit:0.000} m");
         return sampled;

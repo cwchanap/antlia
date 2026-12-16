@@ -8,6 +8,12 @@ public partial class Main
 {
     // At the 50 m streaming cadence this leaves four steps between loading and eviction.
     private const float BuildingLoadRadius=700, BuildingKeepRadius=900;
+    // Soft cap for speculative detail and the trailing cache. A dense district
+    // can exceed it for required visual and collision geometry.
+    private const int BuildingVertexBudget=1_800_000;
+    private int _buildingVertices;
+    private bool _buildingWork;
+    private Vector3 _buildingAhead;
     private const string InfillBuildingSource="kowloon-infill-buildings";
     private const string InfillBuildingPath="res://Assets/Models/"+InfillBuildingSource+".glb";
     private const string AreaBuildingLayout="kowloon-area-layout";
@@ -21,6 +27,7 @@ public partial class Main
         public MeshInstance3D Proxy=null!;
         public Node3D? Instance;
         public bool Requested;
+        public int Vertices;
         public readonly List<Resource> Resources=new();
     }
     private readonly List<BuildingChunk> _buildingChunks=new();
@@ -90,6 +97,7 @@ public partial class Main
         {
             var min=row.GetProperty("min");var max=row.GetProperty("max");
             var chunk=new BuildingChunk {Id=row.GetProperty("id").GetString()!,Path=row.GetProperty("path").GetString()!,Source=row.GetProperty("source").GetString()!,
+                Vertices=row.GetProperty("visual_vertices").GetInt32()+row.GetProperty("collision_vertices").GetInt32(),
                 Bounds=new Rect2(new Vector2(min[0].GetSingle(),min[2].GetSingle()),new Vector2(max[0].GetSingle()-min[0].GetSingle(),max[2].GetSingle()-min[2].GetSingle()))};
             // Godot's glTF importer replaces Blender's .001 suffix separator with an underscore.
             chunk.Proxy=proxies[chunk.Source][row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
@@ -129,6 +137,7 @@ public partial class Main
     {
         var model=scene.Instantiate<Node3D>();
         chunk.Instance=model;_city.AddChild(model);
+        _buildingVertices+=chunk.Vertices;
         foreach(var mesh in model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
             SeatShaTinBuildingMesh(chunk.Id,mesh);
@@ -170,6 +179,7 @@ public partial class Main
     {
         if(chunk.Instance==null)return;
         chunk.Instance.Free();chunk.Instance=null;
+        _buildingVertices-=chunk.Vertices;
         foreach(var resource in chunk.Resources.DistinctBy(r=>r.GetInstanceId()).ToArray())resource.Dispose();
         chunk.Resources.Clear();chunk.Proxy.Visible=true;
     }
@@ -194,8 +204,6 @@ public partial class Main
     // Teleports prepare real collision before ResetAt moves the bus; obsolete requests never instantiate at the old destination.
     private void EnsureBuildingsAt(Vector3 position)
     {
-        UpdateDistrictMask(position);
-        UpdateSceneryStreaming(position);
         foreach(var chunk in _buildingChunks)
             if(BuildingDistanceSquared(chunk.Bounds,position)>BuildingKeepRadius*BuildingKeepRadius)ReleaseBuilding(chunk);
         foreach(var chunk in _buildingChunks.Where(c=>c.Requested).ToArray())FinishBuildingRequest(chunk,position,true);
@@ -205,20 +213,34 @@ public partial class Main
                 using var scene=GD.Load<PackedScene>(chunk.Path);
                 InstantiateBuilding(chunk,scene);
             }
-        _buildingFocus=position;
+        _buildingFocus=_buildingAhead=position;
+        TrimBuildingCache(position,int.MaxValue);
+    }
+
+    private void TrimBuildingCache(Vector3 position,int budget)
+    {
+        _buildingWork=false;
+        foreach(var chunk in _buildingChunks.Where(c=>c.Instance!=null)
+            .OrderByDescending(c=>BuildingDistanceSquared(c.Bounds,position)))
+        {
+            float distance=BuildingDistanceSquared(chunk.Bounds,position);
+            if(distance<=BuildingLoadRadius*BuildingLoadRadius ||
+                distance<=BuildingKeepRadius*BuildingKeepRadius && _buildingVertices<=BuildingVertexBudget)break;
+            if(budget--==0){_buildingWork=true;break;}
+            ReleaseBuilding(chunk);
+        }
     }
 
     private bool PrepareBuildingProbe(Vector3 position)
     {
-        if(!_buildingChunks.Any(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,position)<=32*32))return false;
-        EnsureBuildingsAt(position);return true;
+        if(!_buildingChunks.Any(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,position)<=32*32) &&
+            !_roads.Cells.Any(c=>c.Live==null && BuildingDistanceSquared(c.Bounds,position)<=32*32))return false;
+        PrepareWorldAt(position);return true;
     }
 
-    private void UpdateBuildingStreaming()
+    private void UpdateBuildingStreaming(Vector3 position,Vector3 ahead)
     {
-        if(_buildingStreamingCheck)return;
         bool headless=DisplayServer.GetName()=="headless";
-        var position=Bus.GlobalPosition;
         int completed=0;
         foreach(var chunk in _buildingChunks.Where(c=>c.Requested).ToArray())
         {
@@ -228,30 +250,39 @@ public partial class Main
         }
         // A failed/slow background load must never let physics outrun the collision window.
         if(_buildingChunks.Any(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,position)<250*250))EnsureBuildingsAt(position);
-        bool headlessWork=headless && _buildingChunks.Any(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,position)<=BuildingLoadRadius*BuildingLoadRadius);
-        if(_buildingFocus.DistanceSquaredTo(position)<50*50 && completed==0 && !headlessWork)return;
-        _buildingFocus=position;
+        if(_buildingFocus.DistanceSquaredTo(position)<50*50 && _buildingAhead.DistanceSquaredTo(ahead)<50*50 &&
+            completed==0 && !_buildingWork)return;
+        _buildingFocus=position;_buildingAhead=ahead;
+        TrimBuildingCache(position,4);
+        int pending=0,planned=_buildingVertices;
         foreach(var chunk in _buildingChunks)
-            if(BuildingDistanceSquared(chunk.Bounds,position)>BuildingKeepRadius*BuildingKeepRadius)ReleaseBuilding(chunk);
-        int pending=_buildingChunks.Count(c=>c.Requested);
-        var nearby=_buildingChunks.Where(c=>c.Instance==null && !c.Requested && BuildingDistanceSquared(c.Bounds,position)<=BuildingLoadRadius*BuildingLoadRadius)
-            .OrderBy(c=>BuildingDistanceSquared(c.Bounds,position));
-        if(headless)
+            if(chunk.Requested){pending++;planned+=chunk.Vertices;}
+        const float radius2=BuildingLoadRadius*BuildingLoadRadius;
+        // Fill the real window first. Only spend spare capacity on the road ahead.
+        var nearby=_buildingChunks.Where(c=>c.Instance==null && !c.Requested)
+            .Select(c=>(Chunk:c,Here:BuildingDistanceSquared(c.Bounds,position),Ahead:BuildingDistanceSquared(c.Bounds,ahead)))
+            .Where(c=>c.Here<=radius2 || c.Ahead<=radius2)
+            .OrderBy(c=>c.Here<=radius2?c.Here:radius2+c.Ahead);
+        foreach(var (chunk,here,_) in nearby)
         {
-            // shortcut: Godot 4.6.2 dummy mesh RIDs race threaded loads; recheck after an engine upgrade.
-            foreach(var chunk in nearby.Take(2))
+            if(here>radius2 && planned+chunk.Vertices>BuildingVertexBudget)continue;
+            if(headless)
             {
+                // shortcut: Godot 4.6.2 dummy mesh RIDs race threaded loads; recheck after an engine upgrade.
+                if(completed==2){_buildingWork=true;break;}
                 using var scene=GD.Load<PackedScene>(chunk.Path);
                 InstantiateBuilding(chunk,scene);
+                completed++;
+                if(_buildingVertices>BuildingVertexBudget)_buildingWork=true;
             }
-            return;
-        }
-        foreach(var chunk in nearby)
-        {
-            if(pending>=8)break;
-            var error=ResourceLoader.LoadThreadedRequest(chunk.Path,"PackedScene");
-            if(error!=Error.Ok)throw new Exception($"Could not request building chunk {chunk.Id}: {error}");
-            chunk.Requested=true;pending++;
+            else
+            {
+                if(pending>=8)break;
+                var error=ResourceLoader.LoadThreadedRequest(chunk.Path,"PackedScene");
+                if(error!=Error.Ok)throw new Exception($"Could not request building chunk {chunk.Id}: {error}");
+                chunk.Requested=true;pending++;
+            }
+            planned+=chunk.Vertices;
         }
     }
 

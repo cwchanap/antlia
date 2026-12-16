@@ -40,7 +40,7 @@ public partial class Main
         if(_terrainMaskMode==TerrainMaskMode.Runtime)return name switch
         {
             "recreation_mask"=>LoadSparseRecreation(bounds),
-            "harbour_mask"=>LoadHarbourRg8(bounds),
+            "harbour_mask"=>_harbourTail??throw new Exception("Harbour pages were not prepared"),
             _=>LoadTerrainMask(name,bounds)
         };
 

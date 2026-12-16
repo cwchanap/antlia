@@ -191,7 +191,7 @@ public partial class Main
                     throw new InvalidOperationException($"Tai Po Road {lowerRoadId} lacks full-bus headroom at {lane}: {(hits[0]["collider"].AsGodotObject() as Node)?.GetPath()}");
             }
         }
-        finally{EnsureBuildingsAt(original);_buildingStreamingCheck=previous;}
+        finally{PrepareWorldAt(original);_buildingStreamingCheck=previous;}
         GD.Print("ANTILA_CHING_CHEUNG_LOWER_ROAD_OK: 4 supported westbound bus poses on Tai Po Road beneath the ramp");
     }
 
@@ -201,8 +201,7 @@ public partial class Main
         await CheckChingCheungLowerRoad();
         var sections=_chingCheungWestbound!;
         var path=(Name:ChingCheungDriveName,Points:SourcePath(sections));
-        using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
-        int laneProbes=CheckSourceDriveLanes(path,sections,mask,-1);
+        int laneProbes=CheckSourceDriveLanes(path,sections);
         int bodyProbes=await CheckHarbourBusClearance(path,SourceLaneData(sections),-1,true);
         GD.Print($"ANTILA_CHING_CHEUNG_CLEARANCE_OK: {sections.Length} signed roads, {laneProbes} lane and {bodyProbes} chassis probes");
         _kowloonAreaDriveGuides.TryGetValue(string.Join(' ',sections),out var guide);

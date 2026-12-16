@@ -194,7 +194,7 @@ public partial class Main
         }
         finally
         {
-            try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
+            try { PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
             finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
         GD.Print("ANTILA_FOOTPATHS_OK: pavement furniture clearance; open crossing landings; two connected park paths and wall gaps");

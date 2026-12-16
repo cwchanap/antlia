@@ -86,21 +86,9 @@ public partial class Main
 
         var material=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.97f};
         var forms=new[]{ShaTinTreeMesh(false,material),ShaTinTreeMesh(true,material)};
-        var woodland=new Node3D {Name="ShaTinCountrysideWoodland"};
-        foreach(var ((tile,form),entries) in batches)
-        {
-            var mesh=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
-                UseColors=true,Mesh=forms[form],InstanceCount=entries.Count};
-            for(int i=0;i<entries.Count;i++)
-            {
-                mesh.SetInstanceTransform(i,entries[i].Pose);
-                mesh.SetInstanceColor(i,entries[i].Tint);
-            }
-            woodland.AddChild(new MultiMeshInstance3D {Name=$"Canopy_{tile.X}_{tile.Y}_{form}",Multimesh=mesh,
-                CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,
-                VisibilityRangeEnd=2800,VisibilityRangeEndMargin=160});
-        }
-        AddChild(woodland);
+        foreach(var ((_,form),entries) in batches)
+            RegisterBatch(new SceneryBatch(forms[form],entries.ConvertAll(e=>e.Pose).ToArray(),2800,160,
+                Colors:entries.ConvertAll(e=>e.Tint).ToArray()));
         GD.Print($"ANTILA_SHA_TIN_WOODLAND: {trees} authored trees in {batches.Count} batches");
         GD.Print($"ANTILA_SHA_TIN_RESERVOIR_TREE_CLEARANCE: {reservoirCuts} tree sites withheld from the reservoir shores");
     }

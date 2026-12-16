@@ -30,7 +30,7 @@ public partial class Main
         }
         finally
         {
-            try { EnsureBuildingsAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
+            try { PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); }
             finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
     }
@@ -112,7 +112,7 @@ public partial class Main
                 ("kai-tak-overview",new Vector3(2820,2050,-1080),new Vector3(3290,0,-2310)),
                 ("kai-tak-terminal-approach",approach+Vector3.Up*12-along*22+along.Cross(Vector3.Up)*6,terminal)})
             {
-                EnsureBuildingsAt(target);
+                PrepareWorldAt(target);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 Camera.Position=at;Camera.LookAt(target);
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);RenderingServer.ForceDraw(false);

@@ -463,3 +463,74 @@ The native streaming check passed seven teleports, background loading, collision
 Local evidence in `evidence/ram6/` includes `report.html`, `summary.csv`, `baseline-summary.csv`, `validation.log` and `README.md` with reproduction commands. See `baseline.csv`, `r700.csv`, `batch.csv`, `sky.csv` and the standalone `flat.gd` renderer comparison for the individual changes.
 
 A rendered repeat with verbose logging peaked at 2,310.8 MiB and matched the first run on all 1,235 gameplay checkpoints. The first run reported live Godot objects at exit. The verbose repeat exited cleanly. Both used the sampler that stops at the H3 terminus, so the warning is intermittent and its cause remains unconfirmed. The comparison uses the higher peak.
+
+## World streaming
+
+The game prepares a local window when the player confirms a drive or switches starting points. During a drive, road collision and [building detail](BUILDING_STREAMING.md) follow the bus. Terrain and scenery follow the camera. Turning the camera cannot remove the road under the bus. GPS, street names and route guidance keep the full road network.
+
+The 1280 × 800 selector used 347.9 MiB of process RSS before a diagnostic collection. A separate cold launch used 1,365.3 MiB on the third rendered frame of Tai Wai Free Drive. The larger district texture stayed unloaded until the switch to H2. Run `just memory` and `just run -- --startup-memory --loading-check` to record these stages. The [driving results](#driving-results) use the same Linux software renderer.
+
+The loader uses the bus heading and signed speed to look up to six seconds or 96 m ahead. Moving either the current or predicted position by 32 m refreshes the road and scenery queues. The loader requests objects 64 m beyond their nominal range and keeps them an extra 64 m to avoid flicker at the boundary. Each queue normally adds up to four cells and drops up to four per update, including while stationary. Objects within 32 m of entering range and explicit position resets bypass that limit. Road collision uses a 700 m nominal radius. Lamp batches use 1,500 m and [harbour paint](ROAD_POLISH.md#harbour-marking-batches) uses 1,800 m. Very distant lamps and lane dividers may disappear sooner. Street fittings, park props and Sha Tin woodland keep their previous visibility ranges.
+
+### Terrain tile lifetime
+
+The first drive decodes the validated 9,964 × 6,734 RG8 harbour road and paving mask once. Godot copies the two finest levels into 1,333 individually compressed tiles. The [tile codec](../Scripts/HarbourTileCodec.gd) keeps raw pixels inside Godot. C# stores 3.7 MiB of compressed data and receives an image handle on each decode. This avoids a 170.6 MiB managed copy during loading and a temporary 130 KiB managed array per upload. The renderer keeps 49 fine and 25 medium slots plus the original coarser mip levels. It uploads up to two tiles per frame during a drive and fills the destination window immediately on a reset.
+
+One-texel borders preserve bilinear filtering across tile edges. The shader uses the original image dimensions for the sampling gradients because the height rounds down at the second mip level. Where a diagonal view crosses the edge of the map, the shader uses the mip level selected by the existing lookup texture. It falls back to coarser coverage while a tile is absent. The source mask and DVC files are unchanged. The base terrain, main road meshes, placement records, shared models and skyline remain resident.
+
+Run `just run -- --streaming-check` to compare tile contents, slot reuse and native texture readback. It also renders the production sampling function against the original texture at three locations with a return to the first. All 3,342,336 pixels across 51 views differed by less than 1/255 on Mesa llvmpipe. The original 48 views previously had 8,862 pixels at or above that threshold. Three additional views test the diagonal edge. In a wider test of 75 rotated views, 27 of 4,915,200 pixels differed by at least 1/255. All differences were below 1.1/255.
+
+In four frozen gameplay views at 1280 × 800, the paged and original textures produced one-step channel differences in 1,619 of 4,096,000 pixels. No pixel changed by more than one step. Restoring the original test configuration reproduced the first capture exactly in each view.
+
+The headless check skips rendering and still verifies source bytes, the managed allocation limit, predictive loading, bridge collision and eviction. See [road checks](ROAD_POLISH.md#harbour-marking-batches) for the live collision assertions. The standalone `--harbour-rg8-check` computes the Kowloon road file hash before using the production loader. It passed 710 windows and 186,122,240 GPU pixels. A separate copy with a modified road file correctly failed the hash check.
+
+### Driving results
+
+The table shows peak process RSS during each drive in MiB. The first column uses the earlier build on `52b31c7d`. Its two rendered service runs peaked at 2,397.9 and 2,310.8 MiB. The table keeps the higher run for consistency with the earlier measurements. The next column shows the first implementation of world streaming. The last two columns use the revised loader before and after the diagonal map edge correction.
+
+All runs used the same assets, Godot 4.6.2 .NET debug on Linux and a 1280 × 800 Mesa llvmpipe window. Each service test rendered 83 frames across three consecutive services. Physics, passengers and streaming continued between draws. The four short Free Drive visits rendered every frame. The figures include software renderer memory and can vary between runs. macOS uses different memory accounting.
+
+| Drive | Before streaming | Initial streaming | Revised loader | Final test |
+| --- | ---: | ---: | ---: | ---: |
+| H1 | 2,339.5 | 2,127.9 | 2,034.2 | 2,057.3 |
+| H2 | 2,396.8 | 2,155.6 | 2,112.6 | 2,149.6 |
+| H3 | 2,397.9 | 2,174.5 | 2,113.6 | 2,150.8 |
+| Free Drive, Tai Wai | 1,598.1 | 1,430.1 | 1,392.4 | 1,395.5 |
+| Free Drive, Tsim Sha Tsui | 2,271.3 | 2,029.9 | 1,977.0 | 1,995.3 |
+| Free Drive, Tai Wai return | 2,273.9 | 2,048.4 | 2,017.2 | 2,019.3 |
+| Free Drive, Tsim Sha Tsui return | 2,418.4 | 2,087.3 | 2,058.4 | 2,045.2 |
+
+In the final test the service peak was 2,150.8 MiB, down 23.7 MiB from the initial streaming implementation and 247.1 MiB from the higher pre-streaming run. The matched headless service peak fell from 1,065.2 to 932.5 MiB. Including loading and transitions, Free Drive reached 2,262.4 MiB in the first test of the revised loader and 2,246.7 MiB in the final test.
+
+Both rendered runs and the headless control matched the initial streaming build at all 1,235 service checkpoints for time, distance, speed, elevation, stops, riders and collisions. The bus served 119 passengers at 15 stops with no collisions or red-light violations. All 48 short Free Drive readings and 22 repeated-visit samples also matched on those measures. Background loads finished on different frames. In the final rendered service test node counts differed at 425 checkpoints by up to 50 nodes. Peak counts were 17,626 and 17,631 respectively. Headless counts matched throughout.
+
+### Returning to the same district
+
+The first ten-switch test ended at 2,172 MiB in Tai Wai, up from 2,072 MiB with the initial streaming version. Three additional pairs repeated the ten switches at 1280 × 800 with managed-memory readings enabled. The earlier build ran first in pairs 1 and 3. The table shows process RSS at the last visit, plus median managed memory across the three runs, all in MiB.
+
+| Build | Pair 1 | Pair 2 | Pair 3 | Median RSS | Median managed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial streaming | 2,068.8 | 2,078.7 | 2,127.8 | 2,078.7 | 204.3 |
+| Revised loader | 1,995.8 | 1,997.3 | 2,180.4 | 1,997.3 | 110.1 |
+
+Managed memory fell in all three pairs. Process RSS fell in two and rose in the third. A diagnostic collection after the last gameplay sample brought median managed memory to 68.0 MiB in both builds. The resulting median RSS was 1,996.7 and 1,974.1 MiB respectively. These tests demonstrate lower temporary allocations. They do not establish a fixed saving in process memory.
+
+In a separate 640 × 400 run, the revised loader alternated between Tai Wai and Tsim Sha Tsui 120 times. Tai Wai used 1,274 MiB initially, then 1,906, 1,893, 1,901 and 1,896 MiB at switches 30, 60, 90 and 120. The process peaked at 2,227 MiB including transitions. Each location returned to the same node count with zero orphan nodes across all 121 visits. Memory settled above the first visit.
+
+An isolated Linux build measured the allocator after ten switches at 1280 × 800. It used 1,992.4 MiB when driving ended and 1,968.7 MiB after a diagnostic managed collection. Asking glibc to return unused pages with `malloc_trim(0)` reduced RSS to 1,770.7 MiB while the node count remained 14,738. The allocator held some of the extra memory for reuse. This test does not account for all retained memory. The game leaves memory reclamation to the allocator.
+
+### Repeated terrain updates
+
+A separate 640 × 400 test alternated 31 short Free Drive visits between Tai Wai and Tsim Sha Tsui. Each visit involved four seconds of simulated driving and braking, with a single draw at the end. The last visit used 1,960.1 MiB, down from 2,128.0 MiB. The process high-water mark including transitions fell from 2,313.3 to 2,282.2 MiB. Both versions finished with 14,738 nodes and no orphan nodes. Releasing resources does not guarantee an immediate drop in process RSS.
+
+With the bus and renderer idle, the test replaced the entire 74-slot window 90 times. In the first 30 replacements, before a test-only collection, RSS rose by 0.1 MiB compared with 156.9 MiB previously. The median update call took 4.69 ms compared with 5.95 ms previously. This measures full replacements on a shared CPU. During driving each frame uploads at most two tiles. The in-engine allocation check recorded 52,096 managed bytes for a full refresh, down from at least 9.4 MiB for the prior raw tile arrays. No forced collection runs during tile streaming.
+
+A further 1,000 full replacements with no diagnostic collection increased RSS by 11.3 MiB. Godot static memory and the reported texture size stayed at 337.7 and 219.1 MiB. Another 200 crossings each loaded a single column of seven fine tiles over four updates. The median update took 0.16 ms and the 95th percentile was 0.32 ms across 800 calls. These figures exclude drawing the scene and the other world streaming tasks.
+
+### Streaming verification record
+
+The native and headless streaming checks covered seven resets, background loading or its headless equivalent, collision, eviction and return. A bridge probe used 86 of 976 road bodies. H1 used 423 of 16,426 prop placements and 54 of 3,687 detailed building chunks. The GPS and menu checks covered eight Free Drive starts, 30 guides, all three services and a 2880 × 1800 map resize. Render buffers rose from 172.5 to 204.5 MiB during the resize. All nine [restart cases](BUILDING_STREAMING.md#verification-and-memory) passed.
+
+One existing check still fails on this Linux software renderer. `--sparse-recreation-check` compared the separate park and sports-ground mask with its dense reference. All 77,011,247 source mip pixels matched. Both `52b31c7d` and this build flagged the same 88,198 of 214,433,792 GPU samples at the 1/255 threshold. All 144 reported per-view counts and the two reference screenshots matched between builds. Additional diagnostics found one sample at or above 2/255 and none at 3/255. The recreation sampler and threshold are unchanged.
+
+Local evidence in `evidence/ram8/` includes the offline `report.html`, the run commands in `README.md`, the two sets of drive peaks in `summary.csv` and `confirmation.csv`, all six repeat runs in `paired.csv`, the 121-visit sequence in `extended.csv`, and the known failure comparison in `sparse-comparison.csv`. The diagnostic runs that load dense references are separate from the gameplay measurements.

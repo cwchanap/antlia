@@ -422,25 +422,16 @@ public partial class Main
         }
     }
 
-    private async Task CheckKowloonArea()
+    // Finish the map-wide ray queries together. Release both the full mask
+    // and the survey bodies before the first shortcut, clearance run or drive.
+    private (Dictionary<string,(int Support,int Lanes)> Areas,Dictionary<int,int> Routes) CheckKowloonAreaSurfaces()
     {
-        if(!HasKowloonArea)throw new Exception("Kowloon area data is missing; import the reviewed area roads first");
-        if(HasChingCheungDrive)await CheckChingCheungGuide();
-        if(HasBeaconHillDrives)CheckBeaconHillDrives();
-        if(HasHingWahLinkDrive)
-        {
-            CheckHingWahLinkDrive();
-            CheckShamShuiPoWesternSpeedLimits();
-        }
+        using var survey=new RoadSurvey(this);
         CheckKowloonAreaGround();
         CheckKowloonAreaUnderpass();
         CheckKowloonAreaLandDecks();
-        await CheckKaiTakBridgeOpenStructure();
-        using var mask=((Texture2D)_terrain.GetShaderParameter("harbour_mask").AsGodotObject()).GetImage();
+        using var mask=HarbourSurveyImage();
         var space=GetWorld3D().DirectSpaceState;
-        var checkedStructures=new HashSet<string>(StringComparer.Ordinal);
-        var legacyStructures=new HashSet<string>(StringComparer.Ordinal);
-        var physicalPaths=new HashSet<string>(_kowloonAreaPhysicalPaths,StringComparer.Ordinal);
         int CheckSupport(string id,string name)
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
@@ -500,6 +491,42 @@ public partial class Main
             GD.Print($"ANTILA_KOWLOON_AREA_REPROFILED_OK: {_kowloonAreaReprofiledIndexes.Count} retained "+
                 $"road profiles; {support} pavement and collision probes");
         }
+        var areas=new Dictionary<string,(int,int)>();
+        foreach(var (name,ids,connections) in _kowloonAreas)
+        {
+            int support=ids.Sum(id=>CheckSupport(id,name)),lanes=0;
+            foreach(var path in connections)
+                lanes+=CheckSourceDriveLanes(KowloonConnection(name,path),path,mask,KowloonLaneSide(path));
+            areas.Add(name,(support,lanes));
+        }
+        var routes=new Dictionary<int,int>();
+        for(int i=0;i<_harbourRoutes.Count;i++)
+            if(KowloonAreaReprofiledRoute(i))routes.Add(i,CheckSourceDriveLanes(_harbourRoutes[i],_harbourRouteSources[i],mask));
+        return (areas,routes);
+    }
+
+    private (string Name,List<Vector3> Points) KowloonConnection(string name,string[] path)
+        =>($"{name} connection {path[0]} to {path[^1]}",SourcePath(path));
+
+    // Follow the centre of the single lane through the K51 fork.
+    private float KowloonLaneSide(string[] path)
+        =>_kowloonAreaDeckIds.Contains("TD_101781") && path.Any(id=>id.TrimStart('-') is "TD_99993" or "TD_100012" or "TD_101781")?0:-1;
+
+    private async Task CheckKowloonArea()
+    {
+        if(!HasKowloonArea)throw new Exception("Kowloon area data is missing; import the reviewed area roads first");
+        if(HasChingCheungDrive)await CheckChingCheungGuide();
+        if(HasBeaconHillDrives)CheckBeaconHillDrives();
+        if(HasHingWahLinkDrive)
+        {
+            CheckHingWahLinkDrive();
+            CheckShamShuiPoWesternSpeedLimits();
+        }
+        var probes=CheckKowloonAreaSurfaces();
+        await CheckKaiTakBridgeOpenStructure();
+        var checkedStructures=new HashSet<string>(StringComparer.Ordinal);
+        var legacyStructures=new HashSet<string>(StringComparer.Ordinal);
+        var physicalPaths=new HashSet<string>(_kowloonAreaPhysicalPaths,StringComparer.Ordinal);
         var lowerCrossings=_kowloonAreaLandDeckCrossings.Values.SelectMany(ids=>ids).ToHashSet(StringComparer.Ordinal);
         bool HasPhysicalPaths(string[][] connections)=>_kowloonAreaPhysicalPaths.Count>0 &&
             connections.Any(path=>_kowloonAreaPhysicalPaths.Contains(string.Join(' ',path)));
@@ -523,15 +550,13 @@ public partial class Main
                 checkedStructures.UnionWith(retainedStructures);
                 legacyStructures.UnionWith(retainedStructures);
             }
-            int support=ids.Sum(id=>CheckSupport(id,name)),lanes=0,envelopes=0;
+            var (support,lanes)=probes.Areas[name];
+            int envelopes=0;
             foreach(var path in connections)
             {
-                var connection=(Name:$"{name} connection {path[0]} to {path[^1]}",Points:SourcePath(path));
-                // Follow the centre of the single lane through the K51 fork.
-                bool onSingleLaneFork=singleLaneK51 && path.Any(id=>id.TrimStart('-') is "TD_99993" or "TD_100012" or "TD_101781");
-                float laneSide=onSingleLaneFork?0:-1;
+                var connection=KowloonConnection(name,path);
+                float laneSide=KowloonLaneSide(path);
                 var structures=path.Select(id=>id.TrimStart('-')).Where(IsKowloonAreaModeledRoad).ToArray();
-                lanes+=CheckSourceDriveLanes(connection,path,mask,laneSide);
                 envelopes+=await CheckHarbourBusClearance(connection,SourceLaneData(path),laneSide,structures.Length>0);
                 var signedPath=string.Join(' ',path);
                 if(physicalPaths.Remove(signedPath) || (!useExplicitPaths && structures.Any(id=>!legacyStructures.Contains(id))))
@@ -553,9 +578,8 @@ public partial class Main
             throw new Exception("Every Kowloon area grade separation must have a signed drive through its approaches");
         for(int index=0;index<_harbourRoutes.Count;index++)
         {
-            if(!KowloonAreaReprofiledRoute(index))continue;
+            if(!probes.Routes.TryGetValue(index,out int lanes))continue;
             var route=_harbourRoutes[index];
-            int lanes=CheckSourceDriveLanes(route,_harbourRouteSources[index],mask);
             int clearance=await CheckHarbourBusClearance(route,RouteLaneData(index),fitAreaProfile:true);
             GD.Print($"ANTILA_KOWLOON_AREA_REPROFILED_ROUTE_OK: {route.Name}; {lanes} lane and {clearance} clearance probes");
             if(index==6 && _kowloonAreaReprofiledIndexes.Contains(_harbourRoadIndex["TD_260907"]))
