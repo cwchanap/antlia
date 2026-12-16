@@ -68,8 +68,7 @@ public partial class Main
             var xy=fixture.GetProperty("position");var at=new Vector3(xy[0].GetSingle(),0,xy[1].GetSingle());
             float radius=fixture.GetProperty("radius").GetSingle(),scale=fixture.GetProperty("scale").GetSingle();
             if(!ClearOfServiceStops(at,radius))continue;
-            var asset=Asset(fixture.GetProperty("asset").GetString()!,at,fixture.GetProperty("yaw").GetSingle(),Vector3.One*scale);
-            foreach(var mesh in asset.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())mesh.VisibilityRangeEnd=900;
+            PlaceScenery(fixture.GetProperty("asset").GetString()!,at,fixture.GetProperty("yaw").GetSingle(),Vector3.One*scale,900);
             _islandDetails.Add((at,radius));_eastRecreationProps.Add((fixture.GetProperty("site").GetString()!,at,radius));
         }
         using var sites=JsonDocument.Parse(fields["sites"]);

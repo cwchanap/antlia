@@ -283,10 +283,15 @@ public partial class Main : Node3D
         n.Position = at;
         n.Rotation = new(0, heading, 0);
         if (scale.HasValue) n.Scale = scale.Value;
-        float clearance=name switch {"banyan"=>.8f*n.Scale.X,"planter"=>1.1f,"bin"=>.45f,"bench"=>1.6f,"shelter"=>3.4f,_=>0};
-        if(clearance>0)_footpathObstacles.Add((at,clearance));
+        RegisterFootpathObstacle(name,at,n.Scale.X);
         AddChild(n);
         return n;
+    }
+
+    private void RegisterFootpathObstacle(string name,Vector3 at,float scale)
+    {
+        float clearance=name switch {"banyan"=>.8f*scale,"planter"=>1.1f,"bin"=>.45f,"bench"=>1.6f,"shelter"=>3.4f,_=>0};
+        if(clearance>0)_footpathObstacles.Add((at,clearance));
     }
 
     private Label3D Label(Node3D parent, string value, Vector3 at, float pixelSize = .01f, int fontSize = 48)
@@ -428,10 +433,10 @@ public partial class Main : Node3D
                     for(int row=0;row<3;row++)
                     {
                         var tree=Map.At(s+rng.Next(-6,6),-20-row*10);float rotation=rng.NextSingle()*3;
-                        if(!NearParkEntrance(tree,5))Asset("banyan",tree,rotation,new Vector3(1.5f,1.8f,1.5f));
+                        if(!NearParkEntrance(tree,5))PlaceScenery("banyan",tree,rotation,new Vector3(1.5f,1.8f,1.5f));
                     }
                     if(Map.Stops.All(stop=>Mathf.Abs(s-stop.Distance)>18) && !NearParkEntrance(Map.At(s,-12.7f),4))
-                        Asset("planter",Map.At(s,-12.7f),Map.Heading(s));
+                        PlaceScenery("planter",Map.At(s,-12.7f),Map.Heading(s),Vector3.One);
                     continue;
                 }
                 rng.Next(3);rng.NextSingle(); // Keep the established roadside tree variation.
@@ -453,7 +458,7 @@ public partial class Main : Node3D
                     var at=Map.At(s+13,12.7f);
                     var pit=Box(this,at+Vector3.Up*.07f,new(2.3f,.05f,2.3f),"444339");
                     pit.Rotation=new(0,Map.Heading(s),0);
-                    Asset("banyan",at,rng.NextSingle()*Mathf.Tau,new(.65f,.95f,.65f));
+                    PlaceScenery("banyan",at,rng.NextSingle()*Mathf.Tau,new(.65f,.95f,.65f));
                 }
             }
         }
@@ -514,8 +519,12 @@ public partial class Main : Node3D
         }
         _paint.Clear();
         var pads=_lots.SelectMany(l=>Geometry2D.OffsetPolygon(l.Polygon,3)).Concat(_pavementPatches.Select(p=>p.Polygon));
-        var texture=TerrainMask("surface_mask",Map.Bounds,()=>Map.CreateSurfaceMask(_park,ParkPaths(),pads));
-        _terrain.SetShaderParameter("surface_mask",texture);_harbourPaint.SetShaderParameter("district_mask",texture);
+        if(_terrainMaskMode==TerrainMaskMode.Runtime)
+        {
+            RegisterTerrainMask("surface_mask");
+            GetTerrainMaskMetadata("surface_mask",Map.Bounds);
+        }
+        else BindDistrictMask(TerrainMask("surface_mask",Map.Bounds,()=>Map.CreateSurfaceMask(_park,ParkPaths(),pads)));
         var surveyedRoads=_kowloonAreaAsphaltBoundaries.SelectMany(pair=>SurfaceSegments(pair.Key)
             .Select(segment=>(segment.A,segment.B,segment.HalfWidth,pair.Value)));
         _terrain.SetShaderParameter("harbour_mask",TerrainMask("harbour_mask",HarbourBounds,
@@ -538,7 +547,7 @@ public partial class Main : Node3D
                 trees.Add(p);float size=.85f+rng.NextSingle()*.65f;
                 float rotation=rng.NextSingle()*Mathf.Tau;
                 if(!NearParkEntrance(p,7) && LotClear(new(p.X,p.Z),size*5))
-                    Asset("banyan",p,rotation,new(size,size*1.15f,size));
+                    PlaceScenery("banyan",p,rotation,new(size,size*1.15f,size));
             }
         }
         foreach(var (name,p,f,id) in Map.StreetSamples(20))
@@ -551,7 +560,7 @@ public partial class Main : Node3D
                 var tree=p+right*(side*(RoadMap.Width(name)/2+1.8f));
                 if(Map.ClearOfRoads(tree,1.2f) && trees.All(t=>t.DistanceTo(tree)>22))
                 {
-                    trees.Add(tree);Asset("banyan",tree,heading,new(.5f,.8f,.5f));
+                    trees.Add(tree);PlaceScenery("banyan",tree,heading,new(.5f,.8f,.5f));
                     Box(this,tree+Vector3.Up*.025f,new(1.6f,.03f,1.6f),"4a4e40");
                 }
             }
@@ -790,6 +799,8 @@ public partial class Main : Node3D
         _stopMarker.Visible=!Complete && !HarbourDrive;
         if(!Complete)_stopMarker.Position=Route.Path.At(Route.Stops[StopIndex].Distance,Route.Stops[StopIndex].Lane)+Vector3.Up*.08f;
         if(Menu)UpdateMenuCamera(dt); else UpdateCamera(dt,false);
+        UpdateDistrictMask(Camera.GlobalPosition);
+        UpdateSceneryStreaming(Camera.GlobalPosition);
         if(!Paused && !Complete && !MapOpen && !Menu)UpdateWalkers(dt);
         UpdateVehicleLighting();
         UpdateCabInstruments();

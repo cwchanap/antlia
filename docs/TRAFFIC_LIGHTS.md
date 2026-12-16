@@ -50,3 +50,5 @@ Initial five-junction pass verified on 12 September 2026: C# built with zero war
 Expanded coverage verified on 12 September 2026: the complete 1.08 km service and both side-street drives passed with no new contacts or red-light crossings. All 48 approach directions, 96 pole clearances, signal phases, taxi stops/restarts and pause states passed. The final C# build had zero warnings/errors.
 
 Short-run shutdown initially failed inside Godot 4.6.2 C# instance-binding finalization. Automated exits now collect temporary managed resource wrappers and wait for their finalizers while the engine is still alive, before requesting shutdown. The focused check and final rendered capture both passed and exited cleanly after this change.
+
+The renderer draws each signal head and pole within 450 m of the camera. All signal timers, lamp updates, crossing checks and traffic decisions continue at every distance. The HUD still shows signals within 95 m.

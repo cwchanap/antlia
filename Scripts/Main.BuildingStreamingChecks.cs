@@ -61,12 +61,26 @@ public partial class Main
             "Chunk selection must use conservative mesh bounds at negative cell edges");
         var original=Bus.Position;bool physics=Bus.IsPhysicsProcessing();Bus.SetPaused(true);_buildingStreamingCheck=true;
         int peak=0,teleports=0;
+        int obstacles=_footpathObstacles.Count,placements=_sceneryCells.Values.Sum(cell=>cell.Props.Count);
+        Check(placements>=_recreationProps.Count+_eastRecreationProps.Count,"Missing park scenery placements");
+        var oldScenery=_sceneryCells.Values.First(cell=>cell.Live!=null).Live!;
         void Window(Vector3 position)
         {
             Check(_buildingChunks.All(c=>BuildingDistanceSquared(c.Bounds,position)>BuildingLoadRadius*BuildingLoadRadius || c.Instance!=null),"Nearby building chunk missing after destination preparation");
             Check(_buildingChunks.All(c=>c.Instance==null || BuildingDistanceSquared(c.Bounds,position)<=BuildingKeepRadius*BuildingKeepRadius),"Distant detail was not evicted");
             Check(_buildingChunks.All(c=>c.Proxy.Visible==(c.Instance==null)),"Building detail/proxy handoff left a hole or duplicate");
             Check(!headless || !_buildingChunks.Any(c=>c.Requested),"Headless streaming must not create mesh resources on loader threads");
+            Check(obstacles==_footpathObstacles.Count,"Streaming changed pedestrian clearance");
+            foreach(var cell in _sceneryCells.Values)
+            {
+                float distance=BuildingDistanceSquared(cell.Bounds,position);
+                int keep=cell.Range+160;
+                if(cell.Live==null)
+                    Check(distance>cell.Range*cell.Range,"Visible scenery was not prepared");
+                else
+                    Check(distance<=keep*keep && cell.Live.IsInsideTree() && cell.Live.GetChildCount()==cell.Props.Count,
+                        "Stale or incomplete scenery cell");
+            }
             int count=_buildingChunks.Count(c=>c.Instance!=null);peak=Math.Max(peak,count);
             Check(count<1000,"Streaming retained too much of the detailed city");
         }
@@ -81,6 +95,7 @@ public partial class Main
             foreach(var destination in destinations)
             {
                 Bus.ResetAt(destination,0);Window(destination);
+                if(teleports==0)Check(!GodotObject.IsInstanceValid(oldScenery),"Old scenery survived a distant teleport");
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 var lot=_lots.Where(l=>new Vector2(l.Center.X-destination.X,l.Center.Z-destination.Z).Length()<700).First(l=>l.Height>12);
                 using var ray=PhysicsRayQueryParameters3D.Create(lot.Center+Vector3.Up*(lot.Height+2),lot.Center+Vector3.Up*(lot.Height-1),1);
@@ -88,6 +103,7 @@ public partial class Main
                 if(teleports++==0)Check(!GodotObject.IsInstanceValid(oldModel) && oldMesh.NativeInstance==IntPtr.Zero,"Eviction retained old building nodes or managed mesh ownership");
                 GD.Print($"ANTILA_STREAMING_WINDOW: {destination}; {_buildingChunks.Count(c=>c.Instance!=null)} detail chunks");
             }
+            GD.Print($"ANTILA_SCENERY_STREAMING_OK: {_sceneryCells.Values.Where(c=>c.Live!=null).Sum(c=>c.Props.Count)}/{placements} props at H1, stable clearance, eviction and return");
             // Approach a real chunk boundary through the runtime streaming path.
             var next=_buildingChunks.Where(c=>c.Instance==null).OrderBy(c=>BuildingDistanceSquared(c.Bounds,original)).First();
             var center=new Vector3(next.Bounds.GetCenter().X,0,next.Bounds.GetCenter().Y);

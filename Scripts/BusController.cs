@@ -28,7 +28,8 @@ public partial class BusController : CharacterBody3D
     private readonly Dictionary<string, AudioStreamPlayer> _audio = new();
     private bool _brakeArmed;
     public bool CabAudio;
-    private readonly List<Node3D> _wheels = new();
+    private readonly List<(Node3D Node,Basis Initial)> _wheels = new();
+    private float _wheelAngle;
     private readonly List<(Node3D Node, Vector3 Closed)> _doors = new();
     private float _doorAmount;
 
@@ -42,7 +43,10 @@ public partial class BusController : CharacterBody3D
         Model = GD.Load<PackedScene>("res://Assets/Models/bus.glb").Instantiate<Node3D>();
         AddChild(Model);
         foreach (var node in Model.FindChildren("Wheel_*", "Node3D", true, false))
-            _wheels.Add((Node3D)node);
+        {
+            var wheel=(Node3D)node;
+            _wheels.Add((wheel,wheel.Basis));
+        }
         foreach (var node in Model.FindChildren("Door_*", "Node3D", true, false))
             _doors.Add(((Node3D)node,((Node3D)node).Position));
         foreach(var (name,volume,loop) in new[]{("engine",-14f,true),("rolling",-60f,true),("city",-18f,true),
@@ -146,8 +150,10 @@ public partial class BusController : CharacterBody3D
             break;
         }
         // The bus moves along local -Z. The top of each tyre must travel in that direction.
-        var roll = new Quaternion(Vector3.Right,-Speed / .54f * dt);
-        foreach (var wheel in _wheels) wheel.Quaternion = roll*wheel.Quaternion;
+        // Rebuild from the imported axes so long drives cannot accumulate hub tilt.
+        _wheelAngle=(_wheelAngle-Speed/.54f*dt)%Mathf.Tau;
+        var roll=new Basis(Vector3.Right,_wheelAngle);
+        foreach(var (wheel,rest) in _wheels)wheel.Basis=roll*rest;
         bool wasClosing = !DoorsOpen && DoorInterlock;
         _doorAmount = Mathf.MoveToward(_doorAmount, DoorsOpen?1:0, dt*1.6f);
         foreach (var (node,closed) in _doors)

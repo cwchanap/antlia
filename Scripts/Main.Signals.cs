@@ -116,6 +116,9 @@ public partial class Main
         {
             var pole = SignalKerb(stop + forward * ahead - right * (width / 2 + .9f));
             var model = Asset("traffic-signal", pole, Mathf.Atan2(-forward.X, -forward.Z));
+            // Keep all aspects and timing active. Beyond this range a lamp is subpixel at 1080p.
+            foreach(var mesh in model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
+                mesh.VisibilityRangeEnd=450;
             _signalPoles.Add(pole);
             foreach (string color in new[] { "Red", "Amber", "Green" })
                 lamps.Add((MeshInstance3D)model.FindChild("Lamp" + color, true, false));

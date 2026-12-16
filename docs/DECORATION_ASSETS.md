@@ -14,7 +14,7 @@ Run the script in a clean Blender 4.3.2 session through Blender MCP with `ROOT` 
 
 ### Placement and checks
 
-The hub caps and four door trims inherit their animated parent transforms. Each door pulls 18 cm out from the body before it slides 55 cm along the bus. The clearance test compares both legs of the door travel against the wheel caps. The steering wheel rotates about its tilted column and the gauge follows the direction of the turn. The hub caps roll with the tyres. The doorway strips and parking brake stay on until the doors finish closing. The red lenses follow braking or the door interlock, and the white lenses follow reverse. Both side destination signs mirror the front display.
+The hub caps and four door trims inherit their animated parent transforms. Wheel roll uses the imported axle orientation and a single angle wrapped every revolution. This keeps each cap aligned after long drives. The isolated bus check in `evidence/ram5/wheel.log` covered 180,000 rotation steps. Each door pulls 18 cm out from the body before it slides 55 cm along the bus. The clearance test compares both legs of the door travel against the wheel caps. The steering wheel rotates about its tilted column and the gauge follows the direction of the turn. The hub caps roll with the tyres. The doorway strips and parking brake stay on until the doors finish closing. The red lenses follow braking or the door interlock, and the white lenses follow reverse. Both side destination signs mirror the front display.
 
 The body uses translucent glazing and a textured solar film. A hollow shell provides clear entrances at both doors. The two floor surfaces sit at 0.66 m and 2.54 m above the bus origin. Ten steps with bright nosings, lights and gold rails connect the lower aisle to the upper landing behind the driver. Seats have pedestals and the driver has a raised platform. Godot fills the benches with [commuters](PASSENGER_ASSETS.md) during service. The cab camera hides the exterior assembly and occupants together. The cab reader briefly confirms a tap as a party reaches the top step. The switches are decorative.
 
@@ -92,3 +92,11 @@ The 5,375 harbour lamps retain their surveyed-road placements, box dimensions, m
 `BatchStreetLamps` groups the remaining 17,913 pieces by 256 m cell, shared box mesh and material. Each of the 2,829 groups uses a Godot `MultiMesh`. Nearby parts share a draw call and Godot can cull whole cells. Labels keep their original parents and orientations. The cell boundary does not set a viewing distance. No collision shapes, driving rules or asset files changed.
 
 Run `just run -- --building-check` to compare every native instance transform with its placement, including the double-sided street signs and the board removed under the flyover. Headless checks use the submitted transforms because the dummy renderer discards instance data. `just run --headless -- --kwun-tong-town-centre-check` also verifies sign visibility, ground support and building clearance. See [startup measurements](STARTUP_PERFORMANCE.md#street-lamp-batches).
+
+### Local scenery during a drive
+
+The game keeps placements and clearance data for benches, planters and trees in 128 m cells. It creates the original Blender models near the camera. Park fixtures use a 900 m viewing range. Central street planting now uses the same 350 m range as harbour roadside props. The camera can move 32 m between checks. Each cell loads 64 m before its viewing range and remains live until the camera has moved 128 m beyond that range. This extra margin avoids repeatedly creating and freeing the same models near a boundary.
+
+Walkers and bus stops use the full obstacle list before any of these cells appear. Roadside candidates that need exact flyover checks or conflict removal still use their original models during placement. Kiosks retain their collision bodies. The shared model scenes stay cached for reuse.
+
+Run `just run --headless --fixed-fps 60 -- --streaming-check` for cell residency, clearance, eviction and return. See [gameplay memory](STARTUP_PERFORMANCE.md#gameplay-memory) for the measurements.

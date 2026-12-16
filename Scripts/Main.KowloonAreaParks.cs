@@ -91,7 +91,7 @@ public partial class Main
     {
         var at=AreaParkPoint(row,0);
         if(!ClearOfServiceStops(at,radius))return;
-        Asset(name,at,0,Vector3.One*scale);
+        PlaceScenery(name,at,0,Vector3.One*scale,900);
         _islandDetails.Add((at,radius));
         _kowloonAreaParkFixtures.Add(at);
     }

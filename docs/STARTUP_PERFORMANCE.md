@@ -392,3 +392,35 @@ Driving still needs the shared city. The Tai Wai check measured 1,916.2 MiB afte
 Run `just memory` for the cold menu. Run `just run -- --startup-memory --loading-check` to trace construction and measure the first Tai Wai frames, then check reuse on H2. The headless regression command is `just run --headless --fixed-fps 60 -- --loading-check`. The latter two commands automatically choose the drive.
 
 Local evidence includes `evidence/ram3/final.log` for the baseline and `evidence/ram4/` for the new measurements. See `final.log`, `repeat.log`, `tai-wai.log`, `h1.csv`, `h1-loading11.png`, `h1-loading24.png`, `h1-drive.png`, `roam-location.png` and `shortcut-drive.png`. All 63 world construction reports matched the prior build after excluding diagnostic, selector and screenshot messages and allowing for the changed load order.
+
+## Gameplay memory
+
+After confirming a drive, the game keeps the shared city, roads, walk paths and clearance data in memory. It creates [nearby trees, benches and planters](DECORATION_ASSETS.md#local-scenery-during-a-drive) from their original models as the camera approaches. At the H1 start, 179 of 10,346 streamed placements needed live models. The first H1 view had about 29,360 scene nodes, down from 49,670. The skyline and camera far plane are unchanged. Central planting and signal heads now have 350 m and 450 m viewing ranges respectively.
+
+The 6,180 × 3,724 district texture is shared by terrain and street paint. A distant start such as Tai Wai can skip it. The game estimates the farthest corner of the wider camera view using the viewport aspect ratio. It requests the texture when the district comes within 600 m of that reach, waits for completion inside 80 m and releases both bindings beyond 1,000 m. Teleports straight into the district load it synchronously. An ultrawide display can keep the texture loaded farther away. The global harbour and compact recreation textures remain available throughout the drive.
+
+### Matched driving runs
+
+The baseline was `ecb1e05d`. Both builds used Godot 4.6.2 .NET debug, Linux, GL Compatibility, Mesa llvmpipe, dummy audio and a 1280 × 800 window. Each row shows peak Linux process RSS during a drive in MiB. The rows within each group ran consecutively in one process. Free Drive started in a separate process.
+
+| Drive | Before | After | Saved |
+| --- | ---: | ---: | ---: |
+| H1 | 2,936 | 2,624 | 312 |
+| H2 | 3,068 | 2,779 | 290 |
+| H3 | 3,075 | 2,782 | 292 |
+| Free Drive, Tai Wai | 1,959 | 1,754 | 206 |
+| Free Drive, Tsim Sha Tsui | 2,758 | 2,465 | 293 |
+| Free Drive, Tai Wai return | 2,791 | 2,545 | 246 |
+| Free Drive, Tsim Sha Tsui return | 2,864 | 2,724 | 141 |
+
+Savings use the unrounded readings. The three services peaked at 2.72 GiB, down 9.5% from 3.00 GiB. The headless run peaked at 1,345 MiB during driving, down from 1,418 MiB. All 15 stops and 119 passengers were served without contacts or red-light violations. Physics, traffic and loading ran throughout 20 min 19 s of simulated driving. The software renderer drew 83 selected frames including launches, stop changes and 20-second intervals. The Free Drive test rendered every frame at two frames per simulated second over four six-second drives. RSS was sampled every 100 ms of wall time and at driving checkpoints. Including transitions, the Free Drive process peaked at 2,786 MiB, down from 2,865 MiB.
+
+A separate test alternated between Tai Wai and Tsim Sha Tsui ten times. The sixth Tai Wai visit ended at 2,492 MiB, down from 2,879 MiB on the baseline. It still used 754 MiB more than the first visit despite returning to 28,522 nodes and nearly the same renderer counters. A separate Linux allocator diagnostic released 109–228 MiB of unused pages on return visits. Gameplay leaves allocator behavior unchanged. The remaining growth has no single confirmed cause. The baseline and first updated route runs both reported live Godot objects at shutdown. A verbose repeat identified a single zero-reference object and a pending `process_frame` name. Ending the sampler at the last stop cleared the warning in the final run.
+
+After the wheel alignment fix, a final rendered repeat peaked at 2,766 MiB (2.70 GiB), 10.0% below the baseline. It collected the same 1,235 samples, 83 rendered views and all 15 stops. The table retains the first matched run for comparison. The two runs cannot isolate the effect of the wheel change on memory.
+
+These are short local measurements. The software renderer contributes to process RSS, and macOS Activity Monitor uses different accounting. Sustained driving under 2 GiB remains unverified.
+
+Run `just run -- --loading-check` to check the cold selector, Tai Wai, H2, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for all three services. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
+
+The final headless `--self-test` passed, including 76 physical harbour and district drives, both side-street turns, the six wheel hubs, all 14 signal junctions, collision and service checks. See `evidence/ram5/self-test.log`. The final rendered service repeat is in `finish.csv` and `finish.log`.

@@ -26,11 +26,16 @@ public partial class Main
     private TerrainMaskMode _terrainMaskMode;
     private bool _terrainMaskModeSelected;
 
-    private Texture2D TerrainMask(string name,Rect2 bounds,Func<Image> generate)
+    private void RegisterTerrainMask(string name)
     {
         SelectTerrainMaskMode();
         if(!TerrainMaskNames.Contains(name,StringComparer.Ordinal))throw new Exception($"Unknown terrain mask '{name}'");
         if(!_terrainMasksUsed.Add(name))throw new Exception($"Terrain mask '{name}' was requested more than once");
+    }
+
+    private Texture2D TerrainMask(string name,Rect2 bounds,Func<Image> generate)
+    {
+        RegisterTerrainMask(name);
         var path=TerrainMaskAssetPath+name+".png";
         if(_terrainMaskMode==TerrainMaskMode.Runtime)return name switch
         {
@@ -136,11 +141,68 @@ public partial class Main
         catch(Exception error){throw new Exception($"Invalid terrain mask metadata at {TerrainMaskManifestPath}: {error.Message}; run `./run.command --headless -- --bake-terrain`",error);}
     }
 
+    private const string DistrictMaskPath=TerrainMaskAssetPath+"surface_mask.png";
+    private Texture2D? _districtMask;
+    private bool _districtPending;
+
+    private void BindDistrictMask(Texture2D? texture)
+    {
+        using Variant value=texture==null?default(Variant):texture;
+        _terrain.SetShaderParameter("surface_mask",value);
+        _harbourPaint.SetShaderParameter("district_mask",value);
+        _districtMask=texture;
+    }
+
+    private float DistrictViewRadius()
+    {
+        // The district is sampled only inside Map.Bounds. Use the far corners even if
+        // the camera turns, switches to the wider cab view or resizes mid-drive.
+        var size=GetViewport().GetVisibleRect().Size;
+        float aspect=size.X/Mathf.Max(1,size.Y);
+        float slope=Mathf.Tan(Mathf.DegToRad(Mathf.Max(73,Camera.Fov)*.5f));
+        return Camera.Far*Mathf.Sqrt(1+slope*slope*(1+aspect*aspect));
+    }
+
+    private void UpdateDistrictMask(Vector3 focus)
+    {
+        if(_terrainMaskMode!=TerrainMaskMode.Runtime)return;
+        float gap=Mathf.Sqrt(BuildingDistanceSquared(Map.Bounds,focus))-DistrictViewRadius();
+        if(_districtMask!=null)
+        {
+            if(gap<=1000)return;
+            var old=_districtMask;
+            BindDistrictMask(null);
+            old.Dispose();
+            return;
+        }
+        if(!_districtPending)
+        {
+            if(gap>600)return;
+            if(gap<=80 || DisplayServer.GetName()=="headless")
+            {
+                BindDistrictMask(LoadTerrainMask("surface_mask",Map.Bounds));
+                return;
+            }
+            var error=ResourceLoader.LoadThreadedRequest(DistrictMaskPath,"Texture2D");
+            if(error!=Error.Ok)throw new Exception("Cannot request district terrain: "+error);
+            _districtPending=true;
+        }
+        if(gap>80 && ResourceLoader.LoadThreadedGetStatus(DistrictMaskPath)==ResourceLoader.ThreadLoadStatus.InProgress)return;
+        _districtPending=false;
+        var texture=ResourceLoader.LoadThreadedGet(DistrictMaskPath) as Texture2D;
+        if(gap>1000){texture?.Dispose();return;}
+        BindDistrictMask(ValidateTerrainMask("surface_mask",Map.Bounds,texture));
+    }
+
     private Texture2D LoadTerrainMask(string name,Rect2 bounds)
     {
+        return ValidateTerrainMask(name,bounds,GD.Load<Texture2D>(TerrainMaskAssetPath+name+".png"));
+    }
+
+    private Texture2D ValidateTerrainMask(string name,Rect2 bounds,Texture2D? texture)
+    {
         var metadata=GetTerrainMaskMetadata(name,bounds);
-        var texture=GD.Load<Texture2D>(TerrainMaskAssetPath+name+".png")
-            ??throw new Exception($"Terrain mask asset '{name}.png' is missing or unimported; run `./run.command --headless -- --bake-terrain` then reimport");
+        if(texture==null)throw new Exception($"Terrain mask asset '{name}.png' is missing or unimported; run `./run.command --headless -- --bake-terrain` then reimport");
         if(texture.GetWidth()!=metadata.Width || texture.GetHeight()!=metadata.Height)
             throw new Exception($"Terrain mask '{name}' dimensions are {texture.GetWidth()}x{texture.GetHeight()}, expected {metadata.Width}x{metadata.Height}; reimport after baking");
         return texture;

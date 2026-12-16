@@ -168,6 +168,8 @@ public partial class Main
     // Teleports prepare real collision before ResetAt moves the bus; obsolete requests never instantiate at the old destination.
     private void EnsureBuildingsAt(Vector3 position)
     {
+        UpdateDistrictMask(position);
+        UpdateSceneryStreaming(position);
         foreach(var chunk in _buildingChunks)
             if(BuildingDistanceSquared(chunk.Bounds,position)>BuildingKeepRadius*BuildingKeepRadius)ReleaseBuilding(chunk);
         foreach(var chunk in _buildingChunks.Where(c=>c.Requested).ToArray())FinishBuildingRequest(chunk,position,true);
@@ -230,6 +232,11 @@ public partial class Main
     public override void _ExitTree()
     {
         // Drain native loader jobs before freeing a scene; they otherwise retain resources across R reloads.
+        if(_districtPending)
+        {
+            ResourceLoader.LoadThreadedGet(DistrictMaskPath)?.Dispose();
+            _districtPending=false;
+        }
         foreach(var chunk in _buildingChunks)
         {
             if(chunk.Requested)

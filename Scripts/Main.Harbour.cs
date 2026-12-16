@@ -387,21 +387,26 @@ public partial class Main
         var displacedLocal=new List<(Vector3 Position,float Radius,Node3D Node,string Kind,int District)>();
         var chingCandidates=new List<(Vector3 Position,float Radius,Node3D Node,string Kind,int District,bool OnGrade)>();
         bool placingBeacon=false,placingLocal=false;
-        void RegisterDetail(Vector3 p,float radius,Node3D node,string kind,int district=-1)
+        void RegisterDetail(Vector3 p,float radius,Node3D? node,string kind,int district=-1,float yaw=0,float scale=1)
         {
             int id=_islandDetails.Count;_islandDetails.Add((p,radius));
             var at=new Vector2(p.X,p.Z);
             AddHarbourSceneryBounds(detailsByCell,new Rect2(at,Vector2.Zero).Grow(radius+4),id);
-            if(!placingBeacon && beaconIndexes.Count>0 && !ClearRoads(at,radius,beaconByCell))
-                displacedBeacon.Add((id,node,kind,district));
-            if(!placingLocal && localIndexes.Count>0 && !ClearRoads(at,radius,localRoadsByCell))
-                displacedLocal.Add((p,radius,node,kind,district));
-            if(chingCheungIndexes.Count>0)
+            bool beacon=!placingBeacon && beaconIndexes.Count>0 && !ClearRoads(at,radius,beaconByCell);
+            bool local=!placingLocal && localIndexes.Count>0 && !ClearRoads(at,radius,localRoadsByCell);
+            bool onGrade=chingCheungIndexes.Count>0 && !ClearRoads(at,radius,chingCheungByCell);
+            bool ching=onGrade || chingDecksByCell.ContainsKey(HarbourSceneryCellKey(at));
+            // Only the candidates for removal or exact flyover intersection need a live model here.
+            if(node==null)
             {
-                bool onGrade=!ClearRoads(at,radius,chingCheungByCell);
-                if(onGrade || chingDecksByCell.ContainsKey(HarbourSceneryCellKey(at)))
-                    chingCandidates.Add((p,radius,node,kind,district,onGrade));
+                if(!beacon && !local && !ching){PlaceScenery(kind,p,yaw,Vector3.One*scale);return;}
+                node=Asset(kind,p,yaw,Vector3.One*scale);
+                foreach(var mesh in node.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
+                    mesh.VisibilityRangeEnd=350;
             }
+            if(beacon)displacedBeacon.Add((id,node,kind,district));
+            if(local)displacedLocal.Add((p,radius,node,kind,district));
+            if(ching)chingCandidates.Add((p,radius,node,kind,district,onGrade));
         }
         void IndexPlacedDetails()
         {
@@ -532,6 +537,11 @@ public partial class Main
             (!placingLocal || ClearRoads(new(p.X,p.Z),margin,localRoadsByCell));
         void Detail(string name,Vector3 p,float yaw,float radius,float scale=1,int district=-1)
         {
+            if(name is "banyan" or "street-tree" or "planter" or "bench")
+            {
+                RegisterDetail(p,radius,null,name,district,yaw,scale);
+                return;
+            }
             var asset=Asset(name,p,yaw,new(scale,scale,scale));RegisterDetail(p,radius,asset,name,district);
             foreach(var mesh in asset.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
                 mesh.VisibilityRangeEnd=name.StartsWith("passenger")?100:350;

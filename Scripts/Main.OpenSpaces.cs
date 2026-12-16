@@ -37,8 +37,7 @@ public partial class Main
             var xy=fixture.GetProperty("position");var at=new Vector3(xy[0].GetSingle(),0,xy[1].GetSingle());
             float radius=fixture.GetProperty("radius").GetSingle(),scale=fixture.GetProperty("scale").GetSingle();
             if(!ClearOfServiceStops(at,radius))continue;
-            var asset=Asset(fixture.GetProperty("asset").GetString()!,at,fixture.GetProperty("yaw").GetSingle(),Vector3.One*scale);
-            foreach(var mesh in asset.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())mesh.VisibilityRangeEnd=900;
+            PlaceScenery(fixture.GetProperty("asset").GetString()!,at,fixture.GetProperty("yaw").GetSingle(),Vector3.One*scale,900);
             _islandDetails.Add((at,radius));_recreationProps.Add((fixture.GetProperty("site").GetString()!,at,radius));
         }
         GD.Print($"ANTILA_OPEN_SPACES: {root.GetProperty("sites").GetArrayLength()} sourced sites; {surfaceTriangles} sports surface triangles; 1 authored play pad; {_recreationProps.Count} authored fixtures");
