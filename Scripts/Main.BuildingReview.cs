@@ -139,7 +139,7 @@ public partial class Main
                     }
             }
         if(facadeEdges<5000)throw new Exception("Too few facade edges checked");
-        using(var mask=((Texture2D)_terrain.GetShaderParameter("surface_mask").AsGodotObject()).GetImage())
+        using(var mask=DistrictSurveyImage())
         using(var harbourMask=HarbourSurveyImage())
             foreach(var patch in _pavementPatches)
             {

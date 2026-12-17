@@ -18,24 +18,17 @@ public partial class Hud
     private static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
     private Vector2 MapPoint(Vector3 p)=>RouteMapArea.Position+(new Vector2(p.X,p.Z)-_routeBounds.Position)*RouteScale;
 
-    private void BuildRouteMap()
-    {
-        EnsureRawMapLines();
-        var colors=new[]{new Color("72a9aa"),new Color("526e67"),new Color("d4b26e"),new Color("7ed8dc")};
-        var widths=new[]{1.8f,2.2f,1.6f,2.6f};
-        _routeMap=new SubViewport {Size=(Vector2I)RouteMapArea.Size,TransparentBg=true,Disable3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Once};
-        AddChild(_routeMap);
-        var canvas=new Control();_routeMap.AddChild(canvas);
-        canvas.Draw+=()=>
+    private void RefreshRouteMap()=>RenderMapOnce(_routeMap,canvas=>
         {
+            var colors=new[]{new Color("72a9aa"),new Color("526e67"),new Color("d4b26e"),new Color("7ed8dc")};
+            var widths=new[]{1.8f,2.2f,1.6f,2.6f};
             var pixels=(Vector2)_routeMap.Size/RouteMapArea.Size;
             float scale=RouteScale*pixels.X;
             canvas.DrawSetTransform(-_routeBounds.Position*scale,0,Vector2.One*scale);
             var batches=BuildRouteMapGeometry(_routeBounds,_routeMap.Size);
             for(int i=0;i<batches.Length;i++)if(batches[i].Points.Length>1)
                 canvas.DrawMultiline(batches[i].Points,colors[i],widths[i]*pixels.X/scale,true);
-        };
-    }
+        });
 
     private static Rect2 RouteMapBounds(ServiceRoute route)
     {
@@ -59,9 +52,10 @@ public partial class Hud
 
     public void ShowRouteMap(ServiceRoute route)
     {
-        _routeBounds=RouteMapBounds(route);
-        _routeMap.GetChild<Control>(0).QueueRedraw();
-        _routeMap.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+        var bounds=RouteMapBounds(route);
+        if(_routeBounds==bounds)return;
+        _routeBounds=bounds;
+        RefreshRouteMap();
     }
 
     private void Card(Rect2 r,bool selected)
@@ -215,8 +209,7 @@ public partial class Hud
     {
         var pixels=(Vector2I)(RouteMapArea.Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
         if(_routeMap.Size==pixels)return;
-        _routeMap.Size=pixels;_routeMap.GetChild<Control>(0).QueueRedraw();
-        _routeMap.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+        _routeMap.Size=pixels;RefreshRouteMap();
     }
 
     // Reuse the route selector's fitted map. Keep the bus at its true position and

@@ -75,7 +75,7 @@ public partial class Main
         GD.Print($"ANTILA_HARBOUR_RG8_BAKED: {expected.Width}x{expected.Height}, {expected.MipLevels} mips, {converted.PayloadBytes} decoded bytes, source SHA-256 {converted.SourceRgbSha256}, compact SHA-256 {converted.CompactMipSha256}");
     }
 
-    private ImageTexture LoadHarbourRg8(Rect2 bounds)
+    private HarbourRg8AssetInfo VerifyHarbourRg8(Rect2 bounds)
     {
         var source=GetTerrainMaskMetadata("harbour_mask",bounds);
         ValidateHarbourRg8SourceMetadata(source);
@@ -94,6 +94,12 @@ public partial class Main
         if(asset.ResourceBytes!=resource.Bytes || asset.ResourceSha256!=resource.Sha256)
             throw new Exception("Harbour RG8 resource size or SHA-256 differs from metadata; rerun the harbour RG8 bake");
 
+        return asset;
+    }
+
+    private ImageTexture LoadHarbourRg8(Rect2 bounds)
+    {
+        var source=VerifyHarbourRg8(bounds);
         var texture=GD.Load<ImageTexture>(HarbourRg8ResourcePath)
             ??throw new Exception("Harbour RG8 resource is missing or unreadable; run ./run.command --headless -- --harbour-rg8-bake");
         if(texture.GetFormat()!=Image.Format.Rg8 || texture.GetWidth()!=source.Width || texture.GetHeight()!=source.Height)
@@ -201,11 +207,12 @@ public partial class Main
         if(fileLength==0 || fileLength>(ulong)HarbourRg8ResourceFileLimit)
             throw new Exception($"Harbour RG8 resource file size is invalid: {fileLength}; rerun the harbour RG8 bake");
         long length=checked((long)fileLength);
-        return (length,Convert.ToHexString(SHA256.HashData(file.GetBuffer(length))));
+        return (length,FileAccess.GetSha256(HarbourRg8ResourcePath).ToUpperInvariant());
     }
 
     private static void SaveHarbourRg8Metadata(HarbourRg8AssetInfo asset)
     {
+        File.WriteAllText(ProjectSettings.GlobalizePath(HarbourPagesPath),asset.ResourceSha256+"\n");
         string absolute=ProjectSettings.GlobalizePath(HarbourRg8MetadataPath),temporary=absolute+".tmp";
         Directory.CreateDirectory(Path.GetDirectoryName(absolute)!);
         try

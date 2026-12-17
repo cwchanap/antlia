@@ -10,6 +10,10 @@ default:
 run *args:
     ./run.command "$@"
 
-# Measure startup and menu memory, then quit.
-memory:
-    ./run.command -- --startup-memory
+# Measure startup and menu memory at the requested window size, then quit.
+memory *args:
+    ./run.command "$@" -- --startup-memory
+
+# Measure two Free Drive round trips. Pass --disable-render-loop for scheduled draws.
+memory-drive *args:
+    ./run.command --fixed-fps 60 "$@" -- --drive-memory

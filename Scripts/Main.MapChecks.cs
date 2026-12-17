@@ -13,6 +13,22 @@ public partial class Main
         if(buffers==0)throw new Exception("Native rendering-buffer telemetry was unavailable");
         if(buffers>512L*1024*1024)throw new Exception($"Map drawing exceeded the initial render-buffer budget: {buffers/1048576.0:0.0} MiB > 512 MiB");
         GD.Print($"ANTILA_MAP_BUFFER_BUDGET_OK: initial render buffers {buffers/1048576.0:0.0} MiB <= 512 MiB");
+        void Press(Key key,bool shift=false)
+        {
+            using var input=new InputEventKey {Keycode=key,PhysicalKeycode=key,ShiftPressed=shift,Pressed=true};
+            _UnhandledInput(input);
+        }
+        int Views()=>Hud.GetChildren().OfType<SubViewport>().Count();
+        if(Views()!=1)throw new Exception("The corner GPS prepared an unused overview");
+        Press(Key.M);
+        if(!MapOpen || MapOverview || Views()!=1)throw new Exception("The local map prepared an unused overview");
+        Press(Key.M,true);
+        if(!MapOverview || Views()!=2)throw new Exception("Shift+M did not prepare just the regional overview");
+        Press(Key.M);ShowRouteSelect();Press(Key.T);Press(Key.M);Press(Key.Enter);
+        if(!Hud.GuideOpen || ActiveFreeDriveGuide==null || Views()!=4)
+            throw new Exception("The itinerary needs a route map and a regional inset");
+        await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        RenderingServer.ForceDraw(false);
         string[] MapHashes()=>Hud.GetChildren().OfType<SubViewport>().Select(view=>{
             using var image=view.GetTexture().GetImage();var data=image.GetData();
             if(!data.Any(b=>b!=0))throw new Exception("Native map canvas did not render");
@@ -21,7 +37,23 @@ public partial class Main
         var hashes=MapHashes();var window=GetWindow();var original=window.Size;
         try
         {
-            MapOpen=true;
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(Hud.GetChildren().OfType<SubViewport>().Any(view=>view.GetChildCount()!=0) || !hashes.SequenceEqual(MapHashes()))
+                throw new Exception("Cached maps must retain their textures and release their drawing commands");
+            // Both changes happen before the next draw. Reusing the pending
+            // canvas must draw the most recent route and keep all other views.
+            Hud.ShowRouteMap(Routes[2]);Hud.ShowRouteMap(Routes[1]);
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            RenderingServer.ForceDraw(false);
+            var changed=MapHashes();
+            if(changed[0]==hashes[0] || !changed.Skip(1).SequenceEqual(hashes.Skip(1)))
+                throw new Exception("Changing the route preview should refresh only its own texture");
+            Hud.ShowRouteMap(Routes[2]);Hud.ShowRouteMap(Route);
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            RenderingServer.ForceDraw(false);
+            if(!hashes.SequenceEqual(MapHashes()))
+                throw new Exception("Rapid preview changes left a stale route map");
+            GD.Print("ANTILA_OVERVIEW_CACHE_OK: local GPS, on-demand overview and inset, drawing commands released, route preview refreshed");
             window.Size=new(2880,1800);
             for(int i=0;i<4;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             RenderingServer.ForceDraw(false);
@@ -35,7 +67,7 @@ public partial class Main
         }
         finally
         {
-            MapOpen=false;
+            CloseMap();
             window.Size=original;
             for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
         }

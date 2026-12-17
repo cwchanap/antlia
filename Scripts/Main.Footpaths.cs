@@ -129,12 +129,13 @@ public partial class Main
             if(_crossingLandings.Any(l=>l.Origin.DistanceTo(at)<2.5f))continue;
             AddFootpathDetail("drain-grate",at,Mathf.Atan2(-f.X,-f.Z),new(.24f,.34f));
         }
-        // ponytail: three shared meshes suit this decoration count; spatial batches if the map grows substantially.
         foreach(var group in _footpathDetails.GroupBy(d=>d.Model))
         {
             var template=GD.Load<PackedScene>($"res://Assets/Models/{group.Key}.glb").Instantiate<Node3D>();
             var mesh=template as MeshInstance3D ?? template.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().Single();
-            var multi=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=mesh.Mesh,InstanceCount=group.Count()};
+            var geometry=mesh.Mesh;
+            if(group.Key=="tactile-paver")geometry=StreamPaverStuds(geometry,group.Select(d=>d.Pose));
+            using var multi=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=geometry,InstanceCount=group.Count()};
             int index=0;foreach(var detail in group)multi.SetInstanceTransform(index++,detail.Pose);
             // Defer deletion until scene transforms settle, avoiding a global renderer flush during construction.
             AddChild(new MultiMeshInstance3D {Multimesh=multi});template.QueueFree();
@@ -143,9 +144,85 @@ public partial class Main
             string.Join(", ",_footpathDetails.GroupBy(d=>d.Model).Select(g=>$"{g.Count()} {g.Key}"))+"; two park entrances");
     }
 
+    // The ochre base remains visible at all distances. Each tile's 36 raised
+    // studs are only 35 mm across but account for 1,584 of its 1,596 triangles.
+    private const int StudRange=384,StudMargin=16;
+    private static long StudCell(Transform3D pose)=>HarbourSceneryCellKey(new Vector2(pose.Origin.X,pose.Origin.Z));
+
+    private Mesh StreamPaverStuds(Mesh source,IEnumerable<Transform3D> placements)
+    {
+        // Keep drawing the intact tile if the art is reimported with different surfaces.
+        if(source is not ArrayMesh tile || tile.GetSurfaceCount()!=2 ||
+            tile.SurfaceGetMaterial(0)?.ResourceName.StartsWith("Antila_tactile_ochre")!=true ||
+            tile.SurfaceGetMaterial(1)?.ResourceName.StartsWith("Antila_tactile_studs")!=true)
+        {
+            GD.PushWarning("Tactile paving has no separate ochre and stud surfaces, using the full mesh");
+            return source;
+        }
+        ArrayMesh Part(int surface)
+        {
+            // Keep the imported vertex data, UVs and generated levels of detail.
+            var part=(ArrayMesh)tile.Duplicate();
+            part.ShadowMesh=null;
+            part.SurfaceRemove(1-surface);
+            return part;
+        }
+        var studs=Part(1);
+        foreach(var cell in placements.GroupBy(StudCell))
+            RegisterBatch(new SceneryBatch(studs,cell.ToArray(),StudRange,StudMargin,Shadows:true));
+        return Part(0);
+    }
+
+    private void CheckTactilePaving()
+    {
+        var tiles=_footpathDetails.Where(d=>d.Model=="tactile-paver").Select(d=>d.Pose).ToArray();
+        if(tiles.Length==0 || tiles.Distinct().Count()!=tiles.Length)throw new Exception("Missing or duplicate tactile paving");
+        bool native=DisplayServer.GetName()!="headless";
+        static MultiMeshInstance3D Find(Node parent,string name)=>parent.GetChildren().OfType<MultiMeshInstance3D>()
+            .Single(n=>n.Multimesh.Mesh is { } mesh && mesh.GetSurfaceCount()==1 && mesh.SurfaceGetMaterial(0)?.ResourceName.StartsWith(name)==true);
+        void CheckPoses(MultiMesh batch,Transform3D[] poses)
+        {
+            if(batch.InstanceCount!=poses.Length)throw new Exception("Wrong number of tactile pavers");
+            // The dummy renderer discards transforms. Read back actual placements on native runs.
+            if(native)for(int i=0;i<poses.Length;i++)
+                if(!batch.GetInstanceTransform(i).IsEqualApprox(poses[i]))throw new Exception("Misplaced tactile paving");
+        }
+        var ground=Find(this,"Antila_tactile_ochre");
+        CheckPoses(ground.Multimesh,tiles);
+        var batches=tiles.GroupBy(StudCell).Select(g=>(Cell:_sceneryCells[(g.Key,StudRange+StudMargin)],Poses:g.ToArray())).ToArray();
+        void Visit(Vector3 at)
+        {
+            _visuals.Update(at,at,true);
+            foreach(var (cell,poses) in batches)
+            {
+                if(cell.Live==null)
+                {
+                    if(poses.Any(p=>p.Origin.DistanceTo(at)<=StudRange))throw new Exception("Missing tactile studs on approach");
+                    continue;
+                }
+                var node=Find(cell.Live,"Antila_tactile_studs");
+                if(node.CastShadow!=GeometryInstance3D.ShadowCastingSetting.On || node.VisibilityRangeEnd!=StudRange)
+                    throw new Exception("Lost nearby tactile paving detail");
+                CheckPoses(node.Multimesh,poses);
+            }
+        }
+        var original=Camera.GlobalPosition;
+        try
+        {
+            foreach(var (_,poses) in batches)Visit(poses[0].Origin);
+            var away=new Vector3(tiles.Max(t=>t.Origin.X)+2000,0,0);
+            _visuals.Update(away,away,true);
+            if(batches.Any(b=>b.Cell.Live!=null) || !ground.IsInsideTree())throw new Exception("Unexpected distant tactile paving");
+            Visit(tiles[0].Origin);
+        }
+        finally { _visuals.Update(original,original,true); }
+        GD.Print($"ANTILA_TACTILE_STREAMING_OK: {tiles.Length} bases, {batches.Length} stud batches, eviction and return");
+    }
+
     private async Task CheckFootpaths()
     {
         void Check(bool ok,string message) {if(!ok)throw new Exception(message);}
+        CheckTactilePaving();
         Check(_crossingLandings.Count>=30,"crossing landings must cover the expanded map");
         Check(_footpathDetails.Count(d=>d.Model=="pedestrian-railing")>=30,"pedestrian railings must be present");
         Check(_footpathDetails.All(d=>FootpathClear(d.Pose,d.Half)),"footpath furniture must clear roads, building lots and signal poles");
@@ -164,7 +241,7 @@ public partial class Main
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         using var shape=new BoxShape3D {Size=new(2.4f,1.8f,2.4f)};
         using var query=new PhysicsShapeQueryParameters3D {Shape=shape,CollisionMask=1};
-        using var mask=((Texture2D)_terrain.GetShaderParameter("surface_mask").AsGodotObject()).GetImage();
+        using var mask=DistrictSurveyImage();
         foreach(var detail in _footpathDetails)
         {
             var p=detail.Pose.Origin;var uv=(new Vector2(p.X,p.Z)-Map.Bounds.Position)/Map.Bounds.Size;

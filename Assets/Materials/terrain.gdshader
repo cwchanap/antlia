@@ -1,12 +1,15 @@
 shader_type spatial;
 
-#ifdef CHECK_HARBOUR_PAGES
+#ifdef CHECK_TERRAIN_TILES
 render_mode unshaded;
+uniform bool check_district = false;
 uniform sampler2D dense_reference : filter_linear_mipmap, repeat_disable;
 uniform vec2 sample_center;
 uniform vec2 sample_span;
 #endif
 
+#include "res://Assets/Materials/terrain-tiles.gdshaderinc"
+uniform sampler2D district_tiles : filter_linear, repeat_disable;
 uniform sampler2D surface_mask : filter_linear_mipmap, repeat_disable;
 uniform vec2 harbour_pixels = vec2(0.0);
 uniform sampler2DArray harbour_pages : filter_linear, repeat_disable;
@@ -16,15 +19,12 @@ uniform vec2 harbour_origin;
 uniform vec2 harbour_size;
 uniform sampler2D recreation_mask : filter_linear_mipmap, repeat_disable;
 uniform sampler2D sparse_recreation_atlas : filter_linear, repeat_disable;
-uniform sampler2D sparse_recreation_lookup : filter_nearest, repeat_disable;
+uniform sampler2D sparse_recreation_tail : filter_linear_mipmap, repeat_disable;
 uniform sampler2D sparse_recreation_lod_ramp : filter_linear_mipmap, repeat_disable;
 uniform vec2 recreation_origin;
 uniform vec2 recreation_size;
 uniform vec2 sparse_recreation_size;
-uniform vec2 sparse_recreation_atlas_size;
-uniform vec2 sparse_recreation_lookup_size;
-uniform int sparse_recreation_page_columns;
-uniform int sparse_recreation_mip_count = 14;
+uniform int sparse_recreation_fine_levels = 4;
 uniform vec4 sparse_recreation_mips[14];
 uniform bool sparse_recreation_enabled = false;
 uniform int sparse_recreation_check_mode = 0;
@@ -44,19 +44,7 @@ varying vec2 world_xz;
 
 vec3 sparse_recreation_level(vec2 uv, int level) {
     vec4 info = sparse_recreation_mips[level];
-    ivec2 size = ivec2(info.xy);
-    ivec2 grid = (size + ivec2(127)) / 128;
-    vec2 pixel = uv * vec2(size);
-    ivec2 page = clamp(ivec2(floor(pixel / 128.0)),ivec2(0),grid-ivec2(1));
-    vec2 local = pixel - vec2(page * 128);
-    ivec2 lookup_pixel = ivec2(page.x,int(info.z)+page.y);
-    vec2 lookup_uv = (vec2(lookup_pixel)+vec2(0.5))/sparse_recreation_lookup_size;
-    vec2 encoded = texture(sparse_recreation_lookup,lookup_uv).rg;
-    int id = int(round(encoded.r*255.0)) + int(round(encoded.g*255.0))*256;
-    if (id == 0) return vec3(0.0);
-    ivec2 atlas_page = ivec2(id % sparse_recreation_page_columns,id / sparse_recreation_page_columns);
-    vec2 atlas_uv = (vec2(atlas_page*130)+local+vec2(1.0))/sparse_recreation_atlas_size;
-    return textureLod(sparse_recreation_atlas,atlas_uv,0.0).rgb;
+    return tile_level(sparse_recreation_atlas,uv,info.xy,int(info.z),16);
 }
 
 int sparse_decode_gray(vec4 code) {
@@ -84,13 +72,19 @@ float sparse_recreation_lod(vec2 uv) {
 }
 
 vec3 sample_sparse_recreation(vec2 uv, float lod) {
-    float level = clamp(lod,0.0,float(sparse_recreation_mip_count-1));
-    int low = int(floor(level));
-    int high = min(low+1,sparse_recreation_mip_count-1);
+    // Preserve the original footprint when odd image dimensions round down.
+    int split = sparse_recreation_fine_levels;
+    vec2 scale = sparse_recreation_size / float(1<<split) / vec2(textureSize(sparse_recreation_tail,0));
+    vec3 tail = sparse_recreation_forced_lod>=0.0 ?
+        textureLod(sparse_recreation_tail,uv,max(0.0,sparse_recreation_forced_lod-float(split))).rgb :
+        textureGrad(sparse_recreation_tail,uv,dFdx(uv)*scale,dFdy(uv)*scale).rgb;
+    if (lod>=float(split)) return tail;
+    int low = int(floor(lod));
     vec3 first = sparse_recreation_level(uv,low);
-    float weight = fract(level);
-    if (weight == 0.0) return first;
-    return mix(first,sparse_recreation_level(uv,high),weight);
+    float weight = fract(lod);
+    if (weight==0.0) return first;
+    vec3 second = low+1>=split ? tail : sparse_recreation_level(uv,low+1);
+    return mix(first,second,weight);
 }
 
 void vertex() {
@@ -133,9 +127,23 @@ vec3 harbour_coverage(vec2 uv) {
     return vec3(mix(harbour_level(uv,0,medium),medium,lod),0.0);
 }
 
+vec3 district_coverage(vec2 uv) {
+    // Width and height divide exactly by four, so the original coarse levels
+    // retain their native derivatives. Baking and surveys can bind a dense mask.
+    vec3 coarse = texture(surface_mask,uv).rgb;
+    if (district_pixels.x==0.0) return coarse;
+    vec2 scale = district_pixels/vec2(textureSize(sparse_recreation_lod_ramp,0));
+    float lod = sparse_decode_lod(texture(sparse_recreation_lod_ramp,uv*scale));
+    if (lod>=2.0) return coarse;
+    if (lod>=1.0) return mix(district_level(district_tiles,uv,1),coarse,lod-1.0);
+    vec3 fine = district_level(district_tiles,uv,0);
+    if (lod==0.0) return fine;
+    return mix(fine,district_level(district_tiles,uv,1),lod);
+}
+
 vec3 coverage(vec2 p) {
     vec2 uv = (p - map_origin) / map_size;
-    vec3 city = texture(surface_mask, clamp(uv,vec2(0.0),vec2(1.0))).rgb;
+    vec3 city = district_coverage(clamp(uv,vec2(0.0),vec2(1.0)));
     if (any(lessThan(uv,vec2(0.0))) || any(greaterThan(uv,vec2(1.0)))) city=vec3(0.0);
     vec2 huv = (p-harbour_origin)/harbour_size;
     vec3 harbour = harbour_coverage(clamp(huv,vec2(0.0),vec2(1.0)));
@@ -144,11 +152,14 @@ vec3 coverage(vec2 p) {
 }
 
 void fragment() {
-#ifdef CHECK_HARBOUR_PAGES
+#ifdef CHECK_TERRAIN_TILES
     vec2 uv = clamp(sample_center+(UV-vec2(0.5))*sample_span,vec2(0.0),vec2(1.0));
-    vec2 dense = texture(dense_reference,uv).rg;
-    vec2 delta = abs(harbour_coverage(uv).rg-dense);
-    ALBEDO = vec3(step(1.0,max(delta.r,delta.g)*255.0),step(0.01,max(dense.r,dense.g)),1.0);
+    vec3 dense = texture(dense_reference,uv).rgb;
+    vec3 actual = check_district ? district_coverage(uv) : harbour_coverage(uv);
+    vec3 delta = abs(actual-dense);
+    float error = max(max(delta.r,delta.g),delta.b);
+    if (check_district && (district_level(district_tiles,uv,0).r>0.05)!=(textureLod(dense_reference,uv,0.0).r>0.05)) error=1.0;
+    ALBEDO = vec3(step(1.0,error*255.0),step(0.01,max(dense.r,dense.g)),1.0);
 #else
     vec3 masks = coverage(world_xz);
     vec2 surface_uv = world_xz / 2.0;

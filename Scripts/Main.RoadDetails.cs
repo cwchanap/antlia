@@ -158,7 +158,7 @@ public partial class Main
         var approach=_signals.First();
         if(LanePaintClear(approach.Stop-approach.Forward.Cross(Vector3.Up)*5,approach.Forward,.14f,3,-1))
             throw new Exception("Stop line must interrupt lane guides");
-        using var mask=((Texture2D)_terrain.GetShaderParameter("surface_mask").AsGodotObject()).GetImage();
+        using var mask=DistrictSurveyImage();
         bool feathered=false;
         for(float lane=9.5f;lane<10.5f;lane+=.05f)
         {

@@ -1,0 +1,15 @@
+[remap]
+
+importer="antila.terrain_mask"
+importer_version=2
+type="ImageTexture"
+uid="uid://cnmrwin6134x5"
+path="res://.godot/imported/surface_mask.antmask-d2af6e6f8724a1cf80b84a1eb1aedc55.res"
+
+[deps]
+
+source_file="res://Assets/Textures/TerrainMasks/surface_mask.antmask"
+dest_files=["res://.godot/imported/surface_mask.antmask-d2af6e6f8724a1cf80b84a1eb1aedc55.res"]
+
+[params]
+

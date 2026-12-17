@@ -173,7 +173,20 @@ public partial class Hud
         {
             sourceSegments+=Math.Max(0,line.Length-1);
             if(line.Length<2)continue;
-            var pixels=line.Select(p=>p*pixelScale-pixelOffset).ToArray();
+            // Simplification only joins existing points. No resulting segment
+            // can reach the padded viewport if the line's bounds miss it.
+            var first=line[0]*pixelScale-pixelOffset;
+            if(!clip.HasPoint(first))
+            {
+                var low=line[0];var high=low;
+                for(int i=1;i<line.Length;i++)
+                {
+                    low=low.Min(line[i]);high=high.Max(line[i]);
+                }
+                if(!SegmentBoundsIntersect(low*pixelScale-pixelOffset,high*pixelScale-pixelOffset,clip))continue;
+            }
+            var pixels=new Vector2[line.Length];pixels[0]=first;
+            for(int i=1;i<line.Length;i++)pixels[i]=line[i]*pixelScale-pixelOffset;
             var kept=SimplifyMapLine(pixels,tolerance);
             maxErrorPixels=Mathf.Max(maxErrorPixels,MapLineError(pixels,kept)*presentationMax);
             for(int i=0;i<pixels.Length-1;i++)if(SegmentBoundsIntersect(pixels[i],pixels[i+1],clip))visibleSegments++;
@@ -302,6 +315,10 @@ public partial class Hud
         var outside=BuildMapGeometry(new[]{new[]{new Vector2(-500,-500),new Vector2(-400,-400)}},Vector2.One,new Vector2(-100,-100),new Vector2(100,100),2,Vector2.One);
         Check(clipped.RenderedSegments==1 && clipped.VisibleSegments==1 && outside.RenderedSegments==0,
             "Viewport clipping must retain crossing segments under negative route bounds and reject distant segments");
+        var bend=new[]{new Vector2(-60,4),new Vector2(8,4),new Vector2(-50,12)};
+        var returning=BuildMapGeometry(new[]{bend},Vector2.One,Vector2.Zero,new Vector2(20,20),1,Vector2.One);
+        Check(returning.VisibleSegments==2 && returning.Points.SequenceEqual(new[]{bend[0],bend[1],bend[1],bend[2]}),
+            "Keep a road that enters the map and doubles back through the same edge");
         var scaledCurve=BuildMapGeometry(new[]{new[]{new Vector2(0,10),new Vector2(1,10.2f),new Vector2(2,10)}},
             Vector2.One,Vector2.Zero,new Vector2(100,100),2,new Vector2(2,2));
         var paddedEdge=BuildMapGeometry(new[]{new[]{new Vector2(-2.1f,50),new Vector2(-1.9f,50)}},
@@ -312,7 +329,7 @@ public partial class Hud
         EnsureRawMapLines();
         CheckKowloonAreaMapCoverage();
         CheckMapBridgeMarks();
-        var mini=BuildMapViewGeometry(false,_miniMap.Size);var full=BuildMapViewGeometry(true,_fullMap.Size);
+        var mini=BuildMapViewGeometry(false,OverviewSize(false));var full=BuildMapViewGeometry(true,OverviewSize(true));
         Report("mini",mini);Report("full",full);
         foreach(var route in Game.Routes)
         {
@@ -343,6 +360,8 @@ public partial class Hud
         }
     }
 
+    private Vector2I OverviewSize(bool expanded)=>(expanded?_regionalMap:_guideInset)?.Size??(Vector2I)MapArea(expanded).Size;
+
     private void CheckMapBridgeMarks()
     {
         if(!Game.HasSoUkTaiPoMapBridges)return;
@@ -354,7 +373,7 @@ public partial class Hud
         {
             var area=MapArea(expanded);
             var (origin,scale)=MapTransform(expanded);
-            var size=expanded?_fullMap.Size:_miniMap.Size;
+            var size=OverviewSize(expanded);
             var pixels=(Vector2)size/area.Size;
             CheckMarks((origin-area.Position)*pixels,pixels*scale,size,Mathf.Min(pixels.X,pixels.Y));
         }

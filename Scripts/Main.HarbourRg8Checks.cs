@@ -70,12 +70,12 @@ public partial class Main
 
     // Exercise the production page lookup, bilinear gutters and mip selection
     // together. Dense-to-dense validation alone cannot catch a blend error.
-    private async Task CheckHarbourPageFiltering(ImageTexture reference,Vector3 original)
+    private async Task CheckTerrainFiltering(ImageTexture reference,Vector3 original)
     {
         const int edge=256;
         var root=GetViewport();
         bool disabled=root.Disable3D,processing=IsProcessing();
-        using var shader=new Shader {Code="#define CHECK_HARBOUR_PAGES\n"+_terrain.Shader.Code};
+        using var shader=new Shader {Code="#define CHECK_TERRAIN_TILES\n"+_terrain.Shader.Code};
         using var material=new ShaderMaterial {Shader=shader};
         foreach(string name in new[]{"harbour_pixels","harbour_pages","harbour_lookup","harbour_mask","sparse_recreation_lod_ramp"})
             material.SetShaderParameter(name,_terrain.GetShaderParameter(name));
@@ -91,12 +91,16 @@ public partial class Main
             view.AddChild(camera);
             camera.LookAt(Vector3.Zero,Vector3.Forward);
             int views=0;
+            bool district=false;
             var pixels=(Vector2)_harbourPixels;
             async Task Probe(Vector2 site,Vector2 aspect,float[] levels)
             {
-                var center=site*PageSize/pixels;
-                var at=HarbourBounds.Position+center*HarbourBounds.Size;
-                UpdateHarbourPages(new(at.X,0,at.Y),true);
+                var center=site*(district?1:PageSize)/pixels;
+                if(!district)
+                {
+                    var at=HarbourBounds.Position+center*HarbourBounds.Size;
+                    UpdateHarbourPages(new(at.X,0,at.Y),true);
+                }
                 material.SetShaderParameter("sample_center",center);
                 int covered=0;
                 foreach(float lod in levels)
@@ -113,10 +117,10 @@ public partial class Main
                         if(data[i]>=128 || data[i+2]<128)failed++;
                         if(data[i+1]>=128)covered++;
                     }
-                    if(failed!=0)throw new Exception($"Harbour page filtering mismatch at {site}, aspect {aspect}, LOD {lod}, {failed} pixels");
+                    if(failed!=0)throw new Exception($"Terrain filtering mismatch at {site}, aspect {aspect}, LOD {lod}, {failed} pixels");
                     views++;
                 }
-                if(covered==0)throw new Exception($"Harbour filter probe at {site} did not cover a road");
+                if(covered==0)throw new Exception($"Terrain filter probe at {site} did not cover a road");
             }
             var levels=new[]{-2f,-.01f,0f,.5f,.99f,1f,1.2f,1.5f,1.9f,2f,2.5f,3.5f};
             foreach(var site in new Vector2[]{new(27,21),new(25,14),new(13,3),new(27,21)})
@@ -125,6 +129,21 @@ public partial class Main
             camera.RotateObjectLocal(Vector3.Back,.673f);
             await Probe(new(27,21),new(.33f,1),new[]{3.5f,5.8f,6.4f});
             GD.Print($"ANTILA_HARBOUR_FILTER_OK: {views} seam and mip views, {views*edge*edge} pixels below 1/255 error");
+
+            using var surface=LoadTerrainMask("surface_mask",Map.Bounds);
+            district=true;views=0;pixels=surface.GetSize();
+            material.SetShaderParameter("check_district",true);
+            material.SetShaderParameter("dense_reference",surface);
+            foreach(string name in new[]{"district_pixels","surface_mask","district_tiles"})
+                material.SetShaderParameter(name,_terrain.GetShaderParameter(name));
+            var districtLevels=new[]{-1f,-.01f,0f,.5f,.99f,1f,1.2f,1.5f,1.9f,2f,2.5f,3.5f,4.12f,5.8f,6.4f,7f,9.25f,11.9f,12f};
+            foreach(bool angled in new[]{true,false})
+            {
+                if(!angled)camera.LookAt(Vector3.Zero,Vector3.Forward);
+                foreach(var site in new Vector2[]{new(3042,3450),new(2412,1332),new(3090,1428),new(0,3720),new(6180,1800)})
+                    await Probe(site,angled?new(.33f,1):Vector2.One,districtLevels);
+            }
+            GD.Print($"ANTILA_DISTRICT_FILTER_OK: {views} views, {views*edge*edge} pixels below 1/255 error, identical paint cutoffs");
         }
         finally
         {

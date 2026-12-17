@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 public partial class Main
 {
@@ -26,7 +27,7 @@ public partial class Main
         public Rect2 Bounds;
         public MeshInstance3D Proxy=null!;
         public Node3D? Instance;
-        public bool Requested;
+        public Task<PackedScene>? Pending;
         public int Vertices;
         public readonly List<Resource> Resources=new();
     }
@@ -82,14 +83,9 @@ public partial class Main
             (HasKowloonAreaBuildings || row.GetProperty("source").GetString()!=AreaBuildingSource)).ToArray();
         if(HasKowloonInfill)CheckBuildingPack(sources,rows,infillCells,InfillBuildingSource,InfillBuildingPath,"Kowloon infill");
         if(HasKowloonAreaBuildings)CheckBuildingPack(sources,rows,areaCells,AreaBuildingSource,AreaBuildingPath,"Kowloon area");
+        var packs=sources.ToDictionary(s=>System.IO.Path.GetFileNameWithoutExtension(s.GetProperty("path").GetString()!),
+            s=>s.GetProperty("proxy").GetString()!);
         var proxies=new Dictionary<string,Dictionary<string,MeshInstance3D>>();
-        foreach(var source in sources)
-        {
-            using var scene=GD.Load<PackedScene>(source.GetProperty("proxy").GetString()!);
-            var model=scene.Instantiate<Node3D>();_city.AddChild(model);
-            string name=System.IO.Path.GetFileNameWithoutExtension(source.GetProperty("path").GetString()!);
-            proxies[name]=model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().ToDictionary(m=>m.Name.ToString());
-        }
         var skylineShader=GD.Load<Shader>("res://Assets/Materials/skyline.gdshader");
         var skylineMaterials=new Dictionary<(Color,float),ShaderMaterial>();
         int compacted=0,verticesSaved=0;
@@ -99,8 +95,17 @@ public partial class Main
             var chunk=new BuildingChunk {Id=row.GetProperty("id").GetString()!,Path=row.GetProperty("path").GetString()!,Source=row.GetProperty("source").GetString()!,
                 Vertices=row.GetProperty("visual_vertices").GetInt32()+row.GetProperty("collision_vertices").GetInt32(),
                 Bounds=new Rect2(new Vector2(min[0].GetSingle(),min[2].GetSingle()),new Vector2(max[0].GetSingle()-min[0].GetSingle(),max[2].GetSingle()-min[2].GetSingle()))};
+            // Open each skyline the first time we need it. Compact its meshes
+            // before opening the next pack so the full originals never pile up.
+            if(!proxies.TryGetValue(chunk.Source,out var cells))
+            {
+                using var scene=GD.Load<PackedScene>(packs[chunk.Source]);
+                var model=scene.Instantiate<Node3D>();_city.AddChild(model);
+                cells=model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().ToDictionary(m=>m.Name.ToString());
+                proxies.Add(chunk.Source,cells);
+            }
             // Godot's glTF importer replaces Blender's .001 suffix separator with an underscore.
-            chunk.Proxy=proxies[chunk.Source][row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
+            chunk.Proxy=cells[row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
             SeatShaTinBuildingMesh(chunk.Id,chunk.Proxy);
             // Godot already welded the corners of these flat, untextured buildings for
             // shadow rendering. Reuse that geometry and derive each face normal in the shader.
@@ -120,6 +125,7 @@ public partial class Main
                 verticesSaved+=original.SurfaceGetArrayLen(0)-compact.SurfaceGetArrayLen(0);
                 chunk.Proxy.MaterialOverride=skyline;
                 chunk.Proxy.Mesh=compact;
+                original.Dispose();
                 compacted++;
             }
             _buildingChunks.Add(chunk);
@@ -184,19 +190,28 @@ public partial class Main
         chunk.Resources.Clear();chunk.Proxy.Visible=true;
     }
 
-    private void FinishBuildingRequest(BuildingChunk chunk,Vector3 position,bool wait)
+    // In Godot 4.6.2 the threaded status can become "loaded" before the
+    // worker drops its final token. Collecting it then can pin the resource.
+    // A synchronous load on a .NET worker completes before we take ownership.
+    // Only the main thread instantiates scenes or changes the live world.
+    private static Task<T> LoadInBackground<T>(string path) where T:Resource=>
+        Task.Run(()=>ResourceLoader.Load<T>(path));
+
+    private static T? TakeLoad<T>(ref Task<T>? pending) where T:Resource
     {
-        if(!chunk.Requested)return;
-        var status=ResourceLoader.LoadThreadedGetStatus(chunk.Path);
-        if(!wait && status==ResourceLoader.ThreadLoadStatus.InProgress)return;
-        if(status==ResourceLoader.ThreadLoadStatus.InvalidResource)
-        {
-            chunk.Requested=false;
-            throw new Exception("Could not load building chunk "+chunk.Id);
-        }
-        using var resource=ResourceLoader.LoadThreadedGet(chunk.Path);
-        chunk.Requested=false;
-        if(resource is not PackedScene scene)throw new Exception("Could not load building chunk "+chunk.Id);
+        var request=pending;
+        pending=null;
+        if(request==null)return null;
+        // Ordinary prefetch takes only finished tasks. On a jump or shutdown,
+        // service pending render commands while waiting, as Godot does in
+        // ResourceLoader::_ensure_load_progress for single-threaded rendering.
+        while(!request.IsCompleted && !request.Wait(1))RenderingServer.ForceSync();
+        return request.GetAwaiter().GetResult();
+    }
+
+    private void FinishBuildingRequest(BuildingChunk chunk,Vector3 position)
+    {
+        using var scene=TakeLoad(ref chunk.Pending)??throw new Exception("Could not load building chunk "+chunk.Id);
         if(chunk.Instance==null && BuildingDistanceSquared(chunk.Bounds,position)<=BuildingKeepRadius*BuildingKeepRadius)
             InstantiateBuilding(chunk,scene);
     }
@@ -206,7 +221,7 @@ public partial class Main
     {
         foreach(var chunk in _buildingChunks)
             if(BuildingDistanceSquared(chunk.Bounds,position)>BuildingKeepRadius*BuildingKeepRadius)ReleaseBuilding(chunk);
-        foreach(var chunk in _buildingChunks.Where(c=>c.Requested).ToArray())FinishBuildingRequest(chunk,position,true);
+        foreach(var chunk in _buildingChunks.Where(c=>c.Pending!=null))FinishBuildingRequest(chunk,position);
         foreach(var chunk in _buildingChunks)
             if(chunk.Instance==null && BuildingDistanceSquared(chunk.Bounds,position)<=BuildingLoadRadius*BuildingLoadRadius)
             {
@@ -242,10 +257,9 @@ public partial class Main
     {
         bool headless=DisplayServer.GetName()=="headless";
         int completed=0;
-        foreach(var chunk in _buildingChunks.Where(c=>c.Requested).ToArray())
+        foreach(var chunk in _buildingChunks.Where(c=>c.Pending?.IsCompleted==true))
         {
-            if(ResourceLoader.LoadThreadedGetStatus(chunk.Path)==ResourceLoader.ThreadLoadStatus.InProgress)continue;
-            FinishBuildingRequest(chunk,position,false);
+            FinishBuildingRequest(chunk,position);
             if(++completed==2)break;
         }
         // A failed/slow background load must never let physics outrun the collision window.
@@ -256,10 +270,10 @@ public partial class Main
         TrimBuildingCache(position,4);
         int pending=0,planned=_buildingVertices;
         foreach(var chunk in _buildingChunks)
-            if(chunk.Requested){pending++;planned+=chunk.Vertices;}
+            if(chunk.Pending!=null){pending++;planned+=chunk.Vertices;}
         const float radius2=BuildingLoadRadius*BuildingLoadRadius;
         // Fill the real window first. Only spend spare capacity on the road ahead.
-        var nearby=_buildingChunks.Where(c=>c.Instance==null && !c.Requested)
+        var nearby=_buildingChunks.Where(c=>c.Instance==null && c.Pending==null)
             .Select(c=>(Chunk:c,Here:BuildingDistanceSquared(c.Bounds,position),Ahead:BuildingDistanceSquared(c.Bounds,ahead)))
             .Where(c=>c.Here<=radius2 || c.Ahead<=radius2)
             .OrderBy(c=>c.Here<=radius2?c.Here:radius2+c.Ahead);
@@ -278,9 +292,8 @@ public partial class Main
             else
             {
                 if(pending>=8)break;
-                var error=ResourceLoader.LoadThreadedRequest(chunk.Path,"PackedScene");
-                if(error!=Error.Ok)throw new Exception($"Could not request building chunk {chunk.Id}: {error}");
-                chunk.Requested=true;pending++;
+                chunk.Pending=LoadInBackground<PackedScene>(chunk.Path);
+                pending++;
             }
             planned+=chunk.Vertices;
         }
@@ -288,20 +301,11 @@ public partial class Main
 
     public override void _ExitTree()
     {
-        // Drain native loader jobs before freeing a scene; they otherwise retain resources across R reloads.
-        if(_districtPending)
-        {
-            ResourceLoader.LoadThreadedGet(DistrictMaskPath)?.Dispose();
-            _districtPending=false;
-        }
+        // Join outstanding work before Godot frees or reloads this scene.
+        TakeLoad(ref _districtRequest)?.Dispose();
         foreach(var chunk in _buildingChunks)
         {
-            if(chunk.Requested)
-            {
-                if(ResourceLoader.LoadThreadedGetStatus(chunk.Path)!=ResourceLoader.ThreadLoadStatus.InvalidResource)
-                    ResourceLoader.LoadThreadedGet(chunk.Path)?.Dispose();
-                chunk.Requested=false;
-            }
+            if(chunk.Pending!=null)TakeLoad(ref chunk.Pending)?.Dispose();
             ReleaseBuilding(chunk);
         }
         _buildingChunks.Clear();

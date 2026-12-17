@@ -27,7 +27,6 @@ public partial class Main
             }
             // The first reset streams building detail at the chosen start, including distant free drives.
             if(Bus==null)throw new InvalidOperationException("World construction ended before the bus was ready");
-            Hud.BuildDrivingMaps();
             start();
             UpdateWalkers(0);
             // Render the initial view behind the overlay. Shader uploads must not advance the trip.
@@ -78,25 +77,26 @@ public partial class Main
             StartupMemory("driving-frame-3");
             GD.Print($"ANTILA_DISTRICT_TEXTURE: Tai Wai {(_districtMask==null?"deferred":"resident")}, position {pose.Position}");
             if(Mathf.Sqrt(BuildingDistanceSquared(Map.Bounds,Camera.GlobalPosition))>DistrictViewRadius()+1000 &&
-                (_districtMask!=null || _districtPending))
+                (_districtMask!=null || _districtRequest!=null))
                 throw new Exception("Distant start retained the district texture");
             var bus=Bus;
             Press(Key.Tab);Press(Key.Key2);Press(Key.Enter);Press(Key.Enter);
             if(Menu || HarbourDrive || RouteIndex!=1 || IsLoading || bus!=Bus)
                 throw new Exception("Expected a warm switch to H2");
             if(_districtMask==null || _terrain.GetShaderParameter("surface_mask").As<Texture2D>()!=_districtMask ||
-                _harbourPaint.GetShaderParameter("district_mask").As<Texture2D>()!=_districtMask)
+                _districtTiles==null || _terrain.GetShaderParameter("district_tiles").As<Texture2D>()!=_districtTiles ||
+                _harbourPaint.GetShaderParameter("district_mask").As<Texture2D>()!=_districtTiles)
                 throw new Exception("H2 did not restore the shared district mask");
-            // Exercise an approach followed by a jump while a native request is pending.
+            // Exercise an approach followed by a jump while a background request is pending.
             var edge=new Vector3(Map.Bounds.End.X+DistrictViewRadius(),0,Map.Bounds.GetCenter().Y);
-            var retired=_districtMask;
+            var retired=_districtMask;var fine=_districtTiles;
             UpdateDistrictMask(edge+Vector3.Right*1200);
-            if(_districtMask!=null || retired.NativeInstance!=IntPtr.Zero)
+            if(_districtMask!=null || _districtTiles!=null || retired.NativeInstance!=IntPtr.Zero || fine.NativeInstance!=IntPtr.Zero)
                 throw new Exception("Distant drive kept the district texture alive");
             UpdateDistrictMask(edge+Vector3.Right*500);
-            if(!_districtPending && _districtMask==null)throw new Exception("District prefetch did not start");
+            if(_districtRequest==null && _districtMask==null)throw new Exception("District prefetch did not start");
             UpdateDistrictMask(Camera.GlobalPosition);
-            if(_districtPending || _districtMask==null)throw new Exception("Destination failed to finish district prefetch");
+            if(_districtRequest!=null || _districtMask==null)throw new Exception("Destination failed to finish district prefetch");
             GD.Print("ANTILA_LOADING_OK: map previews, Tai Wai, repeated input, H2 reuse, district texture eviction and prefetch");
             QuitGame();
         }

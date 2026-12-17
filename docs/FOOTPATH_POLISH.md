@@ -2,6 +2,14 @@
 
 The pavement review found edging only on Nathan Road, no tactile crossing landings, and a continuous park wall with no entrances to the internal paths.
 
+## Streaming raised paving detail
+
+The expanded map now has 416 tactile pavers at 82 crossing landings and the bus stops. The ochre bases remain visible across the district. Each tile's 36 raised studs use 1,584 of its 1,596 triangles. A single batch used to submit every stud for rendering and shadows as soon as any part of the batch came into view.
+
+The game now groups the studs by 128 m scenery cell. The camera loads nearby batches ahead of a 384 m visibility range with a 16 m margin. The mesh comes from the imported stud surface, retaining the original vertex data, material and shadow casting. A differently structured model falls back to the complete tile. The base positions, pavement clearance and collision data stay the same.
+
+The `--footpath-check` test visits the placements, moves far enough away to evict the stud batches and returns. It checks the base positions, unique stud positions, shadow setting and visibility range. See the [Free Drive comparison](STARTUP_PERFORMANCE.md#free-drive-return-test) for the rendered checks.
+
 ## Changes
 
 Pavement fixtures and city walking paths now share a building lot index during [first-drive loading](STARTUP_PERFORMANCE.md#first-drive-loading). The search includes lots within 8 m of each cell so it covers the full footprint of the longest path. The same polygon and obstacle checks still decide placement. The in-engine check in `evidence/ram4/footpaths.log` verified pavement clearance, crossing access, park entrances and 2,920 walking paths.

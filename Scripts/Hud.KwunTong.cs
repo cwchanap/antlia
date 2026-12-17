@@ -16,16 +16,11 @@ public partial class Hud
 
     private readonly record struct GuideTrace(Vector2[] Points,Vector2[] Arrows,Vector2[] Dashes);
 
-    private SubViewport BuildFreeDriveGuideMap()
-    {
-        var colors=new[]{new Color("527371"),new Color("485e55"),new Color("8e7957"),new Color("527b85")};
-        var widths=new[]{1.8f,2.2f,1.6f,2.6f};
-        var map=new SubViewport {Size=(Vector2I)FreeDriveGuideArea.Size,TransparentBg=true,Disable3D=true,
-            RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled};
-        AddChild(map);
-        var canvas=new Control();map.AddChild(canvas);
-        canvas.Draw+=()=>
+    private void RefreshFreeDriveGuideMap()=>RenderMapOnce(_freeDriveGuideMap,canvas=>
         {
+            var map=_freeDriveGuideMap;
+            var colors=new[]{new Color("527371"),new Color("485e55"),new Color("8e7957"),new Color("527b85")};
+            var widths=new[]{1.8f,2.2f,1.6f,2.6f};
             if(_plottedFreeDriveGuide==null)return;
             var scale=(Vector2)map.Size/_freeDriveGuideBounds.Size;
             canvas.DrawSetTransform(-_freeDriveGuideBounds.Position*scale,0,scale);
@@ -35,22 +30,15 @@ public partial class Hud
             var pixels=(Vector2)map.Size/FreeDriveGuideArea.Size;
             DrawMapBridgeMarks(canvas,-_freeDriveGuideBounds.Position*scale,scale,map.Size,
                 Mathf.Min(pixels.X,pixels.Y),colors[2]);
-        };
-        return map;
-    }
-
-    private void RefreshFreeDriveGuideMap()
-    {
-        _freeDriveGuideMap.GetChild<Control>(0).QueueRedraw();
-        _freeDriveGuideMap.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
-    }
+        });
 
     private Vector2 FreeDriveGuidePoint(Vector3 at)=>FreeDriveGuideArea.Position+(Flat(at)-_freeDriveGuideBounds.Position)*
         (FreeDriveGuideArea.Size.X/_freeDriveGuideBounds.Size.X);
 
     internal void PrepareFreeDriveGuide(Main.FreeDriveGuide guide)
     {
-        var map=_freeDriveGuideMap??=BuildFreeDriveGuideMap();
+        Overview(false);
+        var map=_freeDriveGuideMap??=CreateMapViewport(FreeDriveGuideArea);
         if(!ReferenceEquals(_plottedFreeDriveGuide,guide))
         {
             var extents=new Rect2(Flat(guide.Outward[0]),Vector2.Zero);
@@ -172,7 +160,7 @@ public partial class Hud
 
         Text("HONG KONG OVERVIEW",1053,466,12,_muted);
         DrawRect(FreeDriveOverviewArea,new Color("0b181a"));
-        DrawTextureRect(_miniMap.GetTexture(),FreeDriveOverviewArea,false);
+        DrawTextureRect(Overview(false).GetTexture(),FreeDriveOverviewArea,false);
         var (origin,scale)=MapTransform(false);
         var locator=FreeDriveOverviewArea.Position-MapArea(false).Position+origin+Flat(Game.Bus.GlobalPosition)*scale;
         if(FreeDriveOverviewArea.HasPoint(locator))DrawCircle(locator,4,new Color("ffd084"));

@@ -1,19 +1,21 @@
 using Godot;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 public partial class Main
 {
     // Only the two finest levels need paging. Keep the original smaller mips for
     // distant views and as a safe fallback while a new row is being uploaded.
-    private const int PageSize=256, PageEdge=PageSize+2, PageBytes=PageEdge*PageEdge*2;
+    internal const string HarbourPagesPath=TerrainMaskAssetPath+"harbour-rg8.antmask";
+    private const string HarbourCodecPath="res://Scripts/HarbourTileCodec.gd";
+    internal const int PageSize=256;
+    private const int PageEdge=PageSize+2, PageBytes=PageEdge*PageEdge*2;
     private const int FineGrid=7, MediumGrid=5, PageSlots=FineGrid*FineGrid+MediumGrid*MediumGrid;
-    private readonly Dictionary<Vector2I,byte[]> _harbourTiles=new();
+    private Godot.Collections.Dictionary<Vector2I,Variant> _harbourTiles=null!;
     private readonly Vector2I?[] _residentTiles=new Vector2I?[PageSlots];
     private readonly Queue<(Vector2I Tile,int Slot)> _tileUploads=new();
     private GDScript _tileCodec=null!;
-    private static readonly StringName PackTile="pack_tile",UnpackTile="unpack_tile";
+    private static readonly StringName UnpackTile="unpack_tile";
     private Vector2I _harbourPixels;
     private Vector2I _pageFocus=new(int.MinValue,int.MinValue);
     private ImageTexture? _harbourTail,_pageLookup;
@@ -22,46 +24,39 @@ public partial class Main
 
     private static int PageCount(int pixels)=>(pixels+PageSize-1)/PageSize;
 
+    private static ImageTexture LoadHarbourPages(HarbourRg8AssetInfo asset,out Godot.Collections.Dictionary<Vector2I,Variant> tiles)
+    {
+        var tail=GD.Load<ImageTexture>(HarbourPagesPath)??throw new Exception("Missing imported harbour pages");
+        using var pages=tail.GetMeta("pages");
+        using var hash=tail.GetMeta("source_sha256");
+        int count=PageCount(asset.Width)*PageCount(asset.Height)+PageCount(asset.Width/2)*PageCount(asset.Height/2);
+        tiles=pages.AsGodotDictionary<Vector2I,Variant>();
+        if(hash.AsString()!=asset.ResourceSha256 || tail.GetFormat()!=Image.Format.Rg8 ||
+           tail.GetWidth()!=asset.Width/4 || tail.GetHeight()!=asset.Height/4 || tiles.Count!=count)
+            throw new Exception("Harbour pages differ from the validated RG8 source. Reimport harbour-rg8.antmask.");
+        return tail;
+    }
+
     private void PrepareHarbourPages()
     {
         SelectTerrainMaskMode();
         if(_terrainMaskMode!=TerrainMaskMode.Runtime)return;
-        // Decode the validated DVC resource once, before building the rest of the
-        // world. The CPU backing store is independently compressed per tile.
-        using var source=LoadHarbourRg8(HarbourBounds);
-        using var image=source.GetImage();
-        _harbourPixels=image.GetSize();
+        // Keep the original DVC and road checks, but never upload or read back
+        // the full-size source in a drive. The importer has already split it.
+        var asset=VerifyHarbourRg8(HarbourBounds);
+        _harbourPixels=new(asset.Width,asset.Height);
+        _harbourTail=LoadHarbourPages(asset,out _harbourTiles);
         int rows=PageCount(_harbourPixels.Y);
         _pageTable=Image.CreateEmpty(PageCount(_harbourPixels.X),rows+PageCount(_harbourPixels.Y/2),false,Image.Format.R8);
         _pageTable.Fill(Colors.Black);
         _pageLookup=ImageTexture.CreateFromImage(_pageTable);
-        _tileCodec=GD.Load<GDScript>("res://Scripts/HarbourTileCodec.gd");
-        using var pixels=Variant.From(image);
-        for(int level=0;level<2;level++)
-        {
-            int w=image.GetWidth(),h=image.GetHeight();
-            for(int y=0;y<PageCount(h);y++)
-            for(int x=0;x<PageCount(w);x++)
-            {
-                // One texel of neighbours preserves bilinear filtering. The
-                // shader clamps outer edges to the last valid texel centre.
-                var region=new Rect2I(x*PageSize-1,y*PageSize-1,PageEdge,PageEdge);
-                using var packed=_tileCodec.Call(PackTile,pixels,region);
-                var bytes=packed.AsByteArray();
-                if(bytes.Length==0)throw new Exception($"Cannot pack harbour tile {x},{y} at level {level}");
-                _harbourTiles.Add(new(x,y+level*rows),bytes);
-            }
-            // With mipmaps, ShrinkX2 discards the top level and keeps the
-            // original lower levels. No full-size managed copy is needed.
-            image.ShrinkX2();
-        }
-        _harbourTail=ImageTexture.CreateFromImage(image);
+        _tileCodec=GD.Load<GDScript>(HarbourCodecPath);
         using var blank=Image.CreateEmpty(PageEdge,PageEdge,false,Image.Format.Rg8);
         var layers=new Godot.Collections.Array<Image>();
         for(int i=0;i<PageSlots;i++)layers.Add(blank);
         _harbourPages=new Texture2DArray();
         if(_harbourPages.CreateFromImages(layers)!=Error.Ok)throw new Exception("Cannot allocate harbour tile cache");
-        GD.Print($"ANTILA_HARBOUR_PAGES: {PageSlots}/{_harbourTiles.Count} slots, {_harbourTiles.Values.Sum(b=>b.Length)} compressed bytes");
+        GD.Print($"ANTILA_HARBOUR_PAGES: {PageSlots}/{_harbourTiles.Count} slots, {_harbourTail.GetMeta("compressed_bytes").AsInt64()} compressed bytes");
     }
 
     private void BindHarbourPages()
@@ -72,11 +67,13 @@ public partial class Main
         _terrain.SetShaderParameter("harbour_pages",_harbourPages);
     }
 
-    private Image DecodeHarbourTile(Vector2I key)
+    private Image DecodeHarbourTile(Vector2I key)=>UnpackHarbourTile(_tileCodec,_harbourTiles,key);
+
+    private static Image UnpackHarbourTile(GDScript codec,Godot.Collections.Dictionary<Vector2I,Variant> tiles,Vector2I key)
     {
-        // Release the native argument as soon as the image owns the pixels.
-        using var packed=Variant.From(_harbourTiles[key]);
-        using var page=_tileCodec.Call(UnpackTile,packed,PageEdge);
+        // Neither compressed nor decoded buffers cross into managed memory.
+        using var packed=tiles[key];
+        using var page=codec.Call(UnpackTile,packed,PageEdge);
         return page.As<Image>()??throw new Exception($"Cannot unpack harbour tile {key}");
     }
 

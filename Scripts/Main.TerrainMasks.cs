@@ -4,9 +4,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FileAccess=Godot.FileAccess;
+
+// Fine levels use bordered RGB tiles. The remaining original mips use the
+// native texture sampler. Keep the shader layout and importer version in sync.
+internal readonly record struct TerrainTileLayout(string Name,int Edge,int Levels,int BudgetMiB)
+{
+    public const int Width=4096;
+    public int Side=>Edge-2;
+    public int Columns=>Width/Edge;
+    public string Key=>Name+"_tiles";
+    public static readonly TerrainTileLayout District=new("district",8,2,24);
+    public static readonly TerrainTileLayout Parks=new("parks",16,4,8);
+}
 
 public partial class Main
 {
@@ -63,6 +76,13 @@ public partial class Main
         using var reference=referenceTexture.GetImage();
         RequireSameTerrainMask(DescribeTerrainMask(bounds,reference),DescribeTerrainMask(bounds,imported),name,"imported texture");
         GD.Print($"ANTILA_TERRAIN_MASK_OK: {name} {generated.Width}x{generated.Height} RGB8, {generated.MipLevels} mip levels, SHA-256 {generated.Sha256}");
+        if(name=="surface_mask")
+        {
+            using var tail=GD.Load<ImageTexture>(DistrictMaskPath)??throw new Exception("Missing imported district terrain");
+            using var tiles=TerrainTiles(tail,recorded,TerrainTileLayout.District);
+            CheckTerrainTilePixels(image,tail,tiles,TerrainTileLayout.District);
+            return texture;
+        }
         if(name=="harbour_mask")
         {
             var compact=ConvertHarbourRg8(image);
@@ -71,21 +91,24 @@ public partial class Main
             if(compact.CompactMipSha256!=rg8.CompactMipSha256)throw new Exception("Harbour RG8 mip bytes differ from Data/harbour-rg8.json; rebake the harbour RG8 resource");
             var loaded=LoadHarbourRg8(bounds);
             using var expectedRg8=compact.Texture.GetImage();using var loadedRg8=loaded.GetImage();
+            var pixels=loadedRg8.GetData();
             if(expectedRg8.GetFormat()!=Image.Format.Rg8 || loadedRg8.GetFormat()!=Image.Format.Rg8 ||
                expectedRg8.GetWidth()!=recorded.Width || expectedRg8.GetHeight()!=recorded.Height ||
                expectedRg8.GetMipmapCount()+1!=recorded.MipLevels || loadedRg8.GetWidth()!=recorded.Width || loadedRg8.GetHeight()!=recorded.Height ||
-               loadedRg8.GetMipmapCount()+1!=recorded.MipLevels || !expectedRg8.GetData().SequenceEqual(loadedRg8.GetData()))
+               loadedRg8.GetMipmapCount()+1!=recorded.MipLevels || !expectedRg8.GetData().SequenceEqual(pixels))
                 throw new Exception("Harbour RG8 resource readback differs from the fresh canonical conversion");
+            using var pages=LoadHarbourPages(rg8,out var table);
+            using var codec=GD.Load<GDScript>(HarbourCodecPath);
+            CheckHarbourPixels(loadedRg8,pixels,pages,table,codec);
             GD.Print($"ANTILA_HARBOUR_RG8_CHECK_OK: {recorded.Width}x{recorded.Height}, {recorded.MipLevels} mips; canonical RGB8 manifest unchanged");
             return loaded;
         }
         if(name!="recreation_mask")return texture;
         var sparse=ReadSparseRecreation();
-        var (atlas,lookup,lodRamp)=LoadSparseTextures(sparse,recorded,bounds);
-        using var atlasImage=atlas.GetImage();using var lookupImage=lookup.GetImage();
-        long checkedPixels=CheckSparseRoundTrip(image,atlasImage,lookupImage,sparse);
+        var (parkTail,atlas,lodRamp)=LoadSparseTextures(sparse,recorded,bounds);
+        long checkedPixels=CheckSparseRoundTrip(image,parkTail,atlas,sparse);
         GD.Print($"ANTILA_SPARSE_ROUNDTRIP_OK: {checkedPixels} generated source mip pixels");
-        ConfigureSparseRecreation(_terrain,sparse,atlas,lookup,lodRamp);
+        ConfigureSparseRecreation(_terrain,sparse,parkTail,atlas,lodRamp);
         if(!_terrain.GetShaderParameter("sparse_recreation_enabled").AsBool())
             throw new Exception("Recreation terrain mask check did not bind the sparse resources");
         return atlas;
@@ -141,16 +164,48 @@ public partial class Main
         catch(Exception error){throw new Exception($"Invalid terrain mask metadata at {TerrainMaskManifestPath}: {error.Message}; run `./run.command --headless -- --bake-terrain`",error);}
     }
 
-    private const string DistrictMaskPath=TerrainMaskAssetPath+"surface_mask.png";
-    private Texture2D? _districtMask;
-    private bool _districtPending;
+    internal const string DistrictMaskPath=TerrainMaskAssetPath+"surface_mask.antmask";
+    private Texture2D? _districtMask,_districtTiles;
+    private Task<ImageTexture>? _districtRequest;
+
+    private static ImageTexture TerrainTiles(Texture2D texture,TerrainMaskMetadata source,TerrainTileLayout layout)
+    {
+        using var atlas=texture.GetMeta(layout.Key);
+        using var hash=texture.GetMeta("source_sha256");
+        if(hash.AsString()!=source.Sha256 || texture.GetWidth()!=(source.Width>>layout.Levels) ||
+           texture.GetHeight()!=(source.Height>>layout.Levels) || atlas.AsGodotObject() is not ImageTexture tiles ||
+           tiles.GetWidth()!=TerrainTileLayout.Width || tiles.GetHeight()%layout.Edge!=0 || tiles.GetFormat()!=Image.Format.Rgb8)
+            throw new Exception($"Invalid {layout.Name} texture. Reimport the matching .antmask after baking.");
+        return tiles;
+    }
 
     private void BindDistrictMask(Texture2D? texture)
     {
+        Texture2D? tiles=null;
+        var pixels=Vector2.Zero;
+        if(texture!=null && _terrainMaskMode==TerrainMaskMode.Runtime)
+        {
+            var source=GetTerrainMaskMetadata("surface_mask",Map.Bounds);
+            tiles=TerrainTiles(texture,source,TerrainTileLayout.District);
+            pixels=new(source.Width,source.Height);
+        }
         using Variant value=texture==null?default(Variant):texture;
+        using Variant fine=tiles==null?default(Variant):tiles;
         _terrain.SetShaderParameter("surface_mask",value);
-        _harbourPaint.SetShaderParameter("district_mask",value);
+        _terrain.SetShaderParameter("district_tiles",fine);
+        _harbourPaint.SetShaderParameter("district_mask",tiles==null?value:fine);
+        _terrain.SetShaderParameter("district_pixels",pixels);
+        _harbourPaint.SetShaderParameter("district_pixels",pixels);
         _districtMask=texture;
+        _districtTiles=tiles;
+    }
+
+    // World checks query exact full-resolution pixels, even outside the active view.
+    private Image DistrictSurveyImage()
+    {
+        if(_terrainMaskMode!=TerrainMaskMode.Runtime)return _terrain.GetShaderParameter("surface_mask").As<Texture2D>().GetImage();
+        using var original=LoadTerrainMask("surface_mask",Map.Bounds);
+        return original.GetImage();
     }
 
     private float DistrictViewRadius()
@@ -170,28 +225,25 @@ public partial class Main
         if(_districtMask!=null)
         {
             if(gap<=1000)return;
-            var old=_districtMask;
+            using var old=_districtMask;
+            using var tiles=_districtTiles;
             BindDistrictMask(null);
-            old.Dispose();
             return;
         }
-        if(!_districtPending)
+        if(_districtRequest==null)
         {
             if(gap>600)return;
             if(gap<=80 || DisplayServer.GetName()=="headless")
             {
-                BindDistrictMask(LoadTerrainMask("surface_mask",Map.Bounds));
+                BindDistrictMask(GD.Load<ImageTexture>(DistrictMaskPath)??throw new Exception("Missing imported district terrain"));
                 return;
             }
-            var error=ResourceLoader.LoadThreadedRequest(DistrictMaskPath,"Texture2D");
-            if(error!=Error.Ok)throw new Exception("Cannot request district terrain: "+error);
-            _districtPending=true;
+            _districtRequest=LoadInBackground<ImageTexture>(DistrictMaskPath);
         }
-        if(gap>80 && ResourceLoader.LoadThreadedGetStatus(DistrictMaskPath)==ResourceLoader.ThreadLoadStatus.InProgress)return;
-        _districtPending=false;
-        var texture=ResourceLoader.LoadThreadedGet(DistrictMaskPath) as Texture2D;
+        if(gap>80 && !_districtRequest.IsCompleted)return;
+        var texture=TakeLoad(ref _districtRequest);
         if(gap>1000){texture?.Dispose();return;}
-        BindDistrictMask(ValidateTerrainMask("surface_mask",Map.Bounds,texture));
+        BindDistrictMask(texture??throw new Exception("Cannot load the imported district terrain"));
     }
 
     private Texture2D LoadTerrainMask(string name,Rect2 bounds)
@@ -269,6 +321,8 @@ public partial class Main
     {
         if(_terrainMasksBaked.Count!=TerrainMaskNames.Length || TerrainMaskNames.Any(name=>!_terrainMasksBaked.ContainsKey(name)))
             throw new Exception("Cannot write terrain mask metadata before all three masks are baked");
+        // The importer watches the digest so that a new bake invalidates its cached texture.
+        File.WriteAllText(ProjectSettings.GlobalizePath(DistrictMaskPath),_terrainMasksBaked["surface_mask"].Sha256+"\n");
         var json=JsonSerializer.Serialize(_terrainMasksBaked,TerrainMaskJsonOptions);
         string path=ProjectSettings.GlobalizePath(TerrainMaskManifestPath),temporary=path+".tmp";
         try{File.WriteAllText(temporary,json);File.Move(temporary,path,true);}

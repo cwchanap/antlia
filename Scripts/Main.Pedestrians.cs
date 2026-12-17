@@ -269,7 +269,7 @@ public partial class Main
     {
         // Independently check the baked data used by terrain.gdshader. Red is asphalt,
         // green is paving. Both textures contribute even inside the Nathan Road district.
-        using var city=_terrain.GetShaderParameter("surface_mask").As<Texture2D>().GetImage();
+        using var city=DistrictSurveyImage();
         using var harbour=HarbourSurveyImage();
         static Color Sample(Image image,Rect2 bounds,Vector2 point)
         {

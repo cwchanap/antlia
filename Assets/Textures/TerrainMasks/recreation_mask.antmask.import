@@ -1,0 +1,15 @@
+[remap]
+
+importer="antila.terrain_mask"
+importer_version=2
+type="ImageTexture"
+uid="uid://cye7dh8d6h8s5"
+path="res://.godot/imported/recreation_mask.antmask-274e45108d283e1ce22f81b7412b6939.res"
+
+[deps]
+
+source_file="res://Assets/Textures/TerrainMasks/recreation_mask.antmask"
+dest_files=["res://.godot/imported/recreation_mask.antmask-274e45108d283e1ce22f81b7412b6939.res"]
+
+[params]
+

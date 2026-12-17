@@ -44,7 +44,8 @@ public partial class Main : Node3D
     private void BuildScene()
     {
         var args=OS.GetCmdlineUserArgs();
-        _profileStartup=args.Contains("--startup-memory");
+        bool driveMemory=args.Contains("--drive-memory");
+        _profileStartup=args.Contains("--startup-memory") || driveMemory;
         StartupMemory("initial");
         BeforeKowloonGradeReview=args.Contains("--kowloon-grade-review") && args.Contains("--before");
         if(args.Contains("--sparse-recreation-bake")){Map=new RoadMap();BakeSparseRecreation();QuitGame();return;}
@@ -79,7 +80,7 @@ public partial class Main : Node3D
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
-        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check"))
+        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory"))
         {
             _kerbGrid=null; // Rebuild the placement lookup only when a drive starts.
             CreateHud();
@@ -87,6 +88,7 @@ public partial class Main : Node3D
             ReleaseStartupBuffers();
             GD.Print($"ANTILA_MENU_READY: {Routes.Count} routes, {FreeDrivePlaces.Count} free drive starts");
             if(loadingCheck)CallDeferred(MethodName.RunLoadingCheck);
+            else if(driveMemory)CallDeferred(MethodName.MeasureDriveMemory);
             else if(_profileStartup)MeasureMenuMemory();
             return;
         }
@@ -645,6 +647,7 @@ public partial class Main : Node3D
             {
                 _showMapOverview=!MapOpen || !_showMapOverview;
                 MapOpen=true;
+                if(MapOverview)Hud.Overview(true);
             }
             else
             {
@@ -1129,7 +1132,7 @@ public partial class Main : Node3D
             int haiphong=Map.SideRoads.FindIndex(r=>r.Name=="HAIPHONG ROAD");
             Check(!Map.CanPaintLane(Map.At(350),Vector3.Left,haiphong),"lane paint must stop at Nathan/Haiphong junction");
             Check(Map.CanPaintLane(new(-200,0,-342),Vector3.Left,haiphong),"open street lane paint must remain");
-            using(var mask=((Texture2D)_terrain.GetShaderParameter("surface_mask").AsGodotObject()).GetImage())
+            using(var mask=DistrictSurveyImage())
             {
                 Color SurfaceAt(Vector3 p)
                 {

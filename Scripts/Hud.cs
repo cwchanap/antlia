@@ -10,30 +10,28 @@ public partial class Hud : Control
     private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
     private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");
     private readonly Color _panel = new(.047f,.095f,.102f,.94f);
-    private SubViewport _miniMap = null!, _fullMap = null!;
+    private SubViewport? _guideInset, _regionalMap;
 
     public override void _Ready()
     {
         MouseFilter=MouseFilterEnum.Ignore;SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        BuildRouteMap();
-        if(Game.Bus!=null)BuildDrivingMaps();
+        EnsureRawMapLines();
+        _routeMap=CreateMapViewport(RouteMapArea);
+        RefreshRouteMap();
         GetViewport().SizeChanged+=RefreshMapCanvases;
     }
 
-    internal void BuildDrivingMaps()
-    {
-        _miniMap=BuildMapRoads(false);
-        _fullMap=BuildMapRoads(true);
-    }
+    // GPS draws local streets directly. Only the regional overview and
+    // the inset on a guided drive need whole-map textures.
+    internal SubViewport Overview(bool expanded)=>expanded
+        ? _regionalMap??=BuildMapRoads(true)
+        : _guideInset??=BuildMapRoads(false);
 
     private void RefreshMapCanvases()
     {
-        foreach(var map in new[]{_miniMap,_fullMap,_routeMap})
-        {
-            if(map==null)continue;
-            map.GetChild<Control>(0).QueueRedraw();
-            map.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
-        }
+        RefreshRouteMap();
+        if(_guideInset!=null)RenderOverview(_guideInset,false);
+        if(_regionalMap!=null)RenderOverview(_regionalMap,true);
         if(_plottedFreeDriveGuide!=null)RefreshFreeDriveGuideMap();
     }
 
@@ -154,16 +152,50 @@ public partial class Hud : Control
         return (area.GetCenter()-bounds.Size*scale/2-bounds.Position*scale,scale);
     }
 
-    private SubViewport BuildMapRoads(bool expanded)
+    private SubViewport CreateMapViewport(Rect2 area)
     {
-        var area=MapArea(expanded);var colors=new[]{new Color("72a9aa"),new Color("526e67"),new Color("d4b26e"),new Color("7ed8dc")};
-        var widths=new[]{expanded?1.8f:1.2f,expanded?1.6f:1.5f,expanded?1.35f:1.3f,expanded?3f:2f};
-        var viewport=new SubViewport {Size=(Vector2I)area.Size,TransparentBg=true,Disable3D=true,
-            RenderTargetUpdateMode=SubViewport.UpdateMode.Once};
-        AddChild(viewport);
-        var canvas=new Control();viewport.AddChild(canvas);
+        var map=new SubViewport {Size=(Vector2I)area.Size,TransparentBg=true,Disable3D=true,
+            RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled};
+        AddChild(map);
+        return map;
+    }
+
+    // Keep the texture but release its canvas after drawing. A dense overview
+    // can retain tens of MiB in line commands until the canvas is freed.
+    private static void RenderMapOnce(SubViewport map,Action<Control> draw)
+    {
+        map.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+        // Selection and resize can change in one frame. The pending callback
+        // reads the latest bounds and pixel size when it actually draws.
+        var pending=map.GetChildCount()==0?null:map.GetChild<Control>(-1);
+        if(pending!=null && !pending.IsQueuedForDeletion())
+        {
+            pending.QueueRedraw();
+            return;
+        }
+        var canvas=new Control();map.AddChild(canvas);
         canvas.Draw+=()=>
         {
+            draw(canvas);
+            var retire=new Callable(canvas,Node.MethodName.QueueFree);
+            var signal=RenderingServer.SignalName.FramePostDraw;
+            if(!RenderingServer.Singleton.IsConnected(signal,retire))
+                RenderingServer.Singleton.Connect(signal,retire,(uint)ConnectFlags.OneShot);
+        };
+    }
+
+    private SubViewport BuildMapRoads(bool expanded)
+    {
+        var viewport=CreateMapViewport(MapArea(expanded));
+        RenderOverview(viewport,expanded);
+        return viewport;
+    }
+
+    private void RenderOverview(SubViewport viewport,bool expanded)=>
+        RenderMapOnce(viewport,canvas=>
+        {
+            var area=MapArea(expanded);var colors=new[]{new Color("72a9aa"),new Color("526e67"),new Color("d4b26e"),new Color("7ed8dc")};
+            var widths=new[]{expanded?1.8f:1.2f,expanded?1.6f:1.5f,expanded?1.35f:1.3f,expanded?3f:2f};
             var pixels=(Vector2)viewport.Size/area.Size;
             canvas.DrawSetTransform(-area.Position*pixels,0,pixels);
             var batches=BuildMapViewGeometry(expanded,viewport.Size);
@@ -172,9 +204,7 @@ public partial class Hud : Control
             var (origin,scale)=MapTransform(expanded);
             DrawMapBridgeMarks(canvas,(origin-area.Position)*pixels,scale*pixels,viewport.Size,
                 Mathf.Min(pixels.X,pixels.Y),colors[2]);
-        };
-        return viewport;
-    }
+        });
 
     private void Text(string value,float x,float y,int size,Color? color=null)
         => DrawString(_font,new(x,y),value,HorizontalAlignment.Left,-1,size,color??_paper);
@@ -408,12 +438,12 @@ public partial class Hud : Control
         var (origin,scale)=MapTransform(true);
         Vector2 Point(Vector3 p)=>origin+new Vector2(p.X,p.Z)*scale;
         Text("N ↑",1292,179,13,_mint);
-        var area=MapArea(true);var map=_fullMap;
+        var area=MapArea(true);var map=Overview(true);
         var pixels=(Vector2I)(area.Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
         if(map.Size!=pixels)
         {
-            map.Size=pixels;map.GetChild<Control>(0).QueueRedraw();
-            map.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+            map.Size=pixels;
+            RenderOverview(map,true);
         }
         DrawTextureRect(map.GetTexture(),area,false);
         var path=Game.Route.Path;var stops=Game.Route.Stops;

@@ -72,7 +72,13 @@ The harbour roads are government centrelines given authored widths: 12 m on the 
 
 The live GPS draws the nearby part of the street network, including the Nathan Road model, with the bus facing up. The local map starts north-up, about 1.7 km wide. Both use the same road lines and bus pose. The HUD caches roads inside a padded area and clips each stroke to the current view. The service line follows the driving lane through each stop bay. Zooming around the cursor preserves the selected world position. Panning affects only the paused local view.
 
-The regional overview, its inset and the route-select map simplify and cull their road-background lines for HUD rendering. Polyline endpoints are preserved exactly, and simplified linework stays within 0.35 physical output pixel of its source. Viewport culling keeps segments that can touch the padded canvas; same-class lines are batched into `DrawMultiline` calls. Resizing the presentation refreshes the map canvases and textures. This affects map drawing only; road data, route geometry, collision and driving physics keep their existing source geometry. The native `--map-buffer-check` passed its 2880 × 1800 resize and texture-refresh check; see [startup performance](STARTUP_PERFORMANCE.md) for the render-buffer readings.
+The route selector prepares its preview at startup. Neither the corner GPS nor **M** needs a texture of the entire region. **Shift+M** creates the regional overview on first use. Opening a guided Free Drive itinerary creates the guide and its small regional inset independently. These views render while the bus is paused.
+
+After a frame finishes, the HUD keeps each map texture and releases the drawing commands for its road network. Returning to the same route reuses the preview. Changing the route redraws its background when the bounds change. If several selections arrive before the next frame, one canvas draws the latest selection. Resizing refreshes only the views already created.
+
+The regional overview, inset and route preview simplify and cull their road backgrounds. Before allocating projected points, the HUD checks whether a polyline can reach the padded canvas. The bounds include every bend, so a road can start and end offscreen and still cross the map. Simplification joins existing points, preserves endpoints and keeps the visible linework within 0.35 physical output pixel of the original. The HUD groups lines of the same class into `DrawMultiline` calls. Route geometry, collision and driving physics use the original road data.
+
+The native `--map-buffer-check` exercises the local map, regional overview and guided itinerary. It checks the number of active views, reads back the cached pixels after the drawing commands are gone, switches routes twice before drawing and tests a resize to 2880 × 1800. See [Free Drive measurements](STARTUP_PERFORMANCE.md#free-drive-return-test) for the memory results.
 
 ## Reproduce checks and views
 

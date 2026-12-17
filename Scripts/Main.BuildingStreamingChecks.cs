@@ -24,55 +24,71 @@ public partial class Main
             // The missing-file error is deliberate; restore normal diagnostics before reporting any assertion failure.
             Engine.PrintErrorMessages=false;
             if(System.IO.File.Exists(absolute))System.IO.File.Delete(absolute);
-            if(ResourceLoader.LoadThreadedRequest(path,"PackedScene")!=Error.Ok)throw new Exception("Could not start missing building fixture");
-            fixture.Requested=true;
-            for(int i=0;i<600 && ResourceLoader.LoadThreadedGetStatus(path)==ResourceLoader.ThreadLoadStatus.InProgress;i++)
+            fixture.Pending=LoadInBackground<PackedScene>(path);
+            for(int i=0;i<600 && !fixture.Pending.IsCompleted;i++)
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-            if(ResourceLoader.LoadThreadedGetStatus(path)!=ResourceLoader.ThreadLoadStatus.Failed)throw new Exception("Missing building fixture did not fail");
+            if(!fixture.Pending.IsCompleted)throw new Exception("Missing building fixture did not finish");
             bool failed=false;
-            try{FinishBuildingRequest(fixture,Vector3.Zero,true);}catch(Exception){failed=true;}
-            if(!failed || fixture.Requested || ResourceLoader.LoadThreadedGetStatus(path)!=ResourceLoader.ThreadLoadStatus.InvalidResource)
-                throw new Exception("Failed building request retained its native loader token");
+            try{FinishBuildingRequest(fixture,Vector3.Zero);}catch(Exception){failed=true;}
+            if(!failed || fixture.Pending!=null || ResourceLoader.HasCached(path))
+                throw new Exception("Failed building request retained its resource or pending task");
             System.IO.File.WriteAllText(absolute,"[gd_scene format=3]\n\n[node name=\"LoaderFixture\" type=\"Node3D\"]\n");
-            if(ResourceLoader.LoadThreadedRequest(path,"PackedScene")!=Error.Ok)throw new Exception("Could not retry repaired building fixture");
-            fixture.Requested=true;FinishBuildingRequest(fixture,Vector3.Zero,true);
-            if(fixture.Requested)throw new Exception("Repaired building fixture retained its loader request");
+            // The fixture is outside the keep radius. Each successful load
+            // must disappear from the cache as soon as we discard the result.
+            for(int i=0;i<32;i++)
+            {
+                fixture.Pending=LoadInBackground<PackedScene>(path);
+                FinishBuildingRequest(fixture,Vector3.Zero);
+                if(fixture.Pending!=null || ResourceLoader.HasCached(path))
+                    throw new Exception("Discarded building fixture stayed in the loader cache");
+            }
         }
         finally
         {
-            if(ResourceLoader.LoadThreadedGetStatus(path)!=ResourceLoader.ThreadLoadStatus.InvalidResource)ResourceLoader.LoadThreadedGet(path)?.Dispose();
+            TakeLoad(ref fixture.Pending)?.Dispose();
             Engine.PrintErrorMessages=printErrors;
             if(System.IO.File.Exists(absolute))System.IO.File.Delete(absolute);
         }
-        GD.Print("ANTILA_BUILDING_LOADER_RECOVERY_OK: failed token drained; repaired asset loads on retry");
+        GD.Print("ANTILA_BUILDING_LOADER_RECOVERY_OK: failed task drained; repaired asset loads on retry, 32 discarded loads released");
+    }
+
+    private static void CheckHarbourPixels(Image reference,byte[] data,ImageTexture coarse,
+        Godot.Collections.Dictionary<Vector2I,Variant> tiles,GDScript codec)
+    {
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+        // Check each interior row and both gutters, including partial edge tiles.
+        int rows=PageCount(reference.GetHeight());
+        for(int level=0;level<2;level++)
+        {
+            int width=reference.GetWidth()>>level,height=reference.GetHeight()>>level;
+            for(int row=0;row<PageCount(height);row++)
+            for(int column=0;column<PageCount(width);column++)
+            {
+                var key=new Vector2I(column,row+level*rows);
+                using var decoded=UnpackHarbourTile(codec,tiles,key);
+                var page=decoded.GetData();
+                Check(page.Length==PageBytes,$"Harbour tile {key} has unexpected size");
+                int left=column*PageSize-1,top=row*PageSize-1;
+                int first=Math.Max(0,left),length=Math.Min(width,left+PageEdge)-first;
+                for(int j=0;j<PageEdge;j++)
+                {
+                    int y=Math.Clamp(top+j,0,height-1);
+                    int from=(int)reference.GetMipmapOffset(level)+2*(width*y+first);
+                    if(!data.AsSpan(from,length*2).SequenceEqual(page.AsSpan(2*(PageEdge*j+first-left),length*2)))
+                        throw new Exception($"Harbour tile {key} differs at row {j}");
+                }
+            }
+        }
+        using var tail=coarse.GetImage();
+        Check(data.AsSpan((int)reference.GetMipmapOffset(2)).SequenceEqual(tail.GetData()),"Distant harbour levels changed");
+        GD.Print($"ANTILA_HARBOUR_PIXELS_OK: {tiles.Count} imported tiles, gutters and coarse levels match the source");
     }
 
     private void CheckPageStreaming(ImageTexture texture,Vector3 original)
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
-        using var reference=texture.GetImage();
-        var data=reference.GetData();
-        // Check each interior row and both gutters, including partial edge tiles.
-        int rows=PageCount(_harbourPixels.Y);
-        foreach(var key in _harbourTiles.Keys)
-        {
-            int level=key.Y>=rows?1:0;
-            int width=_harbourPixels.X>>level,height=_harbourPixels.Y>>level;
-            using var decoded=DecodeHarbourTile(key);
-            var page=decoded.GetData();
-            Check(page.Length==PageBytes,$"Harbour tile {key} has unexpected size");
-            int left=key.X*PageSize-1,top=(key.Y-level*rows)*PageSize-1;
-            int first=Math.Max(0,left),length=Math.Min(width,left+PageEdge)-first;
-            for(int j=0;j<PageEdge;j++)
-            {
-                int y=Math.Clamp(top+j,0,height-1);
-                int from=(int)reference.GetMipmapOffset(level)+2*(width*y+first);
-                if(!data.AsSpan(from,length*2).SequenceEqual(page.AsSpan(2*(PageEdge*j+first-left),length*2)))
-                    throw new Exception($"Harbour tile {key} differs at row {j}");
-            }
-        }
-        using var tail=_harbourTail!.GetImage();
-        Check(data.AsSpan((int)reference.GetMipmapOffset(2)).SequenceEqual(tail.GetData()),"Distant harbour levels changed");
+        using(var reference=texture.GetImage())
+            CheckHarbourPixels(reference,reference.GetData(),_harbourTail!,_harbourTiles,_tileCodec);
         var initial=_residentTiles.ToArray();
         var approach=original-Vector3.Right*(PageSize*HarbourBounds.Size.X/_harbourPixels.X);
         UpdateHarbourPages(approach,false);
@@ -129,11 +145,17 @@ public partial class Main
     private async Task CheckWorldStreaming(Vector3 original)
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+        if(_terrainMaskMode==TerrainMaskMode.Runtime)
+        {
+            using var district=LoadTerrainMask("surface_mask",Map.Bounds);
+            using var dense=district.GetImage();
+            CheckTerrainTilePixels(dense,_districtMask!,_districtTiles!,TerrainTileLayout.District);
+        }
         if(_harbourTail!=null) // The full bake check uses the canonical dense image.
         {
             using var texture=LoadHarbourRg8(HarbourBounds);
             CheckPageStreaming(texture,original);
-            if(DisplayServer.GetName()!="headless")await CheckHarbourPageFiltering(texture,original);
+            if(DisplayServer.GetName()!="headless")await CheckTerrainFiltering(texture,original);
         }
         Check(StreamLead(Basis.Identity,20)==Vector3.Forward*96 && StreamLead(Basis.Identity,-4)==Vector3.Back*24,
             "Streaming lead must follow forward and reverse travel");
@@ -208,7 +230,7 @@ public partial class Main
             Check(_buildingChunks.All(c=>BuildingDistanceSquared(c.Bounds,position)>BuildingLoadRadius*BuildingLoadRadius || c.Instance!=null),"Nearby building chunk missing after destination preparation");
             Check(_buildingChunks.All(c=>c.Instance==null || BuildingDistanceSquared(c.Bounds,position)<=BuildingKeepRadius*BuildingKeepRadius),"Distant detail was not evicted");
             Check(_buildingChunks.All(c=>c.Proxy.Visible==(c.Instance==null)),"Building detail/proxy handoff left a hole or duplicate");
-            Check(!headless || !_buildingChunks.Any(c=>c.Requested),"Headless streaming must not create mesh resources on loader threads");
+            Check(!headless || !_buildingChunks.Any(c=>c.Pending!=null),"Headless streaming must not create mesh resources on loader threads");
             Check(_buildingVertices==_buildingChunks.Where(c=>c.Instance!=null).Sum(c=>c.Vertices) &&
                 (_buildingVertices<=BuildingVertexBudget || _buildingChunks.All(c=>c.Instance==null ||
                 BuildingDistanceSquared(c.Bounds,position)<=BuildingLoadRadius*BuildingLoadRadius)),"Building cache exceeded its optional geometry budget");
@@ -259,7 +281,7 @@ public partial class Main
             int background=0;
             if(headless)
             {
-                Check(!_buildingChunks.Any(c=>c.Requested),"Headless streaming issued a threaded chunk request");
+                Check(!_buildingChunks.Any(c=>c.Pending!=null),"Headless streaming issued a threaded chunk request");
                 Check(_buildingChunks.Count(c=>c.Instance!=null)>beforeApproach,"Headless streaming did not load approaching detail synchronously");
                 Check(NearbyMissing(approach),"Headless stationary prefetch check needs more approaching detail chunks");
                 int previous=_buildingChunks.Count(c=>c.Instance!=null);
@@ -268,13 +290,13 @@ public partial class Main
                     await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                     _buildingStreamingCheck=false;UpdateWorldPhysics();_buildingStreamingCheck=true;
                     int current=_buildingChunks.Count(c=>c.Instance!=null);
-                    Check(current>previous && !_buildingChunks.Any(c=>c.Requested),"Headless stationary focus stopped synchronous chunk loading");
+                    Check(current>previous && !_buildingChunks.Any(c=>c.Pending!=null),"Headless stationary focus stopped synchronous chunk loading");
                     previous=current;
                 }
             }
             else
             {
-                Check(_buildingChunks.Any(c=>c.Requested),"Approaching a new chunk did not request background loading");
+                Check(_buildingChunks.Any(c=>c.Pending!=null),"Approaching a new chunk did not request background loading");
                 for(int frame=0;frame<600 && next.Instance==null;frame++)
                 {
                     _buildingStreamingCheck=false;UpdateWorldPhysics();_buildingStreamingCheck=true;
@@ -285,7 +307,7 @@ public partial class Main
             }
             // Leave outstanding requests behind, then immediately return: stale jobs must be drained and discarded.
             Bus.ResetAt(_harbourRoutes[10].Points[^1],0);Window(Bus.Position);Bus.ResetAt(original,Map.Heading(22));Window(original);
-            Check(!_buildingChunks.Any(c=>c.Requested),"Teleport retained obsolete background requests");
+            Check(!_buildingChunks.Any(c=>c.Pending!=null),"Teleport retained obsolete background requests");
             GD.Print($"ANTILA_BUILDING_STREAMING_OK: {detailed}/{_buildingChunks.Count} initial detail chunks; peak {peak}; {teleports+2} teleports, real roof collision, {(headless?"main-thread":"background")} approach, eviction and return");
         }
         finally

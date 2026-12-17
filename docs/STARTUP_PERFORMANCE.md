@@ -1,6 +1,6 @@
 # Startup memory and scenery placement — 30–31 October 2026
 
-See [first-drive loading](#first-drive-loading) for the current launch flow and measurements. The earlier sections document the eager-world terrain and scenery fixes. The [building-streaming change](BUILDING_STREAMING.md) bounds detailed-building residency; the final combined-source startup measurement and verification are recorded below.
+See [first-drive loading](#first-drive-loading) for the selector and [compact terrain imports](#compact-terrain-imports) for the latest measurements. The earlier sections document previous terrain, scenery and [building streaming](BUILDING_STREAMING.md) changes.
 
 The 29 October native `just run` investigation reproduced a menu that had not appeared after three minutes. Scenery placement took 154.22 seconds and allocated 12.83 GiB cumulatively in C#. Terrain construction later raised the process's macOS physical footprint to 9.83 GiB before the diagnostic monitor stopped it. Those were bounded diagnostic runs, not an observed out-of-memory crash or a steady-state measurement. [Investigation](../evidence/startup-memory-investigation-2026-10-29/REPORT.md).
 
@@ -76,7 +76,7 @@ Managed-collection and macOS allocator-relief experiments were discarded: collec
 
 ## Baked terrain masks
 
-Normal play uses lossless baked terrain data from `Assets/Textures/TerrainMasks/`, avoiding large managed raster buffers and repeated polygon/stroke work on every launch. Surface and harbour masks remain RGB PNG imports; the [7 November recreation follow-up](#sparse-recreation-mask--7-november-2026) stores occupied mask pages in a compact atlas. `RoadMap.CreateSurfaceMask` remains the sole generator; the existing builders supply the same ordered lots, pavement, park paths, roads and recreation triangles. World bounds, channels and source-image budgets are preserved. All terrain data remains resident; pages are not streamed.
+Normal play uses lossless baked terrain data from `Assets/Textures/TerrainMasks/`, avoiding large managed raster buffers and repeated polygon/stroke work on every launch. The district and recreation PNGs and the RG8 harbour resource provide the source for the [compact terrain imports](#compact-terrain-imports). The [original recreation atlas](#sparse-recreation-mask--7-november-2026) remains part of the verified bake. The existing builders supply the same ordered lots, pavement, park paths, roads and recreation triangles to `RoadMap.CreateSurfaceMask`, the sole generator. World bounds, channels and source-image budgets are preserved. The camera controls district residency and which harbour pages the renderer holds.
 
 The PNG import settings retain mipmaps, disable lossy compression and disable automatic 3D compression detection. `Data/terrain-masks.json` records each image's bounds, dimensions, format, mip count and full pixel/mip SHA-256. Ordinary startup checks bounds and dimensions without reading the large images back from the renderer. There is no runtime generation fallback.
 
@@ -88,7 +88,7 @@ When changing road/building/open-space data, mask inputs or rasterizer behavior,
 ./run.command -- --building-check
 ```
 
-The first command assembles the usual source geometry and writes all three canonical PNGs, metadata and the compact recreation derivative, then exits before bus/HUD construction. The next invocation imports the saved PNGs before the check runs. `--terrain-mask-check` regenerates the current expected images and checks exact RGB pixels, every mip level and world bounds against the imported assets, then exits. The full `--self-test` includes this asset comparison and the sparse recreation CPU round-trip/binding checks. The native filtering gate is a separate `--sparse-recreation-check` invocation. `--surface-check` continues to test the synthetic rasterizer cases independently. Regeneration and checking need only the existing C# build and Godot; no Python or network dependency is added to play.
+The first command assembles the usual source geometry and writes all three canonical PNGs, metadata, compact recreation data, the RG8 harbour resource and all three `.antmask` digests. The next invocation imports the PNGs and refreshes any changed terrain textures before the check runs. `--terrain-mask-check` regenerates the current expected images and checks exact RGB pixels, every mip level and world bounds against the imported assets, then exits. The full `--self-test` includes this asset comparison and the sparse recreation CPU round-trip/binding checks. The native filtering gate is a separate `--sparse-recreation-check` invocation. `--surface-check` continues to test the synthetic rasterizer cases independently. Regeneration and checking need only the existing C# build and Godot. The game continues to run offline.
 
 
 ### Local measurements — 31 October 2026
@@ -474,7 +474,7 @@ The loader uses the bus heading and signed speed to look up to six seconds or 96
 
 ### Terrain tile lifetime
 
-The first drive decodes the validated 9,964 × 6,734 RG8 harbour road and paving mask once. Godot copies the two finest levels into 1,333 individually compressed tiles. The [tile codec](../Scripts/HarbourTileCodec.gd) keeps raw pixels inside Godot. C# stores 3.7 MiB of compressed data and receives an image handle on each decode. This avoids a 170.6 MiB managed copy during loading and a temporary 130 KiB managed array per upload. The renderer keeps 49 fine and 25 medium slots plus the original coarser mip levels. It uploads up to two tiles per frame during a drive and fills the destination window immediately on a reset.
+In the original streaming build (`8cd26eab`), the first drive decoded the validated 9,964 × 6,734 RG8 harbour road and paving mask once. Godot copied the two finest levels into 1,333 individually compressed tiles. [Compact terrain imports](#compact-terrain-imports) now do that work before launch. The [tile codec](../Scripts/HarbourTileCodec.gd) keeps 3.7 MiB of compressed data in Godot and returns an image handle on each decode. This avoids a 170.6 MiB managed copy during loading and a temporary 130 KiB managed array per upload. The renderer keeps 49 fine and 25 medium slots plus the original coarser mip levels. It uploads up to two tiles per frame during a drive and fills the destination window immediately on a reset.
 
 One-texel borders preserve bilinear filtering across tile edges. The shader uses the original image dimensions for the sampling gradients because the height rounds down at the second mip level. Where a diagonal view crosses the edge of the map, the shader uses the mip level selected by the existing lookup texture. It falls back to coarser coverage while a tile is absent. The source mask and DVC files are unchanged. The base terrain, main road meshes, placement records, shared models and skyline remain resident.
 
@@ -531,6 +531,206 @@ A further 1,000 full replacements with no diagnostic collection increased RSS by
 
 The native and headless streaming checks covered seven resets, background loading or its headless equivalent, collision, eviction and return. A bridge probe used 86 of 976 road bodies. H1 used 423 of 16,426 prop placements and 54 of 3,687 detailed building chunks. The GPS and menu checks covered eight Free Drive starts, 30 guides, all three services and a 2880 × 1800 map resize. Render buffers rose from 172.5 to 204.5 MiB during the resize. All nine [restart cases](BUILDING_STREAMING.md#verification-and-memory) passed.
 
-One existing check still fails on this Linux software renderer. `--sparse-recreation-check` compared the separate park and sports-ground mask with its dense reference. All 77,011,247 source mip pixels matched. Both `52b31c7d` and this build flagged the same 88,198 of 214,433,792 GPU samples at the 1/255 threshold. All 144 reported per-view counts and the two reference screenshots matched between builds. Additional diagnostics found one sample at or above 2/255 and none at 3/255. The recreation sampler and threshold are unchanged.
+One existing check failed on this Linux software renderer in `8cd26eab`. The [compact park texture](#compact-terrain-imports) subsequently passed it. `--sparse-recreation-check` compared the separate park and sports-ground mask with its dense reference. All 77,011,247 source mip pixels matched. Both `52b31c7d` and `8cd26eab` flagged the same 88,198 of 214,433,792 GPU samples at the 1/255 threshold. All 144 reported per-view counts and the two reference screenshots matched between builds. Additional diagnostics found one sample at or above 2/255 and none at 3/255. The recreation sampler and threshold were unchanged in that comparison.
 
 Local evidence in `evidence/ram8/` includes the offline `report.html`, the run commands in `README.md`, the two sets of drive peaks in `summary.csv` and `confirmation.csv`, all six repeat runs in `paired.csv`, the 121-visit sequence in `extended.csv`, and the known failure comparison in `sparse-comparison.csv`. The diagnostic runs that load dense references are separate from the gameplay measurements.
+
+## Compact terrain imports
+
+After restoring the DVC assets, `just run` builds the C# editor plugin before Godot scans the project. The plugin prepares three terrain resources in `.godot/imported/`. Further launches reuse this cache. The selector still waits for the player to confirm a drive before loading the world.
+
+- **Harbour.** The [importer](../addons/terrain_masks/TerrainMaskImporter.cs) splits the two finest RG8 levels into 1,333 independently compressed tiles. The original lower levels and the compressed tiles travel together in a single resource. The game still checks the RG8 file against its manifest. A drive no longer decodes the full 170.6 MiB image or reads it back from the renderer. The camera window still has 74 slots and accepts at most two uploads per frame during movement.
+- **District.** Of 799,795 patches in the two finest RGB levels, 68,610 are distinct including the neighbouring pixels used for filtering. A 4,096 × 1,280 atlas stores the lookup table and one copy of each 6 × 6 patch with a one-pixel border. The [sampler](../Assets/Materials/terrain-tiles.gdshaderinc) shares this atlas between the ground and road paint. Godot filters the other 11 original levels directly. Both textures follow the [same camera thresholds](#gameplay-memory) and are released together.
+- **Parks.** The same sampler handles 392,364 patches spread over the four finest recreation levels. A 4,096 × 272 atlas holds 2,750 distinct 14 × 14 patches with one-pixel borders. A 512 × 440 texture preserves the remaining ten levels. The shader adjusts derivatives for the original image height of 7,051 pixels. Godot still checks the original three sparse resource hashes. Ordinary play uses the compact pair and the existing mip selection helper.
+
+| Godot texture counter | Original MiB | Compact MiB |
+| --- | ---: | ---: |
+| District | 87.8 | 25.5 |
+| Parks | 32.0 | 5.1 |
+| Combined | 119.8 | 30.6 |
+
+Each isolated unload returned to the same 8,220,963 bytes on the renderer. The unchanged 65,532-byte helper is outside the table. These measurements overlap process RSS. A distant start can already skip the district allocation in either build.
+
+The short `.antmask` files contain SHA-256 digests. The district and recreation digests cover original RGB pixels including mipmaps. The harbour digest covers `harbour-rg8.res`. A full terrain bake updates all three. The targeted `--sparse-recreation-bake` and `--harbour-rg8-bake` commands refresh their respective digests. Keep markers, import sidecars and matching metadata in Git and binaries in DVC. After a digest mismatch, check the DVC checkout before regenerating anything. Changes to the packed layout need a matching importer version, shader and checks.
+
+The [editor plugin](../addons/terrain_masks/TerrainMaskPlugin.cs) retries invalid or outdated imports once after the first filesystem scan. A clean import processed all 3,767 models and three masks. A repeat processed none of them. On a project with its model cache already present, updating all three masks took the editor process to 1,232.4 MiB peak RSS. A warm import peaked at 746.3 MiB. These processes exit before the game starts. Supplying bad digests in an isolated copy failed all three imports. Correcting them restored the cache. In a separate test, repairing just a damaged harbour file rebuilt only that resource, including when the marker itself had not changed. The recovered files were byte-identical to the originals.
+
+The [background loader](BUILDING_STREAMING.md#background-loading-and-release) also changed. It takes district and building resources from completed .NET tasks to avoid retaining Godot 4.6.2 load tokens. The load and eviction distances, shared materials, per-frame budgets and synchronous physics window are unchanged.
+
+### Matched drive measurements
+
+The reference is `8cd26eab`. The tests used identical assets, Godot 4.6.2 .NET debug on Linux, Mesa llvmpipe in Compatibility mode, dummy audio and a 1280 × 800 window. Each service run drove H1, H2 and H3 consecutively with 83 scheduled draws. Each short Free Drive visit rendered every frame. RSS was sampled every 100 ms and at driving checkpoints. Active peaks cover the interval between the first and last checkpoint in a drive. Whole-process peaks use the Linux high-water counter and include loading and switches. All values are MiB. Software rendering contributes to RSS and macOS physical footprint uses different accounting.
+
+| Peak RSS | Reference 1 | Local 1 | Saved 1 | Reference 2 | Local 2 | Saved 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| H1–H3 active | 2,064.7 | 1,873.1 | 191.6 | 2,025.3 | 1,911.2 | 114.1 |
+| H1–H3 whole process | 2,065.8 | 1,873.4 | 192.4 | 2,026.1 | 1,911.2 | 114.8 |
+| Free Drive active | 2,137.8 | 1,891.7 | 246.1 | 2,061.0 | 1,895.0 | 166.0 |
+| Free Drive with switches | 2,271.9 | 1,892.1 | 379.8 | 2,263.1 | 1,895.3 | 367.8 |
+
+Both builds followed the same paths in two independent launches per scenario. Each pair matched at all 1,235 service checkpoints and all 48 Free Drive checkpoints for simulation time, distance, speed, elevation, stop index, passengers and collisions. Each service run handled 119 passengers at 15 stops with no contacts or red-light violations. Background jobs finished on different frames, with peak differences of 40 nodes in the first service comparison and 50 in the second.
+
+Using the same reference recordings, the terrain changes alone saved 86.8–98.4 MiB during service and 240.5–333.3 MiB across Free Drive including switches. Process memory varies between launches, so subtracting these savings from the combined figures would give an unreliable estimate of the loader’s effect. Godot logged a live-object warning at shutdown in one of four reference runs and two of four terrain-only runs. It logged none in the four combined runs. The [isolated loader tests](BUILDING_STREAMING.md#background-loading-and-release) check for retained resources directly.
+
+A separate selector launch measured 347.6 MiB on the reference and 347.0 MiB after the terrain changes. Both reported 13.0 MiB of textures and 8.2 MiB of buffers. Neither had loaded terrain. In a separate cold drive from Tai Wai, the process high-water reading by the end of harbour setup fell from 790.7 to 405.5 MiB. On the third rendered frame after loading the rest of the city, RSS was 1,353.2 and 1,337.1 MiB respectively.
+
+Three more runs per build alternated Tai Wai and Tsim Sha Tsui ten times. Median process peak fell from 2,220.9 to 1,839.3 MiB. Median RSS after returning to Tai Wai fell from 2,017.4 to 1,839.2 MiB. The median increase from the first Tai Wai visit to the last was still 557.6 MiB locally. All 66 paired driving and node-count samples matched, with 14,738 nodes and no orphan nodes at the end.
+
+A 31-visit run at 640 × 400 drew once per visit. Peak RSS fell from 2,111.9 to 1,749.7 MiB, with final readings of 1,907.7 and 1,749.5 MiB. The local build began at 1,201.8 MiB. On every return to Tai Wai, Godot reported 110.0 MiB of textures, 144.5 MiB of buffers, 14,738 nodes and 7,030 resources. These counters overlap. These counts stayed constant after the first return, while RSS could still grow.
+
+### Verification
+
+Run `just run --headless --fixed-fps 60 -- --loading-check` for the selector, cold drive, eviction and warm prefetch. Use `just run --headless -- --terrain-mask-check` or the full `--self-test` to compare imported pixels, borders and coarse levels against the canonical masks. Run `just run -- --streaming-check` with the native renderer to test tile reuse, camera changes, collision, paint cutoffs and texture filtering. These diagnostic checks intentionally load the large reference images. Measure ordinary drives separately.
+
+The final local build passed `--self-test` with 380 success markers, including 76 streaming paths, 499,327 bus clearance queries and all three services. The workspace launcher rebuilt with zero compiler warnings or errors and passed `--streaming-check` after the background loader change. The ExportRelease build also compiled cleanly. DVC status was unchanged after the tests.
+
+On this renderer all 12,451,840 district samples in 190 views and 3,342,336 harbour samples in 51 views differed by less than 1/255. A further 665 rotated district views flagged six of 43,581,440 samples at that threshold. All six differences were below 1.5/255. Every road-paint decision matched.
+
+Run `just run -- --sparse-recreation-check` for the dedicated park comparison. The new sampler passed all 214,433,792 GPU comparisons under the original 1/255 threshold. All 77,011,247 source mip pixels matched exactly. The dense and compact captures had identical SHA-256 digests. The dedicated `--harbour-rg8-check` also passed 186,122,240 samples across 710 views. The building check passed 1,072 roof probes, all 72 play-area boundary probes and asphalt priority.
+
+A separate test froze six real 1280 × 800 scenes and rebound the two original shaders, their original textures and the matching metadata. H1, H2, H3 and the H1 return differed by 568, 0, 529 and 568 pixels, all by one RGB step. Overhead comparisons of courts in Mong Kok and East Kowloon matched exactly. Blanking the relevant mask affected every view. Restoring the local textures reproduced each initial frame exactly.
+
+In the frozen H1, H2 and H3 views, each shader configuration submitted the same draw calls and primitives. Each timed draw and image readback followed an untimed warmup. Across six samples per configuration per view, median time changed by −0.2% on H1, +3.1% on H2 and +0.9% on H3. The ranges overlapped in all three views. These measurements cover Linux software rendering and cannot predict frame rates on a Mac.
+
+With the terrain changes alone, the headless restart check restored 3,796 city meshes, 55 collision shapes and 54 detailed chunks across the initial launch and nine reloads. Peak RSS fell from 1,335.8 to 1,162.4 MiB. With the new loader as well, two immediate restarts and a quit after requesting district and building resources completed without errors. The separate `--map-guides-check` passed all eight Free Drive starts with keyboard and mouse, 30 guided shortcuts and all three service maps. The map check under a Mesa OpenGL 4.1 core context refreshed the map after a resize from 1440 × 900 to 2880 × 1800. Godot reported 172.5 and 204.5 MiB of render buffers, both under its 512 MiB test limit.
+
+### Memory after leaving the district
+
+An earlier three-visit test with the district and harbour changes ran the same menu inputs and four seconds of acceleration and braking in each location. At six checkpoints the simulated bus state and node counts matched in all three processes. Each row shows end-of-visit RSS in MiB before any test-only garbage collection.
+
+| Rendering mode | First Tai Wai | Tsim Sha Tsui | Return to Tai Wai | Increase |
+| --- | ---: | ---: | ---: | ---: |
+| Headless | 765.8 | 768.6 | 768.9 | 3.1 |
+| Graphics resources loaded, drawing disabled | 978.3 | 1,018.2 | 1,018.5 | 40.2 |
+| Two draws per visit | 1,346.6 | 1,838.3 | 1,840.5 | 494.0 |
+
+The largest increase followed drawing the dense scene. Process RSS includes memory retained by the allocator and the graphics driver after the scene releases its textures.
+
+In a diagnostic Linux project, two more 1280 × 800 runs ended at 1,888.4 and 1,858.3 MiB. Managed collection reduced these readings by about 19 MiB each. Asking glibc to return unused memory with `malloc_trim(0)` then released 301.9 and 302.0 MiB. At 2560 × 1600, the return visit used 2,099.5 MiB, falling to 2,080.7 after collection and 1,772.0 after the trim. All three visits finished with 14,738 nodes. The diagnostic ran after the drive stopped, so it does not establish a safe way to reclaim that memory during play. It includes memory that may already have been reusable before the first visit. The game does not call `malloc_trim`.
+
+Two further pairs tested the combined changes at 640 × 400. Each pair compared a single visit with 31 visits in separate processes. The second pair reversed the order. After the first visit a trim could already release 56.8 and 68.9 MiB. After 31 visits it released 214.7 and 201.5 MiB. Subtracting the single-visit controls leaves 157.9 and 132.6 MiB of extra reclaimable memory. The longer runs still used 437.1 and 376.3 MiB more after collection and trimming.
+
+In the 31-visit runs, the changes in RSS over the final ten switches were 0.0, +55.5 and +0.1 MiB across the main test and two diagnostic repeats. A separate teardown comparison dropped the entire driving scene after one or 31 visits, drew a fresh selector, collected twice and trimmed again. All four processes ended with six nodes, four resources, no cached terrain imports, 11.1 MiB of textures and 52.2 MiB of buffers. Even then, the longer runs used 334.4 and 384.5 MiB more than their controls. Ordinary Tab switches keep the world for quick reuse.
+
+### Native allocation profile
+
+A separate Heaptrack 1.5 run recorded outstanding native allocation requests by library at 640 × 400. These figures measure requested bytes, which differ from process RSS. The allocations still live after closing the driving scene and trimming were 426.6 MiB larger in Mesa after 31 visits than after one visit. The corresponding difference in allocations attributed to Godot was 0.8 MiB. At shutdown, outstanding Mesa allocations fell to about 0.1 MiB in both traces.
+
+Matching the stacks to Mesa 25.0.7 debug symbols attributed 273.3 MiB of the difference to triangle setup, 39.1 MiB to other llvmpipe scene data and 97.7 MiB to texture allocations. The software driver [reclaims finished work when a scene is reused](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.0.7/src/gallium/drivers/llvmpipe/lp_setup.c#L79-116). [Cleanup](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.0.7/src/gallium/drivers/llvmpipe/lp_scene.c#L223-322) releases resource references and frees the extra data blocks. A drop in live game nodes can therefore precede a drop in driver memory.
+
+With three llvmpipe workers, two 31-visit profiles had 619.3 and 558.9 MiB of outstanding Mesa allocations after teardown. For a diagnostic run with [synchronous rasterization](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.0.7/src/gallium/drivers/llvmpipe/lp_rast.c#L1108-1124), the corresponding reading was 173.6 MiB. Godot accounted for 169.9–170.2 MiB across these three profiles. Thread scheduling changes how quickly a software driver can draw. The game does not override it.
+
+The savings remained visible in two more unprofiled ten-switch comparisons at 1280 × 800 with synchronous software drawing. Peaks fell from 1,612.6 to 1,381.3 MiB and from 1,581.5 to 1,370.9 MiB. The differences at the final return were only 26.7 and 7.1 MiB. All 44 paired checkpoints matched for driving state and node counts. This gives stronger evidence for reducing peak memory during switches than for predicting a fixed saving after returning. The next useful comparison for macOS is a native graphics trace and process physical footprint over the same drive.
+
+Local evidence in `evidence/ram9/` includes an offline `report.html`, reproduction commands in `README.md`, the per-drive measurements, gate logs and the loader stress test in `loader-results.csv`. Measurements cover the game process unless labelled as editor runs.
+
+## Free Drive return test
+
+Run from the project root with the same display settings for both builds. The launcher rebuilds the local checkout and imports changed assets first. Each invocation starts a new game process. Use different filenames for each recording.
+
+```sh
+just memory --resolution 1280x800 2>&1 | tee menu.log
+just memory-drive --resolution 1280x800 2>&1 | tee drive.log
+just memory-drive --resolution 1280x800 --disable-render-loop 2>&1 | tee scheduled.log
+just memory-drive --headless 2>&1 | tee headless.log
+```
+
+The menu test samples the selector and exits before loading the city. For a normal menu reading, use `ANTILA_MEMORY menu` before the diagnostic garbage collection. The first driving command draws every frame. The second draws the selector and two frames per visit, at ticks 60 and 240. The third runs without graphics. Compare runs in the same mode. Both recipes accept Godot options. Add `--audio-driver Dummy` on a machine without audio hardware. A fixed 60 Hz simulation makes the drive repeatable even on slow machines. Timing these runs does not measure interactive frame rate.
+
+Each run starts on the cold selector. The test takes the Free Drive card to Tai Wai, switches to Tsim Sha Tsui and returns to Tai Wai twice. At each start the bus accelerates for 160 ticks and brakes for 80. It must cover 7–9 m, stop and avoid collisions. Each `ANTILA_DRIVE_VISIT` line includes distance, contacts, building chunks, pending loads, scenery and road cells, district texture residency, resource count and orphan nodes. The last `ANTILA_DRIVE_MEMORY_OK` line gives the change between visits 1 and 5. The test uses the usual initial scene cleanup and adds no forced collections while driving.
+
+The `ANTILA_MEMORY` lines report the game process in MiB. Linux and Windows include peak working set. On macOS, compare `footprint_mib` and `peak_footprint_mib` from [Apple’s process usage counters](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/resource.h). The peak is cumulative from launch. If a call fails, the line includes `footprint_unavailable_errno`. Keep RSS separate from physical footprint. Managed memory, Godot’s internal allocations, textures and buffers overlap with process memory. Adding them double-counts bytes. The macOS structure layout and error handling were checked against a native fixture on Linux. A physical Mac measurement is still needed.
+
+### What stays loaded
+
+The game keeps the shared city available between trips. Each Tsim Sha Tsui visit in this test had 54 detailed building chunks and the district texture. Each return to Tai Wai ended with zero detailed building chunks, zero pending building loads, the district texture released and zero orphan nodes. The node count returned to the initial Tai Wai value for that build.
+
+The skyline is still visible from a distance. The game now [compacts the proxy meshes](BUILDING_STREAMING.md) one pack at a time. The [tactile paving](FOOTPATH_POLISH.md) keeps all 416 ochre bases and streams the fine studs in 19 groups near the camera. The [local GPS](ROUTES.md#map-drawing) draws nearby streets directly. Whole-region textures are only prepared when a player opens the regional map or a guided itinerary.
+
+In two pairs of 640 × 400 Linux allocation traces with one draw per visit, the paving and skyline changes reduced outstanding Mesa requests on the final visit from 799.3 to 644.7 MiB and from 724.2 to 645.6 MiB. The pairs ran in opposite orders. Godot’s native requests were 415.6 and 415.3 MiB in both pairs. These figures are allocation sizes from Heaptrack. The process measurements below use RSS.
+
+In a separate test each version reloaded a fresh selector after five visits, three times. After diagnostic collections each fresh selector had six nodes, four resources and no cached assets among 3,915 paths checked. One pavement texture cleared on the third collection in the paving build. Rendering buffers remained at 52, 76 and 78 MiB after successive reloads in both versions. The renderer can retain memory after the scene releases resources.
+
+### Free Drive results
+
+These runs used Godot 4.6.2 .NET, C# Debug and GL Compatibility on Linux with Mesa 25.0.7 llvmpipe. Each build adds to the preceding one. Main is `8cd26eab` with the recorder. Terrain adds compact imports and background loading. Paving adds the local studs and earlier skyline cleanup. Combined also changes how the HUD draws and caches maps. The source assets are identical. Several isolated game instances shared this software renderer. The numbers describe individual process memory on this machine.
+
+In menu-only runs with silent audio, main used 336.5 MiB RSS at 1280 × 800 and 413.7 MiB at 2880 × 1800. The combined version used 334.6 and 406.3 MiB. Each version ran once at each size, so the small differences can include run-to-run variation. These settled samples came before the menu test’s diagnostic collection. Godot reported 13.0 and 50.7 MiB of textures respectively, and 8.2 MiB of buffers at both sizes.
+
+At 1280 × 800 with every frame drawn, the table gives resident memory in MiB at the selector and after each drive. The peak is the process high-water mark up to the final sample. TW is Tai Wai and TST is Tsim Sha Tsui. Each build ran once.
+
+| Build | Selector | TW 1 | TST 1 | TW 2 | TST 2 | TW 3 | Peak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Main | 347.8 | 1,407.1 | 2,026.6 | 2,033.5 | 2,041.8 | 2,049.2 | 2,255.0 |
+| Terrain | 347.5 | 1,369.2 | 1,923.5 | 1,929.5 | 1,941.8 | 1,947.9 | 1,954.0 |
+| Paving | 347.1 | 1,354.6 | 1,834.8 | 1,842.9 | 1,870.5 | 1,877.3 | 1,881.2 |
+| Combined | 318.5 | 1,242.2 | 1,727.9 | 1,737.3 | 1,776.2 | 1,788.1 | 1,788.1 |
+
+Compared with main, the combined build used 164.9 MiB less on the first drive, 261.1 MiB less on the last return and 466.9 MiB less at peak. Within the combined run the last return was 545.9 MiB above the first drive.
+
+Separate runs compared window sizes with two draws per visit. The numbers are **first drive / last return / peak** in MiB. Each graphical entry averages two runs. The headless column gives one run without graphics per build.
+
+| Build | 1280 × 800 | 2880 × 1800 | Headless |
+| --- | ---: | ---: | ---: |
+| Main | 1,291.8 / 1,896.5 / 2,099.6 | 1,578.0 / 2,282.4 / 2,452.5 | 785.4 / 818.1 / 967.8 |
+| Terrain | 1,300.0 / 1,812.7 / 1,812.7 | 1,565.4 / 2,149.1 / 2,149.1 | 780.8 / 784.1 / 843.0 |
+| Combined | 1,196.1 / 1,577.7 / 1,577.7 | 1,423.9 / 1,915.2 / 1,915.2 | 738.4 / 751.9 / 794.7 |
+
+### Longer runs
+
+At 1280 × 800 the test started in Tai Wai and cycled through all eight Free Drive places three times. Each visit drew at the end of a four-second drive. The second circuit also opened Shift+M at every stop. Each run had 25 visits. The first four readings below are from Tai Wai. All three builds matched in position, distance, speed and contacts at each visit. The 24 regional texture hashes matched. The combined build rose another 24.3 MiB over its last circuit, so the shorter loop below cannot establish a memory ceiling for the entire city. Values are in MiB.
+
+| Build | First drive | First return | With overview | Last return | Peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Main | 1,294.1 | 1,969.6 | 2,013.5 | 2,021.5 | 2,226.8 |
+| Terrain | 1,265.8 | 1,780.0 | 1,881.0 | 1,906.8 | 1,906.8 |
+| Combined | 1,158.7 | 1,606.0 | 1,698.0 | 1,722.3 | 1,722.3 |
+
+On the incline in Sham Tseng the stationary bus oscillated vertically by about 34 mm while physics ran. We reproduced this on main with the map closed. All 2,904 height readings matched at corresponding active ticks in headless tests with and without a pause on both builds. The bus never moved horizontally and held its transform while paused.
+
+A separate run alternated Tai Wai and Tsim Sha Tsui 30 times at 640 × 400, drawing once per visit. The last column gives the change in RSS at Tai Wai over the last ten switches in MiB.
+
+| Build | First drive | First return | Last return | Peak | Last ten |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Main | 1,245.1 | 1,603.2 | 1,840.8 | 2,048.3 | -3.0 |
+| Terrain | 1,212.5 | 1,575.2 | 1,768.7 | 1,768.7 | 9.1 |
+| Combined | 1,139.8 | 1,388.4 | 1,637.2 | 1,637.2 | 0.8 |
+
+A 61-visit headless run measured cumulative managed allocation using `GC.GetTotalAllocatedBytes(false)`. Reusing the unchanged selector preview cut allocations over 60 switches from 516.1 to 166.4 MiB. Generation-zero collections fell from 33 to 11. The combined run used 739.6 MiB RSS initially, 762.6 at visit 21 and 766.8 at visit 61. The last six Tai Wai readings spanned 0.2 MiB. Three diagnostic collections after the last visit reduced RSS to 740.4 MiB. Temporary allocation and resident memory measure different costs.
+
+In a further pair of 31-visit Heaptrack recordings, live Mesa allocations on main grew by 439.4 MiB between the first and last visits. They grew by 232.7 MiB on the combined build. Live Godot allocations grew by 5.0 and 9.7 MiB respectively. On the combined build the driver held 719.6 MiB at the last stop, 328.7 MiB after replacing the city and collecting, and 0.1 MiB at process shutdown.
+
+The matching Mesa debug symbols identified 148.4 MiB of the combined build’s increase as llvmpipe scene blocks. Triangle setup accounted for 119.5 MiB of that figure. The driver held 153.8 MiB of scene blocks even after the city was replaced by a fresh selector. Texture allocation stacks grew by 120.4 MiB on main and 3.0 MiB on the combined build. These numbers describe the software renderer’s allocation requests. They exclude the game’s own objects.
+
+After the last stop in the same trace, a diagnostic managed collection and glibc heap trim reduced RSS by 291.7 MiB with the city still loaded. Live Mesa requests stayed the same. Live Godot requests fell by 1.1 MiB. The process can hold reusable memory after the assets have gone. The diagnostic step runs only in this probe. These traces cannot measure the Apple driver or the macOS allocator.
+
+### Driving and display checks
+
+The H1, H2 and H3 service runs matched both main and the terrain version on all 1,235 samples of time, distance, speed, stop index, passenger count, bus height and contacts. The run served 119 passengers at 15 stops without contacts or red-light violations. Each version drew 83 frames on a schedule and at stops. The table gives the highest RSS sampled on each service. The game ran all three routes in sequence, with readings roughly once per simulated second and at stops.
+
+| Service | Main (MiB) | Terrain (MiB) | Combined (MiB) | Saved vs main (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| H1 | 1987.6 | 1916.5 | 1718.4 | 269.2 |
+| H2 | 2032.8 | 1962.5 | 1799.0 | 233.8 |
+| H3 | 2036.6 | 1965.8 | 1800.7 | 235.9 |
+
+Across seven frozen paving comparisons, 9 of 15,488,000 pixels differed. The 1280 × 800 crossing and cab views matched exactly. Removing the studs changed 4,522 pixels in the crossing control. The H1 and H2 views submitted 49.2% and 56.7% fewer primitives respectively. The H3 count stayed unchanged.
+
+With 3D disabled, 26 overview and 48 selector frames matched the respective earlier builds at standard and double resolution. Another 168 pairs matched on first use, reopening and changes of scale. At the 724 px preview width, rejecting offscreen roads before projection reduced median H1 thread time from 101.0 to 11.8 ms and managed allocation from 6.01 to 0.35 MiB in six geometry runs per version. Drawing and readback are excluded from these thread times.
+
+### What it costs to open a map
+
+The HUD draws the regional overview and the guide inset on first use while the bus is paused. These measurements cover the time in milliseconds between input and the first captured frame, including drawing and reading the image back. They compare Paving with Combined, with 3D disabled. Each combination ran twice in opposite build orders. The table gives the mean of both runs. The first driving HUD frame took 380 ms on Paving and 81 ms on Combined at 1440 × 900. At 2880 × 1800 it took 531 and 123 ms. These timings isolate the HUD. Hardware input latency may differ.
+
+| Window | View | Paving, first | Combined, first | Combined, reopen |
+| --- | --- | ---: | ---: | ---: |
+| 1440 × 900 | Regional | 45 | 305 | 34 |
+| 1440 × 900 | Itinerary | 154 | 307 | 30 |
+| 2880 × 1800 | Regional | 114 | 536 | 104 |
+| 2880 × 1800 | Itinerary | 263 | 376 | 101 |
+
+The game keeps the finished textures after first use. In an experiment we shrank the two large maps to 2 × 2 when closed and redrew them on demand. Across eight cycles this freed about 8.65 MiB of reported texture memory at both window sizes. Renderer buffer usage stayed flat. In five cycles the process RSS changed by less than 0.1 MiB. The three larger drops were all on the first attempt in a process. None of the four repeat attempts reduced RSS. Reopening incurred the drawing cost again. The experiment stays outside gameplay.
+
+The final Debug and ExportRelease builds had zero warnings and errors. The full headless self-test completed with 381 success markers. The GL 4.1 checks passed with 124.6 MiB of render buffers initially and 200.5 MiB after the 2× resize. The GPS, loading, 30 guided shortcuts, three services, streaming, collision and terrain checks passed. All 19 GPS captures matched the earlier images. DVC status was clean before and after the measurements.
+
+See `evidence/ram10/` in the measurement workspace for the offline report, commands, recorded counters, images and verification scripts.

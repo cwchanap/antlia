@@ -12,6 +12,7 @@ using FileAccess=Godot.FileAccess;
 public partial class Main
 {
     private const string SparseRecreationRoot="res://Assets/Textures/TerrainMasks/";
+    internal const string ParkMaskPath=SparseRecreationRoot+"recreation_mask.antmask";
     private const string SparseRecreationEvidenceRoot="user://sparse-recreation-check/";
     private const string SparseRecreationMetadataPath="res://Data/sparse-recreation.json";
     private const string SparseRecreationAtlasPath=SparseRecreationRoot+"recreation-sparse-atlas.res";
@@ -29,26 +30,26 @@ public partial class Main
     private Texture2D LoadSparseRecreation(Rect2 bounds)
     {
         var sparse=ReadSparseRecreation();var source=GetTerrainMaskMetadata("recreation_mask",bounds);
-        var (atlas,lookup,lodRamp)=LoadSparseTextures(sparse,source,bounds);
-        ConfigureSparseRecreation(_terrain,sparse,atlas,lookup,lodRamp);
-        GD.Print($"ANTILA_SPARSE_RECREATION_LOADED: {sparse.ActivePages} padded pages; atlas {sparse.AtlasWidth}x{sparse.AtlasHeight}; {sparse.TexturePayloadBytes} decoded texture bytes");
+        var (tail,atlas,lodRamp)=LoadSparseTextures(sparse,source,bounds);
+        ConfigureSparseRecreation(_terrain,sparse,tail,atlas,lodRamp);
+        GD.Print($"ANTILA_SPARSE_RECREATION_LOADED: atlas {atlas.GetWidth()}x{atlas.GetHeight()}, native mip tail {tail.GetWidth()}x{tail.GetHeight()}");
         return atlas;
     }
 
-    private static (Texture2D Atlas,Texture2D Lookup,Texture2D LodRamp) LoadSparseTextures(SparseAssetInfo sparse,TerrainMaskMetadata source,Rect2 bounds)
+    private static (Texture2D Tail,Texture2D Atlas,Texture2D LodRamp) LoadSparseTextures(SparseAssetInfo sparse,TerrainMaskMetadata source,Rect2 bounds)
     {
         ValidateSparseMetadata(sparse,source,bounds);
         VerifySparseResourceHash(SparseRecreationAtlasPath,sparse.AtlasSha256);
         VerifySparseResourceHash(SparseRecreationLookupPath,sparse.LookupSha256);
         VerifySparseResourceHash(SparseRecreationLodPath,sparse.LodRampSha256);
-        var atlas=GD.Load<Texture2D>(SparseRecreationAtlasPath)??throw new Exception("Sparse recreation atlas is missing; run --sparse-recreation-bake");
-        var lookup=GD.Load<Texture2D>(SparseRecreationLookupPath)??throw new Exception("Sparse recreation lookup is missing; run --sparse-recreation-bake");
+        // The original bake stays verifiable. Only the compact import and
+        // the native LOD helper are uploaded while driving.
+        var tail=GD.Load<ImageTexture>(ParkMaskPath)??throw new Exception("Missing imported recreation texture");
+        var atlas=TerrainTiles(tail,source,TerrainTileLayout.Parks);
         var lodRamp=GD.Load<Texture2D>(SparseRecreationLodPath)??throw new Exception("Sparse recreation LOD ramp is missing; run --sparse-recreation-bake");
-        if(atlas.GetWidth()!=sparse.AtlasWidth || atlas.GetHeight()!=sparse.AtlasHeight ||
-           lookup.GetWidth()!=sparse.LookupWidth || lookup.GetHeight()!=sparse.LookupHeight ||
-           lodRamp.GetWidth()!=SparseLodRampWidth || lodRamp.GetHeight()!=1)
-            throw new Exception("Sparse recreation resource dimensions differ from their metadata");
-        return (atlas,lookup,lodRamp);
+        if(lodRamp.GetWidth()!=SparseLodRampWidth || lodRamp.GetHeight()!=1)
+            throw new Exception("Sparse recreation LOD ramp dimensions differ from the expected layout");
+        return (tail,atlas,lodRamp);
     }
 
     private static void ValidateSparseMetadata(SparseAssetInfo sparse,TerrainMaskMetadata source,Rect2 bounds)
@@ -129,18 +130,21 @@ public partial class Main
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
-    private static void ConfigureSparseRecreation(ShaderMaterial material,SparseAssetInfo sparse,Texture2D atlas,Texture2D lookup,Texture2D lodRamp)
+    private static void ConfigureSparseRecreation(ShaderMaterial material,SparseAssetInfo sparse,Texture2D tail,Texture2D atlas,Texture2D lodRamp)
     {
+        var layout=TerrainTileLayout.Parks;
         var mips=new Godot.Collections.Array<Vector4>();
-        foreach(var mip in sparse.Mips)mips.Add(new Vector4(mip.Width,mip.Height,mip.LookupOffset,mip.PageColumns));
+        int start=0;
+        foreach(var mip in sparse.Mips)
+        {
+            mips.Add(new Vector4(mip.Width,mip.Height,start,0));
+            start+=((mip.Width+layout.Side-1)/layout.Side)*((mip.Height+layout.Side-1)/layout.Side);
+        }
         material.SetShaderParameter("sparse_recreation_atlas",atlas);
-        material.SetShaderParameter("sparse_recreation_lookup",lookup);
+        material.SetShaderParameter("sparse_recreation_tail",tail);
         material.SetShaderParameter("sparse_recreation_lod_ramp",lodRamp);
         material.SetShaderParameter("sparse_recreation_size",new Vector2(sparse.Width,sparse.Height));
-        material.SetShaderParameter("sparse_recreation_atlas_size",new Vector2(sparse.AtlasWidth,sparse.AtlasHeight));
-        material.SetShaderParameter("sparse_recreation_lookup_size",new Vector2(sparse.LookupWidth,sparse.LookupHeight));
-        material.SetShaderParameter("sparse_recreation_page_columns",sparse.AtlasColumns);
-        material.SetShaderParameter("sparse_recreation_mip_count",sparse.MipLevels);
+        material.SetShaderParameter("sparse_recreation_fine_levels",layout.Levels);
         material.SetShaderParameter("sparse_recreation_mips",mips);
         material.SetShaderParameter("sparse_recreation_enabled",true);
     }
@@ -249,6 +253,7 @@ public partial class Main
             atlasWidth,atlasHeight,atlasColumns,atlasRows,lookupWidth,lookupHeight,activePages,texturePayloadBytes,
             atlasSha256,lookupSha256,lodRampSha256,mipInfo);
         SaveSparseMetadata(sparse);
+        File.WriteAllText(ProjectSettings.GlobalizePath(ParkMaskPath),expected.Sha256+"\n");
         GD.Print($"ANTILA_SPARSE_RECREATION_BAKED: {activePages} padded pages/{mipCount} mips; atlas {atlasWidth}x{atlasHeight}; lookup {lookupWidth}x{lookupHeight}; {sparse.TexturePayloadBytes} decoded texture bytes");
     }
 
@@ -300,21 +305,20 @@ public partial class Main
             _terrainMaskManifest=ReadTerrainMaskManifest();var sourceInfo=_terrainMaskManifest["recreation_mask"];
             var bounds=new Rect2(sourceInfo.Bounds[0],sourceInfo.Bounds[1],sourceInfo.Bounds[2],sourceInfo.Bounds[3]);
             var sparse=ReadSparseRecreation();
-            var (atlas,lookup,lodRamp)=LoadSparseTextures(sparse,sourceInfo,bounds);
+            var (tail,atlas,lodRamp)=LoadSparseTextures(sparse,sourceInfo,bounds);
             using var source=CreateRecreationMask(bounds);
             RequireSameTerrainMask(sourceInfo,DescribeTerrainMask(bounds,source),"recreation_mask","generated source");
             var sourceTexture=GD.Load<Texture2D>(TerrainMaskAssetPath+"recreation_mask.png")??throw new Exception("Imported recreation reference is missing");
-            using var atlasImage=atlas.GetImage();using var lookupImage=lookup.GetImage();
             if(Convert.ToHexString(SHA256.HashData(source.GetData()))!=sparse.AuthoredMipSha256)
                 throw new Exception("Authored recreation mip bytes changed since --sparse-recreation-bake; rerun the bake");
-            long checkedPixels=CheckSparseRoundTrip(source,atlasImage,lookupImage,sparse);
+            long checkedPixels=CheckSparseRoundTrip(source,tail,atlas,sparse);
             GD.Print($"ANTILA_SPARSE_ROUNDTRIP_OK: {checkedPixels} authored mip pixels");
             var shader=GD.Load<Shader>("res://Assets/Materials/terrain.gdshader")??throw new Exception("Terrain shader is missing");
             var viewport=new SubViewport {Size=new(512,512),World3D=new World3D(),RenderTargetUpdateMode=SubViewport.UpdateMode.Always};AddChild(viewport);
             try
             {
                 var material=new ShaderMaterial {Shader=shader};material.SetShaderParameter("recreation_mask",sourceTexture);
-                ConfigureSparseRecreation(material,sparse,atlas,lookup,lodRamp);
+                ConfigureSparseRecreation(material,sparse,tail,atlas,lodRamp);
                 material.SetShaderParameter("recreation_origin",Vector2.Zero);material.SetShaderParameter("recreation_size",Vector2.One);
                 material.SetShaderParameter("map_origin",Vector2.Zero);material.SetShaderParameter("map_size",Vector2.One);
                 material.SetShaderParameter("sparse_recreation_check_mode",2);material.SetShaderParameter("sparse_recreation_forced_lod",-1f);
@@ -429,7 +433,7 @@ public partial class Main
                     if(image.SavePng(output+"sparse-after.png")!=Error.Ok)throw new Exception("Sparse sparse-recreation capture failed");
                 }
                 if(failedSamples!=0)throw new Exception($"Native sparse renderer differs at {failedSamples} pixel samples over {comparisons}; GPU gate flags channel deltas >= 1/255");
-                GD.Print($"ANTILA_SPARSE_RECREATION_CHECK_OK: {checkedPixels} exact mip pixels; {probes.Count} probe windows; {levels.Count} forced integer/fraction/transition LODs plus natural; {comparisons} GPU-comparison pixels; {sparse.ActivePages} padded pages; {sparse.TexturePayloadBytes} decoded texture bytes");
+                GD.Print($"ANTILA_SPARSE_RECREATION_CHECK_OK: {checkedPixels} exact mip pixels; {probes.Count} probe windows; {levels.Count} forced integer/fraction/transition LODs plus natural; {comparisons} GPU-comparison pixels; {atlas.GetWidth()}x{atlas.GetHeight()} atlas with {TerrainTileLayout.Parks.Levels} tiled levels");
             }
             finally{viewport.QueueFree();}
             QuitGame();
@@ -437,8 +441,16 @@ public partial class Main
         catch(Exception error){GD.PushError("ANTILA_SPARSE_RECREATION_CHECK_FAILED: "+error);QuitGame(1);}
     }
 
-    private static long CheckSparseRoundTrip(Image source,Image atlas,Image lookup,SparseAssetInfo sparse)
+    private static long CheckSparseRoundTrip(Image source,Texture2D tail,Texture2D tiles,SparseAssetInfo sparse)
     {
+        CheckTerrainTilePixels(source,tail,tiles,TerrainTileLayout.Parks);
+        // The DVC bake and the renderer import must each reproduce the source.
+        using var original=GD.Load<Texture2D>(SparseRecreationAtlasPath)??throw new Exception("Missing baked recreation atlas");
+        using var grid=GD.Load<Texture2D>(SparseRecreationLookupPath)??throw new Exception("Missing baked recreation lookup");
+        if(original.GetWidth()!=sparse.AtlasWidth || original.GetHeight()!=sparse.AtlasHeight ||
+           grid.GetWidth()!=sparse.LookupWidth || grid.GetHeight()!=sparse.LookupHeight)
+            throw new Exception("Sparse recreation resource dimensions differ from their metadata");
+        using var atlas=original.GetImage();using var lookup=grid.GetImage();
         if(source.GetFormat()!=Image.Format.Rgb8 || atlas.GetFormat()!=Image.Format.Rgb8 || lookup.GetFormat()!=Image.Format.Rgb8 || source.GetMipmapCount()+1!=sparse.MipLevels || atlas.HasMipmaps() || lookup.HasMipmaps())
             throw new Exception("Sparse resources must preserve native RGB8 source mips and use mipless RGB8 atlas/lookup textures");
         var sourceBytes=source.GetData();var atlasBytes=atlas.GetData();var lookupBytes=lookup.GetData();long pixels=0;

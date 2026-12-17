@@ -1,0 +1,15 @@
+[remap]
+
+importer="antila.terrain_mask"
+importer_version=2
+type="ImageTexture"
+uid="uid://e1hmr7soh81j"
+path="res://.godot/imported/harbour-rg8.antmask-b50e24afa677a9dc7e6b0f370f8306d8.res"
+
+[deps]
+
+source_file="res://Assets/Textures/TerrainMasks/harbour-rg8.antmask"
+dest_files=["res://.godot/imported/harbour-rg8.antmask-b50e24afa677a9dc7e6b0f370f8306d8.res"]
+
+[params]
+
