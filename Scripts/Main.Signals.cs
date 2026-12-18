@@ -281,11 +281,34 @@ public partial class Main
         Check(north.Lamps[0].MaterialOverride == _litLamps[0] && north.Lamps[1].MaterialOverride == _litLamps[1] &&
             north.Lamps[2].MaterialOverride == _darkLamp, "red and amber lens materials");
         RedLightCrossings = violations;
-        Bus.ResetAt(Map.At(22, -7.3f), Map.Heading(22));
         Check(_traffic.Count==30 && _traffic.Count(t=>t.Direction>0)==10 &&
             _traffic.Select(t=>t.Lane).Distinct().Count()==3,"Nathan Road must carry 30 vehicles across three lanes");
         foreach(var lane in _traffic.GroupBy(t=>t.Lane))
+        {
             Check(lane.Select(t=>t.Kind).Distinct().Count()==5,"each lane must carry all five vehicle types");
+            // Straddle each 5 m road sample with one tick. Route distance alone can hide a backwards jump.
+            var vehicle=lane.First();
+            float step=vehicle.Speed/60,halfStep=vehicle.Direction*step/2;
+            for(float station=15;station<Map.Length-TrafficEndMargin;station+=5)
+            {
+                var start=TrafficPose(vehicle,station-halfStep);
+                var motion=TrafficPose(vehicle,station+halfStep).Origin-start.Origin;
+                Check(motion.Dot(-start.Basis.Z)>0 && motion.Length()<1.5f*step,
+                    $"traffic jumped on lane {lane.Key} at {station} m: {motion}");
+            }
+        }
+        // A bus close behind must not block a car moving away through the Granville bend.
+        foreach(var vehicle in _traffic)PlaceVehicle(vehicle,vehicle.Spawn);
+        var car=_traffic.First(t=>t.Lane==7.35f && t.Kind==TrafficKind.Car);
+        PlaceVehicle(car,500.05f);
+        var poseBefore=car.Body.Transform;
+        Bus.ResetAt(poseBefore.Origin+poseBefore.Basis.Z*(car.HalfLength+5.275f+.3f),poseBefore.Basis.GetEuler().Y);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        _signalClock=0;UpdateSignals();
+        _PhysicsProcess(1.0/60);
+        Check((car.Body.Position-poseBefore.Origin).Dot(-poseBefore.Basis.Z)>0,"following bus blocked the car at Granville");
+        GD.Print("ANTILA_TRAFFIC_MOTION_OK: forward travel across road samples in all three lanes and close follower at Granville");
+        Bus.ResetAt(Map.At(22, -7.3f), Map.Heading(22));
         foreach(var vehicle in _traffic)PlaceVehicle(vehicle,vehicle.Spawn);
         var lead = _traffic.Single(t=>t.Lane==7.35f && t.Kind==TrafficKind.DoubleDecker);
         var follower = _traffic.Single(t=>t.Leader==lead);

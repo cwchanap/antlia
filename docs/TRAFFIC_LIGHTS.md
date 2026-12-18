@@ -51,23 +51,25 @@ The window tint is a fixed colour gradient. Wheels, lamps and doors are static d
 
 `Scripts/Main.Traffic.cs` uses each vehicle's half-length to measure the distance from its nose to the signal. The gap between vehicle centres accounts for both half-lengths, 1.5 m of bumper clearance and one second of travel at speed. Each vehicle follows the same leader across the loop boundary. Godot collision checks also cover the player's bus and obstacles. Stops at signals and obstacles can be abrupt.
 
+At bends, vehicles use the same road direction for their heading and lateral offset. `RoadMap.Forward` samples the centreline 2 m ahead and 2 m behind. This keeps vehicles moving forward as they cross the joins between 5 m road segments. Previously the lane offset could jump backwards at a join, so a stopped bus behind a vehicle could block it from pulling away.
+
 ## Traffic benchmark
 
-The H1 comparison uses the full Nathan Road scene with a fixed player bus at the starting point. The seven-taxi baseline uses the movement loop and vehicles from `2de9c92e`. The two 30-vehicle runs share the same simulation, spawn points and lanes. Only their models change.
+The comparison uses the streamed H1 scene after the rebase onto `f09410c4`. The player bus stays at the 22 m start. The seven taxis use the original spawn points, model and movement loop from that revision. Both 30-vehicle fleets use the corrected lane offsets, identical spawn points and the same movement rules. Only their models differ.
 
 | Fleet | Median movement (ms) | p95 movement (ms) | Median draw calls | Median primitives | Median frame (ms) | p95 frame (ms) | FPS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Original 7 taxis | 0.0629 | 0.0896 | 10,099 | 5,952,312 | 2,429.4 | 2,706.6 | 0.409 |
-| 30 vehicles before polish | 0.2632 | 0.3689 | 10,348 | 6,019,805 | 2,406.7 | 2,781.4 | 0.408 |
-| 30 detailed vehicles | 0.2645 | 0.3659 | 10,308 | 6,099,218 | 2,567.3 | 2,757.4 | 0.389 |
+| Original 7 taxis | 0.0620 | 0.0908 | 3,867 | 2,793,363 | 1,870.5 | 2,096.6 | 0.536 |
+| 30 vehicles before polish | 0.2517 | 0.3770 | 4,116 | 2,867,388 | 1,905.8 | 2,095.1 | 0.526 |
+| 30 detailed vehicles | 0.2524 | 0.3407 | 4,076 | 2,946,801 | 1,856.4 | 1,991.5 | 0.543 |
 
-Traffic movement in the detailed fleet used 1.59% of a 16.67 ms tick at the median. The median increase over seven taxis was 0.202 ms. At the same vehicle count, the model update reduced median whole-scene draw calls by 0.39% and increased primitives by 1.32%.
+Moving 30 detailed vehicles took 0.190 ms more per tick at the median than moving seven taxis. That puts the detailed fleet at 1.51% of a 16.67 ms tick. Its 99th percentile was 0.446 ms, with one outlier at 16.69 ms. At the same vehicle count, median whole-scene draw calls fell by 0.97% and primitives rose by 2.77% with the detailed models.
 
-Godot 4.6.2 .NET Debug ran on Linux with a four-core AMD EPYC 9V74 CPU quota. The headless test measured 10,800 movement updates per fleet across three rounds at 60 Hz after six seconds of warm-up per round. Movement includes collision tests and signal queries. It excludes updating the signals themselves and the rest of the physics step.
+Godot 4.6.2 .NET Debug ran on Linux with a four-core AMD EPYC 9V74 CPU quota. The headless run measured 10,800 movement updates per fleet across three rounds at 60 Hz after six seconds of warm-up per round. Movement includes collision tests and signal queries. It excludes updating the signals themselves and the rest of the physics step.
 
-The 1280 × 800 cab test used Mesa llvmpipe software rendering with GL Compatibility. Each fleet contributed 30 measured frames in three rounds of rotating order. Each block skipped three warm-up frames. FPS uses mean elapsed time between completed frames. The detailed fleet delivered 4.8% fewer frames per second than the seven-taxi baseline here. Compared with the first mixed fleet, the detailed models were slower in two rounds and faster in one. The short software-rendered samples cannot establish hardware GPU performance, stutter during driving or the impact of building streaming.
+The 1280 × 800 cab test used Mesa llvmpipe software rendering with GL Compatibility. Each fleet contributed 30 measured frames in three rounds of rotating order. Each block skipped three warm-up frames. FPS uses the reciprocal of the mean elapsed time between completed draws. These short CPU-rendered runs cannot establish hardware GPU performance, stutter during driving or the impact of streaming new districts.
 
-The [local report](../evidence/traffic-benchmark/report.html) includes a cab-view comparison. Raw timings, engine logs, methodology and a rerun script are in `evidence/traffic-benchmark/`.
+The [local report](../evidence/traffic-benchmark-rebased/report.html) includes the cab views and movement traces. The ignored `evidence/traffic-benchmark-rebased/` directory also holds raw timings, engine logs, methodology and a rerun script.
 
 ## Reproduce checks and views
 
@@ -77,6 +79,10 @@ The [local report](../evidence/traffic-benchmark/report.html) includes a cab-vie
 ./run.command --headless -- --route-check --route=H1
 ./run.command -- --signal-capture
 ```
+
+`--signal-check` checks one tick of movement across every interior 5 m join in each traffic lane. It also places a stationary bus 30 cm behind a car at Granville and verifies that the car pulls away. A successful run prints `ANTILA_TRAFFIC_MOTION_OK`.
+
+A separate ten-minute run at 60 Hz tracked all 30 vehicles and counted backward movements over 1 mm along the previous heading, excluding loop resets. The count fell from 720 to zero. The largest forward step fell from 0.908 m to 0.144 m. Vehicles pulled away in all three close-following tests with gaps of 9, 10 and 30 cm. The before and after traces are in `evidence/review-trace.log`, `evidence/review-brake.log` and `evidence/traffic-fix-trace.log`. See `evidence/traffic-fix-signals.log` and `evidence/traffic-fix-h1.log` for the signal and route checks.
 
 The fleet detail review uses the Godot close-ups in `evidence/traffic-detail/` and the street views in `evidence/before-nathan-traffic.png` and `evidence/nathan-traffic.png`. The street view comes from `--signal-capture`. The separate close-ups use a temporary studio scene with the same traffic models. See `evidence/polish-build.log`, `evidence/polish-final-h1.log` and `evidence/polish-capture.log` for the build, drive and street capture logs.
 

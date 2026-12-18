@@ -66,8 +66,15 @@ public partial class Main
         vehicle.Body.Transform=TrafficPose(vehicle,distance);
     }
 
-    private Transform3D TrafficPose(TrafficVehicle vehicle,float distance)=>new(
-        new Basis(Vector3.Up,Map.Heading(distance)+(vehicle.Direction<0?Mathf.Pi:0)),Map.At(distance,vehicle.Lane));
+    private Transform3D TrafficPose(TrafficVehicle vehicle,float distance)
+    {
+        // Use the same smooth road direction for the lane offset and heading.
+        // Offsetting by individual segment normals makes vehicles jump at bends.
+        var forward=Map.Forward(distance);
+        var right=forward.Cross(Vector3.Up);
+        var basis=new Basis(right*vehicle.Direction,Vector3.Up,-forward*vehicle.Direction);
+        return new(basis,Map.At(distance)+right*vehicle.Lane);
+    }
 
     private void MoveTraffic(float delta)
     {
