@@ -17,7 +17,6 @@ public partial class Main : Node3D
     public float NoticeTime = 9;
     public bool SelfTest;
     private Node3D _cab = null!, _stopMarker = null!;
-    private readonly List<(StaticBody3D Body, float Distance)> _traffic = new();
     private readonly PhysicsShapeQueryParameters3D _cameraSweep = new() {
         Shape=new SphereShape3D {Radius=1.2f},CollisionMask=1,Margin=.02f};
     private readonly Dictionary<string,SurfaceTool> _paint = new();
@@ -476,16 +475,7 @@ public partial class Main : Node3D
             Box(sign,new(-1.5f,4.9f,0),new(4.6f,1.25f,.12f),"226255");
             Label(sign,zh+"\n"+name,new(-1.5f,4.9f,.075f),.013f,34);
         }
-        for(int i=0;i<7;i++)
-        {
-            float distance=TaxiSpawnDistance(i);
-            var body=new StaticBody3D {CollisionMask=3,Position=Map.At(distance,7.35f),Rotation=new(0,Map.Heading(distance)+Mathf.Pi,0)};
-            AddChild(body);
-            var taxi=GD.Load<PackedScene>("res://Assets/Models/taxi.glb").Instantiate<Node3D>();
-            body.AddChild(taxi);
-            body.AddChild(new CollisionShape3D {Shape=new BoxShape3D {Size=new(1.8f,1.6f,4.5f)},Position=new(0,.85f,0)});
-            _traffic.Add((body,distance));
-        }
+        BuildTraffic();
     }
 
     private bool InPark(Vector3 p)=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),_park);
@@ -817,22 +807,7 @@ public partial class Main : Node3D
         if(IsLoading || Bus==null || Paused || Complete || MapOpen)return;
         _signalClock=Mathf.PosMod(_signalClock+(float)delta,54);
         UpdateSignals();
-        // ponytail: fixed-speed lane followers; add junction decisions with network traffic routing.
-        for(int i=0;i<_traffic.Count;i++)
-        {
-            var (body,distance)=_traffic[i];
-            float travel=(float)delta*6.5f;
-            var (signal,metres)=NextSignal(body.Transform,2.25f);
-            if(signal!=null && signal.Aspect!=SignalAspect.Green)travel=Mathf.Min(travel,Mathf.Max(0,metres-1.2f));
-            float next=Mathf.PosMod(distance-12-travel,Map.Length-25)+12;
-            var destination=new Transform3D(new Basis(Vector3.Up,Map.Heading(next)+Mathf.Pi),Map.At(next,7.35f));
-            bool wraps=next>distance;
-            var from=wraps?destination:new Transform3D(destination.Basis,body.Position);
-            var motion=wraps?Vector3.Zero:destination.Origin-body.Position;
-            if(body.TestMove(from,motion,null,.02f,true))continue;
-            body.Transform=destination;
-            _traffic[i]=(body,next);
-        }
+        MoveTraffic((float)delta);
     }
 
     public bool IsAtStop()
@@ -903,6 +878,14 @@ public partial class Main : Node3D
         Camera.LookAt(Bus.GlobalPosition-Bus.GlobalBasis.Z*5+Vector3.Up*2.6f);
     }
 
+    // The test bus crosses the near lane first. Release it once the rear clears
+    // the crossing, provided the next vehicle's nose is still outside the approach.
+    private static bool ConflictsWithTurn(TrafficVehicle vehicle,float junction)
+    {
+        float ahead=(junction-vehicle.Distance)*vehicle.Direction;
+        return ahead+vehicle.HalfLength> -5 && ahead-vehicle.HalfLength<(vehicle.Direction<0?65:55);
+    }
+
     private async System.Threading.Tasks.Task CheckSideStreet(string name,float junction,bool west)
     {
         var parts=Map.SideRoads.Where(r=>r.Name==name).Select(r=>new List<Vector3>(r.Points)).ToList();
@@ -952,10 +935,10 @@ public partial class Main : Node3D
             float error=Mathf.AngleDifference(Bus.Rotation.Y,Mathf.Atan2(-direction.X,-direction.Z));
             Bus.TestSteer=Mathf.Clamp(Mathf.Atan(12*Mathf.Sin(error)/Mathf.Max(6,direction.Length()))/Mathf.DegToRad(32),-1,1);
             Bus.TestBrake=Bus.Speed>6 || TestSignalBrake()?1:0;
-            // The test driver yields before a right turn across the southbound taxi lane.
+            // The test driver yields before a right turn across the through lanes.
             float toJunctionLine=junction-16-5.275f-Map.Project(Bus.Position).Distance;
             if(!west && toJunctionLine>=0 && toJunctionLine<Bus.Speed*Bus.Speed/8+2 &&
-                _traffic.Any(t=>t.Distance>junction-12 && t.Distance<junction+65))Bus.TestBrake=1;
+                _traffic.Any(t=>ConflictsWithTurn(t,junction)))Bus.TestBrake=1;
             Bus.TestThrottle=Bus.TestBrake==0 && Bus.Speed<5.5f?1:0;
             if(Map.NearestStreet(Bus.Position).Distance>11)throw new Exception(name+" left the road at "+Bus.Position);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -1310,8 +1293,6 @@ public partial class Main : Node3D
         GD.Print($"ANTILA_HUD_CHECKS_OK: north/south correct and oncoming lanes in both modes; turning/junction guards; island, depth and endpoint exploration; H1 distance/boarding/missed-stop guidance; street cache movement and vertical/route jumps; {unnamed.Length} unnamed links and named-street restore");
     }
 
-    private static float TaxiSpawnDistance(int index)=>172+index*145;
-
     private async System.Threading.Tasks.Task CheckReviewRegressions()
     {
         var failures=new List<string>();
@@ -1328,7 +1309,7 @@ public partial class Main : Node3D
         Check(Paused && !Bus.IsPhysicsProcessing(),"closing a map opened during pause must stay paused");
         _UnhandledInput(new InputEventAction {Action="pause",Pressed=true});
         SetProcess(false);SetPhysicsProcess(false);Bus.SetPaused(true);
-        var savedTraffic=_traffic.ToArray();
+        var savedTraffic=_traffic.Select(t=>t.Distance).ToArray();
         float savedElapsed=Elapsed;
         Bus.ResetAt(Map.At(220,-7.3f),-Mathf.Pi/2);
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -1350,22 +1331,17 @@ public partial class Main : Node3D
         SetCab(false);
         var savedClock=_signalClock;
         _signalClock=0;UpdateSignals();
-        void PlaceTaxi(int index,float distance)
-        {
-            var body=_traffic[index].Body;
-            body.Transform=new Transform3D(new Basis(Vector3.Up,Map.Heading(distance)+Mathf.Pi),Map.At(distance,7.35f));
-            _traffic[index]=(body,distance);
-        }
-        for(int i=0;i<_traffic.Count;i++)PlaceTaxi(i,TaxiSpawnDistance(i));
+        foreach(var vehicle in _traffic)PlaceVehicle(vehicle,vehicle.Spawn);
         Bus.ResetAt(Map.At(120,7.35f),Map.Heading(120)+Mathf.Pi);
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-        var taxiQuery=new PhysicsShapeQueryParameters3D {Shape=new BoxShape3D {Size=new(1.8f,1.6f,4.5f)},CollisionMask=2};
+        var taxiShape=_traffic[0].Body.GetChildren().OfType<CollisionShape3D>().Single();
+        using var taxiQuery=new PhysicsShapeQueryParameters3D {Shape=taxiShape.Shape,CollisionMask=2};
         float taxiStart=_traffic[0].Distance;
         bool overlap=false;
         for(int i=0;i<600;i++)
         {
             _Process(1.0/60);_PhysicsProcess(1.0/60);
-            taxiQuery.Transform=_traffic[0].Body.GlobalTransform.TranslatedLocal(new(0,.85f,0));
+            taxiQuery.Transform=taxiShape.GlobalTransform;
             overlap|=GetWorld3D().DirectSpaceState.IntersectShape(taxiQuery,1).Count>0;
         }
         Check(!overlap,"ambient taxi passes through a stopped bus");
@@ -1382,9 +1358,8 @@ public partial class Main : Node3D
         _PhysicsProcess(1);
         Check(_traffic[0].Body.Position==held,"map must pause traffic");
         MapOpen=false;
-        var taxi=_traffic[0].Body;
-        _traffic[0]=(taxi,12.01f);taxi.Position=Map.At(12.01f,7.35f);
-        float wrap=12+Map.Length-25-.1f;
+        PlaceVehicle(_traffic[0],12.01f);
+        float wrap=Map.Length-TrafficEndMargin-.1f;
         Bus.ResetAt(Map.At(wrap,7.35f),Map.Heading(wrap)+Mathf.Pi);
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         _PhysicsProcess(1.0/60);
@@ -1393,11 +1368,22 @@ public partial class Main : Node3D
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         _PhysicsProcess(1.0/60);
         Check(_traffic[0].Distance>1100,"taxi must wrap after its destination clears");
-        for(int i=0;i<savedTraffic.Length;i++)PlaceTaxi(i,savedTraffic[i].Distance);
+        var northbound=_traffic.Where(t=>t.Direction>0).MaxBy(t=>t.Spawn)!;
+        float end=Map.Length-TrafficEndMargin-.01f;
+        PlaceVehicle(northbound,end);
+        PlaceVehicle(northbound.Leader,TrafficLoopStart+5);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        _PhysicsProcess(1.0/60);
+        Check(northbound.Distance==end,"northbound vehicle must leave room for the queue across the loop");
+        PlaceVehicle(northbound.Leader,TrafficLoopStart+20);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        _PhysicsProcess(1.0/60);
+        Check(northbound.Distance<TrafficLoopStart+1,"northbound vehicle must wrap when the queue clears");
+        for(int i=0;i<savedTraffic.Length;i++)PlaceVehicle(_traffic[i],savedTraffic[i]);
         _signalClock=savedClock;UpdateSignals();
         Elapsed=savedElapsed;UpdateCamera(1,true);
         Bus.SetPaused(false);SetProcess(true);SetPhysicsProcess(true);
         if(failures.Count>0)throw new Exception(string.Join("; ",failures));
-        GD.Print("ANTILA_REVIEW_CHECKS_OK: map input lock, nested pause, camera obstruction/smoothing/cab, taxi approach/wait/resume/pause and occupied wrap");
+        GD.Print("ANTILA_REVIEW_CHECKS_OK: map input lock, nested pause, camera obstruction/smoothing/cab, taxi approach/wait/resume/pause, occupied wrap and northbound queue at loop boundary");
     }
 }

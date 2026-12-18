@@ -8,7 +8,7 @@
   "routes": [
     {
       "number": "H1", "name": "Tsim Sha Tsui → Jordan", "zh": "尖沙咀 → 佐敦", "area": "KOWLOON", "difficulty": "Easy", "color": "c75236",
-      "summary": "Three stops up Nathan Road with signals and taxis.",
+      "summary": "Three stops up Nathan Road with signals and mixed traffic.",
       "start": 22,
       "legs": [{"nathan": -7.3}]
     },

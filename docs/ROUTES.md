@@ -14,7 +14,7 @@ All three services are fictional. Route numbers, stop names, stop placements and
 
 | Route | Name | Length | Stops | Passengers | Geometry |
 | --- | --- | --- | --- | --- | --- |
-| H1 | Tsim Sha Tsui → Jordan | 1.15 km | 3 | 26 | The original Nathan Road corridor in `Data/nathan-road.json`, lane −7.3, signals and taxis |
+| H1 | Tsim Sha Tsui → Jordan | 1.15 km | 3 | 26 | The original Nathan Road corridor in `Data/nathan-road.json`, lane −7.3, signals and mixed traffic |
 | H2 | Jordan → Mong Kok → Sham Shui Po | 3.88 km | 8 | 60 | Harbour drives 5 and 7 joined: Nathan Road north, Cheung Sha Wan Road, Yen Chow Street, Yu Chau Street, Pei Ho Street |
 | H3 | Hung Hom → Wan Chai | 3.43 km | 4 | 33 | Harbour drive 0 (Hong Chong Road, the Cross-Harbour Tunnel) and the first 480 m of drive 1 (Hung Hing Road) |
 
@@ -54,7 +54,7 @@ Pull into the green bay, stop with the bus aligned to the road and press E. Afte
 
 The HUD distinguishes passengers aboard from the total carried. Up to four figures represent each stop’s full headcount. At each served stop after the first, the earliest party still on the bus leaves through the middle door. Each new party crosses the front step and takes a seat with the same outfit. Closing the doors early restores the original queue and seats. The counts change only at the end of the four seconds. Missed stops have no exchange. The terminus keeps its authored boarding total and ends the trip with the final load on board.
 
-The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts and red-light crossings, with a per-stop table. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Signals and taxis exist only on the original Nathan Road and Tsim Sha Tsui junctions, so H2 and H3 have no signals or traffic.
+The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts and red-light crossings, with a per-stop table. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Ambient traffic circulates on the H1 stretch of Nathan Road. Other buses pass through without serving stops. H2 and H3 have no signals or traffic.
 
 ## How the new routes are laid out
 

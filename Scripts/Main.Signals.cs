@@ -258,7 +258,7 @@ public partial class Main
             SignalPhase(52, false) == SignalAspect.RedAmber && SignalPhase(54, false) == SignalAspect.Green,
             "Hong Kong signal sequence boundaries");
         SetPhysicsProcess(false); Bus.SetPaused(true);
-        var savedTraffic = _traffic.ToArray();
+        var savedTraffic = _traffic.Select(t=>t.Distance).ToArray();
         float clock = _signalClock;
         _signalClock = 30; UpdateSignals();
         var north = _signals[0];
@@ -282,41 +282,57 @@ public partial class Main
             north.Lamps[2].MaterialOverride == _darkLamp, "red and amber lens materials");
         RedLightCrossings = violations;
         Bus.ResetAt(Map.At(22, -7.3f), Map.Heading(22));
-        var taxi = _traffic[0].Body;
-        taxi.Transform = new(new Basis(Vector3.Up, Map.Heading(395) + Mathf.Pi), Map.At(395, 7.35f));
-        _traffic[0] = (taxi, 395);
+        Check(_traffic.Count==30 && _traffic.Count(t=>t.Direction>0)==10 &&
+            _traffic.Select(t=>t.Lane).Distinct().Count()==3,"Nathan Road must carry 30 vehicles across three lanes");
+        foreach(var lane in _traffic.GroupBy(t=>t.Lane))
+            Check(lane.Select(t=>t.Kind).Distinct().Count()==5,"each lane must carry all five vehicle types");
+        foreach(var vehicle in _traffic)PlaceVehicle(vehicle,vehicle.Spawn);
+        var lead = _traffic.Single(t=>t.Lane==7.35f && t.Kind==TrafficKind.DoubleDecker);
+        var follower = _traffic.Single(t=>t.Leader==lead);
+        PlaceVehicle(follower,410);
+        var northbound = _traffic.Single(t=>t.Direction>0 && t.Kind==TrafficKind.DoubleDecker);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         _signalClock = 30; UpdateSignals();
-        for (int i = 0; i < 600; i++) _PhysicsProcess(1.0 / 60);
-        float stopped = _traffic[0].Distance;
-        Check(stopped < 375 && stopped > 368, "taxi must approach and stop before red line");
-        Check(Mathf.Abs(_signals[1].DistanceFrom(taxi.Transform, 2.25f) - 1.2f) < .03f, "taxi front clearance at stop line");
-        for (int i = 0; i < 60; i++) _PhysicsProcess(1.0 / 60);
-        Check(Mathf.Abs(_traffic[0].Distance - stopped) < .001f, "red taxi must remain stopped");
+        // Let Jolt refresh static body positions before a follower reaches the leader's previous pose.
+        async System.Threading.Tasks.Task AdvanceTraffic(int ticks)
+        {
+            for(int i=0;i<ticks;i++)
+            {
+                _PhysicsProcess(1.0/60);
+                if(i%10==9)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            }
+        }
+        await AdvanceTraffic(600);
+        float stopped = lead.Distance;
+        Check(stopped < 375 && stopped > 368, "bus must approach and stop before red line");
+        Check(Mathf.Abs(_signals[1].DistanceFrom(lead.Body.Transform, lead.HalfLength) - 1.2f) < .03f, "bus front clearance at stop line");
+        Check(Mathf.Abs(follower.Distance-stopped-follower.QueueSpacing)<.03f,"following minibus must leave a gap in the queue");
+        Check(Mathf.Abs(north.DistanceFrom(northbound.Body.Transform,northbound.HalfLength)-1.2f)<.03f,"northbound bus must stop at its own line");
+        float northStopped=northbound.Distance;
+        await AdvanceTraffic(60);
+        Check(Mathf.Abs(lead.Distance - stopped) < .001f, "red bus must remain stopped");
         _signalClock = 52; UpdateSignals();
-        for (int i = 0; i < 60; i++) _PhysicsProcess(1.0 / 60);
-        Check(Mathf.Abs(_traffic[0].Distance - stopped) < .001f, "taxi must wait through red and amber");
+        await AdvanceTraffic(60);
+        Check(Mathf.Abs(lead.Distance - stopped) < .001f, "bus must wait through red and amber");
         _signalClock = 0; UpdateSignals();
-        for (int i = 0; i < 120; i++) _PhysicsProcess(1.0 / 60);
-        Check(stopped - _traffic[0].Distance > 12, "taxi must resume on green");
+        await AdvanceTraffic(120);
+        Check(stopped - lead.Distance > 12, "bus must resume on green");
+        Check(stopped+follower.QueueSpacing-follower.Distance>6 && follower.Distance-lead.Distance>follower.QueueSpacing+4,
+            "following minibus must restart and open a moving gap");
+        Check(northbound.Distance-northStopped>14,"northbound bus must resume on green");
         foreach (string gate in new[] { "pause", "map", "complete" })
         {
             Paused = gate == "pause"; MapOpen = gate == "map"; Complete = gate == "complete";
-            float heldClock = _signalClock; var heldTaxi = taxi.Position;
+            float heldClock = _signalClock; var heldVehicle = lead.Body.Position;
             _PhysicsProcess(10);
-            Check(_signalClock == heldClock && taxi.Position == heldTaxi, gate + " must freeze signals and traffic");
+            Check(_signalClock == heldClock && lead.Body.Position == heldVehicle, gate + " must freeze signals and traffic");
         }
         Paused = MapOpen = Complete = false;
-        for (int i = 0; i < savedTraffic.Length; i++)
-        {
-            _traffic[i] = savedTraffic[i];
-            _traffic[i].Body.Transform = new(new Basis(Vector3.Up, Map.Heading(_traffic[i].Distance) + Mathf.Pi),
-                Map.At(_traffic[i].Distance, 7.35f));
-        }
+        for (int i = 0; i < savedTraffic.Length; i++)PlaceVehicle(_traffic[i],savedTraffic[i]);
         _signalClock = clock; UpdateSignals();
         SetPhysicsProcess(true); Bus.SetPaused(false);
         NoticeTime = 0;
-        GD.Print("ANTILA_SIGNALS_OK: 14 junctions / 48 approaches; road alignment and direction; safe phases; red/red-amber crossings; reset/lane rejection; taxi stop, hold and green restart; pause/map/completion freeze");
+        GD.Print("ANTILA_SIGNALS_OK: 14 junctions / 48 approaches; road alignment and direction; safe phases; red/red-amber crossings; reset/lane rejection; bidirectional bus stops, queue spacing and green restart; pause/map/completion freeze");
     }
 
     private async void CaptureSignals()
@@ -352,7 +368,13 @@ public partial class Main
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath($"res://evidence/signal-{file}.png"));
         }
-        GD.Print("ANTILA_SIGNAL_CAPTURE_OK: four aspects, Haiphong, Peking, Canton, Chatham and Jordan junctions");
+        Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));
+        Camera.Position=Map.At(28,-.5f)+Vector3.Up*3.5f;
+        Camera.LookAt(Map.At(59,5.5f)+Vector3.Up*1.9f);
+        Camera.Fov=32;
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("res://evidence/nathan-traffic.png"));
+        GD.Print("ANTILA_SIGNAL_CAPTURE_OK: four aspects, Haiphong, Peking, Canton, Chatham and Jordan junctions, Nathan Road traffic");
         QuitGame();
     }
 }
