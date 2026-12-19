@@ -1,13 +1,48 @@
 """Rebuild Sha Tin and Sun Tin Wai offline with no previous bake to read."""
 from pathlib import Path
+import hashlib
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import zipfile
+
+import import_sha_tin_district as district
 
 
 class ShaTinDistrictTest(unittest.TestCase):
+    def test_speed_values(self):
+        props = dict(SPEED_LIMIT_ID="149302", ROAD_ROUTE_ID="57218", BOUND="0", SPEED_LIMIT="30 km/h")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "SPEED_LIMIT.kmz"
+            with zipfile.ZipFile(path, "w") as kmz:
+                kmz.writestr("doc.kml", "<Placemark >" + "".join(f"<td>{k}</td><td>{v}</td>" for k, v in props.items()))
+            receipt = dict(sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+            survey = dict(metadata=dict(archive=dict(SPEED_LIMIT=receipt)), roads=[[57218]],
+                          postings={"57218": [dict(properties=props)]})
+            district.verify_td(path.parent, survey)
+            for key, value in (("SPEED_LIMIT", "50 km/h"), ("BOUND", "1"), ("ROAD_ROUTE_ID", "57219")):
+                with self.subTest(key=key), patch.dict(props, {key: value}), self.assertRaisesRegex(ValueError, "speed|Speed"):
+                    district.verify_td(path.parent, survey)
+
+    def test_endpoint_bridge(self):
+        labels = district.endpoint_labels("abcd", [(0, 0), (.03, 0), (.015, 0), (.06, 0)])
+        self.assertEqual(labels["a"], labels["b"])
+        self.assertEqual(labels["b"], labels["c"])
+        self.assertNotEqual(labels["c"], labels["d"])
+
+    def test_failed_scenery_publish(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(district, "DATA", Path(folder)):
+            roads, scene = Path(folder) / "roads", Path(folder) / "scene"
+            roads.write_bytes(b"old")
+            scene.mkdir()  # A directory cannot be replaced by the staged file.
+            with self.assertRaises(OSError):
+                district.publish((roads, b"new"), (scene, b"new"))
+            self.assertEqual(roads.read_bytes(), b"old")
+            self.assertTrue(scene.is_dir())
+
     def test_clean_rebuild(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:

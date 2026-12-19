@@ -86,7 +86,7 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 ./run.command --headless -- --map-guides-check       # 12 free drive starts, GPS controls, 35 guided drives and three services
 ./run.command -- --navigation-review                 # drive picker, GPS, zoom, route guide and stop screenshots
 ./run.command -- --gps-check                         # native GPS stop, bridge, legend and itinerary pixel checks
-./run.command --headless -- --loading-check          # cold previews, Tai Wai first load, repeated input and H2 reuse
+./run.command --headless -- --loading-check          # cold previews, Ma On Shan first load, repeated input and H2 reuse
 ./run.command --headless -- --route-check            # data, menu flow, missed stop, abandoned trip, then H1, H2 and H3 driven
 ./run.command --headless -- --route-check --route=H2 # the same, driving only H2
 ./run.command --headless -- --stop-survey            # candidate stop sites and fitted lanes for H2 and H3

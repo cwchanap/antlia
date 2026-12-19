@@ -9,10 +9,13 @@ import json
 import math
 from pathlib import Path
 import re
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 import zipfile
 
 import numpy as np
 from pyproj import Transformer
+from scipy.cluster.hierarchy import DisjointSet
 from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
@@ -109,14 +112,23 @@ def verify_td(directory, survey):
             if sorted(records) != survey["prohibited_turns"]:
                 raise ValueError("District turn extract does not match TD")
         elif table == "SPEED_LIMIT":
-            present = {v["properties"]["SPEED_LIMIT_ID"] for values in survey["postings"].values() for v in values}
-            actual = set()
+            def posting(a):
+                return a["SPEED_LIMIT_ID"], a["ROAD_ROUTE_ID"], a["BOUND"], a["SPEED_LIMIT"]
+
+            present = []
+            for road, events in survey["postings"].items():
+                for event in events:
+                    record = posting(event["properties"])
+                    if record[1] != road:
+                        raise ValueError(f"Speed posting {record[0]} grouped under the wrong road")
+                    present.append(record)
+            actual = []
             for row in rows:
                 a = dict(re.findall(r"<td>(\w+)</td>\s*<td>(.*?)</td>", row))
                 if int(a["ROAD_ROUTE_ID"]) in new:
-                    actual.add(a["SPEED_LIMIT_ID"])
-            if actual != present:
-                raise ValueError("Incomplete speed-limit extract")
+                    actual.append(posting(a))
+            if sorted(actual) != sorted(present):
+                raise ValueError("District speed-limit extract does not match TD")
         else:
             events = [dict(re.findall(r"<td>(\w+)</td>\s*<td>(.*?)</td>", row)) for row in rows]
             actual = [a for a in events if int(a["ROAD_ROUTE_ID"]) in new]
@@ -124,6 +136,13 @@ def verify_td(directory, survey):
             if len(actual) != len(selected) or any(a[k] != v for a, b in zip(actual, selected) for k, v in b.items()):
                 raise ValueError(f"Incomplete {table} extract")
     print("ANTILA_SHA_TIN_DISTRICT_TD_OK: six TD archives, turn, access and speed inventories")
+
+
+def endpoint_labels(ends, positions):
+    groups = DisjointSet(ends)
+    for a, b in cKDTree(positions).query_pairs(.02):
+        groups.merge(ends[a], ends[b])
+    return {end: groups[end] for end in ends}
 
 
 def validate_network(survey):
@@ -154,9 +173,7 @@ def validate_network(survey):
     # endpoints within 2 cm, then apply the TD turn table before searching.
     ends = [(i, k) for i in all_lines for k in (0, -1)]
     positions = [all_lines[i].coords[k] for i, k in ends]
-    labels = {end: n for n, end in enumerate(ends)}
-    for a, b in sorted(cKDTree(positions).query_pairs(.02)):
-        labels[ends[b]] = labels[ends[a]]
+    labels = endpoint_labels(ends, positions)
     entries, exits = defaultdict(list), {}
     for i in all_lines:
         first, last = (-1, 0) if i in tunnel_ids else (0, -1)
@@ -758,6 +775,28 @@ def compile_scenery(roads, land, boundary, grid):
     return dict(cells=groups, surfaces=surfaces, parks=park_count, trees=trees, piers=piers)
 
 
+def publish(network, scenery):
+    # Stage on the same filesystem. Only the first replacement needs undoing
+    # if the second atomic rename fails.
+    with TemporaryDirectory(dir=DATA) as folder:
+        staged = Path(folder)
+        for target, body in (network, scenery):
+            (staged / target.name).write_bytes(body)
+        roads, scene = network[0], scenery[0]
+        backup = staged / "previous"
+        if roads.exists():
+            copyfile(roads, backup)
+        (staged / roads.name).replace(roads)
+        try:
+            (staged / scene.name).replace(scene)
+        except OSError:
+            if backup.exists():
+                backup.replace(roads)
+            else:
+                roads.unlink()
+            raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--td-dir", type=Path, help="Replay the six reviewed TD KMZ archives")
@@ -775,6 +814,7 @@ def main():
     scenery = compile_scenery(roads, land, survey["boundary"][0], grid)
     scenery.update(origin=land["metadata"]["bounds_m"][:2], step=STEP, columns=grid.shape[1], rows=grid.shape[0],
                    heights=grid.ravel().tolist())
+    outputs = []
     for name, data in ((PREFIX, network), (PREFIX+"-scenery", scenery)):
         body = (json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode()
         target = DATA / (name + ".json")
@@ -782,7 +822,9 @@ def main():
             if target.read_bytes() != body:
                 raise ValueError(f"Stale district output: {target}")
         else:
-            target.write_bytes(body)
+            outputs.append((target, body))
+    if not args.check:
+        publish(*outputs)
     buildings = sum(len(cell["buildings"]) for cell in scenery["cells"])
     length = sum(LineString([(x, z) for x, y, z in r["points"]]).length for r in roads)
     print(f"ANTILA_SHA_TIN_DISTRICT_OK: {len(roads)} roads, {length/1000:.3f} km, {len(crossings)} crossings, "
