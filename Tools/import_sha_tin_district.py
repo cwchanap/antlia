@@ -37,6 +37,7 @@ SOURCES = {
 STEP = 32
 GRADE = .077
 MAX_SAMPLE = 4
+JOIN_TOLERANCE = .02
 
 
 def source(kind):
@@ -89,6 +90,14 @@ def existing_roads():
     return {int(row["id"][3:]): LineString(row["points"]) for row in original + estate_roads()}
 
 
+def access_record(row):
+    # The extract omits audit fields, null limits and standard all-day defaults.
+    defaults = {"PART_TIME_PROHIBITION": "N", "EFF_ALL_DAYS": "Y", "OTHER_REST_TYPE_GV": "NA"}
+    return {k: v for k, v in row.items()
+            if k not in ("REMARKS", "CRE_DATE", "LAST_UPD_DATE_V")
+            and v != defaults.get(k) and not (k.startswith("MAX_") and v == "&lt;Null&gt;")}
+
+
 def verify_td(directory, survey):
     """Check the optional original archives and replay the signed movements."""
     for table, receipt in survey["metadata"]["archive"].items():
@@ -133,14 +142,14 @@ def verify_td(directory, survey):
             events = [dict(re.findall(r"<td>(\w+)</td>\s*<td>(.*?)</td>", row)) for row in rows]
             actual = [a for a in events if int(a["ROAD_ROUTE_ID"]) in new]
             selected = survey["access"][table]
-            if len(actual) != len(selected) or any(a[k] != v for a, b in zip(actual, selected) for k, v in b.items()):
+            if [access_record(row) for row in actual] != selected:
                 raise ValueError(f"Incomplete {table} extract")
     print("ANTILA_SHA_TIN_DISTRICT_TD_OK: six TD archives, turn, access and speed inventories")
 
 
 def endpoint_labels(ends, positions):
     groups = DisjointSet(ends)
-    for a, b in cKDTree(positions).query_pairs(.02):
+    for a, b in sorted(cKDTree(positions).query_pairs(JOIN_TOLERANCE)):
         groups.merge(ends[a], ends[b])
     return {end: groups[end] for end in ends}
 
@@ -157,7 +166,9 @@ def validate_network(survey):
     for row in survey["access"]["PROHIBITION"]:
         if ("ALL" in row["INC_VEH_TYPE"] or "FB" in row["INC_VEH_TYPE"].split(",")) and "FB" not in row["EXC_VEH_TYPE"].split(","):
             raise ValueError("Bus access prohibited on " + row["ROAD_ROUTE_ID"])
-    if survey["access"]["PERMIT"] or any(a.get("MAX_HEIGHT") != "4.6" for a in survey["access"]["VEHICLE_RESTRICTION"]):
+    reviewed_fields = {"ROAD_ROUTE_ID", "VR_ID", "BOUND", "MAX_HEIGHT"}
+    if survey["access"]["PERMIT"] or any(row.get("MAX_HEIGHT") != "4.6" or row.keys() != reviewed_fields
+                                         for row in survey["access"]["VEHICLE_RESTRICTION"]):
         raise ValueError("Unreviewed vehicle restriction")
     all_lines = lines | old
     prohibited = {tuple(row[1:]) for row in survey["prohibited_turns"]}
@@ -224,8 +235,8 @@ def profiles(survey, lines, land, grid):
     samples = {i: section_samples(line) for i, line in lines.items()}
     # Three TD junctions differ by a millimetre after projection.
     ends = [p for xy in samples.values() for p in (xy[0], xy[-1])]
-    for a, b in sorted(cKDTree(ends).query_pairs(.01)):
-        ends[b][:] = ends[a]
+    for index, representative in endpoint_labels(range(len(ends)), ends).items():
+        ends[index][:] = ends[representative]
     lookup, links, paths = {}, defaultdict(list), {}
     junctions = defaultdict(list)
     for i, xy in samples.items():
@@ -245,7 +256,7 @@ def profiles(survey, lines, land, grid):
     tree = cKDTree([p for _, _, p in old_points])
     for vertex in junctions:
         distance, at = tree.query(xy[vertex])
-        if distance < .02:
+        if distance <= JOIN_TOLERANCE:
             i, end, p = old_points[at]
             anchors[vertex] = JOIN_HEIGHTS.get((i, end), 0)
             xy[vertex] = p
@@ -503,17 +514,24 @@ def compile_roads(survey, land, grid):
         width = 7.4 if direction == 1 else 6.8
         roads.append(dict(id=i, name=name or "ACCESS ROAD", one_way=direction == 3, width=width,
                           deck=i in decks, tunnel=level == -1, limits=limits, points=profiles_by_id[i]))
-    verge_masks(roads)
+    verge_masks(roads, grid, land["metadata"]["bounds_m"][:2])
     return roads, crossings
 
 
-def verge_masks(roads):
+def verge_masks(roads, grid, origin):
     """Two bits per segment. Keep curbs and parapets out of joining roads."""
     footway = 1.85  # metres, as in BuildDistrictVerges
     axes = [LineString([(x, z, y) for x, y, z in r["points"]]) for r in roads]
     widths = [r["width"]/2 for r in roads]
     old = existing_roads()
-    axes.extend(old.values())
+    # Retained alignments are 2D. Estimate their levels from the same ground
+    # model as the engine and use fitted heights at known district joins.
+    for road_id, line in old.items():
+        xz = sh.get_coordinates(line)
+        heights = sampled_ground(xz, grid, origin)
+        for end in (0, -1):
+            heights[end] = JOIN_HEIGHTS.get((road_id, end), heights[end])
+        axes.append(LineString(np.column_stack((xz, heights))))
     widths.extend([6]*len(old))
     index = sh.STRtree(axes)
     widths = np.asarray(widths)
@@ -550,7 +568,11 @@ def verge_masks(roads):
     height = level_at(index.geometries[own[probe]], points[probe])
     other = level_at(index.geometries[peer], points[probe])
     clear = np.ones(len(points), dtype=bool)
-    clear[probe[(gap < 2.55) & ~(height > other + 5)]] = False
+    # The retained terrain estimate can sit below a fitted uphill junction.
+    # Only bridge decks may carry a barrier over a retained road.
+    deck = np.array([r["deck"] for r in roads])
+    above = (height > other + 5) & ((peer < len(roads)) | deck[own[probe]])
+    clear[probe[(gap < 2.55) & ~above]] = False
     # Check the entire edge against all streets, including its own. Allow
     # one millimetre for rounding on the parallel edge of its own lane.
     ground = np.array([not r["deck"] and not r["tunnel"] for r in roads])[own]

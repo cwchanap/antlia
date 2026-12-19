@@ -54,7 +54,8 @@ public partial class Main
                 bottom=_estateRoofs[podium.GetInt32()];
                 top=bottom+height;
             }
-            if(!extension)_estateRoofs[id]=top;
+            // Split podiums can emit the lower floor after the roof.
+            if(!extension && (!_estateRoofs.TryGetValue(id,out float previous) || top>previous))_estateRoofs[id]=top;
             roofLevels[count++]=top;
             if(!float.IsFinite(bottom) || !float.IsFinite(top) || top<=bottom || rings.Length==0)
                 throw new InvalidOperationException("Invalid fitted Sha Tin building "+id);

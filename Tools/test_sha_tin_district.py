@@ -9,6 +9,9 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+import numpy as np
+from shapely.geometry import LineString
+
 import import_sha_tin_district as district
 
 
@@ -26,6 +29,21 @@ class ShaTinDistrictTest(unittest.TestCase):
             for key, value in (("SPEED_LIMIT", "50 km/h"), ("BOUND", "1"), ("ROAD_ROUTE_ID", "57219")):
                 with self.subTest(key=key), patch.dict(props, {key: value}), self.assertRaisesRegex(ValueError, "speed|Speed"):
                     district.verify_td(path.parent, survey)
+
+    def test_access_limits(self):
+        selected = dict(ROAD_ROUTE_ID="149034", VR_ID="140093", MAX_HEIGHT="4.6", BOUND="0")
+        row = dict(selected, MAX_WEIGHT="&lt;Null&gt;", MAX_WIDTH="&lt;Null&gt;")
+        self.assertEqual(district.access_record(row), selected)
+        for key in ("MAX_WEIGHT", "MAX_WIDTH", "MAX_LENGTH", "MAX_AXLE_WEIGHT"):
+            self.assertNotEqual(district.access_record(dict(row, **{key: "2"})), selected)
+
+    def test_retained_road_under_deck(self):
+        old = {1: LineString([(5, 0), (5, 20)])}
+        with patch.object(district, "existing_roads", return_value=old):
+            for height, deck, expected in ((7, True, [3]), (0, True, [0]), (7, False, [0])):
+                road = dict(points=[[0, height, 10], [10, height, 10]], width=7, deck=deck, tunnel=False)
+                district.verge_masks([road], np.zeros((2, 2)), [0, 0])
+                self.assertEqual(road["verges"], expected)
 
     def test_endpoint_bridge(self):
         labels = district.endpoint_labels("abcd", [(0, 0), (.03, 0), (.015, 0), (.06, 0)])
