@@ -137,7 +137,7 @@ public partial class Hud
             {
                 Text("GUIDED DRIVES",60,712,13,_mint);
                 Text("T  Cross-Harbour     F  Kai Tak     ,  Sun Tin Wai",60,740,15);
-                Text("Use Shift+M while driving for all guided shortcuts.",60,771,14,_muted);
+                Text("Shift+5–9   Sha Tin circuits      Shift+M   Overview while driving",60,771,14,_muted);
             }
         }
         Panel(620,64,760,756);
@@ -156,7 +156,7 @@ public partial class Hud
         Text("STARTING POINT",640,102,14,_mint);
         Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],640,145,29);
         if(Game.FreeDriveCircuitKey is {} key)
-            Text($"{key}   Guided circuit",1190,141,15,_mint);
+            Text($"{key} or Shift+{5+(key-Key.F5)}   Guided circuit",1120,141,15,_mint);
         var area=new Rect2(640,169,720,390);
         DrawGpsSurface(new(area,Flat(position),.72f,0,area.GetCenter()),position,heading,true);
         for(int i=0;i<Game.FreeDrivePlaces.Count;i++)

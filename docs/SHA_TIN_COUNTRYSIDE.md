@@ -1,6 +1,6 @@
 # Wong Tai Sin countryside to Sha Tin
 
-The [Sha Tin District expansion](SHA_TIN_DISTRICT.md) continues from Tai Wai along both banks of the Shing Mun River to Science Park and Wu Kai Sha. Press **F9** at drive selection or while stopped with the map closed to start the complete district circuit.
+The [Sha Tin District expansion](SHA_TIN_DISTRICT.md) continues from Tai Wai along both banks of the Shing Mun River to Science Park and Wu Kai Sha. Press **Shift+9** or **F9** at drive selection or while stopped with the map closed to start the complete district circuit.
 
 **Lion Rock Tunnel drive.** The [native direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the outward drive to `-TD_107937` and the return to `-TD_107936`. The approach boards, entry arrows, spawn and route guide use that same order. At Hung Mui Kuk Road the road profile eases into the climb over the first 12 m past the level apron. The 8.5% maximum grade and the deck and tunnel clearance checks still apply.
 

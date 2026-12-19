@@ -10,7 +10,7 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour
 
 If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc`, [restore the assets with DVC](docs/DVC.md) before opening Godot. The game runs offline after setup.
 
-**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of twelve starting points with a click or **Left / Right**, then press **Enter**. **R** resets to that starting point and **Tab** returns to the menu. The 35 guided drives have their own shortcuts. Try **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back.
+**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of twelve starting points with a click or **Left / Right**, then press **Enter**. **R** resets to that starting point and **Tab** returns to the menu. The 35 guided drives have their own shortcuts. Try **Shift+9** or **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back.
 
 The corner GPS follows the bus with the road ahead at the top. **M** opens a north-up street map centered on your position. Drag or press the arrow keys to pan. Zoom with the wheel or **+ / −** and press **Home** to recenter. On a service or guided drive, press **Enter** on the map for the complete itinerary. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
 
@@ -70,9 +70,9 @@ Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C pic
 | 8 | Start the West Kowloon Station drive from Jordan Road to Canton Road from route select or while stopped |
 | 9 | Start the Tsz Wan Shan North → Wong Tai Sin drive from route select or while stopped |
 | = | Start the Lung Cheung Road → Tai Wai drive through Lion Rock Tunnel from route select or while stopped |
-| F5 / F6 | Sha Tin Centre → Tai Wai / Fo Tan → Sha Tin Wai |
-| F7 / F8 | University Station → Science Park / Ma On Shan → Shek Mun via Wu Kai Sha |
-| F9 | Drive the full Sha Tin District loop from Tai Wai to Wu Kai Sha and back |
+| Shift+5 or F5 / Shift+6 or F6 | Sha Tin Centre → Tai Wai / Fo Tan → Sha Tin Wai |
+| Shift+7 or F7 / Shift+8 or F8 | University Station → Science Park / Ma On Shan → Shek Mun via Wu Kai Sha |
+| Shift+9 or F9 | Drive the full Sha Tin District loop from Tai Wai to Wu Kai Sha and back |
 | Comma (`,`) | Start the Tai Wai Station → Che Kung Temple → Chun Shek → Sun Tin Wai loop from route select or while stopped |
 | 0 | Start the Kowloon Bay → Kai Tak commercial drive from route select or while stopped |
 | Minus (-) | Start the Choi Wan → Choi Hung drive via New Clear Water Bay Road from route select or while stopped |

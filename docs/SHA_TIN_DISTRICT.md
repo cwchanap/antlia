@@ -1,14 +1,16 @@
 # Sha Tin District
 
-Press **F9** at drive selection to take the double-decker from Tai Wai to Wu Kai Sha and back. The circuit crosses the Shing Mun River, passes Sha Tin town centre, follows the racecourse side of the valley to University Station and crosses to Ma On Shan. Return through Shek Mun along Tai Chung Kiu Road. **M** opens the local GPS, **Enter** shows the itinerary and **Shift+M** opens the regional map.
+Press **Shift+9** or **F9** at drive selection to take the double-decker from Tai Wai to Wu Kai Sha and back. The circuit crosses the Shing Mun River, passes Sha Tin town centre, follows the racecourse side of the valley to University Station and crosses to Ma On Shan. Return through Shek Mun along Tai Chung Kiu Road. **M** opens the local GPS, **Enter** shows the itinerary and **Shift+M** opens the regional map.
+
+On a Mac, use **Shift+5** through **Shift+9** on the number row to avoid the system controls on the function keys.
 
 | Key | Start | Turnaround | Out and back |
 | --- | --- | --- | ---: |
-| F5 | Sha Tin Centre | Tai Wai via Tsuen Nam Road | 5.53 km |
-| F6 | Fo Tan | Sha Tin Wai via Fo Tan Road | 5.59 km |
-| F7 | University Station | Science Park | 3.72 km |
-| F8 | Ma On Shan | Shek Mun via Wu Kai Sha | 11.54 km |
-| F9 | Tai Wai | Wu Kai Sha via University Station | 23.27 km |
+| Shift+5 or F5 | Sha Tin Centre | Tai Wai via Tsuen Nam Road | 5.53 km |
+| Shift+6 or F6 | Fo Tan | Sha Tin Wai via Fo Tan Road | 5.59 km |
+| Shift+7 or F7 | University Station | Science Park | 3.72 km |
+| Shift+8 or F8 | Ma On Shan | Shek Mun via Wu Kai Sha | 11.54 km |
+| Shift+9 or F9 | Tai Wai | Wu Kai Sha via University Station | 23.27 km |
 
 Distances follow the horizontal centreline. The bus takes the left lane and rounds corners, so its odometer will differ. The first four starts also appear on the **Free drive** card. Select a place and press **Enter** to roam without a guide. **=** and **comma** still start the [Lion Rock Tunnel and Sun Tin Wai drives](SHA_TIN_COUNTRYSIDE.md). The three scheduled services are unchanged.
 
