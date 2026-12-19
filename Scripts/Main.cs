@@ -70,6 +70,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
+        SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
         Map = new RoadMap();
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
@@ -80,14 +81,15 @@ public partial class Main : Node3D
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
-        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory"))
+        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review"))
         {
             _kerbGrid=null; // Rebuild the placement lookup only when a drive starts.
             CreateHud();
             ShowRouteSelect();
             ReleaseStartupBuffers();
             GD.Print($"ANTILA_MENU_READY: {Routes.Count} routes, {FreeDrivePlaces.Count} free drive starts");
-            if(loadingCheck)CallDeferred(MethodName.RunLoadingCheck);
+            if(args.Contains("--sha-tin-district-review"))CallDeferred(MethodName.CaptureShaTinDistrict);
+            else if(loadingCheck)CallDeferred(MethodName.RunLoadingCheck);
             else if(driveMemory)CallDeferred(MethodName.MeasureDriveMemory);
             else if(_profileStartup)MeasureMenuMemory();
             return;
@@ -1005,6 +1007,13 @@ public partial class Main : Node3D
                 await CheckSunTinWai();
                 QuitGame();return;
             }
+            if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-drives")){await CheckDistrictDrives();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-check"))
+            {
+                CheckDistrictNetwork();
+                await CheckDistrictDrives();
+                QuitGame();return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-check"))
             {
                 CheckShaTinTerrain();
@@ -1120,6 +1129,8 @@ public partial class Main : Node3D
                 CheckShaTinTerrain();
                 await CheckShaTinBuildingSeats();
                 await CheckShaTinRoads();
+                CheckDistrictNetwork();
+                await CheckDistrictDrives();
             }
             await CheckRoutes();
             Check(Map.Points.Count==231 && Map.Length==1150,"map geometry");

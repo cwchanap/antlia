@@ -12,7 +12,7 @@ public partial class Hud
     private float RouteScale=>RouteMapArea.Size.X/_routeBounds.Size.X;
     public Rect2 StartButton=>new(60,764,520,52);
     public Rect2 RouteCard(int i)=>new(60,190+i*124,520,108);
-    internal Rect2 PlaceButton(int i)=>new(640+i%2*365,582+i/2*56,354,47);
+    internal Rect2 PlaceButton(int i)=>new(640+i%3*244,582+i/3*56,232,47);
     public Vector2 Virtual(Vector2 p)=>p*new Vector2(1440,900)/GetViewportRect().Size;
     private static string TitleCase(string name)=>CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     private static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
@@ -155,6 +155,8 @@ public partial class Hud
         var (position,heading)=Game.FreeDrivePose;
         Text("STARTING POINT",640,102,14,_mint);
         Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],640,145,29);
+        if(Game.FreeDriveCircuitKey is {} key)
+            Text($"{key}   Guided circuit",1190,141,15,_mint);
         var area=new Rect2(640,169,720,390);
         DrawGpsSurface(new(area,Flat(position),.72f,0,area.GetCenter()),position,heading,true);
         for(int i=0;i<Game.FreeDrivePlaces.Count;i++)

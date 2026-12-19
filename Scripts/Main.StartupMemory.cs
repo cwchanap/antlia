@@ -70,7 +70,9 @@ public partial class Main
                 bool distant=visit%2==1;
                 string place=distant?"Tai Wai":"Tsim Sha Tsui";
                 if(visit>1){Press(Key.Tab);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
-                Press(Key.Space);Press(distant?Key.Left:Key.Right);
+                Press(Key.Space);
+                for(int i=0;i<FreeDrivePlaces.Count && FreeDrivePlaces[FreeDrivePlace]!=place;i++)
+                    Press(distant?Key.Left:Key.Right);
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(!ChoosingFreeDrive || FreeDrivePlaces[FreeDrivePlace]!=place)throw new Exception($"Could not select {place}");
                 Press(Key.Enter);

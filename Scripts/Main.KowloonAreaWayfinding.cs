@@ -85,6 +85,23 @@ public partial class Main
             AddSign("TunnelReturn","TD_59920",220,-9,5.6f,true,("↖ 獅子山隧道","↖ Lion Rock Tunnel"),("↗ 大圍站","↗ Tai Wai Station"));
         }
 
+        if(HasShaTinDistrict)
+        {
+            AddSign("TownPlaza","TD_61929",74,-7,5.1f,true,("沙田市中心","Sha Tin Centre"),("大圍","Tai Wai"));
+            AddSign("FoTanApproach","TD_61558",50,-7,5.1f,true,("沙田圍","Sha Tin Wai"));
+            AddSign("ChakCheung","TD_62486",52,-7,5.1f,true,("科學園","Science Park"));
+            AddSign("SaiShaEast","TD_61640",86,-7,5.1f,true,("烏溪沙","Wu Kai Sha"));
+            AddSign("TaiChungKiuNorth","TD_61897",420,-7,5.1f,true,("沙田市中心","Sha Tin Centre"));
+            AddSign("TaiChungKiuSouth","TD_61168",210,-7,5.1f,true,("沙田圍","Sha Tin Wai"));
+            AddSign("TaiPoRoadNorth","TD_62848",292,-7,5.1f,true,("火炭","Fo Tan"));
+            AddSign("ScienceParkNorth","TD_61234",116,-7,5.1f,false,("香港科學園","Science Park"));
+            AddSign("UniversityReturn","TD_61232",134,-7,5.1f,true,("大學站","University Station"));
+            AddSign("HengOn","TD_60618",242,-7,5.1f,true,("大水坑","Tai Shui Hang"),("石門","Shek Mun"));
+            AddSign("MaOnShanRoadSouth","TD_62881",270,-7,5.1f,true,("石門","Shek Mun"));
+            AddSign("MaOnShanRoadNorth","TD_60815",332,-7,5.1f,true,("馬鞍山","Ma On Shan"));
+            AddSign("WuKaiShaApproach","TD_60964",292,-7,5.1f,true,("烏溪沙","Wu Kai Sha"));
+        }
+
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {
@@ -92,7 +109,8 @@ public partial class Main
             const float middle=3.55f,rowHeight=.89f,face=.075f;
             float height=destinations.Length*rowHeight+.48f;
             float postHeight=middle-height*.5f+.06f;
-            float ground=_sunTinWaiRoads.Contains(sourceId.TrimStart('-'))?
+            string id=sourceId.TrimStart('-');
+            float ground=_sunTinWaiRoads.Contains(id) || _districtSpeeds.ContainsKey(id)?
                 ShaTinGroundHeight(new(sign.Position.X,sign.Position.Z))-sign.Position.Y:name switch
             {
                 "LionRockNorth" or "LionRockSouth" or "TaiWaiApproach" =>

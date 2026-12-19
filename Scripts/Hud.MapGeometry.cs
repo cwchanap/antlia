@@ -9,6 +9,7 @@ public partial class Hud
     private const float CoveredRoadDashMinPixels=2f,CoveredRoadDashGapPixels=2.25f;
     private Vector2[][][] _rawMapLines=Array.Empty<Vector2[][]>();
     private (Vector2[] Crossings,Vector2[] Deck)[] _mapBridgeSpans=Array.Empty<(Vector2[],Vector2[])>();
+    private (Vector2[] Points,Rect2 Bounds)[] _gpsDecks=Array.Empty<(Vector2[],Rect2)>();
     private readonly HashSet<Vector2[]> _areaCoveredMapLines=new();
 
     private sealed class MapGeometryBatch
@@ -29,6 +30,8 @@ public partial class Hud
     {
         if(_rawMapLines.Length>0)return;
         _mapBridgeSpans=Game.HarbourMapBridgeSpans().ToArray();
+        _gpsDecks=_mapBridgeSpans.Select(mark=>mark.Deck).Concat(Game.DistrictMapBridges())
+            .Select(deck=>(deck,GpsBounds(deck))).ToArray();
         var coverage=Game.HarbourMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
         var streets=new List<Vector2[]>();var tunnels=new List<Vector2[]>();
         for(int index=0;index<Game.HarbourRoads.Count;index++)
@@ -56,11 +59,16 @@ public partial class Hud
             }
         }
         _rawMapLines=new[]{
-            Game.KowloonCoastline.Concat(Game.IslandCoastline).Select(line=>line.ToArray()).ToArray(),
+            Game.KowloonCoastline.Concat(Game.IslandCoastline).Concat(Game.DistrictMapCoast()).Where(line=>line.Length>1).ToArray(),
             Game.Map.SideRoads.Select(road=>road.Points.Select(Flat).ToArray()).ToArray(),
             streets.ToArray(),tunnels.ToArray()
         };
-        foreach(var coast in _rawMapLines[0])IndexGpsLine(coast,"",0);
+        // Share the last vertex between sections so a local GPS view can
+        // skip the rest of Tolo Harbour without breaking the shoreline.
+        const int coastSegments=64;
+        foreach(var coast in _rawMapLines[0])
+        for(int i=0;i<coast.Length-1;i+=coastSegments)
+            IndexGpsLine(coast[i..Math.Min(i+coastSegments+1,coast.Length)],"",0);
         for(int i=0;i<Game.Map.SideRoads.Count;i++)IndexGpsLine(_rawMapLines[1][i],Game.Map.SideRoads[i].Name,1);
         IndexGpsLine(Game.Map.RoadPoints.Select(Flat).ToArray(),"NATHAN ROAD",4);
     }
@@ -279,11 +287,11 @@ public partial class Hud
             {
                 CheckServiceMarkerSpacing(route);
                 var (districts,stops)=ExpandedMapLabels(route);
-                for(int i=MapDistricts.Length;i<districts.Length;i++)
+                for(int i=0;i<districts.Length;i++)
                 {
                     var label=districts[i];
                     Check(ExpandedMapArea.Encloses(label) && !districts.Where((_,index)=>index!=i).Any(d=>d.Grow(3).Intersects(label)) &&
-                        !stops.Any(s=>s.Grow(3).Intersects(label)),"New district label must stay inside the map and clear of existing labels: "+label);
+                        !stops.Any(s=>s.Grow(3).Intersects(label)),"District label must stay inside the map and clear of other labels: "+DistrictLabels().ElementAt(i).Label+" "+label);
                 }
             }
         var straight=Enumerable.Range(0,1001).Select(i=>new Vector2(i,0)).ToArray();

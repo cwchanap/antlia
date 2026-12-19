@@ -1,16 +1,30 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
 public partial class Main
 {
-    private void BuildSunTinWai(JsonElement buildings,JsonElement trees)
+    private static ShaderMaterial ShaTinFacade()
     {
-        var district=new Node3D {Name="SunTinWai"};
-        AddChild(district);
+        var material=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/sha_tin_facade.gdshader")};
+        material.SetShaderParameter("facade",GD.Load<Texture2D>("res://Assets/Textures/building-facades.png"));
+        return material;
+    }
+
+    // The Tai Wai depot and Riverpark podiums support towers from the wider
+    // district survey. Use the actual roof levels after fitting to the terrain.
+    private readonly Dictionary<int,float> _estateRoofs=new();
+
+    private MeshInstance3D BuildShaTinBlock(JsonElement buildings,ShaderMaterial material,bool extension=false)
+    {
         using var surface=new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
+        // The shader reads the heights above and below the plinth from CUSTOM0.
+        // Zero heights keep the individually modelled Tai Wai and temple details.
+        surface.SetCustomFormat(0,SurfaceTool.CustomFormat.RgFloat);
+        surface.SetCustom(0,new Color(0,0,0));
         var palette=new Color[]{new("fff4e2"),new("e8f2ef"),new("ffe6da"),new("d9ebf2")};
         int count=0;
         var roofLevels=new float[buildings.GetArrayLength()];
@@ -35,9 +49,15 @@ public partial class Main
                 bottom=roofLevels[parent];
                 top=bottom+height;
             }
+            else if(item.TryGetProperty("estate_support",out var podium))
+            {
+                bottom=_estateRoofs[podium.GetInt32()];
+                top=bottom+height;
+            }
+            if(!extension)_estateRoofs[id]=top;
             roofLevels[count++]=top;
             if(!float.IsFinite(bottom) || !float.IsFinite(top) || top<=bottom || rings.Length==0)
-                throw new InvalidOperationException("Invalid fitted Tai Wai building "+id);
+                throw new InvalidOperationException("Invalid fitted Sha Tin building "+id);
 
             var tile=new Vector2(id%2*.5f,id/2%2*.5f);
             Vector3 At(Vector2 point,float y)=>new(point.X,y,point.Y);
@@ -87,6 +107,8 @@ public partial class Main
             }
             var facade=temple?new Color("9c4034",0):palette[id%palette.Length];
             var cap=new Color(temple?"b95629":"888b85",0);
+            float plinth=Mathf.Clamp(high+2.6f,bottom,top-.5f);
+            if(extension)surface.SetCustom(0,new Color(top-plinth,plinth-bottom,0));
             foreach(var ring in rings)
             for(int i=0;i<ring.Length;i++)
             {
@@ -95,12 +117,17 @@ public partial class Main
                 float across=Mathf.Max(.2f,Mathf.Round(a.DistanceTo(b)/6));
                 void Wall(float from,float to,Color color)
                 {
-                    float rows=Mathf.Max(1,Mathf.Round((to-from)/6.4f));
-                    Vertex(At(a,from),normal,color,0,rows);Vertex(At(a,to),normal,color);
-                    Vertex(At(b,from),normal,color,across,rows);Vertex(At(b,from),normal,color,across,rows);
+                    float vSpan=extension?to-from:Mathf.Max(1,Mathf.Round((to-from)/6.4f));
+                    Vertex(At(a,from),normal,color,0,vSpan);Vertex(At(a,to),normal,color);
+                    Vertex(At(b,from),normal,color,across,vSpan);Vertex(At(b,from),normal,color,across,vSpan);
                     Vertex(At(a,to),normal,color);Vertex(At(b,to),normal,color,across);
                 }
-                float plinth=Mathf.Clamp(high+2.6f,bottom,top-.5f);
+                if(extension)
+                {
+                    // One continuous plane, including the shopfront and parapet.
+                    Wall(bottom,top,facade);
+                    continue;
+                }
                 if(id==305948 && !overhead)
                 {
                     Wall(bottom,1,new Color("457370",0));
@@ -115,6 +142,7 @@ public partial class Main
                 Wall(top-.36f,top,cap);
             }
             if(id==305948 && !overhead)continue; // The upper podium already closes this level.
+            if(extension)surface.SetCustom(0,new Color(0,0,0));
             var roof=item.GetProperty("roof");
             for(int i=0;i<roof.GetArrayLength();i+=3)
             {
@@ -127,16 +155,23 @@ public partial class Main
                 Vertex(At(a,bottom),Vector3.Down,cap);Vertex(At(c,bottom),Vector3.Down,cap);Vertex(At(b,bottom),Vector3.Down,cap);
             }
         }
-        var material=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/sha_tin_facade.gdshader")};
-        material.SetShaderParameter("facade",GD.Load<Texture2D>("res://Assets/Textures/building-facades.png"));
-        var mesh=surface.Commit();
+        surface.Index();
+        using var mesh=surface.Commit();
         var city=new MeshInstance3D {Name="EstateBuildings",Mesh=mesh,MaterialOverride=material};
-        district.AddChild(city);
         var solid=new StaticBody3D {Name="Solid"};
         city.AddChild(solid);
-        var shape=mesh.CreateTrimeshShape();
+        using var shape=mesh.CreateTrimeshShape();
         shape.BackfaceCollision=true;
         solid.AddChild(new CollisionShape3D {Shape=shape});
+        return city;
+    }
+
+    private void BuildSunTinWai(JsonElement buildings,JsonElement trees)
+    {
+        var district=new Node3D {Name="SunTinWai"};
+        AddChild(district);
+        int count=buildings.GetArrayLength();
+        district.AddChild(BuildShaTinBlock(buildings,ShaTinFacade()));
         BuildSunTinWaiPlatforms(district);
         BuildSunTinWaiStreets(district);
         var foliage=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.97f};

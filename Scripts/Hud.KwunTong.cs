@@ -120,6 +120,38 @@ public partial class Hud
             Landmark("Che Kung Temple",new(1097,0,-8740),new(-55,36));
             Landmark("Chun Shek Estate",new(1476,0,-8760),new(12,-14));
         }
+        if(guide.Shortcut=="F5")
+        {
+            Landmark("Tai Wai Station",new(794,0,-8705),new(-225,22));
+            Landmark("Che Kung Temple",new(1097,0,-8740),new(44,38));
+            Landmark("Shing Mun River",new(1770,0,-9130),new(62,36));
+        }
+        if(guide.Shortcut=="F6")
+        {
+            Landmark("Fo Tan Road",new(2512,0,-10878),new(-133,-25));
+            Landmark("Tai Chung Kiu Road",new(2876,0,-10248),new(45,-18));
+            Landmark("Sha Tin Centre",new(2004,0,-9792),new(-151,17));
+        }
+        if(guide.Shortcut=="F7")
+        {
+            Landmark("Chak Cheung Street",new(4229,0,-13248),new(54,33));
+            Landmark("Science Park Road",new(4278,0,-13705),new(-174,-33));
+            Landmark("Tolo Harbour",new(4475,0,-14187),new(48,14));
+        }
+        if(guide.Shortcut=="F8")
+        {
+            Landmark("Wu Kai Sha",new(7240,0,-14945),new(41,22));
+            Landmark("Tai Shui Hang",new(5313,0,-12810),new(56,16));
+            Landmark("Ma On Shan Road",new(4653,0,-12160),new(-185,-28));
+        }
+        if(guide.Shortcut=="F9")
+        {
+            Landmark("Sha Tin Centre",new(2004,0,-9792),new(-154,-20));
+            Landmark("Racecourse",new(3540,0,-11643),new(-120,-29));
+            Landmark("University Station",new(3933,0,-13178),new(-154,-26));
+            Landmark("Ma On Shan",new(5905,0,-14391),new(-107,-25));
+            Landmark("Shek Mun",new(3848,0,-11175),new(44,20));
+        }
         void Landmark(string name,Vector3 site,Vector2 offset)
         {
             var at=FreeDriveGuidePoint(site);

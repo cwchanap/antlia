@@ -89,7 +89,7 @@ public partial class Main
         }
         ShowRouteSelect();PreviewRoute(1);
         Hud.CheckExpandedMapFooter();
-        Check(FreeDrivePlaces.Count==8,"expected all eight reviewed starts");
+        Check(FreeDrivePlaces.Count==12,"expected all twelve reviewed starts");
         for(int i=0;i<FreeDrivePlaces.Count;i++)
         {
             if(i==0)Click(Hud.RouteCard(Routes.Count));else KeyPress(Key.Space);
@@ -133,7 +133,7 @@ public partial class Main
         KeyPress(Key.Space);KeyPress(Key.T);
         Check(!Menu && !ChoosingFreeDrive && !Roaming && ActiveFreeDriveGuide!=null,"guided shortcut from picker");
         KeyPress(Key.Tab);
-        GD.Print("ANTILA_ROAMING_OK: eight starts, keyboard, clicks, service isolation, local GPS, restart and return");
+        GD.Print("ANTILA_ROAMING_OK: twelve starts, keyboard, clicks, service isolation, local GPS, restart and return");
     }
 
     private async void CaptureNavigation()
@@ -226,6 +226,15 @@ public partial class Main
             press(Key.M);
         }
         if(crossings!=5)throw new Exception("Expected five lower roads at the reviewed GPS bridges");
+
+        // The crest of the bend at Sha Tin Station is visible near the bottom
+        // edge at maximum zoom even when both ends of the deck are off-screen.
+        var bend=HarbourRoads[_harbourRoadIndex["TD_282946"]].Points.MinBy(p=>p.Z);
+        Bus.ResetAt(bend+Vector3.Forward*90.95f,0);
+        press(Key.M);
+        for(int i=0;i<5;i++)press(Key.Equal);
+        await save("sha-tin-station-bend",image=>Hud.CheckGpsBridgePixels(image,new[]{bend}));
+        press(Key.M);
 
         BeginRoute(1);StopIndex=2;
         foreach(int metres in new[]{27,22,0})

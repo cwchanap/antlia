@@ -10,10 +10,42 @@ public partial class Main
     private const float ShaTinTrailHalfWidth=.65f;
     private const float ShaTinRiverSurfaceHeight=.025f,ShaTinRiverBedHeight=-.9f;
     private const float ShaTinBankTolerance=.004f;
-    private sealed record ShaTinPolygon(Rect2 Bounds,Vector2[] Shell,Vector2[][] Holes)
+    private sealed class ShaTinPolygon
     {
-        public bool Contains(Vector2 at)=>Bounds.HasPoint(at) && Geometry2D.IsPointInPolygon(at,Shell) &&
-            !Holes.Any(hole=>Geometry2D.IsPointInPolygon(at,hole));
+        public readonly Rect2 Bounds;
+        public readonly Vector2[] Shell;
+        public readonly Vector2[][] Holes;
+        // Bucket edges by northing. Ground and tree placement query the
+        // several-kilometre coast and country parks at every survey sample.
+        private readonly Dictionary<int,List<(Vector2 A,Vector2 B)>> _edges=new();
+        private static int Row(float z)=>Mathf.FloorToInt(z/64);
+
+        public ShaTinPolygon(Vector2[] shell,Vector2[][] holes)
+        {
+            Shell=shell;Holes=holes;
+            var bounds=new Rect2(shell[0],Vector2.Zero);
+            foreach(var at in shell)bounds=bounds.Expand(at);
+            Bounds=bounds;
+            foreach(var ring in holes.Prepend(shell))
+            for(int i=1;i<ring.Length;i++)
+            {
+                var a=ring[i-1];var b=ring[i];
+                for(int row=Row(Mathf.Min(a.Y,b.Y));row<=Row(Mathf.Max(a.Y,b.Y));row++)
+                {
+                    if(!_edges.TryGetValue(row,out var edges))_edges[row]=edges=new();
+                    edges.Add((a,b));
+                }
+            }
+        }
+
+        public bool Contains(Vector2 at)
+        {
+            if(!Bounds.HasPoint(at) || !_edges.TryGetValue(Row(at.Y),out var edges))return false;
+            bool inside=false;
+            foreach(var (a,b) in edges)
+                if((a.Y>at.Y)!=(b.Y>at.Y) && at.X<a.X+(at.Y-a.Y)*(b.X-a.X)/(b.Y-a.Y))inside=!inside;
+            return inside;
+        }
     }
 
     private sealed record ShaTinWaterBody(string NodeName,bool IsReservoir,ShaTinPolygon Polygon,
@@ -31,7 +63,8 @@ public partial class Main
         using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinLandscapePath));
         var root=document.RootElement;
         var metadata=root.GetProperty("metadata");
-        var box=metadata.GetProperty("bounds_m");
+        using var district=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-landscape.json"));
+        var box=district.RootElement.GetProperty("metadata").GetProperty("bounds_m");
         var start=new Vector2(box[0].GetSingle(),box[1].GetSingle());
         var end=new Vector2(box[2].GetSingle(),box[3].GetSingle());
         if(metadata.GetProperty("version").GetInt32()!=1 || !start.IsFinite() || !end.IsFinite() ||
@@ -53,15 +86,16 @@ public partial class Main
                 var rings=part.EnumerateArray().Select(ring=>Points(ring,4)).ToArray();
                 if(rings.Length==0 || rings.Any(ring=>ring[0]!=ring[^1]))
                     throw new InvalidOperationException("An official Sha Tin polygon has an open ring");
-                var bounds=new Rect2(rings[0][0],Vector2.Zero);
-                foreach(var at in rings[0])bounds=bounds.Expand(at);
-                yield return new ShaTinPolygon(bounds,rings[0],rings.Skip(1).ToArray());
+                yield return new ShaTinPolygon(rings[0],rings[1..]);
             }
         }
 
-        var parks=root.GetProperty("country_parks");
+        var parks=district.RootElement.GetProperty("parks");
         var hiking=root.GetProperty("trails");
-        _shaTinCountryParks=parks.EnumerateArray().SelectMany(Polygons).ToArray();
+        _shaTinCountryParks=parks.EnumerateArray().Select(part=>{
+            var rings=part[1].EnumerateArray().Select(ring=>Points(ring,3)).Select(r=>r.Append(r[0]).ToArray()).ToArray();
+            return new ShaTinPolygon(rings[0],rings[1..]);
+        }).ToArray();
         var hydrography=root.GetProperty("hydrography").EnumerateArray()
             .ToDictionary(row=>row.GetProperty("id").GetString()!,StringComparer.Ordinal);
         _shaTinRiver=LoadWater("1103515596","CHA","ShingMunRiver");
@@ -71,13 +105,14 @@ public partial class Main
             .Select(line=>Points(line,2)).ToArray();
         if(_shaTinCountryParks.Length==0 || _shaTinTrails.Length==0)
             throw new InvalidOperationException("Incomplete Sha Tin countryside landscape");
-        GD.Print($"ANTILA_SHA_TIN_LANDSCAPE: {parks.GetArrayLength()} gazetted country parks and {hiking.GetArrayLength()} AFCD hiking trails");
+        GD.Print($"ANTILA_SHA_TIN_LANDSCAPE: {parks.GetArrayLength()} country park polygons and {hiking.GetArrayLength()} AFCD hiking trails");
 
         ShaTinWaterBody LoadWater(string id,string kind,string name)
         {
             if(!hydrography.TryGetValue(id,out var row) || row.GetProperty("kind").GetString()!=kind)
                 throw new InvalidOperationException($"Missing Sha Tin water survey {id}");
-            var polygon=Polygons(row).Single();
+            var polygon=kind=="CHA"?new ShaTinPolygon(_districtShore,Array.Empty<Vector2[]>()):
+                Polygons(row).Single();
             if(polygon.Holes.Length!=0)throw new InvalidOperationException($"Unexpected island in Sha Tin water survey {id}");
             var outline=polygon.Shell[..^1];
             var boundary=new Dictionary<Vector2I,List<(Vector2 From,Vector2 To)>>();

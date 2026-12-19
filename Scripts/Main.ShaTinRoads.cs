@@ -31,6 +31,9 @@ public partial class Main
 
     private bool IsShaTinRoadFloor(string? name)
     {
+        // A wheel on a shared junction can land on either asphalt mesh.
+        // DistrictStructure and the terrain are never road support.
+        if(name?.StartsWith("DistrictRoad_",StringComparison.Ordinal)==true)return true;
         if(name==null || !name.StartsWith("Road_",StringComparison.Ordinal))return false;
         string id=name[5..];
         return _shaTinRoads.Any(road=>road.Id==id);
@@ -272,6 +275,13 @@ public partial class Main
                         crossings.Add((bridge,i,ground,j,point));
                     }
         }
+        // TD_58097 closes the downhill side of Hung Mui Kuk Road. Keep its
+        // two previously independent ends within a continuous 7.5% descent.
+        int descent=nodes[_shaTinRoads.Single(r=>r.Id=="TD_59081").Alignment[0]];
+        int merge=nodes[_shaTinRoads.Single(r=>r.Id=="TD_56784").Alignment[0]];
+        const float descentRun=28.15f*.075f/ShaTinMaximumGrade;
+        adjacency[descent].Add((merge,descentRun));
+        Raise(merge,heights[descent]-descentRun*ShaTinMaximumGrade);
         while(highPoints.TryDequeue(out int node,out float negativeHeight))
         {
             if(-negativeHeight!=heights[node])continue;
@@ -317,6 +327,18 @@ public partial class Main
                 }
                 if(lower<=upper)heights[node]=Mathf.Clamp(Mathf.Lerp(heights[node],sum/weight,.6f),lower,upper);
             }
+        }
+        // The Lion Rock exit used to dip to an isolated low point at this
+        // merge. Ease from the new descent to the existing tunnel approach.
+        var exit=_shaTinRoads.Single(r=>r.Id=="TD_56784").Alignment;
+        var distances=new float[exit.Length];
+        for(int i=1;i<exit.Length;i++)distances[i]=distances[i-1]+exit[i].DistanceTo(exit[i-1]);
+        float head=heights[merge],tail=heights[nodes[exit[^1]]];
+        for(int i=1;i<exit.Length-1;i++)
+        {
+            float t=distances[i]/distances[^1];
+            heights[nodes[exit[i]]]=Mathf.Lerp(head,tail,ShaTinFeather(t))+
+                distances[^1]*t*(1-t)*(.075f*(1-t)-ShaTinMaximumGrade*t);
         }
         foreach(var (deck,deckEdge,ground,groundEdge,at) in crossings)
         {
@@ -460,9 +482,10 @@ public partial class Main
     private void BuildShaTinRoadMeshes()
     {
         var model=new Node3D {Name="ShaTinRoads"};
+        using var banks=new SurfaceTool();
+        banks.Begin(Mesh.PrimitiveType.Triangles);
         AddChild(model);
         var asphalt=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/asphalt.png"),Roughness=.94f};
-        var tiles=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/tunnel-tiles.png"),Roughness=.82f};
         var concrete=Formwork();
         var marking=Material("e4decb",.95f);
         // Only surveyed opposing carriageways with overlapping modeled shoulders.
@@ -524,9 +547,9 @@ public partial class Main
             (float[] Left,float[] Right)? insets=oppositeRoads.TryGetValue(road.Id,out var opposite) &&
                 roadsById.TryGetValue(opposite,out var peer)?ShaTinParallelInsets(road,points,right,peer,modeled[peer.Id]):null;
             uint layer=road.Tunnel?2u:1u;
-            bool followGrade=_sunTinWaiRoads.Contains(road.Id);
+            bool followGrade=_sunTinWaiRoads.Contains(road.Id) || road.Id is "TD_56784" or "TD_58094";
             BuildShaTinStrip(model,"Road_"+road.Id,points,right,stations,-edge,.035f,edge,.035f,asphalt,layer,
-                insets:insets,followGrade:followGrade);
+                insets:insets,followGrade:followGrade,banks:road.Elevated || road.Tunnel?null:banks);
             // Close the median at the same inset as the asphalt and edge line.
             if(road.ChunShekDivider)
                 BuildShaTinStrip(model,"Median_"+road.Id,points,right,stations,edge,.035f,edge,-3,concrete,layer,false,10,insets);
@@ -546,48 +569,61 @@ public partial class Main
             }
             if(road.Elevated && insets==null)FitDeck(points,road.Width);
             if(!road.Tunnel)continue;
-            FitTunnel(points,road.Width);
-            BuildShaTinStrip(model,"ShaTinWallLeft_"+road.Id,points,right,stations,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2);
-            BuildShaTinStrip(model,"ShaTinWallRight_"+road.Id,points,right,stations,edge,.035f,edge,ShaTinTunnelHeight,tiles,2);
-            BuildShaTinStrip(model,"ShaTinCeiling_"+road.Id,points,right,stations,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
-            void Portal(Vector3 at,Vector3 forward,string suffix)
+            BuildShaTinCover(model,road.Id,road.Width,points,right,stations,"獅子山隧道","Lion Rock Tunnel");
+        }
+        banks.Index();
+        model.AddChild(new MeshInstance3D {Name="ShaTinBanks",Mesh=banks.Commit(),MaterialOverride=concrete});
+    }
+
+    private void BuildShaTinCover(Node3D model,string id,float width,List<Vector3> points,Vector3[] right,
+        float[] stations,string chinese,string english)
+    {
+        float edge=width/2;
+        var tiles=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/tunnel-tiles.png"),
+            Roughness=.82f,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
+        var concrete=Formwork();
+        concrete.CullMode=BaseMaterial3D.CullModeEnum.Disabled;
+        FitTunnel(points,width);
+        BuildShaTinStrip(model,"ShaTinWallLeft_"+id,points,right,stations,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2);
+        BuildShaTinStrip(model,"ShaTinWallRight_"+id,points,right,stations,edge,.035f,edge,ShaTinTunnelHeight,tiles,2);
+        BuildShaTinStrip(model,"ShaTinCeiling_"+id,points,right,stations,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
+        void Portal(Vector3 at,Vector3 forward,string suffix)
+        {
+            var facade=new Node3D {
+                Name="ShaTinPortal_"+id+"_"+suffix,Position=at,
+                Rotation=new(0,Mathf.Atan2(-forward.X,-forward.Z),0)
+            };
+            model.AddChild(facade);
+            Box(facade,new(0,ShaTinTunnelHeight+.35f,0),new(width+1.4f,.7f,1.15f),"a3a9a2");
+            if(suffix=="Entry")
             {
-                var facade=new Node3D {
-                    Name="ShaTinPortal_"+road.Id+"_"+suffix,Position=at,
-                    Rotation=new(0,Mathf.Atan2(-forward.X,-forward.Z),0)
-                };
-                model.AddChild(facade);
-                Box(facade,new(0,ShaTinTunnelHeight+.35f,0),new(road.Width+1.4f,.7f,1.15f),"a3a9a2");
-                if(suffix=="Entry")
-                {
-                    // The entire sign sits above the modeled 5.6 m vehicle opening.
-                    Box(facade,new(0,6.4f,.62f),new(9.5f,1.55f,.16f),"f4f1dc");
-                    Box(facade,new(0,6.4f,.71f),new(9.35f,1.41f,.04f),"174687");
-                    Label(facade,"獅子山隧道",new(0,6.73f,.75f),.011f,48);
-                    Label(facade,"Lion Rock Tunnel",new(0,6.08f,.75f),.011f,48);
-                    foreach(float x in new[]{-3.55f,3.55f})Label(facade,"↑",new(x,6.4f,.75f),.02f,56);
-                }
-                foreach(float sign in new[]{-1f,1f})
-                {
-                    Box(facade,new(sign*(edge+.35f),ShaTinTunnelHeight/2,0),new(.7f,ShaTinTunnelHeight,1.15f),"a3a9a2");
-                    Fit(facade,"PortalPier",new(sign*(edge+.35f),0,0));
-                }
+                // The entire sign sits above the modeled 5.6 m vehicle opening.
+                Box(facade,new(0,6.4f,.62f),new(Mathf.Min(9.5f,width+1.4f),1.55f,.16f),"f4f1dc");
+                Box(facade,new(0,6.4f,.71f),new(Mathf.Min(9.35f,width+1.25f),1.41f,.04f),"174687");
+                Label(facade,chinese,new(0,6.73f,.75f),.011f,48);
+                Label(facade,english,new(0,6.08f,.75f),.011f,48);
+                foreach(float x in new[]{-3.55f,3.55f})Label(facade,"↑",new(x,6.4f,.75f),.02f,56);
             }
-            bool reverse=_travelDirections.GetValueOrDefault(road.Id)<0;
-            Portal(points[0],points[1]-points[0],reverse?"Exit":"Entry");
-            Portal(points[^1],points[^2]-points[^1],reverse?"Entry":"Exit");
-            for(int i=1;i<points.Count;i++)
+            foreach(float side in new[]{-1f,1f})
             {
-                if(stations[i-1]<20 || stations[^1]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],road.Width));
-                if((int)((stations[i]+15)/30)==(int)((stations[i-1]+15)/30))continue;
-                AddHarbourTunnelLight((points[i]+points[i-1])/2+Vector3.Up*4.7f);
+                Box(facade,new(side*(edge+.35f),ShaTinTunnelHeight/2,0),new(.7f,ShaTinTunnelHeight,1.15f),"a3a9a2");
+                Fit(facade,"PortalPier",new(side*(edge+.35f),0,0));
             }
+        }
+        bool reverse=_travelDirections.GetValueOrDefault(id)<0;
+        Portal(points[0],points[1]-points[0],reverse?"Exit":"Entry");
+        Portal(points[^1],points[^2]-points[^1],reverse?"Entry":"Exit");
+        for(int i=1;i<points.Count;i++)
+        {
+            if(stations[i-1]<20 || stations[^1]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],width));
+            if((int)((stations[i]+15)/30)==(int)((stations[i-1]+15)/30))continue;
+            AddHarbourTunnelLight((points[i]+points[i-1])/2+Vector3.Up*4.7f);
         }
     }
 
     private static void BuildShaTinStrip(Node3D parent,string name,List<Vector3> points,Vector3[] right,float[] stations,
         float left,float leftHeight,float rightEdge,float rightHeight,Material material,uint layer,bool collidable=true,
-        float trim=0,(float[] Left,float[] Right)? insets=null,bool followGrade=false)
+        float trim=0,(float[] Left,float[] Right)? insets=null,bool followGrade=false,SurfaceTool? banks=null)
     {
         using var surface=new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -601,6 +637,14 @@ public partial class Main
             var b=points[i]+right[i]*At(left,i)+Vector3.Up*leftHeight;
             var c=points[i-1]+right[i-1]*At(rightEdge,i-1)+Vector3.Up*rightHeight;
             var d=points[i]+right[i]*At(rightEdge,i)+Vector3.Up*rightHeight;
+            // The ground falls away where a new road branches from an older hill.
+            // Close both exposed edges at the same inset as the driving surface.
+            if(banks!=null && Mathf.Max(a.Y,b.Y)>.04f)
+            {
+                var drop=Vector3.Down*6;
+                StreetQuad(banks,a+drop,b+drop,a,b,Colors.White);
+                StreetQuad(banks,c,d,c+drop,d+drop,Colors.White);
+            }
             float first=stations[i-1]/3,last=stations[i]/3;
             var normal=(c-a).Cross(b-a).Normalized();
             if(normal.LengthSquared()<.5f || (floor && (normal.Y<=0 || (d-c).Cross(b-c).Y<=0)))

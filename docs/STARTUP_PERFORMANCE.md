@@ -421,7 +421,7 @@ After the wheel alignment fix, a final rendered repeat peaked at 2,766 MiB (2.70
 
 These are short local measurements. The software renderer contributes to process RSS, and macOS Activity Monitor uses different accounting. Sustained driving under 2 GiB remains unverified.
 
-Run `just run -- --loading-check` to check the cold selector, Tai Wai, H2, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for all three services. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
+Run `just run -- --loading-check` to check the cold selector, Ma On Shan, H2, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for all three services. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
 
 The final headless `--self-test` passed, including 76 physical harbour and district drives, both side-street turns, the six wheel hubs, all 14 signal junctions, collision and service checks. See `evidence/ram5/self-test.log`. The final rendered service repeat is in `finish.csv` and `finish.log`.
 

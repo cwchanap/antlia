@@ -141,7 +141,7 @@ public partial class BusController : CharacterBody3D
             if (Mathf.Abs(Speed) > 1.5f && _collisionCooldown <= 0)
             {
                 Collisions++;
-                if(AutomaticTest)GD.Print($"ANTILA_TEST_CONTACT: at={GlobalPosition}, normal={hit.GetNormal()}, collider={(hit.GetCollider() as Node)?.GetPath()}");
+                if(AutomaticTest)GD.Print($"ANTILA_TEST_CONTACT: at={GlobalPosition}, point={hit.GetPosition()}, normal={hit.GetNormal()}, collider={(hit.GetCollider() as Node)?.GetPath()}");
                 _collisionCooldown = 2;
                 Sound("contact");
                 Notify?.Invoke("Contact — brake and give yourself more room");

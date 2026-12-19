@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 public partial class Main
 {
@@ -7,12 +8,23 @@ public partial class Main
     // selecting their itinerary. Nathan Road has its own local road model.
     private static readonly (string Place,int Drive)[] RoamStarts={
         ("Tsim Sha Tsui",-1),("Mong Kok",5),("Hung Hom",0),("Wan Chai",3),
-        ("Kai Tak",KaiTakDriveIndex),("Tsuen Wan",10),("Sham Tseng",11),("Tai Wai",SunTinWaiIndex)
+        ("Kai Tak",KaiTakDriveIndex),("Tsuen Wan",10),("Sham Tseng",11),("Tai Wai",SunTinWaiIndex),
+        ("Sha Tin Centre",ShaTinCentreIndex),("Fo Tan",FoTanIndex),
+        ("University Station",UniversityIndex),("Ma On Shan",MaOnShanIndex)
     };
     internal readonly List<string> FreeDrivePlaces=new();
     private readonly List<(Vector3 Position,float Heading)> _roamPoses=new();
     internal bool ChoosingFreeDrive {get;private set;}
     internal int FreeDrivePlace {get;private set;}
+    internal Key? FreeDriveCircuitKey
+    {
+        get
+        {
+            if(!HasShaTinDistrict)return null;
+            int tour=System.Array.FindIndex(DistrictTours,t=>t.Start==FreeDrivePlaces[FreeDrivePlace]);
+            return tour<0?null:FreeDriveShortcuts.Single(s=>s.Drive==ShaTinCentreIndex+tour).Key;
+        }
+    }
     internal bool Roaming=>HarbourDrive && ActiveFreeDriveGuide==null;
     internal (Vector3 Position,float Heading) FreeDrivePose=>_roamPoses[FreeDrivePlace];
 
@@ -35,9 +47,7 @@ public partial class Main
         bool cab=!Menu && CabView;
         ChoosingFreeDrive=Menu=Briefing=Paused=Complete=MapOpen=Abandoned=false;
         _freeDriveGuide=null;
-        StopLog.Clear();StopIndex=0;Elapsed=0;
         StartOffDuty(pose.Position,pose.Heading,cab);
-        _tripDistance=Bus.DistanceDriven;
         ShowNotice($"Free drive   •   {FreeDrivePlaces[FreeDrivePlace]}   •   M for local map");
     }
 
