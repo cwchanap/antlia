@@ -10,6 +10,8 @@ public partial class Main
     {
         if(!HasShaTinDistrict || _districtSpeeds.Count!=2191 || _districtCrossings.Count!=161)
             throw new Exception("Incomplete Sha Tin District road network");
+        if(!_estateRoofs.TryGetValue(305948,out float roof) || roof!=42)
+            throw new Exception("The Wai must retain its upper podium roof at 42 m");
         // The water polygon has 1,539 sides, five along the survey boundary.
         if(_districtShore[0]!=_districtShore[^1] || DistrictMapCoast().Sum(line=>line.Length-1)!=1534)
             throw new Exception("The GPS shoreline must follow every surveyed bank and omit the clipping edges");

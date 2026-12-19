@@ -122,7 +122,7 @@ public partial class Main
         var (start,turn,launch)=DistrictTours[i];
         var (title,points)=_harbourRoutes[drive];
         var back=SourcePath(_districtReturns[i]);
-        back.AddRange(SourcePath(_harbourRouteSources[drive][0]).Skip(1).Take(launch));
+        back.AddRange(SourcePath(_harbourRouteSources[drive]).Skip(1).Take(launch));
         return new($"F{5+i}",title,points.ToArray(),back.ToArray(),start,turn,"Back to "+start,CabTitle:title);
     }
 }

@@ -204,16 +204,20 @@ public partial class Main
         }
         // Keep the complete 32 m cells under the new ribbons below the road
         // surface. Dropping intersecting triangles would open holes on bends.
-        foreach(var road in HarbourRoads.Skip(HarbourRoads.Count-_districtSpeeds.Count))
-        foreach(var point in road.Points)
+        foreach(string id in _districtSpeeds.Keys)
         {
-            var grid=(new Vector2(point.X,point.Z)-_shaTinTerrainOrigin)/step;
+            var road=HarbourRoads[_harbourRoadIndex[id]];
             float margin=(road.Width/2+5)/step;
-            for(int z=Mathf.FloorToInt(grid.Y-margin);z<=Mathf.CeilToInt(grid.Y+margin);z++)
-            for(int x=Mathf.FloorToInt(grid.X-margin);x<=Mathf.CeilToInt(grid.X+margin);x++)
+            foreach(var point in road.Points)
             {
-                int i=z*columns+x;
-                vertices[i].Y=_shaTinGround[i]=Mathf.Min(_shaTinGround[i],point.Y-.14f);
+                var grid=(new Vector2(point.X,point.Z)-_shaTinTerrainOrigin)/step;
+                int x0=Math.Max(0,Mathf.FloorToInt(grid.X-margin)),x1=Math.Min(columns-1,Mathf.CeilToInt(grid.X+margin));
+                int z0=Math.Max(0,Mathf.FloorToInt(grid.Y-margin)),z1=Math.Min(rows-1,Mathf.CeilToInt(grid.Y+margin));
+                for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++)
+                {
+                    int i=z*columns+x;
+                    vertices[i].Y=_shaTinGround[i]=Mathf.Min(_shaTinGround[i],point.Y-.14f);
+                }
             }
         }
         FitTatesCairnBuildingPads(vertices);
