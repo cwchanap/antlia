@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -94,5 +95,12 @@ jobs:
           echo "3f945f0e28a0bb36b8502df28450a9b89080b3e2e90d831a48e89bd8830fc7d6f958e44097400167e2809945ed1e05cd54c42ac0a62bd08c457c0dd9f8307b99  $package.zip" | sha512sum -c -
           unzip -q "$package.zip"
           echo "GODOT_BIN=$PWD/$package/Godot_v4.6.2-stable_mono_linux.x86_64" >> "$GITHUB_ENV"
-      - name: Build, import and drive test routes
+      - name: Build, import and check map guides
+        if: github.event_name == 'pull_request'
+        run: ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --map-guides-check
+      - name: Drive all three service routes
+        if: github.event_name == 'pull_request'
+        run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --route-check'
+      - name: Build, import and run the full self-test
+        if: github.event_name != 'pull_request'
         run: ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
