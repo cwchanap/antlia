@@ -127,9 +127,8 @@ def building_footprints(survey):
         yield feature['properties'], shapely.make_valid(polygon).simplify(.32)
 
 
-def compile_buildings(survey, estate):
+def compile_buildings(survey, estate, district, adjacent):
     # Reserve the new roads near the station before cutting the ground floor.
-    district = json.loads((DATA / 'sha-tin-district.json').read_bytes())
     vicinity = shapely.box(300, -9390, 1980, -7880)
     roads = [(LineString([(x, z) for x, _, z in road['points']]), road['width']) for road in district['roads']]
     clearance = shapely.union_all([estate, *(line.buffer(width/2 + 2.8) for line, width in roads if vicinity.intersects(line))])
@@ -169,7 +168,6 @@ def compile_buildings(survey, estate):
                 break
     # Authored street trees avoid the cut roads, the covered interchange and the river.
     # New tower footprints can extend into the original planting area.
-    adjacent = json.loads((DATA / 'sha-tin-district-building-source.json').read_bytes())['buildings']
     for *_, rings in adjacent:
         polygon = shapely.Polygon(rings[0], rings[1:])
         if vicinity.intersects(polygon):
@@ -197,9 +195,18 @@ def main():
     if args.td_dir:
         check_archives(args.td_dir, survey['metadata'])
     roads, clear = compile_roads(survey)
-    buildings, trees = compile_buildings(source('building', BUILDINGS), clear)
+    district_inputs = {}
+
+    def read_district(filename, source_metadata):
+        raw = (DATA / filename).read_bytes()
+        district_inputs[filename] = dict(sha256=hashlib.sha256(raw).hexdigest(), source_metadata=source_metadata)
+        return json.loads(raw)
+
+    district = read_district('sha-tin-district.json', 'sha-tin-district-source.json#/metadata')
+    adjacent = read_district('sha-tin-district-building-source.json', 'sha-tin-district-building-source.json#/metadata')
+    buildings, trees = compile_buildings(source('building', BUILDINGS), clear, district, adjacent['buildings'])
     result = dict(metadata=dict(version=1, road_source_sha256=ROADS, building_source_sha256=BUILDINGS,
-                                speed_limit_kmh=50), roads=roads,
+                                district_inputs=district_inputs, speed_limit_kmh=50), roads=roads,
                   outward=list(map(signed, OUT)), returning=list(map(signed, BACK + ROUNDABOUT)),
                   buildings=buildings, trees=trees)
     target = DATA / 'sun-tin-wai.json'

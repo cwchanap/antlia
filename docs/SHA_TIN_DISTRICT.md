@@ -61,4 +61,4 @@ Run the in-engine checks with Godot 4.6.2 .NET. For MCP use the Godot project la
 | `--map-buffer-check` and `--gps-check` | Native map cache, rendering budget, resizing, positioning, labels and the Sha Tin Station ramp at maximum zoom |
 | `--sha-tin-district-review` | Native selector, cab, GPS, guides, overview, street and aerial captures in `evidence/sha-tin-district/` |
 
-The visual check compares the in-engine selector to the HTML reference and its screenshot at 1440 × 900. Check the bilingual signs, river and harbour edges, racecourse, guide endpoints and map labels in the native captures.
+Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. The capture uses the current viewport. Manually compare `evidence/sha-tin-district/picker-game.png` with the [HTML mockup](sha-tin-picker/picker.html) and [1440 × 900 reference screenshot](sha-tin-picker/picker.png). Check the bilingual signs, river and harbour edges, racecourse, guide endpoints and map labels in the native captures.
