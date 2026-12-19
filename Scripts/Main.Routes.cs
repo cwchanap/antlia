@@ -401,6 +401,12 @@ public partial class Main
             SelfTest=true;
             CheckAustinSurfaceWarning();
             await CheckRoaming();
+            for(int i=0;i<DistrictTours.Length;i++)
+            {
+                ShowRouteSelect();
+                Press(Key.Key5+i,true);
+                if(ActiveFreeDriveGuide?.Shortcut!=$"F{5+i}")throw new Exception($"Shift+{5+i} lost its district circuit");
+            }
             var shortcuts=FreeDriveShortcuts.Select(s=>(s.Key,false))
                 .Concat(new[]{(Key.Z,true),(Key.Bracketleft,false),(Key.Bracketright,false),(Key.Slash,false),(Key.Backslash,false)});
             int count=0;
@@ -451,8 +457,15 @@ public partial class Main
             if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
+        // Match Shift+5–9 before Godot matches the same digits without modifiers.
+        Key circuit=Key.None;
+        if(e is InputEventKey {Pressed:true,Echo:false,ShiftPressed:true,AltPressed:false,CtrlPressed:false,MetaPressed:false} shifted)
+        {
+            var digit=shifted.PhysicalKeycode==Key.None?shifted.Keycode:shifted.PhysicalKeycode;
+            if(digit>=Key.Key5 && digit<=Key.Key9)circuit=Key.F5+(digit-Key.Key5);
+        }
         foreach(var (action,key,drive) in FreeDriveShortcuts)
-            if(e.IsActionPressed(action) || fallback==key)
+            if(circuit!=Key.None ? key==circuit : e.IsActionPressed(action) || fallback==key)
             {
                 bool linCheung=drive==StonecuttersDriveIndex && e is InputEventKey {ShiftPressed:true};
                 if(HasHarbourDrive(drive) && (!linCheung || HasLinCheungWaterfrontDrive))
