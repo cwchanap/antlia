@@ -1,8 +1,8 @@
 # Bus routes and trip results
 
-**Scheduled alignments.** H2 and H3 reference the original harbour indices and distances in `Data/routes.json`. The game saves these alignments before applying [surveyed free-drive directions](MAP_REVIEW_FIXES.md#free-drive-directions). Service stop locations, lane fitting and passenger totals stay on the original fictional alignments. The free-drive direction audit covers the 29 shortcuts and their branches.
+**Scheduled alignments.** H2 and H3 reference the original harbour indices and distances in `Data/routes.json`. The game saves these alignments before applying [surveyed free-drive directions](MAP_REVIEW_FIXES.md#free-drive-directions). Service stop locations, lane fitting and passenger totals stay on the original fictional alignments. The original audit covers 29 shortcuts and their branches. The [Sun Tin Wai drive](SHA_TIN_COUNTRYSIDE.md) and [five Sha Tin District circuits](SHA_TIN_DISTRICT.md) have separate direction and turn checks.
 
-The game opens on the drive selection screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. The fourth card starts Free drive. Pick Tsim Sha Tsui, Mong Kok, Hung Hom, Wan Chai, Kai Tak, Tsuen Wan, Sham Tseng or Tai Wai. The starting positions use Nathan Road and the existing directed drive approaches. A route-free bus has no scheduled stops, passengers or scoring. The guided drives are still available through their shortcuts.
+The game opens on the drive selection screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. The fourth card starts Free drive. Pick Tsim Sha Tsui, Mong Kok, Hung Hom, Wan Chai, Kai Tak, Tsuen Wan, Sham Tseng, Tai Wai, Sha Tin Centre, Fo Tan, University Station or Ma On Shan. The five Sha Tin District previews also show keys F5–F9 for guided circuits. The starting positions use Nathan Road and the existing directed drive approaches. A route-free bus has no scheduled stops, passengers or scoring. The guided drives are still available through their shortcuts.
 
 On a fresh launch the selector displays map data. Browsing a briefing, changing the camera or switching starting points leaves the 3D world unloaded. Confirm a service or starting point, or use a guided shortcut, to [load the first drive](STARTUP_PERFORMANCE.md#first-drive-loading). Input during the transition cannot change the selected drive. The same scene serves subsequent selections.
 
@@ -83,7 +83,7 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 ## Reproduce checks and views
 
 ```sh
-./run.command --headless -- --map-guides-check       # free drive starts, GPS controls, 30 guided drives and three services
+./run.command --headless -- --map-guides-check       # 12 free drive starts, GPS controls, 35 guided drives and three services
 ./run.command -- --navigation-review                 # drive picker, GPS, zoom, route guide and stop screenshots
 ./run.command -- --gps-check                         # native GPS stop, bridge, legend and itinerary pixel checks
 ./run.command --headless -- --loading-check          # cold previews, Tai Wai first load, repeated input and H2 reuse

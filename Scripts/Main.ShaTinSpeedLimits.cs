@@ -15,6 +15,23 @@ public partial class Main
     private List<RoadSpeedSegment> _roadSpeedSegments=new();
     private Dictionary<long,List<int>> _roadSpeedIndex=null!;
 
+    private static RoadSpeedRange[] ReadSpeedRanges(JsonElement rows,string road)
+    {
+        var ranges=rows.EnumerateArray().Select(row=>
+            new RoadSpeedRange(row[0].GetSingle(),row[1].GetSingle(),
+                row[2].ValueKind==JsonValueKind.Null?null:row[2].GetInt32())).ToArray();
+        float previous=0;
+        foreach(var range in ranges)
+        {
+            if(range.Start!=previous || !(range.End>range.Start && range.End<=1) ||
+                range.Limit is not (null or 30 or 50 or 70 or 80 or 100 or 110))
+                throw new InvalidOperationException($"Invalid posted speed intervals for {road}");
+            previous=range.End;
+        }
+        if(previous!=1)throw new InvalidOperationException($"Incomplete speed intervals for {road}");
+        return ranges;
+    }
+
     private Dictionary<long,List<int>> BuildRoadSpeedIndex()
     {
         var index=new Dictionary<long,List<int>>();
@@ -50,23 +67,6 @@ public partial class Main
                 segments.Add(new(name,points[i-1],points[i],halfWidth,stations[i-1]/distance,stations[i]/distance,ranges,verifiedOneWayOverlap));
             }
         }
-        static RoadSpeedRange[] ReadRanges(JsonElement rows,string road)
-        {
-            var ranges=rows.EnumerateArray().Select(row=>
-                new RoadSpeedRange(row[0].GetSingle(),row[1].GetSingle(),
-                    row[2].ValueKind==JsonValueKind.Null?null:row[2].GetInt32())).ToArray();
-            float previous=0;
-            foreach(var range in ranges)
-            {
-                if(range.Start!=previous || !(range.End>range.Start && range.End<=1) ||
-                    range.Limit is not (null or 30 or 50 or 70 or 80 or 100 or 110))
-                    throw new InvalidOperationException($"Invalid posted speed intervals for {road}");
-                previous=range.End;
-            }
-            if(previous!=1)throw new InvalidOperationException($"Incomplete speed intervals for {road}");
-            return ranges;
-        }
-
         var missing=new HashSet<string>(_harbourRoadIndex.Keys,StringComparer.Ordinal);
         foreach(var entry in root.GetProperty("roads").EnumerateObject())
         {
@@ -74,7 +74,7 @@ public partial class Main
             if(!missing.Remove(entry.Name))
                 throw new InvalidOperationException($"Duplicate road speed limits for {entry.Name}");
             var road=HarbourRoads[roadIndex];
-            AddRoad(entry.Name,road.Name,road.Points,road.Width,ReadRanges(entry.Value,entry.Name));
+            AddRoad(entry.Name,road.Name,road.Points,road.Width,ReadSpeedRanges(entry.Value,entry.Name));
         }
         // The Sun Tin Wai extract was checked against the newer posting archive separately.
         foreach(string id in _sunTinWaiRoads)
@@ -82,6 +82,12 @@ public partial class Main
             if(!missing.Remove(id))throw new InvalidOperationException("Overlapping speed packages for "+id);
             var road=HarbourRoads[_harbourRoadIndex[id]];
             AddRoad(id,road.Name,road.Points,road.Width,new[]{new RoadSpeedRange(0,1,50)});
+        }
+        foreach(var (id,ranges) in _districtSpeeds)
+        {
+            if(!missing.Remove(id))throw new InvalidOperationException("Overlapping speed packages for "+id);
+            var road=HarbourRoads[_harbourRoadIndex[id]];
+            AddRoad(id,road.Name,road.Points,road.Width,ranges);
         }
         if(missing.Count!=0)
             throw new InvalidOperationException($"The speed-limit package omits {missing.Count} installed roads, including {missing.First()}. Rebuild it for this map.");
@@ -104,7 +110,7 @@ public partial class Main
             string name=row.GetProperty("name").GetString()!;
             var points=row.GetProperty("points").EnumerateArray()
                 .Select(point=>new Vector3(point[0].GetSingle(),0,point[1].GetSingle())).ToList();
-            AddRoad(name,name,points,RoadMap.Width(name),ReadRanges(sideRanges[i],name));
+            AddRoad(name,name,points,RoadMap.Width(name),ReadSpeedRanges(sideRanges[i],name));
         }
         _roadSpeedSegments=segments;
         return index;

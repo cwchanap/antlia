@@ -117,10 +117,11 @@ public partial class Main
 
     private sealed class RoadCollisionCell:StreamCell
     {
-        public bool Rail;
+        public bool Rail,FollowGrade;
         protected override Node3D Create()
         {
             var body=new StaticBody3D {Name="Solid",Position=Vector3.Down*.035f};
+            if(FollowGrade)body.CollisionLayer|=BusController.GradeSurface;
             using var shape=((MeshInstance3D)Parent).Mesh.CreateTrimeshShape();
             shape.BackfaceCollision=Rail;
             body.AddChild(new CollisionShape3D {Shape=shape});
@@ -128,12 +129,12 @@ public partial class Main
         }
     }
 
-    private void RegisterRoadCollision(MeshInstance3D mesh,bool rail)
+    private void RegisterRoadCollision(MeshInstance3D mesh,bool rail,bool followGrade=false)
     {
         // Long bridges and their guardrails span several cells. Use the complete
         // transformed footprint, keeping the original mesh as the physics parent.
         var box=mesh.GlobalTransform*mesh.GetAabb();
-        _roads.Cells.Add(new RoadCollisionCell {Parent=mesh,Rail=rail,Range=(int)BuildingLoadRadius,
+        _roads.Cells.Add(new RoadCollisionCell {Parent=mesh,Rail=rail,FollowGrade=followGrade,Range=(int)BuildingLoadRadius,
             Bounds=new Rect2(box.Position.X,box.Position.Z,box.Size.X,box.Size.Z)});
     }
 }

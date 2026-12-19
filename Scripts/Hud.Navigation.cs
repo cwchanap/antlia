@@ -41,7 +41,7 @@ public partial class Hud
     private void Pan(Vector2 pixels)
     {
         var view=NavigationView(true);
-        _panCentre=(view.Centre+pixels/view.Scale).Clamp(Game.HarbourBounds.Position,Game.HarbourBounds.End);
+        _panCentre=(view.Centre+pixels/view.Scale).Clamp(Game.NavigationBounds.Position,Game.NavigationBounds.End);
     }
 
     private void Zoom(int direction,Vector2 focus)
@@ -51,7 +51,7 @@ public partial class Hud
         if(next==_localScale)return;
         // Keep the same road under the pointer while zooming.
         _localScale=next;
-        _panCentre=(view.World(focus)-(focus-view.Anchor)/next).Clamp(Game.HarbourBounds.Position,Game.HarbourBounds.End);
+        _panCentre=(view.World(focus)-(focus-view.Anchor)/next).Clamp(Game.NavigationBounds.Position,Game.NavigationBounds.End);
     }
 
     internal bool HandleMapInput(InputEvent e)
@@ -169,13 +169,18 @@ public partial class Hud
     private readonly List<GpsRoad> _gpsRoads=new(),_nearbyRoads=new();
     private Rect2 _nearbyBounds;
     private readonly List<Vector2>[] _gpsStrokes={new(),new(),new(),new(),new()};
+    private static Rect2 GpsBounds(Vector2[] line)
+    {
+        var bounds=new Rect2(line[0],Vector2.Zero);
+        foreach(var p in line)bounds=bounds.Expand(p);
+        return bounds.Grow(1);
+    }
+
     private void IndexGpsLine(Vector2[] line,string name,int layer)
     {
         if(line.Length<2)return;
-        var bounds=new Rect2(line[0],Vector2.Zero);
-        foreach(var p in line)bounds=bounds.Expand(p);
         if(name is "-99" or "<Null>" or "&lt;Null&gt;")name="";
-        _gpsRoads.Add(new(line,bounds.Grow(1),name,layer));
+        _gpsRoads.Add(new(line,GpsBounds(line),name,layer));
     }
 
     private void SelectGpsRoads(GpsView view)
@@ -246,7 +251,7 @@ public partial class Hud
                 if(!ClipGps(clip,ref a,ref b))continue;
                 if(road.Layer==3)AddGpsDash(stroke,a,b,ref phase);
                 else {stroke.Add(a);stroke.Add(b);}
-                if(road.Name.Length==0)continue;
+                if(road.Name.Length==0 || road.Name=="ACCESS ROAD")continue;
                 // Only label cross streets in the small heading-up view.
                 if(mini && Mathf.Abs(b.X-a.X)<Mathf.Abs(b.Y-a.Y)*1.5f)continue;
                 float step=a.DistanceTo(b);
@@ -294,14 +299,16 @@ public partial class Hud
     // Paint the deck over the lower roads, with a dark gap and a crossbar at each end.
     private void DrawGpsBridges(GpsView view,List<Rect2> occupied,float weight)
     {
-        float width=Mathf.Max(5,5*weight);
+        float width=Mathf.Max(3.5f,5*weight);
         var clip=view.Area.Grow(-width/2-4);
-        foreach(var (_,deck) in _mapBridgeSpans)
+        var strokes=new List<Vector2>();
+        foreach(var (deck,extent) in _gpsDecks)
         {
+            // A curved ramp can enter the view with both ends off screen.
+            if(!extent.Intersects(_nearbyBounds))continue;
             var start=view.Project(deck[0]);var end=view.Project(deck[^1]);
-            var bounds=new Rect2(start,Vector2.Zero).Expand(end).Grow(14);
-            if(!bounds.Intersects(view.Area))continue;
-            var strokes=new List<Vector2>();
+            var bounds=new Rect2(start,Vector2.Zero);
+            int first=strokes.Count;
             void Segment(Vector2 from,Vector2 to)
             {
                 if(!ClipGps(clip,ref from,ref to))return;
@@ -316,15 +323,21 @@ public partial class Hud
             for(int i=1;i<deck.Length;i++)
             {
                 var at=view.Project(deck[i]);
+                bounds=bounds.Expand(at);
                 Segment(previous,at);previous=at;
             }
-            Cap(start,view.Project(deck[1]));Cap(end,view.Project(deck[^2]));
-            if(strokes.Count==0)continue;
-            var pairs=strokes.ToArray();
-            DrawMultiline(pairs,GpsInk,width+6,true);
-            DrawMultiline(pairs,BridgeColor,width,true);
-            occupied.Add(bounds);
+            // At a dense interchange the end caps can obscure the deck itself.
+            if(start.DistanceTo(end)>width*7)
+            {
+                Cap(start,view.Project(deck[1]));Cap(end,view.Project(deck[^2]));
+            }
+            if(strokes.Count>first)occupied.Add(bounds.Grow(14));
         }
+        if(strokes.Count==0)return;
+        // Ink every outline first so a parallel span never erases its neighbour.
+        var pairs=strokes.ToArray();
+        DrawMultiline(pairs,GpsInk,width+5,true);
+        DrawMultiline(pairs,BridgeColor,width,true);
     }
 
     private void DrawCompass(Vector2 point,float rotation,float size)
@@ -340,16 +353,26 @@ public partial class Hud
     private void DrawGpsRoute(GpsView view,Vector2 vehicle,List<Rect2> occupied)
     {
         var clip=view.Area.Grow(-4);
-        void Trace(IReadOnlyList<Vector3> line,Color color,bool dashed=false)
+        void Trace(Vector3[] line,Color color,bool dashed=false)
         {
-            if(line.Count<2)return;
+            if(line.Length<2)return;
             var stroke=new List<Vector2>();
-            var previous=view.Project(Flat(line[0]));
             float phase=0;
-            for(int i=1;i<line.Count;i++)
+            var from=Flat(line[0]);
+            Vector2 previous=default;
+            bool connected=false;
+            for(int i=1;i<line.Length;i++)
             {
-                var next=view.Project(Flat(line[i]));
-                var a=previous;var b=next;previous=next;
+                // Skip distant parts of the 23 km district loop. Test both
+                // ends so a span crossing the view is kept even on tight zoom.
+                var to=Flat(line[i]);
+                if(!SegmentBoundsIntersect(from,to,_nearbyBounds))
+                {
+                    connected=false;from=to;continue;
+                }
+                var a=connected?previous:view.Project(from);
+                var b=view.Project(to);
+                from=to;previous=b;connected=true;
                 if(!ClipGps(clip,ref a,ref b))continue;
                 occupied.Add(new Rect2(a,Vector2.Zero).Expand(b).Grow(4));
                 if(dashed)AddGpsDash(stroke,a,b,ref phase);

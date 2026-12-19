@@ -904,6 +904,7 @@ public partial class Main
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             KwunTongTownCentreDriveIndex=>HasKwunTongTownCentre && _harbourRoutes[route].Name==KwunTongTownCentreDriveName &&
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
+            >=ShaTinCentreIndex and <=DistrictLoopIndex=>HasShaTinDistrict,
             SunTinWaiIndex=>_harbourRoutes[route].Name==SunTinWaiName,
             ShaTinDriveIndex=>HasShaTinRoads && _harbourRoutes[route].Name==ShaTinDriveName,
             >=WestKowloonInfillIndex=>HasKowloonInfillDrive(route),
@@ -929,6 +930,7 @@ public partial class Main
         Passengers=0;Boarding=0;_arrivedAt=null;
         HarbourDrive=true;Complete=false;SetBlinds();
         Bus.ResetAt(position,heading);
+        ResetTrip();
         Bus.SetPaused(false);Bus.RestartAudio();SetCab(cab);
     }
 
@@ -962,7 +964,7 @@ public partial class Main
         else _freeDriveGuide=BuildFreeDriveGuide(route);
         EnterHarbourCab(points,start,firstId,-1);
         bool infill=HasKowloonInfillDrive(route);
-        if(infill || route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
+        if(infill || route>=ShaTinCentreIndex || route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
             DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex or KwunTongDriveIndex or KwunTongTownCentreDriveIndex or ShaTinDriveIndex or SunTinWaiIndex)
         {
             ShowNotice(name+(infill?" • M map":$" • M map • R returns to {Route.Number}"));
@@ -1334,7 +1336,7 @@ public partial class Main
         await CheckGovernmentMap();
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         int expectedRoutes=HasKwunTongTownCentre?22+_kowloonInfillRouteCount:HasKwunTongStarter?21:HasWongTaiSinConnections?20:HasShamShuiPoWaterfront?18:HasChoiHungDrive?17:HasDiamondHillDrive?16:HasKaiTakDrive?15:14;
-        Check(_harbourRoutes.Count==expectedRoutes+(HasShaTinDrive?2:0) && HasSunTinWaiDrive==HasShaTinDrive &&
+        Check(_harbourRoutes.Count==expectedRoutes+(HasShaTinDrive?2:0)+_districtReturns.Count && HasSunTinWaiDrive==HasShaTinDrive &&
             (!HasKwunTongTownCentre || (HasKwunTongTownCentreDrive && HasKwunTongStarter)) &&
             (!HasKwunTongStarter || (HasKwunTongDrive && HasWongTaiSinConnections)) &&
             (!HasWongTaiSinConnections || (HasStonecuttersDrive && HasDiamondHillInterchangeDrive && HasPrinceEdwardRoadEastDrive)) &&
@@ -1561,6 +1563,14 @@ public partial class Main
             float heightTolerance=signedDrives!=null?.45f:1.5f;
             driveCount++;
             int routeIndex=_harbourRoutes.FindIndex(r=>r.Name==route.Name);
+            bool district=routeIndex is >=ShaTinCentreIndex and <=DistrictLoopIndex;
+            if(district)
+            {
+                // Follow the whole circuit from the same straight launch as the player.
+                int launch=DistrictTours[routeIndex-ShaTinCentreIndex].Launch;
+                path=path.Skip(launch).Concat(path.Skip(1).Take(launch)).ToList();
+                f=(path[1]-path[0]).Normalized();
+            }
             // The two consecutive bends at Chi Kiang Street need the full
             // turning radius. Set up in the outer lane of the one-way approach.
             int chiKiang=routeIndex==12?path.IndexOf(HarbourRoads[_harbourRoadIndex["TD_102550"]].Points[0]):-1;
@@ -1606,11 +1616,13 @@ public partial class Main
                 int index=Mathf.Min(path.Count-2,closest+(interchange?9:tightTurn?5:underground?4:scenic?3:2));
                 // The Yen Chow turn has consecutive 10 cm and 45 cm segments. Looking a
                 // fixed number of vertices ahead there can leave the target behind the cab.
-                if(routeIndex is 6 or 12 && tightTurn)
+                // Several district roundabouts have very short surveyed arms.
+                // Looking through a full five vertices can skip a complete exit.
+                if((routeIndex is 6 or 12 || district) && tightTurn)
                 {
                     float ahead=0;
                     index=closest;
-                    while(index<path.Count-2 && ahead<14)
+                    while(index<path.Count-2 && ahead<(district?9:14))
                     {
                         ahead+=path[index].DistanceTo(path[index+1]);
                         index++;

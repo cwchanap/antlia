@@ -58,7 +58,10 @@ public partial class Main
         ("kwun_tong",Key.Key6,KwunTongDriveIndex),("kwun_tong_town_centre",Key.Key7,KwunTongTownCentreDriveIndex),
         ("west_kowloon_infill",Key.Key8,WestKowloonInfillIndex),("tsz_wan_shan",Key.Key9,TszWanShanInfillIndex),
         ("east_kowloon_infill",Key.Key0,EastKowloonInfillIndex),("choi_wan",Key.Minus,ChoiWanInfillIndex),
-        ("sha_tin",Key.Equal,ShaTinDriveIndex),("sun_tin_wai",Key.Comma,SunTinWaiIndex)};
+        ("sha_tin",Key.Equal,ShaTinDriveIndex),("sun_tin_wai",Key.Comma,SunTinWaiIndex),
+        ("sha_tin_centre",Key.F5,ShaTinCentreIndex),("fo_tan",Key.F6,FoTanIndex),
+        ("university_station",Key.F7,UniversityIndex),("ma_on_shan",Key.F8,MaOnShanIndex),
+        ("sha_tin_loop",Key.F9,DistrictLoopIndex)};
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 
@@ -339,13 +342,18 @@ public partial class Main
         Bus.SetPaused(true);
     }
 
+    private void ResetTrip()
+    {
+        StopIndex=0;Elapsed=0;StopLog.Clear();
+        _tripContacts=Bus.Collisions;_tripRedLights=RedLightCrossings;_tripDistance=Bus.DistanceDriven;
+    }
+
     public void BeginRoute(int index)
     {
         Menu=Briefing=false;Paused=MapOpen=HarbourDrive=Complete=Abandoned=false;
         PreviewRoute(index);_pendingRoute=index;
-        Elapsed=0;StopLog.Clear();
+        ResetTrip();
         Bus.SetPhysicsProcess(true);Bus.SetPaused(false);Bus.RestartAudio();
-        _tripContacts=Bus.Collisions;_tripRedLights=RedLightCrossings;_tripDistance=Bus.DistanceDriven;
         SetCab(BriefingCab);
         Notice=$"Welcome aboard {Route.Number}. Pull into {Route.Stops[0].Name}, stop and press E.";NoticeTime=9;
     }
@@ -592,6 +600,11 @@ public partial class Main
         Bus.ResetAt(Route.Path.At(first.Distance+35,Route.LaneAt(first.Distance+35)),Route.Path.Heading(first.Distance+35));
         AdvanceService(.1f);
         Check(StopIndex==1 && StopsMissed==1 && StopLog[0].Name==first.Name,"a stop left 30 m behind must count as missed");
+        Press("sha_tin_loop");
+        Check(ActiveFreeDriveGuide?.Shortcut=="F9" && StopLog.Count==0 && StopIndex==0 && Elapsed==0 && TripDistance==0,
+            "F9 from a stopped H2 must start a new trip without service progress");
+        GD.Print("ANTILA_DISTRICT_TRIP_RESET_OK: F9 cleared H2 progress after a missed stop");
+        BeginRoute(1);
         StopIndex=Route.Stops.Count-1;var terminus=Route.Stops[^1];
         Bus.ResetAt(Route.Path.At(terminus.Distance+20,Route.LaneAt(terminus.Distance+20)),Route.Path.Heading(terminus.Distance+20));
         AdvanceService(.1f);Check(StopIndex==Route.Stops.Count-1 && !Complete,"the terminus is never skipped");

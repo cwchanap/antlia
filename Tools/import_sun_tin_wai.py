@@ -121,15 +121,24 @@ def compile_roads(survey):
     return roads, clear
 
 
-def compile_buildings(survey, clearance):
+def building_footprints(survey):
+    for feature in survey['features']:
+        polygon = shapely.transform(shape(feature['geometry']), lambda x, y: local((x, y)), interleaved=False)
+        yield feature['properties'], shapely.make_valid(polygon).simplify(.32)
+
+
+def compile_buildings(survey, estate):
+    # Reserve the new roads near the station before cutting the ground floor.
+    district = json.loads((DATA / 'sha-tin-district.json').read_bytes())
+    vicinity = shapely.box(300, -9390, 1980, -7880)
+    roads = [(LineString([(x, z) for x, _, z in road['points']]), road['width']) for road in district['roads']]
+    clearance = shapely.union_all([estate, *(line.buffer(width/2 + 2.8) for line, width in roads if vicinity.intersects(line))])
     river = json.loads((DATA / 'sha-tin-landscape.json').read_bytes())['hydrography']
     water = shapely.union_all([shapely.Polygon(part[0], part[1:]) for r in river for part in r['rings']])
     buildings = []
-    for feature in survey['features']:
-        a = feature['properties']
+    for a, footprint in building_footprints(survey):
         obj = a['OBJECTID']
-        polygon = shapely.transform(shape(feature['geometry']), lambda x, y: local((x, y)), interleaved=False)
-        polygon = shapely.make_valid(polygon).simplify(.32).difference(water)
+        polygon = footprint.difference(water)
         # The Wai spans the interchange. Preserve the upper podium and fit its ground floor separately.
         for overhead in ([True, False] if obj == 305948 else [False]):
             fitted = polygon if overhead else polygon.difference(clearance)
@@ -159,6 +168,12 @@ def compile_buildings(survey, clearance):
                 building['support'] = j
                 break
     # Authored street trees avoid the cut roads, the covered interchange and the river.
+    # New tower footprints can extend into the original planting area.
+    adjacent = json.loads((DATA / 'sha-tin-district-building-source.json').read_bytes())['buildings']
+    for *_, rings in adjacent:
+        polygon = shapely.Polygon(rings[0], rings[1:])
+        if vicinity.intersects(polygon):
+            occupied.append(polygon)
     obstacles = shapely.STRtree([*occupied, water, clearance])
     rng = random.Random(58561)
     trees = []
@@ -168,7 +183,7 @@ def compile_buildings(survey, clearance):
             if rng.random() < .44 or math.dist(at, (658, -8507)) < 24:
                 continue
             point = shapely.Point(at)
-            if not obstacles.query(point, predicate="dwithin", distance=5).size and clearance.distance(point) < 100:
+            if not obstacles.query(point, predicate="dwithin", distance=5).size and estate.distance(point) < 100:
                 trees.append(at)
     return buildings, trees
 

@@ -14,35 +14,16 @@ public partial class Main
     private int _shaTinTerrainColumns,_shaTinTerrainRows;
     private float _shaTinTerrainStep;
     private float[] _shaTinSurvey=Array.Empty<float>(),_shaTinGround=Array.Empty<float>();
-    private float[] _shaTinNorthSurvey=Array.Empty<float>();
     public bool HasShaTinCountryside=>_shaTinGround.Length>0;
     public bool HasShaTinDrive=>HasHarbourDrive(ShaTinDriveIndex);
-    private int RetainedHarbourRoadCount=>HarbourRoads.Count-_shaTinRoads.Count;
+    private int RetainedHarbourRoadCount=>HarbourRoads.Count-_shaTinRoads.Count-_districtSpeeds.Count;
 
     private void LoadShaTinMap()
     {
         if(!FileAccess.FileExists(ShaTinTerrainPath))return;
         using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinTerrainPath));
         var data=document.RootElement;
-        var origin=data.GetProperty("origin");
-        _shaTinTerrainOrigin=new(origin[0].GetSingle(),origin[1].GetSingle());
-        _shaTinTerrainColumns=data.GetProperty("columns").GetInt32();
-        _shaTinTerrainRows=data.GetProperty("rows").GetInt32();
-        _shaTinTerrainStep=data.GetProperty("step").GetSingle();
-        _shaTinSurvey=data.GetProperty("heights").EnumerateArray().Select(height=>height.GetSingle()).ToArray();
-        if(!_shaTinTerrainOrigin.IsFinite() || !float.IsFinite(_shaTinTerrainStep) || _shaTinTerrainStep<=0 ||
-            _shaTinTerrainColumns<2 || _shaTinTerrainRows<2 || _shaTinSurvey.Length!=(long)_shaTinTerrainColumns*_shaTinTerrainRows ||
-            _shaTinSurvey.Any(height=>!float.IsFinite(height) || height< -20 || height>750))
-            throw new Exception("Invalid Lands Department Sha Tin terrain grid");
-        if(data.TryGetProperty("north_context",out var context))
-        {
-            int northRows=context.GetProperty("rows").GetInt32();
-            _shaTinNorthSurvey=context.GetProperty("heights").EnumerateArray().Select(height=>height.GetSingle()).ToArray();
-            if(northRows<2 || _shaTinNorthSurvey.Length!=(long)northRows*_shaTinTerrainColumns ||
-                _shaTinNorthSurvey.Any(height=>!float.IsFinite(height) || height< -20 || height>750))
-                throw new Exception("Invalid Lands Department terrain north of Sha Tin");
-        }
-
+        ReadShaTinGrid(data);
         using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
         var sunTinWai=extension.RootElement;
         LoadSunTinWai(sunTinWai);
@@ -54,14 +35,34 @@ public partial class Main
         _harbourRouteSources.Add(_shaTinOutwardIds);
         _harbourRoutes.Add((SunTinWaiName,SourcePath(_sunTinWaiOut)));
         _harbourRouteSources.Add(_sunTinWaiOut);
+        LoadShaTinDistrict();
+    }
+
+    private void ReadShaTinGrid(JsonElement data)
+    {
+        var origin=data.GetProperty("origin");
+        _shaTinTerrainOrigin=new(origin[0].GetSingle(),origin[1].GetSingle());
+        _shaTinTerrainColumns=data.GetProperty("columns").GetInt32();
+        _shaTinTerrainRows=data.GetProperty("rows").GetInt32();
+        _shaTinTerrainStep=data.GetProperty("step").GetSingle();
+        _shaTinSurvey=data.GetProperty("heights").EnumerateArray().Select(height=>height.GetSingle()).ToArray();
+        if(!_shaTinTerrainOrigin.IsFinite() || !float.IsFinite(_shaTinTerrainStep) || _shaTinTerrainStep<=0 ||
+            _shaTinTerrainColumns<2 || _shaTinTerrainRows<2 || _shaTinSurvey.Length!=(long)_shaTinTerrainColumns*_shaTinTerrainRows ||
+            _shaTinSurvey.Any(height=>!float.IsFinite(height) || height< -20 || height>1000))
+            throw new Exception("Invalid Lands Department Sha Tin terrain grid");
     }
 
     private void BuildShaTinCountryside()
     {
         if(_shaTinSurvey.Length==0)return;
+        // Defer the district grid and all models until the first drive. The
+        // old north backdrop is now contiguous, playable, collidable terrain.
+        using var district=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-scenery.json"));
+        ReadShaTinGrid(district.RootElement);
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
         BuildShaTinTerrain();
+        BuildDistrictRoads();
         BuildShaTinLandscape();
         BuildShaTinVegetation();
         if(!HasShaTinRoads)return;
@@ -69,6 +70,7 @@ public partial class Main
         using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
         var sunTinWai=extension.RootElement;
         BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
+        BuildDistrictScenery(district.RootElement);
     }
 
     private FreeDriveGuide BuildShaTinGuide()=>new("=",ShaTinDriveName,_harbourRoutes[ShaTinDriveIndex].Points.ToArray(),
@@ -124,7 +126,7 @@ public partial class Main
 
     // The southern seam follows the retained city and keeps the original east-side relief and lots clear.
     private static readonly (float X,float Z)[] ShaTinSouthernSeam={
-        (-1600,-5975),(-250,-5975),(375,-6075),(820,-5680),(1020,-5780),
+        (-3456,-10100),(-2000,-7680),(-1600,-5975),(-250,-5975),(375,-6075),(820,-5680),(1020,-5780),
         (1220,-6240),(1540,-6225),(1850,-6440),(2350,-6800),(3500,-6840),(4800,-7140),(6000,-7140)};
 
     // North-west corners of the 32 m survey cells where the retained land falls short of the seam.
@@ -174,7 +176,9 @@ public partial class Main
             float tatesRidge=ShaTinFeather((at.X-4100)/500)*ShaTinFeather((-at.Y-6730)/190)*ShaTinFeather((survey-165)/120);
             blend=Mathf.Max(blend,tatesRidge);
             float natural=Mathf.Lerp(underCity,Mathf.Max(.04f,survey),blend);
-            if(ShaTinRiverAt(at))natural=ShaTinRiverBedHeight;
+            // Water has its own clipped bed. Keep dry vertices interpolated
+            // just above the waterline so the promenade follows the bank.
+            if(ShaTinRiverAt(at))natural=ShaTinRiverSurfaceHeight+.04f;
             if(!cells.TryGetValue(ShaTinTerrainBin(at),out var spans))return natural;
             float nearest=float.PositiveInfinity,roadHeight=0,weight=0;
             foreach(int index in spans)
@@ -197,6 +201,20 @@ public partial class Main
             float height=ShapeHeight(at,Mathf.Max(0,_shaTinSurvey[i]-8)*.8f);
             _shaTinGround[i]=height;
             vertices[i]=new(at.X,height,at.Y);
+        }
+        // Keep the complete 32 m cells under the new ribbons below the road
+        // surface. Dropping intersecting triangles would open holes on bends.
+        foreach(var road in HarbourRoads.Skip(HarbourRoads.Count-_districtSpeeds.Count))
+        foreach(var point in road.Points)
+        {
+            var grid=(new Vector2(point.X,point.Z)-_shaTinTerrainOrigin)/step;
+            float margin=(road.Width/2+5)/step;
+            for(int z=Mathf.FloorToInt(grid.Y-margin);z<=Mathf.CeilToInt(grid.Y+margin);z++)
+            for(int x=Mathf.FloorToInt(grid.X-margin);x<=Mathf.CeilToInt(grid.X+margin);x++)
+            {
+                int i=z*columns+x;
+                vertices[i].Y=_shaTinGround[i]=Mathf.Min(_shaTinGround[i],point.Y-.14f);
+            }
         }
         FitTatesCairnBuildingPads(vertices);
 
@@ -331,97 +349,7 @@ public partial class Main
         AddChild(terrain);
         var body=new StaticBody3D {Name="TerrainSupport"};terrain.AddChild(body);
         body.AddChild(new CollisionShape3D {Shape=mesh.CreateTrimeshShape()});
-        BuildShaTinNorthContext(vertices,normals,colors,material);
         GD.Print($"ANTILA_SHA_TIN_TERRAIN: {columns}×{rows} LandsD survey samples, {indices.Count/3} ground faces, {openings} road-cut triangles, peak {_shaTinGround.Max():0.0} m");
-    }
-
-    private void BuildShaTinNorthContext(Vector3[] seam,Vector3[] seamNormals,Color[] seamColors,Material material)
-    {
-        if(_shaTinNorthSurvey.Length==0)return;
-        int columns=_shaTinTerrainColumns,rows=_shaTinNorthSurvey.Length/columns;
-        float step=_shaTinTerrainStep;
-        var positions=new Vector3[(rows+1)*columns];
-        var normals=new Vector3[positions.Length];
-        var colors=new Color[positions.Length];
-        Array.Copy(seam,positions,columns);
-        Array.Copy(seamNormals,normals,columns);
-        Array.Copy(seamColors,colors,columns);
-        for(int row=1;row<=rows;row++)for(int column=0;column<columns;column++)
-        {
-            int i=row*columns+column;
-            float natural=Mathf.Max(.04f,(_shaTinNorthSurvey[(rows-row)*columns+column]-8)*.8f);
-            float far=ShaTinFeather((rows-row)*step/416);
-            float side=ShaTinFeather(Math.Min(column,columns-1-column)*step/320);
-            float weight=far*Mathf.Lerp(1,side,ShaTinFeather(row*step/352));
-            positions[i]=new(positions[column].X,Mathf.Lerp(.04f,natural,weight),_shaTinTerrainOrigin.Y-row*step);
-        }
-        for(int row=1;row<=rows;row++)for(int column=0;column<columns;column++)
-        {
-            int i=row*columns+column;
-            var across=positions[row*columns+Math.Min(column+1,columns-1)]-positions[row*columns+Math.Max(0,column-1)];
-            var along=positions[(row-1)*columns+column]-positions[Math.Min(row+1,rows)*columns+column];
-            normals[i]=along.Cross(across).Normalized();
-            colors[i]=ShaTinTerrainColor(positions[i],normals[i]);
-        }
-
-        using var surface=new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
-        int faces=0;
-        void Emit(Vector3 position,Vector3 normal,Color color)
-        {
-            surface.SetNormal(normal);surface.SetColor(color);surface.AddVertex(position);
-        }
-        static Vector2 Plan(Vector3 point)=>new(point.X,point.Z);
-        void AddFace(int a,int b,int c)
-        {
-            var origin=Plan(positions[a]);var e=Plan(positions[b])-origin;var f=Plan(positions[c])-origin;
-            if(!TryClipShaTinWaterTriangle(origin,origin+e,origin+f,out var water,out var dry))
-            {
-                Emit(positions[a],normals[a],colors[a]);Emit(positions[b],normals[b],colors[b]);Emit(positions[c],normals[c],colors[c]);
-                faces++;return;
-            }
-            float divisor=e.Cross(f);
-            (Vector3 Position,Vector3 Normal,Color Color) Interpolate(Vector2 point)
-            {
-                float u=point.Cross(f)/divisor,v=e.Cross(point)/divisor,w=1-u-v;
-                var position=new Vector3(origin.X+point.X,positions[a].Y*w+positions[b].Y*u+positions[c].Y*v,origin.Y+point.Y);
-                return (position,(normals[a]*w+normals[b]*u+normals[c]*v).Normalized(),colors[a]*w+colors[b]*u+colors[c]*v);
-            }
-            foreach(var polygon in dry)
-            {
-                var indices=Geometry2D.TriangulatePolygon(polygon);
-                if(indices.Length==0 || Geometry2D.IsPolygonClockwise(polygon))
-                    throw new InvalidOperationException("Invalid northern Shing Mun River bank fragment");
-                var samples=polygon.Select(Interpolate).ToArray();
-                for(int i=0;i<indices.Length;i+=3)
-                {
-                    for(int j=0;j<3;j++)
-                    {var (position,normal,color)=samples[indices[i+j]];Emit(position,normal,color);}
-                    faces++;
-                }
-                for(int i=0;i<samples.Length;i++)
-                {
-                    var from=samples[i].Position;var to=samples[(i+1)%samples.Length].Position;
-                    var direction=Plan(to)-Plan(from);
-                    if(direction.LengthSquared()<.000001f || !IsShaTinWaterBank(water,Plan(from),Plan(to)))continue;
-                    var normal=new Vector3(direction.Y,0,-direction.X).Normalized();
-                    var color=new Color("77705d");
-                    var bedA=new Vector3(from.X,water.BedHeight,from.Z);
-                    var bedB=new Vector3(to.X,water.BedHeight,to.Z);
-                    Emit(from,normal,color);Emit(bedB,normal,color);Emit(to,normal,color);
-                    Emit(from,normal,color);Emit(bedA,normal,color);Emit(bedB,normal,color);
-                    faces+=2;
-                }
-            }
-        }
-        for(int row=0;row<rows;row++)for(int column=0;column<columns-1;column++)
-        {
-            int c=row*columns+column,a=c+columns,b=a+1,d=c+1;
-            AddFace(a,b,c);AddFace(b,d,c);
-        }
-        AddChild(new MeshInstance3D {Name="ShaTinNorthernBackdrop",Mesh=surface.Commit(),MaterialOverride=material,
-            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
-        GD.Print($"ANTILA_SHA_TIN_NORTH_CONTEXT: {rows} surveyed rows, {faces} visual ground faces");
     }
 
     private void CheckShaTinTerrain()
