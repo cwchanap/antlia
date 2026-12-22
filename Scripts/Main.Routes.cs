@@ -95,11 +95,14 @@ public partial class Main
                     names.AddRange(Enumerable.Repeat(StreetName(road.Name),road.Points.Count-(member==0?0:1)));
                 }
                 if(names.Count!=points.Count)throw new InvalidOperationException($"Drive {drive} street names do not match its points");
-                float along=0;
+                float along=0;bool joined=route.Path.Points.Count==0;
                 for(int i=0;i<points.Count && along<=until;i++)
                 {
                     if(i>0)along+=points[i].DistanceTo(points[i-1]);
-                    if(along>=since)route.Path.Add(points[i],0,names[i]);
+                    if(along<since)continue;
+                    // Legs must meet: a gap would become a straight jump across the city.
+                    if(!joined && route.Path.Points[^1].DistanceTo(points[i])>=.12f)throw new InvalidOperationException($"{route.Number} drive {drive} does not start where the previous leg ends");
+                    joined=true;route.Path.Add(points[i],0,names[i]);
                 }
             }
             if(!route.Nathan){route.Path.Smooth();FitKerbLanes(route.Path);}
