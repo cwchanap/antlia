@@ -101,6 +101,10 @@ jobs:
       - name: Drive all three service routes
         if: github.event_name == 'pull_request'
         run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --route-check'
+      # TEMPORARY: full suite on the PR because workflow_dispatch is unavailable here; revert before merge.
+      - name: TEMP full self-test on PR
+        if: github.event_name == 'pull_request'
+        run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --self-test'
       - name: Build, import and run the full self-test
         if: github.event_name != 'pull_request'
         run: ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
