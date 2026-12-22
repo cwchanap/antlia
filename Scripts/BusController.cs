@@ -14,7 +14,8 @@ public partial class BusController : CharacterBody3D
     public bool Braking { get; private set; }
     public bool Reverse { get; private set; }
     public int Collisions { get; private set; }
-    public float DistanceDriven { get; private set; }
+    // Keep centimetre-scale steps accurate after hundreds of kilometres.
+    public double DistanceDriven { get; private set; }
     public float Kmh => Mathf.Abs(Speed) * 3.6f;
     public Node3D Model = null!;
     public Action<string>? Notify;

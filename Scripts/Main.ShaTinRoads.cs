@@ -576,7 +576,7 @@ public partial class Main
     }
 
     private void BuildShaTinCover(Node3D model,string id,float width,List<Vector3> points,Vector3[] right,
-        float[] stations,string chinese,string english)
+        float[] stations,string chinese,string english,bool start=true,bool end=true)
     {
         float edge=width/2;
         var tiles=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/tunnel-tiles.png"),
@@ -611,11 +611,11 @@ public partial class Main
             }
         }
         bool reverse=_travelDirections.GetValueOrDefault(id)<0;
-        Portal(points[0],points[1]-points[0],reverse?"Exit":"Entry");
-        Portal(points[^1],points[^2]-points[^1],reverse?"Entry":"Exit");
+        if(start)Portal(points[0],points[1]-points[0],reverse?"Exit":"Entry");
+        if(end)Portal(points[^1],points[^2]-points[^1],reverse?"Entry":"Exit");
         for(int i=1;i<points.Count;i++)
         {
-            if(stations[i-1]<20 || stations[^1]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],width));
+            if(start && stations[i-1]<20 || end && stations[^1]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],width));
             if((int)((stations[i]+15)/30)==(int)((stations[i-1]+15)/30))continue;
             AddHarbourTunnelLight((points[i]+points[i-1])/2+Vector3.Up*4.7f);
         }

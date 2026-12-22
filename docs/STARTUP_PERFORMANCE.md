@@ -389,7 +389,7 @@ The rendered menu used **2,410.2 MiB less RSS (87.4%)**. A repeat measured 347.7
 
 Driving still needs the shared city. The Tai Wai check measured 1,916.2 MiB after three process frames in Free drive. The first H1 service measured about 2,776 MiB in an external RSS sample after seven driving frames. These short samples depend on camera, location and renderer. They do not establish a sustained driving budget or a macOS physical footprint.
 
-Run `just memory` for the cold menu. Run `just run -- --startup-memory --loading-check` to trace construction and measure the first Ma On Shan frames, then check reuse on H2. The headless regression command is `just run --headless --fixed-fps 60 -- --loading-check`. The latter two commands automatically choose the drive.
+Run `just memory` for the cold menu. Run `just run -- --startup-memory --loading-check` to trace construction and measure the first Po Lam frames, then check reuse on H2. The headless regression command is `just run --headless --fixed-fps 60 -- --loading-check`. The latter two commands automatically choose the drive.
 
 Local evidence includes `evidence/ram3/final.log` for the baseline and `evidence/ram4/` for the new measurements. See `final.log`, `repeat.log`, `tai-wai.log`, `h1.csv`, `h1-loading11.png`, `h1-loading24.png`, `h1-drive.png`, `roam-location.png` and `shortcut-drive.png`. All 63 world construction reports matched the prior build after excluding diagnostic, selector and screenshot messages and allowing for the changed load order.
 
@@ -421,7 +421,7 @@ After the wheel alignment fix, a final rendered repeat peaked at 2,766 MiB (2.70
 
 These are short local measurements. The software renderer contributes to process RSS, and macOS Activity Monitor uses different accounting. Sustained driving under 2 GiB remains unverified.
 
-Run `just run -- --loading-check` to check the cold selector, Ma On Shan, H2, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for all three services. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
+Run `just run -- --loading-check` to check the cold selector, Po Lam, H2, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for all three services. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
 
 The final headless `--self-test` passed, including 76 physical harbour and district drives, both side-street turns, the six wheel hubs, all 14 signal junctions, collision and service checks. See `evidence/ram5/self-test.log`. The final rendered service repeat is in `finish.csv` and `finish.log`.
 
@@ -468,7 +468,7 @@ A rendered repeat with verbose logging peaked at 2,310.8 MiB and matched the fir
 
 The game prepares a local window when the player confirms a drive or switches starting points. During a drive, road collision and [building detail](BUILDING_STREAMING.md) follow the bus. Terrain and scenery follow the camera. Turning the camera cannot remove the road under the bus. GPS, street names and route guidance keep the full road network.
 
-The 1280 × 800 selector used 347.9 MiB of process RSS before a diagnostic collection. A separate cold launch used 1,365.3 MiB on the third rendered frame of Tai Wai Free Drive. The larger district texture stayed unloaded until the switch to H2. Run `just memory` and `just run -- --startup-memory --loading-check` to repeat the measurement sequence. The current check starts in Ma On Shan, so the historical Tai Wai figure is for a different location. The [driving results](#driving-results) use the same Linux software renderer.
+The 1280 × 800 selector used 347.9 MiB of process RSS before a diagnostic collection. A separate cold launch used 1,365.3 MiB on the third rendered frame of Tai Wai Free Drive. The larger district texture stayed unloaded until the switch to H2. Run `just memory` and `just run -- --startup-memory --loading-check` to repeat the measurement sequence. The current check starts in Po Lam, so the historical Tai Wai figure is for a different location. The [driving results](#driving-results) use the same Linux software renderer.
 
 The loader uses the bus heading and signed speed to look up to six seconds or 96 m ahead. Moving either the current or predicted position by 32 m refreshes the road and scenery queues. The loader requests objects 64 m beyond their nominal range and keeps them an extra 64 m to avoid flicker at the boundary. Each queue normally adds up to four cells and drops up to four per update, including while stationary. Objects within 32 m of entering range and explicit position resets bypass that limit. Road collision uses a 700 m nominal radius. Lamp batches use 1,500 m and [harbour paint](ROAD_POLISH.md#harbour-marking-batches) uses 1,800 m. Very distant lamps and lane dividers may disappear sooner. Street fittings, park props and Sha Tin woodland keep their previous visibility ranges.
 

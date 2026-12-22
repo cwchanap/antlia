@@ -10,7 +10,9 @@ public partial class Main
         ("Tsim Sha Tsui",-1),("Mong Kok",5),("Hung Hom",0),("Wan Chai",3),
         ("Kai Tak",KaiTakDriveIndex),("Tsuen Wan",10),("Sham Tseng",11),("Tai Wai",SunTinWaiIndex),
         ("Sha Tin Centre",ShaTinCentreIndex),("Fo Tan",FoTanIndex),
-        ("University Station",UniversityIndex),("Ma On Shan",MaOnShanIndex)
+        ("University Station",UniversityIndex),("Ma On Shan",MaOnShanIndex),
+        ("Tseung Kwan O",TseungKwanOIndex),("Hang Hau",HangHauIndex),
+        ("Tiu Keng Leng",TiuKengLengIndex),("Po Lam",PoLamIndex)
     };
     internal readonly List<string> FreeDrivePlaces=new();
     private readonly List<(Vector3 Position,float Heading)> _roamPoses=new();

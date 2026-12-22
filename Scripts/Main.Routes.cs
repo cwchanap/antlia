@@ -40,13 +40,14 @@ public partial class Main
     public bool Menu,Briefing,Abandoned,BriefingCab;
     public readonly List<(string Name,float Time,float Offset,int Boarded,bool Missed)> StopLog=new();
     private int _tripContacts,_tripRedLights;
-    private float _tripDistance,_menuOrbit;
+    private double _tripDistance;
+    private float _menuOrbit;
     private static int _pendingRoute=-1;
     private readonly Dictionary<string,int> _harbourRoadIndex=new();
     private readonly List<string[]> _harbourRouteSources=new();
     public int TripContacts=>Bus.Collisions-_tripContacts;
     public int TripRedLights=>RedLightCrossings-_tripRedLights;
-    public float TripDistance=>Bus.DistanceDriven-_tripDistance;
+    public double TripDistance=>Bus.DistanceDriven-_tripDistance;
     public int StopsServed=>StopLog.Count(s=>!s.Missed);
     public int StopsMissed=>StopLog.Count(s=>s.Missed);
     private static readonly (string Action,Key Key,int Drive)[] FreeDriveShortcuts={
@@ -61,7 +62,9 @@ public partial class Main
         ("sha_tin",Key.Equal,ShaTinDriveIndex),("sun_tin_wai",Key.Comma,SunTinWaiIndex),
         ("sha_tin_centre",Key.F5,ShaTinCentreIndex),("fo_tan",Key.F6,FoTanIndex),
         ("university_station",Key.F7,UniversityIndex),("ma_on_shan",Key.F8,MaOnShanIndex),
-        ("sha_tin_loop",Key.F9,DistrictLoopIndex)};
+        ("sha_tin_loop",Key.F9,DistrictLoopIndex),
+        ("tseung_kwan_o",Key.F1,TseungKwanOIndex),("hang_hau",Key.F2,HangHauIndex),
+        ("tiu_keng_leng",Key.F3,TiuKengLengIndex),("po_lam",Key.F4,PoLamIndex)};
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 
@@ -442,11 +445,11 @@ public partial class Main
             SelfTest=true;
             CheckAustinSurfaceWarning();
             await CheckRoaming();
-            for(int i=0;i<DistrictTours.Length;i++)
+            for(int i=1;i<=DistrictTours.Length;i++)
             {
                 ShowRouteSelect();
-                Press(Key.Key5+i,true);
-                if(ActiveFreeDriveGuide?.Shortcut!=$"F{5+i}")throw new Exception($"Shift+{5+i} lost its district circuit");
+                Press(Key.Key0+i,true);
+                if(ActiveFreeDriveGuide?.Shortcut!=$"F{i}")throw new Exception($"Shift+{i} lost its district circuit");
             }
             var shortcuts=FreeDriveShortcuts.Select(s=>(s.Key,false))
                 .Concat(new[]{(Key.Z,true),(Key.Bracketleft,false),(Key.Bracketright,false),(Key.Slash,false),(Key.Backslash,false)});
@@ -498,12 +501,12 @@ public partial class Main
             if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
-        // Match Shift+5–9 before Godot matches the same digits without modifiers.
+        // Match Shift+1–9 before Godot matches the same digits without modifiers.
         Key circuit=Key.None;
         if(e is InputEventKey {Pressed:true,Echo:false,ShiftPressed:true,AltPressed:false,CtrlPressed:false,MetaPressed:false} shifted)
         {
             var digit=shifted.PhysicalKeycode==Key.None?shifted.Keycode:shifted.PhysicalKeycode;
-            if(digit>=Key.Key5 && digit<=Key.Key9)circuit=Key.F5+(digit-Key.Key5);
+            if(digit>=Key.Key1 && digit<=Key.Key9)circuit=Key.F1+(digit-Key.Key1);
         }
         foreach(var (action,key,drive) in FreeDriveShortcuts)
             if(circuit!=Key.None ? key==circuit : e.IsActionPressed(action) || fallback==key)

@@ -282,6 +282,16 @@ public partial class Hud
     public void CheckMapGeometry()
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+        // More land changes the map scale, even for existing districts.
+        // Disjoint text boxes can still point across each other.
+        var captions=OverviewCaptions();
+        for(int i=0;i<captions.Length;i++)
+        for(int j=0;j<i;j++)
+        {
+            var a=captions[i];var b=captions[j];
+            if(Geometry2D.SegmentIntersectsSegment(a.From,a.To,b.From,b.To).VariantType!=Variant.Type.Nil)
+                throw new Exception($"Crossed map labels for {a.Label} and {b.Label}");
+        }
         if(Game.HasKaiTakDrive || Game.HasDiamondHillDrive)
             foreach(var route in Game.Routes)
             {

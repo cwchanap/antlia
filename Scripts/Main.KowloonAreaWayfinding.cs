@@ -102,12 +102,29 @@ public partial class Main
             AddSign("WuKaiShaApproach","TD_60964",292,-7,5.1f,true,("烏溪沙","Wu Kai Sha"));
         }
 
+        if(HasTseungKwanO)
+        {
+            AddSign("PoYapEast","TD_100649",84,-6.6f,5.1f,true,("坑口","Hang Hau"));
+            AddSign("ChiuShunNorth","TD_100936",129,-7,5.1f,true,("坑口","Hang Hau"));
+            AddSign("SheungNingNorth","TD_100300",85,-6.6f,5.1f,true,("寶琳","Po Lam"));
+            AddSign("PoNingEast","TD_101871",46,-7,5.1f,true,("坑口","Hang Hau"));
+            AddSign("PoShunSouth","TD_101838",51,-6.6f,5.5f,true,("跨灣連接路","Cross Bay Link"),("日出康城","LOHAS Park"));
+            AddSign("WanPoNorth","TD_149354",128,-7,5.1f,true,("將軍澳","Tseung Kwan O"),("坑口","Hang Hau"));
+            AddSign("PoHongNorth","TD_100733",50,-6.6f,5.1f,true,("翠林","Tsui Lam"),("秀茂坪","Sau Mau Ping"));
+            AddSign("PoLamRoadEast","TD_101969",192,-7,5.1f,true,("將軍澳","Tseung Kwan O"));
+            AddSign("SauMauPingEast","TD_100358",88,-7,5.1f,true,("將軍澳","Tseung Kwan O"),("寶琳","Po Lam"));
+        }
+
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {
             var sign=Anchor(name,sourceId,station,offset);
-            const float middle=3.55f,rowHeight=.89f,face=.075f;
-            float height=destinations.Length*rowHeight+.48f;
+            // Two 0.51 m lines per destination, with separate space for the
+            // through arrow so it clears descenders in names such as Hang Hau.
+            const float middle=3.55f,rowHeight=1.25f,face=.075f;
+            bool straight=name!="AustinForkAdvance" && !destinations[0].Chinese.StartsWith("↖") &&
+                !destinations[0].Chinese.StartsWith("↗");
+            float height=destinations.Length*rowHeight+(straight?.69f:.16f);
             float postHeight=middle-height*.5f+.06f;
             string id=sourceId.TrimStart('-');
             float ground=_sunTinWaiRoads.Contains(id) || _districtSpeeds.ContainsKey(id)?
@@ -127,11 +144,11 @@ public partial class Main
             for(int i=0;i<destinations.Length;i++)
             {
                 var (chinese,english)=destinations[i];
-                float row=middle+height*.5f-(i+.5f)*rowHeight;
-                Caption(sign,chinese,new(0,row+.2f,face),width-.52f,color);
-                Caption(sign,english,new(0,row-.21f,face),width-.52f,color);
+                float row=middle+height*.5f-.08f-(i+.5f)*rowHeight;
+                Caption(sign,chinese,new(0,row+.26f,face),width-.52f,color);
+                Caption(sign,english,new(0,row-.26f,face),width-.52f,color);
             }
-            if(name!="AustinForkAdvance" && !destinations[0].Chinese.StartsWith("↖") && !destinations[0].Chinese.StartsWith("↗"))Caption(sign,"↑",new(0,middle-height*.5f+.28f,face),width-.52f,color);
+            if(straight)Caption(sign,"↑",new(0,middle-height*.5f+.36f,face),width-.52f,color);
         }
 
         void AddAustinForkSign()

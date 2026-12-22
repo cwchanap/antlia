@@ -1,6 +1,6 @@
 # Antila — Kowloon Bus
 
-A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour and Sha Tin District, Hong Kong. Explore in Free drive or pick one of three fictional services and drive a cream-and-red double-decker to its terminus. H1 runs up Nathan Road from Tsim Sha Tsui to Jordan, H2 runs south from Sham Shui Po through Mong Kok to Jordan, and H3 crosses the harbour from Tsim Sha Tsui East to Wan Chai. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
+A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour, Sha Tin and the Tseung Kwan O area of Sai Kung District, Hong Kong. Explore in Free drive or pick one of three fictional services and drive a cream-and-red double-decker to its terminus. H1 runs up Nathan Road from Tsim Sha Tsui to Jordan, H2 runs south from Sham Shui Po through Mong Kok to Jordan, and H3 crosses the harbour from Tsim Sha Tsui East to Wan Chai. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
 
 ![Expanded Kowloon and Cross-Harbour map](evidence/lai-chi-kok-expansion-2026-10-12/map.png)
 
@@ -10,7 +10,7 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour
 
 If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc`, [restore the assets with DVC](docs/DVC.md) before opening Godot. The game runs offline after setup.
 
-**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of twelve starting points with a click or **Left / Right**, then press **Enter**. **R** resets to that starting point and **Tab** returns to the menu. The 35 guided drives have their own shortcuts. Try **Shift+9** or **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back.
+**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of 16 starting points with a click or **Left / Right**, then press **Enter**. **R** resets to that starting point and **Tab** returns to the menu. The 39 guided drives have their own shortcuts. Try **F1** for the [Tseung Kwan O to Hang Hau circuit](docs/TSEUNG_KWAN_O.md) or **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back. **Shift+1** through **Shift+9** also work for the nine circuits.
 
 The corner GPS follows the bus with the road ahead at the top. **M** opens a north-up street map centered on your position. Drag or press the arrow keys to pan. Zoom with the wheel or **+ / −** and press **Home** to recenter. On a service or guided drive, press **Enter** on the map for the complete itinerary. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
 
@@ -70,6 +70,9 @@ Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C pic
 | 8 | Start the West Kowloon Station drive from Jordan Road to Canton Road from route select or while stopped |
 | 9 | Start the Tsz Wan Shan North → Wong Tai Sin drive from route select or while stopped |
 | = | Start the Lung Cheung Road → Tai Wai drive through Lion Rock Tunnel from route select or while stopped |
+| Shift+1 or F1 / Shift+2 or F2 | Tseung Kwan O → Hang Hau / Hang Hau → Po Lam |
+| Shift+3 or F3 | Tiu Keng Leng → LOHAS Park via Cross Bay Link |
+| Shift+4 or F4 | Po Lam → Sau Mau Ping via Tsui Lam, back via Po Lam Road |
 | Shift+5 or F5 / Shift+6 or F6 | Sha Tin Centre → Tai Wai / Fo Tan → Sha Tin Wai |
 | Shift+7 or F7 / Shift+8 or F8 | University Station → Science Park / Ma On Shan → Shek Mun via Wu Kai Sha |
 | Shift+9 or F9 | Drive the full Sha Tin District loop from Tai Wai to Wu Kai Sha and back |
@@ -104,6 +107,7 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - A 1.600 km Hammer Hill → Choi Hung drive with 35 added road sections, two raised Hammer Hill carriageways and surveyed hillside relief at east Tsz Wan Shan. Press **X** from route select or while stopped. [Full-district sources and coverage](docs/WONG_TAI_SIN_DISTRICT.md)
 - The northern countryside extends across Lion Rock and Tate’s Cairn into Sha Tin District. The 8.08 km return drive uses both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** to start and **M** then **Enter** for the guide. [Sha Tin countryside sources and verification](docs/SHA_TIN_COUNTRYSIDE.md)
 - Press **comma** to enter the Tai Wai Station interchange under The Wai, pass Che Kung Temple and Chun Shek, and climb to Sun Tin Wai. Press **M** then **Enter** to see the return along Sha Tin Tau Road and complete the 3.98 km loop. [Sun Tin Wai drive and sources](docs/SHA_TIN_COUNTRYSIDE.md#tai-wai-station-to-sun-tin-wai)
+- [Tseung Kwan O and Hang Hau](docs/TSEUNG_KWAN_O.md) add 86.9 km of connected streets, four starting points and four circuits. Follow Po Yap Road past the covered walkways, cross Junk Bay on Cross Bay Link or climb through Tsui Lam to the Shun On Road junction in Kowloon.
 - [Sha Tin District](docs/SHA_TIN_DISTRICT.md) adds 215.17 km of connected streets, four new starting points and five guided circuits. Follow both banks of the Shing Mun River, pass Sha Tin Racecourse, take Tolo Highway towards the university or head east through Ma On Shan to Wu Kai Sha.
 - A 426 m drive through Diamond Hill Station Public Transport Interchange and a 930 m drive from Prince Edward Road East to Choi Hung. Press **4** or **5** from route select or while stopped. [Surveyed alignments and rebuild instructions](docs/WONG_TAI_SIN_DISTRICT.md#diamond-hill-interchange-and-choi-hung-connections)
 - A connected 6.111 km Kowloon City → To Kwa Wan → Whampoa → Hung Hom drive, adding 1,507 government road sections and 6,840 building parts. Press **P while stopped**; [sources, terrain limits and checks](docs/EAST_KOWLOON_EXPANSION.md).
@@ -157,6 +161,8 @@ The expansion contains **10,752 road sections** covering approximately 911.88 km
 The first 29 free-drive guides use [surveyed road directions](Data/drive-direction-survey.json.gz) and [turn records](https://static.data.gov.hk/td/road-network-v2/TURN.kmz) © HKSAR Government / Transport Department, retrieved 11 December 2026 Pacific time. Run `python3 Tools/import_drive_directions.py --check` offline with the project's geodata dependencies. See [data provenance, playable routes and checks](docs/MAP_REVIEW_FIXES.md#free-drive-directions).
 
 The [Sun Tin Wai road extract](Data/sun-tin-wai-road-source.geojson) adds 34 TD sections in native travel order. The [Lands Department extract](Data/sun-tin-wai-building-source.geojson) supplies 297 records for 304 fitted building parts around Tai Wai and Sun Tin Wai. Both government extracts were prepared on 13 December 2026 Pacific time. [Survey, attribution and verification](docs/SHA_TIN_COUNTRYSIDE.md#tai-wai-station-to-sun-tin-wai)
+
+The [Tseung Kwan O sources and checks](docs/TSEUNG_KWAN_O.md) cover 845 Transport Department sections, the Home Affairs Department boundary, Lands Department buildings, relief, shoreline, parks and footbridges. The extracts include the CEDD basemap. Map data © HKSAR Government, retrieved 19 December 2026 UTC under the [CSDI](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) terms.
 
 The [Sha Tin District sources and checks](docs/SHA_TIN_DISTRICT.md) cover the 19 December 2026 UTC extracts from the Home Affairs Department, Transport Department and Lands Department, including the CEDD basemap. These add 2,191 road sections, 7,786 building parts, 421 sports outlines, the estuary and Tolo Harbour. Map data © HKSAR Government under the [CSDI](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) terms.
 
@@ -277,6 +283,8 @@ Verified on 13 September 2026: the full self-test passes both tunnel directions,
 ./run.command -- --audio-review
 python3 Tools/generate_audio.py --check-review
 ```
+
+For the eastern circuits, run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --tseung-kwan-o-check`. Use `./run.command --windowed --resolution 1440x900 -- --tseung-kwan-o-review` for the selector, GPS, road and skyline captures.
 
 Pull requests run `--map-guides-check` and `--route-check`. These check the guided starts and maps and drive H1, H2 and H3 to their termini. Pushes to `main` and manual runs of **Game build and self-test** run the full suite, including physical drives through the free-drive network. For a manual run, select the branch to test in GitHub Actions.
 

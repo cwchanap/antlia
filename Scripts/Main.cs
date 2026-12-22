@@ -76,6 +76,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
+        SelfTest |= args.Contains("--tseung-kwan-o-check") || args.Contains("--tseung-kwan-o-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
         Map = new RoadMap();
@@ -87,14 +88,14 @@ public partial class Main : Node3D
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
-        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review"))
+        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review" or "--tseung-kwan-o-review"))
         {
             _kerbGrid=null; // Rebuild the placement lookup only when a drive starts.
             CreateHud();
             ShowRouteSelect();
             ReleaseStartupBuffers();
             GD.Print($"ANTILA_MENU_READY: {Routes.Count} routes, {FreeDrivePlaces.Count} free drive starts");
-            if(args.Contains("--sha-tin-district-review"))CallDeferred(MethodName.CaptureShaTinDistrict);
+            if(args.Contains("--sha-tin-district-review") || args.Contains("--tseung-kwan-o-review"))CallDeferred(MethodName.CaptureDistrict);
             else if(loadingCheck)CallDeferred(MethodName.RunLoadingCheck);
             else if(driveMemory)CallDeferred(MethodName.MeasureDriveMemory);
             else if(_profileStartup)MeasureMenuMemory();
@@ -942,7 +943,7 @@ public partial class Main : Node3D
         Bus.ResetAt(path[0],Map.Heading(junction-45));
         int contacts=Bus.Collisions;
         int redLights=RedLightCrossings;
-        float before=Bus.DistanceDriven;
+        double before=Bus.DistanceDriven;
         for(int tick=0;tick<5000;tick++)
         {
             int closest=0;float best=float.MaxValue;
@@ -1015,6 +1016,12 @@ public partial class Main : Node3D
                 CheckTaiWaiArrival();
                 Hud.CheckExpandedMapFooter();
                 await CheckSunTinWai();
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--tseung-kwan-o-check") || OS.GetCmdlineUserArgs().Contains("--tseung-kwan-o-drives"))
+            {
+                if(OS.GetCmdlineUserArgs().Contains("--tseung-kwan-o-check"))CheckTseungKwanO();
+                await CheckDistrictDrives(east:true);
                 QuitGame();return;
             }
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-drives")){await CheckDistrictDrives();QuitGame();return;}
@@ -1141,6 +1148,8 @@ public partial class Main : Node3D
                 await CheckShaTinRoads();
                 CheckDistrictNetwork();
                 await CheckDistrictDrives();
+                CheckTseungKwanO();
+                await CheckDistrictDrives(east:true);
             }
             await CheckRoutes();
             Check(Map.Points.Count==231 && Map.Length==1150,"map geometry");
@@ -1251,7 +1260,7 @@ public partial class Main : Node3D
             Check(!Overspeeding && TripSpeedingEvents==0 && TripSpeedingPeak==0,"a restart must clear the speeding stats and any live warning");
             int contacts=Bus.Collisions;
             int redLights=RedLightCrossings;
-            float serviceStartDistance=Bus.DistanceDriven;
+            double serviceStartDistance=Bus.DistanceDriven;
             Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));
             // Drive the complete corridor using the same steering, brakes and body collision path.
             for(int tick=0;tick<7500 && !Complete;tick++)

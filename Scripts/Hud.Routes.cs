@@ -12,7 +12,7 @@ public partial class Hud
     private float RouteScale=>RouteMapArea.Size.X/_routeBounds.Size.X;
     public Rect2 StartButton=>new(60,764,520,52);
     public Rect2 RouteCard(int i)=>new(60,190+i*124,520,108);
-    internal Rect2 PlaceButton(int i)=>new(640+i%3*244,582+i/3*56,232,47);
+    internal Rect2 PlaceButton(int i)=>new(640+i%4*182,582+i/4*56,174,47);
     public Vector2 Virtual(Vector2 p)=>p*new Vector2(1440,900)/GetViewportRect().Size;
     private static string TitleCase(string name)=>CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     private static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
@@ -137,7 +137,8 @@ public partial class Hud
             {
                 Text("GUIDED DRIVES",60,712,13,_mint);
                 Text("T  Cross-Harbour     F  Kai Tak     ,  Sun Tin Wai",60,740,15);
-                Text("Shift+5–9   Sha Tin circuits      Shift+M   Overview while driving",60,771,14,_muted);
+                Text("Shift+1–4   Tseung Kwan O & Hang Hau     Shift+5–9   Sha Tin",60,768,15);
+                Text("Shift+M   Regional overview while driving",60,796,14,_muted);
             }
         }
         Panel(620,64,760,756);
@@ -156,7 +157,7 @@ public partial class Hud
         Text("STARTING POINT",640,102,14,_mint);
         Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],640,145,29);
         if(Game.FreeDriveCircuitKey is {} key)
-            Text($"{key} or Shift+{5+(key-Key.F5)}   Guided circuit",1120,141,15,_mint);
+            Text($"{key} or Shift+{1+(key-Key.F1)}   Guided circuit",1120,141,15,_mint);
         var area=new Rect2(640,169,720,390);
         DrawGpsSurface(new(area,Flat(position),.72f,0,area.GetCenter()),position,heading,true);
         for(int i=0;i<Game.FreeDrivePlaces.Count;i++)
@@ -164,8 +165,8 @@ public partial class Hud
             var r=PlaceButton(i);
             bool selected=i==Game.FreeDrivePlace;
             Card(r,selected);
-            DrawCircle(r.Position+new Vector2(24,23),6,selected?_mint:new Color("516c67"));
-            Text(Game.FreeDrivePlaces[i],r.Position.X+45,r.Position.Y+30,17,selected?_mint:_paper);
+            DrawCircle(r.Position+new Vector2(15,23),5,selected?_mint:new Color("516c67"));
+            Text(Game.FreeDrivePlaces[i],r.Position.X+29,r.Position.Y+29,15,selected?_mint:_paper);
         }
     }
 
@@ -308,7 +309,7 @@ public partial class Hud
         Text(Game.Abandoned?$"{route.Number} stopped short of the terminus.":$"Welcome to {route.Stops[^1].Name}.",405,182,30);
         Text($"{route.Number}   {route.Name}",405,214,16,_muted);
         var served=Game.StopLog.Where(s=>!s.Missed).ToList();
-        float speed=Game.Elapsed>1?Game.TripDistance/Game.Elapsed*3.6f:0;
+        double speed=Game.Elapsed>1?Game.TripDistance/Game.Elapsed*3.6:0;
         var stats=new (string Label,string Value)[]{
             ("JOURNEY TIME",Clock(Game.Elapsed)),("DISTANCE",$"{Game.TripDistance/1000:0.00} km"),
             ("AVERAGE SPEED",$"{speed:0} km/h"),("STOPS SERVED",$"{served.Count} / {route.Stops.Count}"+(Game.StopsMissed>0?$"   ({Game.StopsMissed} missed)":"")),

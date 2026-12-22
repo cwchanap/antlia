@@ -89,7 +89,7 @@ public partial class Main
         }
         ShowRouteSelect();PreviewRoute(1);
         Hud.CheckExpandedMapFooter();
-        Check(FreeDrivePlaces.Count==12,"expected all twelve reviewed starts");
+        Check(FreeDrivePlaces.Count==16,"expected all sixteen reviewed starts");
         for(int i=0;i<FreeDrivePlaces.Count;i++)
         {
             if(i==0)Click(Hud.RouteCard(Routes.Count));else KeyPress(Key.Space);
@@ -133,7 +133,7 @@ public partial class Main
         KeyPress(Key.Space);KeyPress(Key.T);
         Check(!Menu && !ChoosingFreeDrive && !Roaming && ActiveFreeDriveGuide!=null,"guided shortcut from picker");
         KeyPress(Key.Tab);
-        GD.Print("ANTILA_ROAMING_OK: twelve starts, keyboard, clicks, service isolation, local GPS, restart and return");
+        GD.Print($"ANTILA_ROAMING_OK: {FreeDrivePlaces.Count} starts, keyboard, clicks, service isolation, local GPS, restart and return");
     }
 
     private async void CaptureNavigation()

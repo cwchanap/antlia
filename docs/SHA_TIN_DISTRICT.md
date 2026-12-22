@@ -57,10 +57,10 @@ Run the in-engine checks with Godot 4.6.2 .NET. For MCP use the Godot project la
 | `--sha-tin-district-check` | The Wai’s 42 m upper podium, all 28 joins, grades, 384,517 support and headroom samples across the centreline, lane centres and both sides of the bus, all 161 crossings, cab names and speed postings, the six wheels at each launch, then five full circuits and the bypass with the real bus |
 | `--sha-tin-district-drives --circuit=F9` | A single circuit, including the return. Use F5 through F9, or `--circuit=bypass` for the Ma On Shan Bypass and its approaches |
 | `--sha-tin-check` | Retained terrain, both Lion Rock directions, station headroom and all six wheel positions on the Sun Tin Wai loop |
-| `--map-guides-check` | All 12 starts, 35 guided drives and three services, map switching, restart and resume |
+| `--map-guides-check` | All 16 starts, 39 guided drives and three services, map switching, restart and resume |
 | `--route-check` | Switch from H2 to F9 after a missed stop, verify a fresh trip and drive each service to its terminus |
-| `--loading-check` | Cold Ma On Shan launch, repeated input and a warm service switch |
+| `--loading-check` | Cold Po Lam launch, repeated input and a warm service switch |
 | `--map-buffer-check` and `--gps-check` | Native map cache, rendering budget, resizing, positioning, labels and the Sha Tin Station ramp at maximum zoom |
 | `--sha-tin-district-review` | Native selector, cab, GPS, guides, overview, street and aerial captures in `evidence/sha-tin-district/` |
 
-Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. The capture uses the current viewport. Manually compare `evidence/sha-tin-district/picker-game.png` with the [HTML mockup](sha-tin-picker/picker.html) and [1440 × 900 reference screenshot](sha-tin-picker/picker.png). Check the bilingual signs, river and harbour edges, racecourse, guide endpoints and map labels in the native captures.
+Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. The capture uses the current viewport. Compare the current 16-place layout with the [updated picker mockup](tseung-kwan-o-picker/picker.html). The [original 12-place mockup](sha-tin-picker/picker.html) and [screenshot](sha-tin-picker/picker.png) document the earlier layout. Check the bilingual signs, river and harbour edges, racecourse, guide endpoints and map labels in the native captures.
