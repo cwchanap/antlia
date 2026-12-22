@@ -158,3 +158,5 @@ Pull request CI ran commit `e6c5cdb` with Godot 4.6.2 .NET, headless on Linux, a
 - Walker coverage, sampled every 5 m at ground level: H2 621 of 629 samples within 40 m of a walking path, longest gap 25 m. H3 271 of 486, longest gap **445 m**. The coverage rule is asserted for H2 only, so H3 has a long stretch with no walkers nearby.
 
 After that run, Hong Chong Road moved from 460 m to 165 m and Tunnel Interchange from 1,140 m to 1,425 m, and the measured values became permanent assertions. CI then ran commit `351b4a8` with the full `--self-test` as well as `--map-guides-check` and `--route-check`, and everything passed: the same drive distances, passenger counts and walker coverage (coverage stops at the last stop, which did not move), unchanged terrain masks, and no stop, scenery or walker clearance failures at the new sites.
+
+Walkers then stopped avoiding the retired stop sites. The same checks and the full `--self-test` passed on commit `2814058`: 11 more outer walking paths (2,893 in total), H2 coverage up to 623 of 629, H1 and H3 coverage unchanged, and unchanged drives and terrain masks.
