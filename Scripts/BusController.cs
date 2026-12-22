@@ -66,12 +66,21 @@ public partial class BusController : CharacterBody3D
         AddChild(musicPlayer);_audio["music"]=musicPlayer;musicPlayer.Play();
     }
 
+    // Hong Kong law caps a bus at 70 km/h even where the posting is higher (Road Traffic Ordinance
+    // s.40(5)). LegacyCeiling is the old ~52 km/h cap: acceleration below it is unchanged, and the
+    // bus tapers to a slower rate above it rather than keeping full acceleration all the way up.
+    public const float TopSpeed = 70f / 3.6f;
+    private const float LegacyCeiling = 14.4f, BaseAccel = 1.7f, TaperAccel = .5f;
+
     public static float IntegrateSpeed(float speed, float throttle, float brake, bool reverse, bool doorsOpen, float dt)
     {
         if (doorsOpen) return Mathf.MoveToward(speed, 0, 8 * dt);
         if (brake > 0) return Mathf.MoveToward(speed, 0, 5.5f * brake * dt);
         if (throttle > 0)
-            return Mathf.MoveToward(speed, reverse ? -3.5f : 14.4f, 1.7f * throttle * dt);
+        {
+            if (reverse) return Mathf.MoveToward(speed, -3.5f, 1.7f * throttle * dt);
+            return Mathf.MoveToward(speed, TopSpeed, (speed < LegacyCeiling ? BaseAccel : TaperAccel) * throttle * dt);
+        }
         return Mathf.MoveToward(speed, 0, .27f * dt);
     }
 

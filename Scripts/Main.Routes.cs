@@ -346,6 +346,7 @@ public partial class Main
     {
         StopIndex=0;Elapsed=0;StopLog.Clear();
         _tripContacts=Bus.Collisions;_tripRedLights=RedLightCrossings;_tripDistance=Bus.DistanceDriven;
+        _tripSpeedingEvents=_speedingEvents;_tripSpeedingPeak=0;
     }
 
     public void BeginRoute(int index)

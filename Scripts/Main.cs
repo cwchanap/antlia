@@ -16,6 +16,12 @@ public partial class Main : Node3D
     public string Notice = "Welcome aboard. Pull into Middle Road, stop and press E.";
     public float NoticeTime = 9;
     public bool SelfTest;
+    private OverspeedState _overspeed;
+    private int _speedingEvents, _tripSpeedingEvents;
+    private float _tripSpeedingPeak;
+    public bool Overspeeding => _overspeed.Warning;
+    public int TripSpeedingEvents => _speedingEvents - _tripSpeedingEvents;
+    public float TripSpeedingPeak => _tripSpeedingPeak;
     private Node3D _cab = null!, _stopMarker = null!;
     private readonly List<(StaticBody3D Body, float Distance)> _traffic = new();
     private readonly PhysicsShapeQueryParameters3D _cameraSweep = new() {
@@ -817,6 +823,9 @@ public partial class Main : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if(IsLoading || Bus==null || Paused || Complete || MapOpen)return;
+        var (overspeed,speedingEnded)=Overspeed.Step(_overspeed,Bus.Kmh,PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z),(float)delta);
+        if(speedingEnded){_speedingEvents++;_tripSpeedingPeak=Mathf.Max(_tripSpeedingPeak,_overspeed.Peak);}
+        _overspeed=overspeed;
         _signalClock=Mathf.PosMod(_signalClock+(float)delta,54);
         UpdateSignals();
         // ponytail: fixed-speed lane followers; add junction decisions with network traffic routing.
@@ -1159,12 +1168,30 @@ public partial class Main : Node3D
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(Routes[0].Waiting.Count==3 && Routes[0].Waiting.All(group=>group.GetChildCount()==4),"passenger models at every stop");
             float v=0;
-            for(int i=0;i<600;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
-            Check(v>14 && v<14.5f,"acceleration/speed cap");
-            for(int i=0;i<180;i++)v=BusController.IntegrateSpeed(v,0,1,false,false,1f/60);
+            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
+            Check(v>14 && v<14.4f,"acceleration must match the legacy curve below the old ~52 km/h ceiling");
+            for(int i=0;i<700;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
+            Check(Mathf.Abs(v-BusController.TopSpeed)<.01f,"bus must taper up to and never exceed the 70 km/h legal cap");
+            for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(v,0,1,false,false,1f/60);
             Check(v==0,"brakes must stop without reversing");
             Check(BusController.IntegrateSpeed(0,1,0,false,true,1)==0,"door interlock");
             Check(BusController.IntegrateSpeed(0,1,0,true,false,1)<0,"reverse");
+            var ov=new OverspeedState();
+            (ov,_)=Overspeed.Step(ov,53,50,1); // exactly 3 km/h over must not itself start an excursion
+            Check(ov.OverDuration==0 && !ov.Warning,"exactly the threshold must not count as over it");
+            (ov,_)=Overspeed.Step(ov,54,50,.6f); // +4 km/h, under a second so far
+            Check(Mathf.IsEqualApprox(ov.OverDuration,.6f) && !ov.Warning,"the warning must wait a full second over the threshold");
+            bool speedingEnded;
+            (ov,speedingEnded)=Overspeed.Step(ov,54,50,.5f); // crosses a full second
+            Check(ov.Warning && !speedingEnded && Mathf.IsEqualApprox(ov.Peak,4),"the warning starts after a second and records the peak excess");
+            (ov,_)=Overspeed.Step(ov,60,50,1); // a bigger excess
+            Check(Mathf.IsEqualApprox(ov.Peak,10),"peak excess must track the worst point of the excursion");
+            (ov,_)=Overspeed.Step(ov,60,null,5); // an unposted stretch mid-excursion
+            Check(ov.Warning && Mathf.IsEqualApprox(ov.Peak,10),"an unknown posting must judge nothing, not end the excursion");
+            (ov,speedingEnded)=Overspeed.Step(ov,52,50,1); // back under the limit
+            Check(speedingEnded && !ov.Warning && ov.OverDuration==0,"the event must end once back under the limit");
+            (ov,speedingEnded)=Overspeed.Step(ov,70,null,1); // never over the threshold while unposted
+            Check(!ov.Warning && !speedingEnded,"an unposted road must never be judged as speeding");
             var initial=Bus.Position;
             Bus.AutomaticTest=true;Bus.TestThrottle=1;
             for(int i=0;i<90;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -1191,6 +1218,23 @@ public partial class Main : Node3D
             Bus.TestThrottle=0;Bus.TestBrake=0;
             await CheckSideStreet("HAIPHONG ROAD",350,true);
             await CheckSideStreet("GRANVILLE ROAD",503,false);
+            // A short physical drive on Nathan Road proves the HUD warning, one recorded trip
+            // event and that a restart clears it, on top of the pure step-function checks above.
+            Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));
+            int postedLimit=PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z)??throw new Exception("Nathan Road must have a posted limit for the overspeed check");
+            Bus.TestThrottle=1;Bus.TestBrake=Bus.TestSteer=0;
+            int framesToThreshold=0;
+            for(;framesToThreshold<900 && Bus.Kmh<=postedLimit+Overspeed.Threshold;framesToThreshold++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            Check(framesToThreshold<900,"full throttle on Nathan Road must clear the posted limit");
+            Check(!Overspeeding,"the HUD must not warn the instant the limit is cleared");
+            for(int i=0;i<70;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            Check(Overspeeding,"HUD must warn after a second more than 3 km/h over the posted limit");
+            Bus.TestThrottle=0;Bus.TestBrake=1;
+            for(int i=0;i<300 && Bus.Kmh>postedLimit;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            Bus.TestBrake=0;
+            Check(!Overspeeding && TripSpeedingEvents==1,"one speeding event must be recorded once back under the limit");
+            ResetTrip();
+            Check(TripSpeedingEvents==0,"a restart must clear the speeding count");
             int contacts=Bus.Collisions;
             int redLights=RedLightCrossings;
             float serviceStartDistance=Bus.DistanceDriven;
@@ -1221,7 +1265,7 @@ public partial class Main : Node3D
             Check(Bus.Collisions==contacts,"corridor must be drivable without collision");
             Check(RedLightCrossings==redLights,"route driver must obey red traffic lights");
             Check(Bus.DistanceDriven-serviceStartDistance>1070,"full route must be physically driven");
-            GD.Print("ANTILA_SELF_TEST_OK: map, acceleration, brakes, physical reverse, moving-door lock, barrier collision, wrong-side rejection; drove 1.08 km with steering, 3 stops, 26 passengers, no route contacts");
+            GD.Print("ANTILA_SELF_TEST_OK: map, acceleration, brakes, overspeed warning and trip count, physical reverse, moving-door lock, barrier collision, wrong-side rejection; drove 1.08 km with steering, 3 stops, 26 passengers, no route contacts");
             QuitGame();
         }
         catch(Exception error) { GD.PushError("ANTILA_SELF_TEST_FAILED: "+error); QuitGame(1); }

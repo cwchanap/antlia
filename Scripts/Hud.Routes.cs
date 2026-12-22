@@ -303,7 +303,7 @@ public partial class Hud
     {
         var route=Game.Route;
         DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.7f));
-        Panel(370,92,700,720);
+        Panel(370,92,700,780);
         Text(Game.Abandoned?"ROUTE ENDED EARLY":"END OF THE LINE",405,136,14,_mint);
         Text(Game.Abandoned?$"{route.Number} stopped short of the terminus.":$"Welcome to {route.Stops[^1].Name}.",405,182,30);
         Text($"{route.Number}   {route.Name}",405,214,16,_muted);
@@ -313,25 +313,26 @@ public partial class Hud
             ("JOURNEY TIME",Clock(Game.Elapsed)),("DISTANCE",$"{Game.TripDistance/1000:0.00} km"),
             ("AVERAGE SPEED",$"{speed:0} km/h"),("STOPS SERVED",$"{served.Count} / {route.Stops.Count}"+(Game.StopsMissed>0?$"   ({Game.StopsMissed} missed)":"")),
             ("PASSENGERS CARRIED",$"{Game.Passengers}"),("BAY ACCURACY",served.Count>0?$"{served.Average(s=>s.Offset):0.0} m from the mark":"—"),
-            ("CONTACTS",$"{Game.TripContacts}"),("RED LIGHTS CROSSED",$"{Game.TripRedLights}")};
+            ("CONTACTS",$"{Game.TripContacts}"),("RED LIGHTS CROSSED",$"{Game.TripRedLights}"),
+            ("SPEEDING",Game.TripSpeedingEvents==0?"0":$"{Game.TripSpeedingEvents}   (peak +{Game.TripSpeedingPeak:0})")};
         for(int k=0;k<stats.Length;k++)
         {
             float x=405+k%2*330,y=262+k/2*58;
             Text(stats[k].Label,x,y,12,_muted);
             Text(stats[k].Value,x,y+27,21,k>=6 && stats[k].Value!="0"?new Color("f2b16c"):_paper);
         }
-        DrawRect(new(405,494,630,1),new Color(.84f,.90f,.83f,.18f));
-        foreach(var (label,x) in new[]{("STOP",405f),("ARRIVED",720f),("BAY",830f),("BOARDED",930f)})Text(label,x,518,12,_mint);
+        DrawRect(new(405,552,630,1),new Color(.84f,.90f,.83f,.18f));
+        foreach(var (label,x) in new[]{("STOP",405f),("ARRIVED",720f),("BAY",830f),("BOARDED",930f)})Text(label,x,576,12,_mint);
         for(int j=0;j<Game.StopLog.Count && j<9;j++)
         {
-            var stop=Game.StopLog[j];float y=546+j*25;
+            var stop=Game.StopLog[j];float y=604+j*25;
             Text($"{j+1}   {stop.Name}",405,y,14,stop.Missed?_muted:_paper);
             if(stop.Missed){Text("missed",720,y,14,new Color("f2b16c"));continue;}
             Text(Clock(stop.Time),720,y,14,_paper);
             Text($"{stop.Offset:0.0} m",830,y,14,_paper);
             Text($"{stop.Boarded}",930,y,14,_paper);
         }
-        Text("R   Drive again",405,784,18,_mint);
-        Text("ENTER   Choose another route",620,784,18,_mint);
+        Text("R   Drive again",405,842,18,_mint);
+        Text("ENTER   Choose another route",620,842,18,_mint);
     }
 }
