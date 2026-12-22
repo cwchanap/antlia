@@ -104,6 +104,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 20
         run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --stop-survey'
+      # TEMPORARY: confirms moved stop reservations leave the baked terrain masks unchanged.
+      - name: TEMP terrain mask check
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --terrain-mask-check'
       - name: Drive all three service routes
         if: github.event_name == 'pull_request'
         run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --route-check'
