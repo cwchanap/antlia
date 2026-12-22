@@ -529,6 +529,7 @@ public partial class Main
         Check(Mathf.Abs(Routes[1].Path.Length-3879)<1 && Mathf.Abs(Routes[2].Path.Length-3431)<1,"H2 and H3 route lengths");
         Check(Routes[1].Stops.Count==8 && Routes[1].TotalPassengers==60 && Routes[1].Sites.Count(s=>s.Pole)==2 && Routes[2].Stops.Count==4 && Routes[2].TotalPassengers==33 && Routes[2].Sites.All(s=>!s.Pole),"H2 and H3 stop tables: "+string.Join("; ",Routes.Skip(1).Select(r=>$"{r.Number} {string.Join(", ",r.Stops.Select((s,i)=>$"{s.Name}={(r.Sites[i].Pole?"pole":"shelter")}/{r.Sites[i].Clear}"))}")));
         Check(Routes[1].Path.Turns.Count==3 && Routes[2].Path.Turns.Count==3,"junction turn prompts");
+        Check(Routes.All(r=>r.Stops.Count<=9),"the results table lists at most nine stops: "+string.Join(", ",Routes.Select(r=>$"{r.Number} {r.Stops.Count}")));
         // Pin the combined-carriageway lane fit and stop centres to the saved pre-WTS baseline.
         foreach(var (route,distance,lane) in new[]{(1,150f,-14.1f),(1,500f,-16.2f),(1,1500f,-15.1f),(2,150f,-3.6f),(2,900f,-1.9f),(2,2800f,-2.4f)})
             Check(Mathf.Abs(Routes[route].Path.BaseLane(distance)-lane)<.08f,$"{Routes[route].Number} legacy fitted lane changed at {distance} m: {Routes[route].Path.BaseLane(distance):0.00}");
