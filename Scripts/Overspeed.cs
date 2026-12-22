@@ -6,8 +6,9 @@ using Godot;
 // SPEEDING stat from the result.
 public readonly record struct OverspeedState(float OverDuration, float Peak, int Limit)
 {
-    // The HUD notice shows once the excess has held for a full second.
-    public bool Warning => OverDuration >= 1f;
+    // The HUD notice shows once the excess has held for a full second. The tolerance absorbs float
+    // drift: sixty 1/60 s ticks add up to 0.9999997.
+    public bool Warning => OverDuration >= .9999f;
 }
 
 public static class Overspeed
