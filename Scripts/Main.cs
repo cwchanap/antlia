@@ -1098,16 +1098,12 @@ public partial class Main : Node3D
                 await CheckWaterfrontDrives();
                 QuitGame();return;
             }
-            // The survey only measures, so it runs ahead of the checks and still reports when one of them would fail.
-            if(OS.GetCmdlineUserArgs().Contains("--stop-survey")){await SurveyStops();return;}
-            // PROVISIONAL: a failed scenery pin must not hide the service drives while H2/H3 are re-surveyed.
-            Exception? scenery=null;
-            try{CheckHarbourSceneryFiltering();}
-            catch(Exception error) when(OS.GetCmdlineUserArgs().Contains("--route-check")){scenery=error;GD.Print("ANTILA_SCENERY_CHECK_FAILED: "+error.Message);}
+            CheckHarbourSceneryFiltering();
             if(OS.GetCmdlineUserArgs().Contains("--self-test"))await CheckBuildingStreaming();
             if(OS.GetCmdlineUserArgs().Contains("--streaming-check")){await CheckBuildingStreaming();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--restart-check")){await CheckRestart();return;}
-            if(OS.GetCmdlineUserArgs().Contains("--route-check")){await CheckRoutes();if(scenery!=null)throw new Exception("harbour scenery pins",scenery);QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--stop-survey")){await SurveyStops();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--route-check")){await CheckRoutes();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--hud-check")){CheckHud();await CheckReviewRegressions();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--map-check")){await CheckGovernmentMap();QuitGame();return;}
             await CheckStreetClearance();

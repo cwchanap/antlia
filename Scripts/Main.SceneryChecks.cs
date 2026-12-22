@@ -73,20 +73,6 @@ public partial class Main
         GD.Print("ANTILA_SHARED_BOX_MESHES_OK: shared geometry, independent materials and collision sizes");
     }
 
-    // PROVISIONAL, remove with the temporary CI steps: prints what was built beside the pins asserted below (the sites
-    // are repeated there). SceneryStopReservations holds the scenery, so moving a service stop must not move them.
-    private void PrintSceneryPins()
-    {
-        GD.Print($"ANTILA_SCENERY_PIN counts (trees, lamps, people, kiosks): retained {_harbourSceneryBeforeLocal??_harbourSceneryCounts}; final {_harbourSceneryCounts}");
-        foreach(var (name,site) in new[]{("LAI PO ROAD",new Vector3(-2873.641f,0,-3922.8013f)),("LUNG CHEUNG ROAD",new(27.2966f,0,-5341.782f)),("KAI LAI ROAD",new(3529.1677f,0,-3607.3215f))})
-            GD.Print($"ANTILA_SCENERY_PIN {name}: pinned {site}; nearest boards "+string.Join("; ",GetChildren().OfType<Node3D>()
-                .Where(node=>node.GetChildren().OfType<Label3D>().Any(label=>label.Text==name))
-                .OrderBy(node=>node.Position.DistanceSquaredTo(site)).Take(3).Select(node=>$"{node.Position} travel {-node.Basis.Z}")));
-        var grove=new Vector3(1748.0592f,0,1149.8582f);
-        GD.Print($"ANTILA_SCENERY_PIN grove: pinned {grove}; nearest "+string.Join("; ",_islandDetails.Where(detail=>detail.Radius==3)
-            .OrderBy(detail=>detail.Position.DistanceSquaredTo(grove)).Take(3).Select(detail=>detail.Position.ToString())));
-    }
-
     private void CheckHarbourSceneryFiltering()
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
@@ -133,7 +119,6 @@ public partial class Main
                 foreach(int id in candidates)if(p.DistanceTo(details[id].Item1)<details[id].Item2+margin+1)actual=true;
             Check(expected==actual,"Harbour dynamic detail index must retain negative-coordinate and cell-edge collision hits");
         }
-        PrintSceneryPins();
         // The survey road and park layout reserves space before roadside placement.
         var beaconIds=BeaconHillRoadIds;
         var expectedCounts=beaconIds.Length>0?(1553,5385,544,138):

@@ -34,8 +34,8 @@
       "start": 22,
       "legs": [{"drive": 0}, {"drive": 1, "to": 1290}],
       "stops": [
-        {"name": "Hong Chong Road", "zh": "康莊道", "distance": 460, "passengers": 9},
-        {"name": "Tunnel Interchange", "zh": "紅隧轉車站", "distance": 1140, "passengers": 14},
+        {"name": "Hong Chong Road", "zh": "康莊道", "distance": 165, "passengers": 9},
+        {"name": "Tunnel Interchange", "zh": "紅隧轉車站", "distance": 1425, "passengers": 14},
         {"name": "Marsh Road", "zh": "馬師道", "distance": 4725, "passengers": 4},
         {"name": "Hung Hing Road", "zh": "鴻興道", "distance": 4945, "passengers": 6}
       ]
