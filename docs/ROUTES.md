@@ -60,7 +60,13 @@ Pull into the green bay, stop with the bus aligned to the road and press E. Afte
 
 The HUD distinguishes passengers aboard from the total carried. Up to four figures represent each stop’s full headcount. At each served stop after the first, the earliest party still on the bus leaves through the middle door. Each new party crosses the front step and takes a seat with the same outfit. Closing the doors early restores the original queue and seats. The counts change only at the end of the four seconds. Missed stops have no exchange. The terminus keeps its authored boarding total and ends the trip with the final load on board.
 
-The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts and red-light crossings, with a per-stop table. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Signals and taxis exist only on the original Nathan Road and Tsim Sha Tsui junctions, so H2 and H3 have no signals or traffic.
+The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts, red-light crossings and speeding, with a per-stop table. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Signals and taxis exist only on the original Nathan Road and Tsim Sha Tsui junctions, so H2 and H3 have no signals or traffic.
+
+## Overspeed
+
+The bus pulls toward a 70 km/h top speed, the legal cap for a bus in Hong Kong regardless of the posting (Road Traffic Ordinance s.40(5)). `BusController.IntegrateSpeed` keeps today's acceleration curve unchanged below the old ~52 km/h ceiling, then tapers to a slower rate up to 70 km/h, so every existing drive (capped well under 52 km/h by its scripted throttle) behaves exactly as before.
+
+`Overspeed.Step` is a pure function, tested directly like `IntegrateSpeed`: it takes the current speed, the posted limit (`PostedRoadLimit`, the same value behind the HUD's limit badge) and the physics time step, and returns the new state. More than 3 km/h over the posted limit starts an excursion; the HUD warns — red speed digits, a glowing limit badge and an "OVER THE LIMIT" banner naming the limit and street — once that has held for a full second, in every mode. An unposted stretch judges nothing: an excursion already in progress is neither extended nor ended while the posting is unknown. The results screen's SPEEDING stat is the trip's confirmed event count and largest excess, reset to zero by a restart like the other trip counters.
 
 ## How the new routes are laid out
 

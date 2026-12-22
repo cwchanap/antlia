@@ -287,12 +287,13 @@ public partial class Hud : Control
             Text(action,76,274,13,_paper);
             Text($"{signalDistance:0} m  •  {signal.Name}",76,304,13,_muted);
         }
-        Text($"{bus.Kmh:00}",48,800,57);
+        Text($"{bus.Kmh:00}",48,800,57,Game.Overspeeding?new Color("ff6551"):null);
         Text("km/h",140,798,17,_muted);
         if(SpeedLimitBadge is int speedLimit)
         {
-            DrawCircle(new(262,770),23,_paper);
-            DrawArc(new(262,770),23,0,Mathf.Tau,48,new Color("c75236"),4,true);
+            bool over=Game.Overspeeding;
+            DrawCircle(new(262,770),23,over?new Color("ffd084"):_paper);
+            DrawArc(new(262,770),23,0,Mathf.Tau,48,over?new Color("ff6551"):new Color("c75236"),over?6:4,true);
             string limit=speedLimit.ToString();
             float width=_font.GetStringSize(limit,HorizontalAlignment.Left,-1,20).X;
             Text(limit,262-width/2,778,20,new Color("253735"));
@@ -312,6 +313,12 @@ public partial class Hud : Control
             float y=Game.CabView?130:753;
             Panel(x,y,Game.CabView?654:702,50);
             Text(Game.Notice,x+20,y+31,16,_paper);
+        }
+        else if(Game.Overspeeding && SpeedLimitBadge is int overLimit)
+        {
+            float x=Game.CabView?438:350,y=Game.CabView?130:753;
+            Panel(x,y,Game.CabView?654:702,50);
+            Text($"OVER THE LIMIT  —  {overLimit} km/h on {TitleCase(street)}",x+20,y+31,16,new Color("f2b16c"));
         }
         else if(OncomingLaneWarning)
         {
