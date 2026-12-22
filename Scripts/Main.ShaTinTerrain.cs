@@ -175,16 +175,18 @@ public partial class Main
         var spansToShape=_shaTinSurfaceSpans.Concat(_shaTinPortalSpans).Concat(retainedSpans).ToArray();
         var cells=ShaTinTerrainIndex(spansToShape,step+feather);
 
-        float ShapeHeight(Vector2 at,float survey)
+        float ShapeHeight(Vector2 at,float survey,float districtSurvey)
         {
             if(at.X>_shaTinLandscapeBounds.End.X && at.Y<_tseungKwanOBounds.Position.Y ||
                at.Y>_shaTinLandscapeBounds.End.Y && at.X<_tseungKwanOBounds.Position.X)return underCity;
             float blend=ShaTinFeather((ShaTinSeamZ(at.X)-at.Y)/175);
-            // Keep the first overlapping cell just below the retained flat ground at x=5910.
-            if(at.Y>=_tseungKwanOBounds.Position.Y)blend=Mathf.Max(blend,ShaTinFeather((at.X-5888)/64));
-            float tatesRidge=ShaTinFeather((at.X-4100)/500)*ShaTinFeather((-at.Y-6730)/190)*ShaTinFeather((survey-165)/120);
-            blend=Mathf.Max(blend,tatesRidge);
-            float natural=Mathf.Lerp(underCity,Mathf.Max(.04f,survey),blend);
+            // East of x=5888 there are no old streets to stay flat for. Keep the first
+            // overlapping cell just below the retained flat ground at x=5910.
+            blend=Mathf.Max(blend,ShaTinFeather((at.X-5888)/64));
+            // Tate's Cairn keeps the district's heights: the eastern tile flattens them to meet the old streets.
+            float tatesRidge=ShaTinFeather((at.X-4100)/500)*ShaTinFeather((-at.Y-6730)/190)*ShaTinFeather((districtSurvey-165)/120);
+            float natural=Mathf.Max(Mathf.Lerp(underCity,Mathf.Max(.04f,survey),blend),
+                Mathf.Lerp(underCity,Mathf.Max(.04f,districtSurvey),tatesRidge));
             // Water has its own clipped bed. Keep dry vertices interpolated
             // just above the waterline so the promenade follows the bank.
             if(ShaTinRiverAt(at))natural=ShaTinRiverSurfaceHeight+.04f;
@@ -207,7 +209,7 @@ public partial class Main
         {
             int i=z*columns+x;
             var at=_shaTinTerrainOrigin+new Vector2(x,z)*step;
-            float height=ShapeHeight(at,Mathf.Max(0,_shaTinSurvey[i]-8)*.8f);
+            float height=ShapeHeight(at,ShaTinModelHeight(_shaTinSurvey[i]),ShaTinModelHeight(_districtOnlySurvey[i]));
             _shaTinGround[i]=height;
             vertices[i]=new(at.X,height,at.Y);
         }
