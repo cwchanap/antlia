@@ -5,7 +5,7 @@ using System.Text.Json;
 
 public partial class Main
 {
-    private void BuildDistrictScenery(JsonElement data)
+    private void BuildDistrictScenery(JsonElement data,string district)
     {
         BuildDistrictParks(data);
         BuildDistrictPiers(data.GetProperty("piers"));
@@ -34,7 +34,7 @@ public partial class Main
             RegisterBatch(new SceneryBatch(tree,poses,1550,80,Colors:poses.Select(_=>
                 new Color("a2b88e").Lerp(new Color("ecf2ce"),rng.NextSingle())).ToArray()));
         }
-        GD.Print($"ANTILA_SHA_TIN_DISTRICT_SCENERY: {count} fitted parts in {data.GetProperty("cells").GetArrayLength()} blocks, {data.GetProperty("trees").GetArrayLength()} planted trees");
+        GD.Print($"ANTILA_DISTRICT_SCENERY: {district}, {count} fitted parts in {data.GetProperty("cells").GetArrayLength()} blocks, {data.GetProperty("trees").GetArrayLength()} planted trees");
     }
 
     private void BuildDistrictParks(JsonElement data)

@@ -8,7 +8,7 @@ public partial class Main
     {
         const float spacing=22, tileSize=384, crownClearance=5.8f;
         var origin=_shaTinTerrainOrigin;
-        var size=new Vector2(_shaTinTerrainColumns-1,_shaTinTerrainRows-1)*_shaTinTerrainStep;
+        var size=_shaTinLandscapeBounds.Size;
         var bounds=new Rect2(origin,size);
         var exclusions=new List<(Vector2 From,Vector2 To,float Clearance)>();
         var exclusionIndex=new Dictionary<long,List<int>>();

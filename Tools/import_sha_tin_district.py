@@ -1,6 +1,7 @@
 """Rebuild the district from the bundled TD, HAD and LandsD extracts, entirely offline."""
 import argparse
 from collections import defaultdict
+from dataclasses import dataclass
 from functools import cache
 from hashlib import file_digest, sha256
 import heapq
@@ -98,7 +99,7 @@ def access_record(row):
             and v != defaults.get(k) and not (k.startswith("MAX_") and v == "&lt;Null&gt;")}
 
 
-def verify_td(directory, survey):
+def verify_td(directory, survey, *, retained=None):
     """Check the optional original archives and replay the signed movements."""
     for table, receipt in survey["metadata"]["archive"].items():
         path = directory / (table + ".kmz")
@@ -111,7 +112,7 @@ def verify_td(directory, survey):
             rows = archive.read("doc.kml").decode().split("<Placemark ")[1:]
         new = {r[0] for r in survey["roads"]}
         if table == "TURN":
-            ids = new | existing_roads().keys()
+            ids = new | (existing_roads() if retained is None else retained).keys()
             records = []
             for row in rows:
                 a = dict(re.findall(r"<td>(\w+)</td>\s*<td>(.*?)</td>", row))
@@ -144,7 +145,8 @@ def verify_td(directory, survey):
             selected = survey["access"][table]
             if [access_record(row) for row in actual] != selected:
                 raise ValueError(f"Incomplete {table} extract")
-    print("ANTILA_SHA_TIN_DISTRICT_TD_OK: six TD archives, turn, access and speed inventories")
+    area = "SHA_TIN_DISTRICT" if retained is None else "TSEUNG_KWAN_O"
+    print(f"ANTILA_{area}_TD_OK: six TD archives, turn, access and speed inventories")
 
 
 def endpoint_labels(ends, positions):
@@ -154,29 +156,56 @@ def endpoint_labels(ends, positions):
     return {end: groups[end] for end in ends}
 
 
-def validate_network(survey):
-    old = existing_roads()
+@dataclass
+class Connections:
+    """Existing roads at the edge of a new district, in game point order."""
+    roads: dict
+    two_way: set
+    reversed: set
+    heights: dict
+    start: int
+    joins: int
+    decks: tuple = ()
+    shared_shoulders: tuple = ()
+
+
+def tai_wai_connections():
+    # The original Lion Rock package stores its paths in reverse native order.
+    rows = json.loads((DATA / "sha-tin-roads.json").read_bytes())["roads"]
+    reverse = {int(r["id"][3:]) for r in rows}
+    decks = tuple(int(r["id"][3:]) for r in rows if r["source_level"] > 0)
+    directions = json.loads((DATA / "drive-directions.json").read_bytes())["directions"]
+    two_way = {i for i in reverse if directions[f"TD_{i}"] == 0}
+    two_way.update(int(r["id"][3:]) for r in estate_roads() if r["direction"] == 1)
+    shoulders = ((58571, 59954), (62348, 63019), (61475, 62547), (64564, 64565),
+                 (58286, 112213), (57648, 145520), (92593, 297098))
+    return Connections(existing_roads(), two_way, reverse, JOIN_HEIGHTS, 58101, 28, decks, shoulders)
+
+
+def validate_network(survey, connections, approach_names=()):
+    old = connections.roads
     lines = {i: LineString(points) for i, _, _, _, _, points in survey["roads"]}
     two_way = {i for i, _, _, d, _, _ in survey["roads"] if d == 1}
     if len(lines) != len(survey["roads"]) or lines.keys() & old.keys():
         raise ValueError("Duplicate district or retained section")
     district = Polygon(survey["boundary"][0])
-    if any(not district.intersects(l) for l in lines.values()):
-        raise ValueError("Road outside Sha Tin District")
+    for i, name, *_ in survey["roads"]:
+        if name not in approach_names and not district.intersects(lines[i]):
+            raise ValueError(f"Unexpected road {i} outside the district")
     for row in survey["access"]["PROHIBITION"]:
         if ("ALL" in row["INC_VEH_TYPE"] or "FB" in row["INC_VEH_TYPE"].split(",")) and "FB" not in row["EXC_VEH_TYPE"].split(","):
             raise ValueError("Bus access prohibited on " + row["ROAD_ROUTE_ID"])
-    reviewed_fields = {"ROAD_ROUTE_ID", "VR_ID", "BOUND", "MAX_HEIGHT"}
-    if survey["access"]["PERMIT"] or any(row.get("MAX_HEIGHT") != "4.6" or row.keys() != reviewed_fields
-                                         for row in survey["access"]["VEHICLE_RESTRICTION"]):
-        raise ValueError("Unreviewed vehicle restriction")
+    if survey["access"]["PERMIT"]:
+        raise ValueError("The bus circuit requires a permit")
+    for row in survey["access"]["VEHICLE_RESTRICTION"]:
+        # The stock bus fits a 4.6 m clearance and an 11 m length limit.
+        required = {"ROAD_ROUTE_ID", "VR_ID", "BOUND"}
+        limits = {k: v for k, v in row.items() if k not in required}
+        if not required <= row.keys() or limits not in ({"MAX_HEIGHT": "4.6"}, {"MAX_LENGTH": "11"}, {"MAX_LENGTH": "12"}):
+            raise ValueError(f"Unreviewed vehicle restriction {row}")
     all_lines = lines | old
     prohibited = {tuple(row[1:]) for row in survey["prohibited_turns"]}
-    # The earlier Lion Rock package stores its centrelines in the opposite order.
-    tunnel_ids = {int(r["id"][3:]) for r in json.loads((DATA / "sha-tin-roads.json").read_bytes())["roads"]}
-    directions = json.loads((DATA / "drive-directions.json").read_bytes())["directions"]
-    two_way.update(i for i in tunnel_ids if directions[f"TD_{i}"] == 0)
-    two_way.update(int(r["id"][3:]) for r in estate_roads() if r["direction"] == 1)
+    two_way.update(connections.two_way)
     if any(len(move) != 2 for move in prohibited):
         raise ValueError("Review multi-section turn restrictions")
 
@@ -187,7 +216,7 @@ def validate_network(survey):
     labels = endpoint_labels(ends, positions)
     entries, exits = defaultdict(list), {}
     for i in all_lines:
-        first, last = (-1, 0) if i in tunnel_ids else (0, -1)
+        first, last = (-1, 0) if i in connections.reversed else (0, -1)
         entries[labels[i, first]].append(i)
         exits[i] = labels[i, last]
         if i in two_way:
@@ -206,7 +235,7 @@ def validate_network(survey):
                 raise ValueError(f"Invalid turn or missing join between {i} and {j}")
 
     def reachable(edges):
-        pending, seen = [58101], {58101}  # Tai Wai roundabout
+        pending, seen = [connections.start], {connections.start}
         while pending:
             new = edges[pending.pop()] - seen
             seen.update(new)
@@ -228,7 +257,11 @@ def sampled_ground(xz, grid, origin):
     return np.maximum(0, map_coordinates(grid, ((xz - origin)/STEP).T[::-1], order=1, mode="nearest") - 8) * .8
 
 
-def profiles(survey, lines, land, grid):
+def district_water(land):
+    return sh.MultiPolygon([Polygon(r) for r in land["water"]]) if "water" in land else Polygon(land["river"])
+
+
+def profiles(survey, lines, land, grid, connections, fit_levels=None):
     """Fit continuous profiles. TD elevation is a relative level, not a height in metres."""
     names = {i: name for i, name, *_ in survey["roads"]}
     level = {i: h for i, _, _, _, h, _ in survey["roads"]}
@@ -247,21 +280,21 @@ def profiles(survey, lines, land, grid):
     xy = np.array(list(lookup))
     terrain_y = sampled_ground(xy, grid, land["metadata"]["bounds_m"][:2])
     desired = np.maximum(.35, terrain_y)
-    water = Polygon(land["river"])
+    water = district_water(land)
     sh.prepare(water)
     over_water = sh.contains_xy(water, xy[:, 0], xy[:, 1])
     anchors = {}
-    old = existing_roads()
+    old = connections.roads
     old_points = [(i, end, line.coords[end]) for i, line in old.items() for end in (0, -1)]
     tree = cKDTree([p for _, _, p in old_points])
     for vertex in junctions:
         distance, at = tree.query(xy[vertex])
         if distance <= JOIN_TOLERANCE:
             i, end, p = old_points[at]
-            anchors[vertex] = JOIN_HEIGHTS.get((i, end), 0)
+            anchors[vertex] = connections.heights.get((i, end), 0)
             xy[vertex] = p
-    if len(anchors) != 28:
-        raise ValueError(f"Expected 28 Tai Wai junctions, found {len(anchors)}")
+    if len(anchors) != connections.joins:
+        raise ValueError(f"Expected {connections.joins} retained junctions, found {len(anchors)}")
 
     # Keep the curb lanes at the same height on tight two-arm turns.
     def sharp(node):
@@ -318,9 +351,17 @@ def profiles(survey, lines, land, grid):
             anchors[path[-1]] = 13.53
         grade = .0849 if i in (58745, 59930) else GRADE
         allowances = lengths * grade * np.clip((run - 7) / 14, 0, 1)
+        if i == 101404:
+            # Po Lam Road South wraps around the hillside. Ease the slope
+            # through the bend so the rigid rear axle stays over the surface.
+            radius = np.linalg.norm(xy[path] - [8288, -2467], axis=1)
+            allowances *= np.interp((radius[:-1] + radius[1:])/2, [5, 25], [.4, 1])
         for (u, v), allowance in zip(pairwise(path), allowances):
             links[u].append((v, float(allowance)))
             links[v].append((u, float(allowance)))
+
+    if fit_levels:
+        fit_levels(paths, xy, desired, anchors)
 
     # Find actual crossings (never a shared endpoint). Raising a lower road
     # later must raise its deck as well, including at stacked interchanges.
@@ -424,8 +465,7 @@ def profiles(survey, lines, land, grid):
     # roads. Keep merging ramps free to descend to their common endpoint.
     # The bus overhang crosses both surfaces at these shallow merges.
     # Keep neighbouring shoulders within a kerb height through the overlap.
-    shared = {(58571, 59954), (62348, 63019), (61475, 62547), (64564, 64565),
-              (58286, 112213), (57648, 145520), (92593, 297098)}
+    shared = set(connections.shared_shoulders)
     for u, v in cKDTree(xy).query_pairs(8.3, output_type="ndarray"):
         i, j = owner[u], owner[v]
         if i == j:
@@ -448,7 +488,8 @@ def profiles(survey, lines, land, grid):
 
     # The flared edge of the Sha Lek Highway slip road overhangs the
     # outside lane of Sha Tin Wai Road, beyond their centreline crossing.
-    neighbours.append((paths[62293][47], paths[61431][8]))
+    if 62293 in paths:
+        neighbours.append((paths[62293][47], paths[61431][8]))
     h = fit(desired, neighbours)
     # Ease the grades of the connecting ramps, leaving a vertical reserve at
     # all crossings. The vehicle pitches on a 9 m chord through wheel contact.
@@ -481,11 +522,9 @@ def profiles(survey, lines, land, grid):
     # The retained Lion Rock approaches already have their own fitted profiles.
     # Include roads underneath those decks in GPS and the engine headroom check.
     index = sh.STRtree(geometry)
-    for road in json.loads((DATA / "sha-tin-roads.json").read_bytes())["roads"]:
-        if road["source_level"] <= 0:
+    for upper, deck in old.items():
+        if upper not in connections.decks:
             continue
-        upper = int(road["id"][3:])
-        deck = old[upper]
         for j in index.query(deck, predicate="crosses"):
             for point in sh.get_parts(deck.intersection(geometry[j])):
                 if min(deck.boundary.distance(point), geometry[j].boundary.distance(point)) > .02:
@@ -503,9 +542,10 @@ JOIN_HEIGHTS = {
 }
 
 
-def compile_roads(survey, land, grid):
-    lines = validate_network(survey)
-    profiles_by_id, decks, crossings = profiles(survey, lines, land, grid)
+def compile_roads(survey, land, grid, *, connections=None, approach_names=(), fit_levels=None):
+    connections = connections or tai_wai_connections()
+    lines = validate_network(survey, connections, approach_names)
+    profiles_by_id, decks, crossings = profiles(survey, lines, land, grid, connections, fit_levels)
     roads = []
     for i, name, _, direction, level, _ in survey["roads"]:
         limits = limit_ranges(projected_events(lines[i], survey["postings"].get(str(i), [])))
@@ -514,23 +554,24 @@ def compile_roads(survey, land, grid):
         width = 7.4 if direction == 1 else 6.8
         roads.append(dict(id=i, name=name or "ACCESS ROAD", one_way=direction == 3, width=width,
                           deck=i in decks, tunnel=level == -1, limits=limits, points=profiles_by_id[i]))
-    verge_masks(roads, grid, land["metadata"]["bounds_m"][:2])
+    verge_masks(roads, grid, land["metadata"]["bounds_m"][:2], connections)
     return roads, crossings
 
 
-def verge_masks(roads, grid, origin):
+def verge_masks(roads, grid, origin, connections=None):
     """Two bits per segment. Keep curbs and parapets out of joining roads."""
     footway = 1.85  # metres, as in BuildDistrictVerges
     axes = [LineString([(x, z, y) for x, y, z in r["points"]]) for r in roads]
     widths = [r["width"]/2 for r in roads]
-    old = existing_roads()
+    old = connections.roads if connections else existing_roads()
+    fitted = connections.heights if connections else JOIN_HEIGHTS
     # Retained alignments are 2D. Estimate their levels from the same ground
     # model as the engine and use fitted heights at known district joins.
     for road_id, line in old.items():
         xz = sh.get_coordinates(line)
         heights = sampled_ground(xz, grid, origin)
         for end in (0, -1):
-            heights[end] = JOIN_HEIGHTS.get((road_id, end), heights[end])
+            heights[end] = fitted.get((road_id, end), heights[end])
         axes.append(LineString(np.column_stack((xz, heights))))
     widths.extend([6]*len(old))
     index = sh.STRtree(axes)
@@ -625,7 +666,7 @@ def draped_faces(area):
     return sh.get_coordinates(sh.orient_polygons(sh.get_parts(faces))).reshape(-1, 4, 2)[:, :3]
 
 
-def public_spaces(land, obstacles, river):
+def public_spaces(land, obstacles, river, waterfront):
     """Trace CEDD courts and tracks, then lay out walks and informal planting."""
     surfaces, planting, clear = defaultdict(list), [], []
     patches = 0
@@ -674,8 +715,7 @@ def public_spaces(land, obstacles, river):
                         if math.cos(x/33)+math.sin(z/24) > .1 and p.contains(at) and p.boundary.distance(at) > 9:
                             planting.append(at.coords[0])
 
-    # Follow the developed riverbanks, the Science Park shore and Ma On Shan.
-    waterfront = sh.box(610, -15300, 7100, -8640)
+    # Limit promenades to developed banks and shoreline.
     banks = river.buffer(8, quad_segs=3).difference(river.buffer(2, quad_segs=3)).intersection(waterfront)
     for p in polygon_parts(banks, 20):
         add("bank", cut(p).simplify(.18))
@@ -721,10 +761,13 @@ def hillside_trees(boundary, land, grid):
     return points[(height > 4) & (height < 180) & patches & sh.contains_xy(hills, x, z)]
 
 
-def compile_scenery(roads, land, boundary, grid):
+def compile_scenery(roads, land, boundary, grid, *, retained_roads=None, buildings_source=None,
+                    waterfront=None, planting=None):
     masks = pavement(roads)
-    masks += [line.buffer(8.5, quad_segs=4) for line in existing_roads().values()]
-    river = Polygon(land["river"])
+    if retained_roads is None:
+        retained_roads = existing_roads()
+    masks += [line.buffer(8.5, quad_segs=4) for line in retained_roads.values()]
+    river = district_water(land)
     piers = bridge_piers(roads, masks)
     masks.append(river)
     spatial = sh.STRtree(masks)
@@ -736,7 +779,7 @@ def compile_scenery(roads, land, boundary, grid):
         return area.difference(sh.union_all(spatial.geometries.take(ids)))
 
     buildings, footprints = [], []
-    raw = source("building-source")["buildings"]
+    raw = buildings_source if buildings_source is not None else source("building-source")["buildings"]
     for ident, _, _, base, top, rings in sorted(raw, key=lambda b: b[3]):
         poly = sh.make_valid(Polygon(rings[0], rings[1:]))
         for p in polygon_parts(cut(poly), 30):
@@ -745,7 +788,9 @@ def compile_scenery(roads, land, boundary, grid):
 
     # The first survey contains the Tai Wai depot and Riverpark podiums.
     # Their upper blocks extend into this survey. Keep the original podiums.
-    props, retained = zip(*estate.building_footprints(estate.source("building", estate.BUILDINGS)))
+    props, retained = (), ()
+    if buildings_source is None:
+        props, retained = zip(*estate.building_footprints(estate.source("building", estate.BUILDINGS)))
     foundations = sh.STRtree(retained)
     # Group towers with their podium even across a streaming cell edge.
     occupied = sh.STRtree(footprints)
@@ -771,7 +816,9 @@ def compile_scenery(roads, land, boundary, grid):
         groups.append(dict(bounds=[*points.min(axis=0), *points.max(axis=0)], buildings=items))
 
     footprints.extend(retained)
-    surfaces, candidates, courts, park_count = public_spaces(land, sh.STRtree(masks + footprints), river)
+    if waterfront is None:
+        waterfront = sh.box(610, -15300, 7100, -8640)
+    surfaces, candidates, courts, park_count = public_spaces(land, sh.STRtree(masks + footprints), river, waterfront)
     # Only plant on dry ground with space both above and below the crown.
     obstacles = sh.STRtree(masks + footprints + courts)
     for road in roads:
@@ -784,7 +831,7 @@ def compile_scenery(roads, land, boundary, grid):
             for side in (-1, 1) if not road["one_way"] else (-1,):
                 offset = side * (road["width"]/2+6.2)
                 candidates.append((x-(dz-z)*offset, z+(dx-x)*offset))
-    candidates.extend(hillside_trees(boundary, land, grid))
+    candidates.extend(hillside_trees(boundary, land, grid) if planting is None else planting)
     trees = []
     seen = set()
     for x, z in candidates:

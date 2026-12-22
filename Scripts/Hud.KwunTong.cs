@@ -120,6 +120,30 @@ public partial class Hud
             Landmark("Che Kung Temple",new(1097,0,-8740),new(-55,36));
             Landmark("Chun Shek Estate",new(1476,0,-8760),new(12,-14));
         }
+        if(guide.Shortcut=="F1")
+        {
+            Landmark("Po Yap Road",new(9266,0,-1435),new(50,31));
+            Landmark("Ngan O Road",new(9704,0,-2180),new(48,-32));
+            Landmark("Po Shun Road",new(8729,0,-1943),new(-164,-22));
+        }
+        if(guide.Shortcut=="F2")
+        {
+            Landmark("Po Lam Road North",new(9142,0,-3040),new(52,-14));
+            Landmark("Yan King Road",new(8953,0,-3118),new(-143,12));
+            Landmark("Po Ning Road",new(9430,0,-2701),new(72,-38));
+        }
+        if(guide.Shortcut=="F3")
+        {
+            Landmark("Tseung Lam Highway",new(8595,0,-800),new(-203,14));
+            Landmark("Cross Bay Link",new(9329,0,269),new(-150,-4));
+            Landmark("Wan Po Road",new(10146,0,-1036),new(57,-15));
+        }
+        if(guide.Shortcut=="F4")
+        {
+            Landmark("Shun Lee",new(5401,0,-3582),new(51,-39));
+            Landmark("Tsui Lam Road",new(7790,0,-3160),new(-78,-45));
+            Landmark("Po Lam Road",new(7062,0,-2699),new(-60,62));
+        }
         if(guide.Shortcut=="F5")
         {
             Landmark("Tai Wai Station",new(794,0,-8705),new(-225,22));

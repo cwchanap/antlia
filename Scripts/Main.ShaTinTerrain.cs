@@ -59,6 +59,8 @@ public partial class Main
         // old north backdrop is now contiguous, playable, collidable terrain.
         using var district=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-scenery.json"));
         ReadShaTinGrid(district.RootElement);
+        using var east=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/tseung-kwan-o-scenery.json"));
+        ExtendDistrictSurvey(east.RootElement);
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
         BuildShaTinTerrain();
@@ -70,7 +72,10 @@ public partial class Main
         using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
         var sunTinWai=extension.RootElement;
         BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
-        BuildDistrictScenery(district.RootElement);
+        BuildDistrictScenery(district.RootElement,"Sha Tin");
+        BuildDistrictScenery(east.RootElement,"Tseung Kwan O");
+        BuildTownFootbridges();
+        BuildCrossBayLink();
     }
 
     private FreeDriveGuide BuildShaTinGuide()=>new("=",ShaTinDriveName,_harbourRoutes[ShaTinDriveIndex].Points.ToArray(),
@@ -172,7 +177,11 @@ public partial class Main
 
         float ShapeHeight(Vector2 at,float survey)
         {
+            if(at.X>_shaTinLandscapeBounds.End.X && at.Y<_tseungKwanOBounds.Position.Y ||
+               at.Y>_shaTinLandscapeBounds.End.Y && at.X<_tseungKwanOBounds.Position.X)return underCity;
             float blend=ShaTinFeather((ShaTinSeamZ(at.X)-at.Y)/175);
+            // Keep the first overlapping cell just below the retained flat ground at x=5910.
+            if(at.Y>=_tseungKwanOBounds.Position.Y)blend=Mathf.Max(blend,ShaTinFeather((at.X-5888)/64));
             float tatesRidge=ShaTinFeather((at.X-4100)/500)*ShaTinFeather((-at.Y-6730)/190)*ShaTinFeather((survey-165)/120);
             blend=Mathf.Max(blend,tatesRidge);
             float natural=Mathf.Lerp(underCity,Mathf.Max(.04f,survey),blend);
@@ -204,9 +213,22 @@ public partial class Main
         }
         // Keep the complete 32 m cells under the new ribbons below the road
         // surface. Dropping intersecting triangles would open holes on bends.
+        var buried=new List<(Vector3 From,Vector3 To,float Width)>();
+        var cuts=new List<Vector2[]>();
         foreach(string id in _districtSpeeds.Keys)
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
+            // Retain the park above the buried highway. At each portal trim
+            // the ground inside the 25 cm thickness of the concrete walls.
+            if(road.Tunnel && road.Points.All(p=>p.Y<0))
+            {
+                for(int i=1;i<road.Points.Count;i++)
+                    buried.Add((road.Points[i-1],road.Points[i],road.Width));
+                var outline=Geometry2D.OffsetPolyline(road.Points.Select(Plan).ToArray(),road.Width/2+.12f,
+                    Geometry2D.PolyJoinType.Miter,Geometry2D.PolyEndType.Butt);
+                cuts.Add(outline.Single());
+                continue;
+            }
             float margin=(road.Width/2+5)/step;
             foreach(var point in road.Points)
             {
@@ -232,13 +254,14 @@ public partial class Main
         }
 
         // Refine terrain where a coarse triangle would intrude into a bore, pavement, or raised approach.
-        var clearSpans=_shaTinTunnelSpans.Concat(_shaTinDeckSpans).Concat(_shaTinSurfaceSpans).Concat(retainedSpans).ToArray();
+        var clearSpans=buried.Concat(_shaTinTunnelSpans).Concat(_shaTinDeckSpans).Concat(_shaTinSurfaceSpans).Concat(retainedSpans).ToArray();
         var roadCells=ShaTinTerrainIndex(clearSpans,step*1.5f);
         var cookedVertices=vertices.ToList();var cookedNormals=normals.ToList();var cookedColors=colors.ToList();
         int openings=0;
         static Vector2 Plan(Vector3 p)=>new(p.X,p.Z);
-        bool ConflictsWithRoad(Vector3 a,Vector3 b,Vector3 c)
+        bool ConflictsWithRoad(Vector3 a,Vector3 b,Vector3 c,out bool trim)
         {
+            trim=false;
             var center=(Plan(a)+Plan(b)+Plan(c))/3;
             if(!roadCells.TryGetValue(ShaTinTerrainBin(center),out var spans))return false;
             float low=Mathf.Min(a.Y,Mathf.Min(b.Y,c.Y)),high=Mathf.Max(a.Y,Mathf.Max(b.Y,c.Y));
@@ -246,10 +269,12 @@ public partial class Main
             foreach(int span in spans)
             {
                 var (from,to,width)=clearSpans[span];
-                bool covered=span<_shaTinTunnelSpans.Count;
+                bool covered=span<buried.Count+_shaTinTunnelSpans.Count;
                 if(high<Mathf.Min(from.Y,to.Y)-.1f || (covered && low>Mathf.Max(from.Y,to.Y)+ShaTinTunnelHeight+.3f))continue;
                 var closest=Geometry2D.GetClosestPointToSegment(center,Plan(from),Plan(to));
-                if(center.DistanceTo(closest)<radius+width/2+.35f)return true;
+                if(center.DistanceTo(closest)>=radius+width/2+.35f)continue;
+                trim=span<buried.Count;
+                return true;
             }
             return false;
         }
@@ -261,10 +286,25 @@ public partial class Main
             cookedColors.Add(cookedColors[a].Lerp(cookedColors[b],.5f));
             return index;
         }
-        void AddGroundFace(int a,int b,int c)
+        void AddGroundFace(int a,int b,int c,bool trim=false)
         {
             var at=Plan(cookedVertices[a]);var next=Plan(cookedVertices[b]);var last=Plan(cookedVertices[c]);
-            if(!TryClipShaTinWaterTriangle(at,next,last,out var water,out var dry))
+            ShaTinWaterBody? water=null;
+            Godot.Collections.Array<Vector2[]> dry;
+            if(trim)
+            {
+                // Even a 4 m triangle can touch both bores. Work in the
+                // triangle's local coordinates just as for the shoreline.
+                dry=new(){new[]{Vector2.Zero,next-at,last-at}};
+                foreach(var cut in cuts)
+                {
+                    var outline=cut.Select(p=>p-at).ToArray();
+                    var parts=new Godot.Collections.Array<Vector2[]>();
+                    foreach(var ring in dry)parts.AddRange(Geometry2D.ClipPolygons(ring,outline));
+                    dry=parts;
+                }
+            }
+            else if(!TryClipShaTinWaterTriangle(at,next,last,out water,out dry))
             {
                 indices.Add(a);indices.Add(b);indices.Add(c);
                 return;
@@ -283,8 +323,8 @@ public partial class Main
                 var position=cookedVertices[a]*w+cookedVertices[b]*u+cookedVertices[c]*v;
                 var plan=at+local;
                 // The coarse survey interpolation can undershoot the smaller reservoir's shore.
-                bool raiseBank=water.IsReservoir && position.Y<water.SurfaceHeight && IsShaTinWaterBank(water,plan,plan);
-                if(raiseBank)position.Y=water.SurfaceHeight;
+                if(water is {IsReservoir:true} && position.Y<water.SurfaceHeight && IsShaTinWaterBank(water,plan,plan))
+                    position.Y=water.SurfaceHeight;
                 else
                 {
                     if(local==Vector2.Zero)return a;
@@ -299,12 +339,13 @@ public partial class Main
             {
                 var faces=Geometry2D.TriangulatePolygon(ring);
                 if(faces.Length==0 || Geometry2D.IsPolygonClockwise(ring))
-                    throw new InvalidOperationException($"Invalid dry terrain fragment at the surveyed {water.NodeName} bank");
+                    throw new InvalidOperationException($"Invalid ground fragment at {water?.NodeName??"tunnel"} near {at}");
                 var points=ring.Select(GroundVertex).ToArray();
                 for(int i=0;i<faces.Length;i+=3)
                 {
                     indices.Add(points[faces[i]]);indices.Add(points[faces[i+1]]);indices.Add(points[faces[i+2]]);
                 }
+                if(water==null)continue;
                 for(int i=0;i<points.Length;i++)
                 {
                     var from=cookedVertices[points[i]];var to=cookedVertices[points[(i+1)%points.Length]];
@@ -323,12 +364,17 @@ public partial class Main
         }
         void AddFace(int a,int b,int c,int depth)
         {
-            if(!ConflictsWithRoad(cookedVertices[a],cookedVertices[b],cookedVertices[c]))
+            if(!ConflictsWithRoad(cookedVertices[a],cookedVertices[b],cookedVertices[c],out bool trim))
             {
                 AddGroundFace(a,b,c);
                 return;
             }
-            if(depth==0){openings++;return;}
+            if(depth==0)
+            {
+                if(trim)AddGroundFace(a,b,c,true);
+                else openings++;
+                return;
+            }
             int ab=Midpoint(a,b),bc=Midpoint(b,c),ca=Midpoint(c,a);
             AddFace(a,ab,ca,depth-1);AddFace(ab,b,bc,depth-1);
             AddFace(ca,bc,c,depth-1);AddFace(ab,bc,ca,depth-1);

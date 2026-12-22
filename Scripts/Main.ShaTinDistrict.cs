@@ -11,20 +11,27 @@ public partial class Main
     private const int UniversityIndex=FoTanIndex+1;
     private const int MaOnShanIndex=UniversityIndex+1;
     private const int DistrictLoopIndex=MaOnShanIndex+1;
+    private const int TseungKwanOIndex=DistrictLoopIndex+1;
+    private const int HangHauIndex=TseungKwanOIndex+1;
+    private const int TiuKengLengIndex=HangHauIndex+1;
+    private const int PoLamIndex=TiuKengLengIndex+1;
     private static readonly (string Start,string Turn,int Launch)[] DistrictTours={
         ("Sha Tin Centre","Tai Wai",8),("Fo Tan","Sha Tin Wai",5),
         ("University Station","Science Park",4),("Ma On Shan","Shek Mun via Wu Kai Sha",9),
-        ("Tai Wai","Wu Kai Sha",6)
+        ("Tai Wai","Wu Kai Sha",6),
+        ("Tseung Kwan O","Hang Hau",5),("Hang Hau","Po Lam",5),
+        ("Tiu Keng Leng","LOHAS Park via Cross Bay Link",8),("Po Lam","Sau Mau Ping",7)
     };
     private readonly List<string[]> _districtReturns=new();
     private readonly Dictionary<string,RoadSpeedRange[]> _districtSpeeds=new(StringComparer.Ordinal);
     private readonly Dictionary<int,byte[]> _districtVerges=new();
     private readonly List<(int Upper,int Lower,Vector2 Point)> _districtCrossings=new();
     private Vector2[] _districtShore=Array.Empty<Vector2>();
-    private Vector2 _districtNorthEast;
-    internal bool HasShaTinDistrict=>_districtReturns.Count==DistrictTours.Length;
+    private int _shaTinSectionCount,_shaTinCrossingCount;
+    internal bool HasShaTinDistrict=>_districtReturns.Count>=TseungKwanOIndex-ShaTinCentreIndex;
+    internal bool HasTseungKwanO=>_districtReturns.Count==DistrictTours.Length;
     // The original mask is georeferenced. Only the map camera grows with the district.
-    internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(new(-1600,-16000,9800,9000)):HarbourBounds;
+    internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(new(-1600,-16000,HasTseungKwanO?12800:9800,9000)):HarbourBounds;
 
     internal IEnumerable<Vector2[]> DistrictMapBridges()
     {
@@ -36,7 +43,7 @@ public partial class Main
             int start=-1,end=-1;
             foreach(int near in group.Select(c=>Array.FindIndex(points,p=>p.DistanceSquaredTo(c.Point)<5)).Order())
             {
-                if(near<0)throw new InvalidOperationException("Missing Sha Tin map crossing");
+                if(near<0)throw new InvalidOperationException("Missing district map crossing");
                 int low=Math.Max(0,near-4);
                 if(start<0 || end<low)
                 {
@@ -50,26 +57,41 @@ public partial class Main
     }
 
     // Drop the straight clipping edges along the outer survey rectangle.
-    internal IEnumerable<Vector2[]> DistrictMapCoast()
+    internal IEnumerable<Vector2[]> DistrictMapCoast()=>ShaTinCoast().Concat(TseungKwanOCoast());
+    private IEnumerable<Vector2[]> ShaTinCoast()=>SurveyCoast(_districtShore,_shaTinLandscapeBounds);
+    private IEnumerable<Vector2[]> TseungKwanOCoast()=>_easternShore.SelectMany(r=>SurveyCoast(r,_tseungKwanOBounds));
+
+    private static IEnumerable<Vector2[]> SurveyCoast(Vector2[] ring,Rect2 bounds)
     {
         int start=0;
-        for(int i=1;i<_districtShore.Length;i++)
+        for(int i=1;i<ring.Length;i++)
         {
-            var a=_districtShore[i-1];var b=_districtShore[i];
-            if(!(a.X==_districtNorthEast.X && b.X==a.X || a.Y==_districtNorthEast.Y && b.Y==a.Y))continue;
-            if(i-start>=2)yield return _districtShore[start..i];
+            var a=ring[i-1];var b=ring[i];
+            if(!(a.X==b.X && (a.X==bounds.Position.X || a.X==bounds.End.X) ||
+                 a.Y==b.Y && (a.Y==bounds.Position.Y || a.Y==bounds.End.Y)))continue;
+            if(i-start>=2)yield return ring[start..i];
             start=i;
         }
-        if(_districtShore.Length-start>=2)yield return _districtShore[start..];
+        if(ring.Length-start>=2)yield return ring[start..];
     }
 
     private void LoadShaTinDistrict()
     {
-        using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district.json"));
+        LoadDistrictNetwork("sha-tin-district",TseungKwanOIndex-ShaTinCentreIndex);
+        _shaTinSectionCount=_districtSpeeds.Count;
+        _shaTinCrossingCount=_districtCrossings.Count;
+        LoadDistrictNetwork("tseung-kwan-o",PoLamIndex-TseungKwanOIndex+1);
+        LoadDistrictLandscape();
+    }
+
+    private void LoadDistrictNetwork(string area,int circuits)
+    {
+        int firstRoad=HarbourRoads.Count,firstCrossing=_districtCrossings.Count;
+        using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{area}.json"));
         var data=document.RootElement;
         if(data.GetProperty("metadata").GetProperty("version").GetInt32()!=1 ||
-            data.GetProperty("drives").GetArrayLength()!=DistrictTours.Length)
-            throw new InvalidOperationException("Unsupported Sha Tin District network");
+            data.GetProperty("drives").GetArrayLength()!=circuits)
+            throw new InvalidOperationException("Unsupported district network "+area);
         static string Id(int number)=>(number<0?"-TD_":"TD_")+Math.Abs(number);
         foreach(var road in data.GetProperty("roads").EnumerateArray())
         {
@@ -95,7 +117,7 @@ public partial class Main
             foreach(string signed in outward.Concat(back))
                 if(!_travelDirections.TryGetValue(signed.TrimStart('-'),out int direction) ||
                     direction!=0 && direction!=(signed.StartsWith('-')?-1:1))
-                    throw new InvalidOperationException("Invalid Sha Tin District movement "+signed);
+                    throw new InvalidOperationException("Invalid district movement "+signed);
             var there=SourcePath(outward);var returning=SourcePath(back);
             if(there[^1].DistanceTo(returning[0])>=.12f || returning[^1].DistanceTo(there[0])>=.12f)
                 throw new InvalidOperationException("Open district tour at "+start);
@@ -106,14 +128,7 @@ public partial class Main
             _harbourRouteSources.Add(outward);
             _districtReturns.Add(back);
         }
-        using var land=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-landscape.json"));
-        var bounds=land.RootElement.GetProperty("metadata").GetProperty("bounds_m");
-        _districtNorthEast=new(bounds[2].GetSingle(),bounds[1].GetSingle());
-        // Both the map and the water mesh need the last bank segment.
-        var river=land.RootElement.GetProperty("river");
-        _districtShore=river.EnumerateArray().Append(river[0])
-            .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
-        GD.Print($"ANTILA_SHA_TIN_DISTRICT: {_districtSpeeds.Count} sections, {_districtCrossings.Count} grade separations, {_districtReturns.Count} circuits");
+        GD.Print($"ANTILA_DISTRICT: {area}, {HarbourRoads.Count-firstRoad} sections, {_districtCrossings.Count-firstCrossing} grade separations, {circuits} circuits");
     }
 
     private FreeDriveGuide BuildDistrictGuide(int drive)
@@ -123,6 +138,7 @@ public partial class Main
         var (title,points)=_harbourRoutes[drive];
         var back=SourcePath(_districtReturns[i]);
         back.AddRange(SourcePath(_harbourRouteSources[drive]).Skip(1).Take(launch));
-        return new($"F{5+i}",title,points.ToArray(),back.ToArray(),start,turn,"Back to "+start,CabTitle:title);
+        string key=FreeDriveShortcuts.Single(s=>s.Drive==drive).Key.ToString();
+        return new(key,title,points.ToArray(),back.ToArray(),start,turn,"Back to "+start,CabTitle:title);
     }
 }

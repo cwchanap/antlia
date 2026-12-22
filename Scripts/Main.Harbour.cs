@@ -184,6 +184,11 @@ public partial class Main
         deckRailMaterial.CullMode=BaseMaterial3D.CullModeEnum.Disabled;
         MeshInstance3D ground=null!;
         var requiredStructures=KowloonAreaStructureMeshes().ToHashSet(StringComparer.Ordinal);
+        // The return from Sau Mau Ping crosses two Shun Lee flyovers. Sample
+        // the decks for axle pitch without tagging the flat ground below them.
+        var shunLeeDecks=_kowloonAreas.Where(area=>area.Name=="Direct Shun Lee crossing")
+            .SelectMany(area=>area.SourceIds).Where(_kowloonAreaDeckIds.Contains)
+            .Select(id=>"Road_"+id).ToHashSet(StringComparer.Ordinal);
         foreach(var mesh in _harbour.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
             string name=mesh.Name;
@@ -198,11 +203,23 @@ public partial class Main
                 mesh.MaterialOverride=ceiling;
             }
             if(name=="HarbourGround")ground=mesh;
+            if(name=="KowloonBoundary" && HasTseungKwanO)OpenSauMauPingRoad(mesh);
             if(name=="KowloonAreaGround")
             {
                 if(!_hasKowloonAreaTerrain || _kowloonAreaGround!=null || mesh.Mesh==null)
                     throw new Exception("Kowloon area ground mesh does not match the active terrain companion");
                 _kowloonAreaGround=mesh;
+                if(HasTseungKwanO)
+                {
+                    // The old streets share a flat mesh. Only the Shun On turn
+                    // needs pitch probes while one axle is on the new pavement.
+                    // Tagging the whole mesh would level buses on the ramps above.
+                    var junction=HarbourRoads[_harbourRoadIndex["TD_100166"]].Points[0];
+                    var grade=new StaticBody3D {Name="ShunOnGrade",Position=junction+Vector3.Down*.05f,
+                        CollisionLayer=BusController.GradeSurface,CollisionMask=0};
+                    mesh.AddChild(grade);
+                    grade.AddChild(new CollisionShape3D {Shape=new BoxShape3D {Size=new(32,.1f,32)}});
+                }
             }
             if(requiredStructures.Remove(name) && mesh.Mesh==null)
                 throw new Exception("Kowloon area structure mesh has no geometry: "+name);
@@ -215,7 +232,7 @@ public partial class Main
             if(name is "RoadSurface" or "HarbourWater" or "WongTaiSinNorthBackdrop" or "KwunTongTownBackdrop" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
             if(name.StartsWith("Road_") || name.StartsWith("CoveredRoad_") || name.StartsWith("Deck"))
             {
-                RegisterRoadCollision(mesh,deckRail);
+                RegisterRoadCollision(mesh,deckRail,shunLeeDecks.Contains(name));
                 continue;
             }
             var body=new StaticBody3D {Name="Solid"};mesh.AddChild(body);
@@ -904,6 +921,7 @@ public partial class Main
             KwunTongTownCentreDriveIndex=>HasKwunTongTownCentre && _harbourRoutes[route].Name==KwunTongTownCentreDriveName &&
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             >=ShaTinCentreIndex and <=DistrictLoopIndex=>HasShaTinDistrict,
+            >=TseungKwanOIndex and <=PoLamIndex=>HasTseungKwanO,
             SunTinWaiIndex=>_harbourRoutes[route].Name==SunTinWaiName,
             ShaTinDriveIndex=>HasShaTinRoads && _harbourRoutes[route].Name==ShaTinDriveName,
             >=WestKowloonInfillIndex=>HasKowloonInfillDrive(route),
@@ -1482,7 +1500,7 @@ public partial class Main
 
     private async Task CheckHarbourDrives(int? driveIndex=null,
         IReadOnlyDictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)>? signedDrives=null,
-        bool checkShaTinChassis=false,Action<int>? checkRide=null)
+        bool checkShaTinChassis=false,Action<int>? checkRide=null,bool eastern=false)
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         SetPhysicsProcess(false);HarbourDrive=true;Bus.AutomaticTest=true;Engine.TimeScale=4;
@@ -1562,12 +1580,14 @@ public partial class Main
             float heightTolerance=signedDrives!=null?.45f:1.5f;
             driveCount++;
             int routeIndex=_harbourRoutes.FindIndex(r=>r.Name==route.Name);
-            bool district=routeIndex is >=ShaTinCentreIndex and <=DistrictLoopIndex;
+            bool district=routeIndex is >=ShaTinCentreIndex and <=PoLamIndex;
             if(district)
             {
                 // Follow the whole circuit from the same straight launch as the player.
                 int launch=DistrictTours[routeIndex-ShaTinCentreIndex].Launch;
-                path=path.Skip(launch).Concat(path.Skip(1).Take(launch)).ToList();
+                // The controller stops two samples before the end of a test
+                // path. Keep driving through the join back to the launch.
+                path=path.Skip(launch).Concat(path.Skip(1).Take(launch+(eastern?2:0))).ToList();
                 f=(path[1]-path[0]).Normalized();
             }
             // The two consecutive bends at Chi Kiang Street need the full
@@ -1590,11 +1610,13 @@ public partial class Main
                 =>routeLaneData!=null && routeLaneData.TryGetValue(p,out var routeInfo)?routeInfo:
                     pointLaneData.TryGetValue(p,out var pointInfo)?pointInfo:(12,false);
             float LaneWidth(Vector3 p){var lane=LaneInfo(p);return BusLaneCenterOffset(lane.Width,lane.Elevated);}
-            Bus.ResetAt(path[0]+f.Cross(Vector3.Up)*side*LaneWidth(path[0]),Mathf.Atan2(-f.X,-f.Z));
+            var launchPosition=path[0]+f.Cross(Vector3.Up)*side*LaneWidth(path[0]);
+            Bus.ResetAt(launchPosition,Mathf.Atan2(-f.X,-f.Z));
             int peakRoadBodies=CheckDriveRoadWindow();
             Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;
             for(int frame=0;frame<10;frame++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            int contacts=Bus.Collisions,closest=0,supportedChassis=0;float driven=Bus.DistanceDriven,minY=0;
+            int contacts=Bus.Collisions,closest=0,supportedChassis=0;
+            double driven=Bus.DistanceDriven;float minY=0;
             float exitStation=0,exitClearance=float.PositiveInfinity;
             int tickLimit=Mathf.Max(22000,path.Count*20)*(checkRide!=null?4:1);
             for(int tick=0;tick<tickLimit && closest<path.Count-(guided?2:3);tick++)
@@ -1617,7 +1639,7 @@ public partial class Main
                 // fixed number of vertices ahead there can leave the target behind the cab.
                 // Several district roundabouts have very short surveyed arms.
                 // Looking through a full five vertices can skip a complete exit.
-                if((routeIndex is 6 or 12 || district) && tightTurn)
+                if(!eastern && (routeIndex is 6 or 12 || district) && tightTurn)
                 {
                     float ahead=0;
                     index=closest;
@@ -1630,7 +1652,8 @@ public partial class Main
                 }
                 var direction=(path[index+1]-path[index]).Normalized();
                 bool outside=index<=chiKiang && path[index].DistanceTo(path[chiKiang])<50;
-                var target=path[index]+direction.Cross(Vector3.Up)*(outside?1:side)*LaneWidth(path[index]);
+                var target=eastern?EasternDriveTarget(path,closest,tightTurn):
+                    path[index]+direction.Cross(Vector3.Up)*(outside?1:side)*LaneWidth(path[index]);
                 if(guided)
                 {
                     var projection=path[closest];
@@ -1709,6 +1732,21 @@ public partial class Main
                     }
                 }
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            }
+            if(eastern && district)
+            {
+                float gap=Bus.Position.DistanceTo(launchPosition);
+                Check(gap<3,$"Did not return to the starting lane on {route.Name}: {gap:0.00} m");
+                // Leave room for lane offset, but detect odometer drift late in a long session.
+                double length=0;
+                for(int i=1;i<route.Points.Count;i++)
+                {
+                    var span=route.Points[i]-route.Points[i-1];
+                    length+=new Vector2(span.X,span.Z).Length();
+                }
+                double distance=Bus.DistanceDriven-driven;
+                Check(Math.Abs(distance-length)<length*.02,$"Odometer on {route.Name}: {distance:0} m for {length:0} m of road");
+                GD.Print($"ANTILA_DISTRICT_RETURN_OK: {route.Name}, {gap:0.00} m from launch");
             }
             Check(Bus.Position.DistanceTo(path[^1])<(guided?GuidedDriveEndTolerance:18) && Bus.Collisions==contacts,$"Harbour drive failed {route.Name}: {Bus.Position}, {closest}/{path.Count}, contacts {Bus.Collisions-contacts}");
             if(leftLaneExit!=null)

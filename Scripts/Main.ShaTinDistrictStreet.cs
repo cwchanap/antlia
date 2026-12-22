@@ -19,7 +19,7 @@ public partial class Main
     {
         var road=HarbourRoads[strip.Index];
         float half=road.Width/2;
-        if(!road.Elevated)return half*side;
+        if(!road.Elevated)return (half+TurningApron(strip,point,side))*side;
         // A turning double-decker sweeps beyond its wheels. Leave a paved
         // shoulder between the painted running lane and the solid parapet.
         var flags=_districtVerges[strip.Index];
@@ -117,20 +117,32 @@ public partial class Main
             using var decks=new SurfaceTool();
             decks.Begin(Mesh.PrimitiveType.Triangles);
             bool structure=false;
+            // Keep triangle vertices local to each tile. At the eastern edge
+            // world-space single precision can lose a ray on a shared diagonal.
+            var origin=new Vector3(group.Key.Cell.X*320,0,group.Key.Cell.Y*320);
             var tile=group.ToArray();
             foreach(var strip in tile)
             {
                 var road=HarbourRoads[strip.Index];var points=road.Points;
                 float half=road.Width/2;
                 var right=strip.Right;var station=strip.Station;
-                if(road.Tunnel)BuildShaTinCover(district,strip.Id,road.Width,points,right,station,"馬鞍山繞道","Ma On Shan Bypass");
+                if(road.Tunnel)
+                {
+                    bool east=road.Name=="TSEUNG LAM HIGHWAY";
+                    BuildShaTinCover(district,strip.Id,road.Width,points,right,station,
+                        east?"將藍公路":"馬鞍山繞道",east?"Tseung Lam Highway":"Ma On Shan Bypass",
+                        start:strip.Id!="TD_278107",end:strip.Id!="TD_278084");
+                }
                 bool start=Junction(points[0]),end=Junction(points[^1]);
                 void Pave(Vector3 p,Vector3 normal,float x,float along,bool cap=false)
                 {
                     p=SeatJunction(p);
                     float paint=Mathf.Min(start?along:100,end?station[^1]-along:100);
                     floor.SetUV(new(x,along));floor.SetUV2(new(half,cap?0:paint));floor.SetNormal(normal);
-                    floor.AddVertex(p+Vector3.Up*(cap?.03f:.035f));
+                    // The first metres of Sau Mau Ping Road share Y=0 with
+                    // the old Kowloon ground. Seat the asphalt just above it.
+                    if(p.X<5910 && strip.Id is "TD_100165" or "TD_100358" or "TD_100359")p.Y+=.012f;
+                    floor.AddVertex(p-origin+Vector3.Up*(cap?.03f:.035f));
                 }
                 for(int i=1;i<points.Count;i++)
                 {
@@ -179,7 +191,7 @@ public partial class Main
             var (cell,covered)=group.Key;
             string tileName=$"{cell.X}_{cell.Y}"+(covered?"_Covered":"");
             floor.Index();
-            var mesh=new MeshInstance3D {Name="DistrictRoad_"+tileName,Mesh=floor.Commit(),
+            var mesh=new MeshInstance3D {Name="DistrictRoad_"+tileName,Mesh=floor.Commit(),Position=origin,
                 MaterialOverride=asphalt,Layers=covered?2u:1u};
             district.AddChild(mesh);
             RegisterRoadCollision(mesh,false,true);
@@ -191,11 +203,11 @@ public partial class Main
                 RegisterRoadCollision(deck,true);
             }
             RegisterDistrictLamps(tile);
-            var box=mesh.GetAabb();
+            var box=mesh.Transform*mesh.GetAabb();
             RegisterScenery(new Rect2(box.Position.X,box.Position.Z,box.Size.X,box.Size.Z).Grow(3),1250,
                 ()=>BuildDistrictVerges(tile,concrete,paving));
         }
-        GD.Print($"ANTILA_SHA_TIN_DISTRICT_STREETS: {strips.Count} streets in {district.GetChildCount()} surface and structure batches");
+        GD.Print($"ANTILA_DISTRICT_STREETS: {strips.Count} streets in {district.GetChildCount()} surface and structure batches");
     }
 
     private void RegisterDistrictLamps(DistrictStrip[] tile)
@@ -214,6 +226,8 @@ public partial class Main
                 var right=strip.Right[i].Normalized();
                 var pose=new Basis(right,Vector3.Up,right.Cross(Vector3.Up));
                 var at=road.Points[i]+strip.Right[i]*DistrictEdge(strip,i,-1)-right*(road.Elevated?.13f:1.1f);
+                var baseAt=new Vector2(at.X,at.Z);
+                if(_footbridges.Any(b=>baseAt.DistanceTo(Geometry2D.GetClosestPointToSegment(baseAt,b.Start,b.End))<b.Width/2+2))continue;
                 lamps.Add(new(pose,at));
                 next=along+36;
             }
@@ -254,10 +268,13 @@ public partial class Main
         paths.Begin(Mesh.PrimitiveType.Triangles);
         bool sides=false,walks=false;
         var curb=new Color("b8b5ac");var wall=new Color("918f85");
-        Vector3 Foot(Vector3 p)=>new(p.X,Mathf.Min(ShaTinGroundHeight(new(p.X,p.Z))-.2f,p.Y-.35f),p.Z);
         foreach(var strip in strips)
         {
             var road=HarbourRoads[strip.Index];
+            // The kerbs on Tong Yin Street sit on the tunnel roof. Their
+            // retaining walls must never descend into either traffic bore.
+            Vector3 Foot(Vector3 p)=>strip.Id=="TD_165464" && p.Z is >-820 and <-780
+                ?p-Vector3.Up*.35f:new(p.X,Mathf.Min(ShaTinGroundHeight(new(p.X,p.Z))-.2f,p.Y-.35f),p.Z);
             var points=road.Points;var right=strip.Right;
             var verges=_districtVerges[strip.Index];
             for(int i=1;i<points.Count;i++)
