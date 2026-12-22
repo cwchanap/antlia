@@ -1171,7 +1171,9 @@ public partial class Main : Node3D
             float v=0;
             for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
             Check(v>14 && v<14.4f,"acceleration must match the legacy curve below the old ~52 km/h ceiling");
-            for(int i=0;i<700;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
+            for(int i=0;i<200;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
+            Check(v>14.4f && v<BusController.TopSpeed-1,"acceleration must taper above the old ceiling");
+            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
             Check(Mathf.Abs(v-BusController.TopSpeed)<.01f,"bus must taper up to and never exceed the 70 km/h legal cap");
             for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(v,0,1,false,false,1f/60);
             Check(v==0,"brakes must stop without reversing");

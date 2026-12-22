@@ -78,7 +78,7 @@ public partial class BusController : CharacterBody3D
         if (brake > 0) return Mathf.MoveToward(speed, 0, 5.5f * brake * dt);
         if (throttle > 0)
         {
-            if (reverse) return Mathf.MoveToward(speed, -3.5f, 1.7f * throttle * dt);
+            if (reverse) return Mathf.MoveToward(speed, -3.5f, BaseAccel * throttle * dt);
             return Mathf.MoveToward(speed, TopSpeed, (speed < LegacyCeiling ? BaseAccel : TaperAccel) * throttle * dt);
         }
         return Mathf.MoveToward(speed, 0, .27f * dt);
