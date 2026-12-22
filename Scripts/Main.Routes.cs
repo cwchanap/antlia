@@ -560,16 +560,25 @@ public partial class Main
         var h1=Routes[0];
         Check(h1.Nathan && h1.Path.Points.Count==231 && Mathf.Abs(h1.Path.Length-Map.Length)<.5f && h1.Stops.Count==3 && h1.TotalPassengers==26,$"H1 keeps the Nathan Road corridor and its three stops: {h1.Path.Points.Count} points, {h1.Path.Length} m");
         for(float d=0;d<=Map.Length;d+=37)Check(h1.Path.At(d,-7.3f).DistanceTo(Map.At(d,-7.3f))<.05f && Mathf.Abs(h1.LaneAt(d)+7.3f)<.01f,$"H1 path leaves Nathan Road at {d} m");
-        // PROVISIONAL until H2 and H3 are re-surveyed on their legal-direction paths: every measured value prints
-        // before anything asserts, and Pin failures are raised only after all services have been driven. Re-pin
-        // fitted lanes, stop centres and pole/shelter counts from these lines.
-        foreach(var route in Routes.Skip(1))PrintRoutePins(route);
-        var provisional=new List<string>();
-        void Pin(bool ok,string message){if(!ok)provisional.Add(message);}
-        Pin(Mathf.Abs(Routes[1].Path.Length-3283)<2 && Mathf.Abs(Routes[2].Path.Length-5019)<2,"H2 and H3 route lengths");
-        Check(Routes[1].Stops.Count==8 && Routes[1].TotalPassengers==60 && Routes[2].Stops.Count==4 && Routes[2].TotalPassengers==33,"H2 and H3 stop tables");
-        Pin(Routes[1].Path.Turns.Count==0 && Routes[2].Path.Turns.Count==5,"junction turn prompts");
+        Check(Mathf.Abs(Routes[1].Path.Length-3283.3f)<1 && Mathf.Abs(Routes[2].Path.Length-5018.6f)<1,$"H2 and H3 route lengths: {Routes[1].Path.Length:0.0} m, {Routes[2].Path.Length:0.0} m");
+        Check(Routes[1].Stops.Count==8 && Routes[1].TotalPassengers==60 && Routes[1].Sites.Count(s=>s.Pole)==2 && Routes[2].Stops.Count==4 && Routes[2].TotalPassengers==33 && Routes[2].Sites.All(s=>!s.Pole),"H2 and H3 stop tables: "+string.Join("; ",Routes.Skip(1).Select(r=>$"{r.Number} {r.TotalPassengers} passengers: {string.Join(", ",r.Stops.Select((s,i)=>$"{s.Name}={(r.Sites[i].Pole?"pole":"shelter")}/{r.Sites[i].Clear}"))}")));
+        Check(Routes[1].Path.Turns.Count==0 && Routes[2].Path.Turns.Count==5,"junction turn prompts: "+string.Join("; ",Routes.Skip(1).Select(r=>$"{r.Number} {r.Path.Turns.Count} ({string.Join(", ",r.Path.Turns.Select(t=>$"{t.Distance:0}{(t.Direction>0?"L":"R")} {t.Street}"))})")));
         Check(Routes.All(r=>r.Stops.Count<=9),"the results table lists at most nine stops: "+string.Join(", ",Routes.Select(r=>$"{r.Number} {r.Stops.Count}")));
+        // Pin the fitted lanes and stop centres on the legal-direction service paths.
+        foreach(var (route,distance,lane) in new[]{(1,150f,-4.1f),(1,500f,-3.6f),(1,900f,-4.1f),(1,1500f,-4.1f),(1,2800f,-6.2f),(2,150f,-3.6f),(2,500f,-4.1f),(2,900f,-4.6f),(2,1500f,-2.44f),(2,2800f,-1.85f)})
+            Check(Mathf.Abs(Routes[route].Path.BaseLane(distance)-lane)<.08f,$"{Routes[route].Number} fitted lane changed at {distance} m: {Routes[route].Path.BaseLane(distance):0.00}");
+        foreach(var (route,name,position) in new[]{
+            (1,"Cheung Sha Wan Road",new Vector3(-1020.6894f,0,-3982.8005f)),(1,"Wong Chuk Street",new Vector3(-697.0921f,0,-3708.8389f)),
+            (1,"Prince Edward",new Vector3(-407.01974f,0,-3296.9167f)),(1,"Mong Kok Road",new Vector3(-327.47943f,0,-2864.3394f)),
+            (1,"Nelson Street",new Vector3(-273.4168f,0,-2598.4526f)),(1,"Waterloo Road",new Vector3(-154.68663f,0,-1966.7549f)),
+            (1,"Gascoigne Road",new Vector3(-100.27879f,0,-1581.9524f)),(1,"Saigon Street",new Vector3(-72.38014f,0,-1280.8292f)),
+            (2,"Hong Chong Road",new Vector3(799.179f,0,-643.1974f)),(2,"Tunnel Interchange",new Vector3(851.0881f,0,-852.4131f)),
+            (2,"Marsh Road",new Vector3(646.4852f,0,1373.7025f)),(2,"Hung Hing Road",new Vector3(824.5292f,0,1411.2773f))})
+        {
+            var service=Routes[route];var stop=service.Stops.Single(s=>s.Name==name);
+            var actual=service.Path.At(stop.Distance,stop.Lane);
+            Check(actual.DistanceTo(position)<.08f,$"{service.Number} {name} stop centre moved from its pinned site: {actual}");
+        }
         Check(_islandDetails.All(d=>ClearOfServiceStops(d.Position,d.Radius)),"decorative scenery must leave service stop furniture and queues clear");
         Check(_walkers.All(w=>new[]{-1,0,1}.All(end=>ClearOfServiceStops(w.Center+w.Direction*w.HalfLength*end,.64f))),"walking paths must keep out of service stop queues");
         // Guidance and stop logic take the nearest point of the whole line, so a service must not double back on itself.
@@ -591,8 +600,8 @@ public partial class Main
             foreach(var (stop,i) in route.Stops.Select((s,i)=>(s,i)))
             {
                 Check(i==0 || stop.Distance>route.Stops[i-1].Distance+150,$"{route.Number} stops must be in order and spaced: {stop.Name}");
-                Pin(route.Sites[i].Clear,$"{route.Number} {stop.Name} needs clear pavement for its {(route.Sites[i].Pole?"pole":"shelter")}");
-                Check(Mathf.Abs(route.Path.At(stop.Distance).Y)<.05f,$"{route.Number} {stop.Name} must be at ground level");
+                Check(route.Sites[i].Clear,$"{route.Number} {stop.Name} needs clear pavement for its {(route.Sites[i].Pole?"pole":"shelter")}");
+                Check(Mathf.Abs(route.Path.At(stop.Distance).Y)<.05f,$"{route.Number} {stop.Name} must be at ground level: {route.Path.At(stop.Distance).Y:0.00} m");
                 Check(route.Waiting[i].GetChildCount()>0 && route.Waiting[i].GetChildCount()<=4,$"{route.Number} {stop.Name} waiting passengers");
             }
             Check(route.Stops[^1].Distance>route.Path.Length-120,$"{route.Number} terminus must close the route");
@@ -686,40 +695,21 @@ public partial class Main
         var only=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--route="))?[8..];
         foreach(var route in Routes.Where(r=>only==null || r.Number==only))
         {
-            try
-            {
-                float minY=await DriveRoute(route);var path=route.Path;
-                Check(OnBoard==_riding.Sum(r=>r.Person.Count) && _riding.Count==_seats.Count(s=>s.Visible) &&
-                    _departed.Count==route.Stops.Count-1 && _riding.All(e=>e.Seat.Mesh==_fittings["Rider"+e.Person.Outfit]),
-                    $"{route.Number} seat allocation does not match the final load");
-                Check(Complete && !Abandoned && StopsServed==route.Stops.Count && StopsMissed==0 && Passengers==route.TotalPassengers,
-                    $"{route.Number} service incomplete: stop {StopIndex+1}/{route.Stops.Count}, served {StopsServed}, at {Bus.Position}");
-                Check(TripContacts==0 && TripRedLights==0,$"{route.Number} contacts {TripContacts}, red lights {TripRedLights}");
-                Check(TripDistance>(route.Stops[^1].Distance-route.Start)*.95f,$"{route.Number} must be physically driven: {TripDistance:0} m");
-                Check(StopLog.All(s=>s.Offset<3),$"{route.Number} bay accuracy: "+string.Join(", ",StopLog.Select(s=>$"{s.Offset:0.0}")));
-                if(route==Routes[2])Check(minY<-30,"H3 must descend through the harbour tunnel");
-                GD.Print($"ANTILA_ROUTE_DRIVE_OK: {route.Number} {TripDistance:0} m in {Elapsed:0} s; {StopsServed} stops, {Passengers} passengers, bay offsets {string.Join("/",StopLog.Select(s=>$"{s.Offset:0.0}"))}; no contacts or red lights");
-            }
-            // PROVISIONAL: drive every service before failing, so one blocked path does not hide another.
-            catch(Exception error){provisional.Add(error.ToString());GD.Print($"ANTILA_ROUTE_DRIVE_FAILED: {error}");}
+            float minY=await DriveRoute(route);var path=route.Path;
+            Check(OnBoard==_riding.Sum(r=>r.Person.Count) && _riding.Count==_seats.Count(s=>s.Visible) &&
+                _departed.Count==route.Stops.Count-1 && _riding.All(e=>e.Seat.Mesh==_fittings["Rider"+e.Person.Outfit]),
+                $"{route.Number} seat allocation does not match the final load");
+            Check(Complete && !Abandoned && StopsServed==route.Stops.Count && StopsMissed==0 && Passengers==route.TotalPassengers,
+                $"{route.Number} service incomplete: stop {StopIndex+1}/{route.Stops.Count}, served {StopsServed}, at {Bus.Position}");
+            Check(TripContacts==0 && TripRedLights==0,$"{route.Number} contacts {TripContacts}, red lights {TripRedLights}");
+            Check(TripDistance>(route.Stops[^1].Distance-route.Start)*.95f,$"{route.Number} must be physically driven: {TripDistance:0} m");
+            Check(StopLog.All(s=>s.Offset<3),$"{route.Number} bay accuracy: "+string.Join(", ",StopLog.Select(s=>$"{s.Offset:0.0}")));
+            if(route==Routes[2])Check(minY<-30,"H3 must descend through the harbour tunnel");
+            GD.Print($"ANTILA_ROUTE_DRIVE_OK: {route.Number} {TripDistance:0} m in {Elapsed:0} s; {StopsServed} stops, {Passengers} passengers, bay offsets {string.Join("/",StopLog.Select(s=>$"{s.Offset:0.0}"))}; no contacts or red lights");
         }
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;Engine.TimeScale=1;
         BeginRoute(0);
-        Check(provisional.Count==0,"provisional service checks: "+string.Join("; ",provisional));
         GD.Print("ANTILA_ROUTE_CHECKS_OK: route select, briefing, missed stop, abandoned trip, results; drove H1, H2 and H3 terminus to terminus");
-    }
-
-    private void PrintRoutePins(ServiceRoute route)
-    {
-        var path=route.Path;
-        GD.Print($"ANTILA_ROUTE_PIN {route.Number}: length={path.Length:0.0}; turns={path.Turns.Count} ({string.Join(", ",path.Turns.Select(t=>$"{t.Distance:0}{(t.Direction>0?"L":"R")} {t.Street}"))}); "+
-            $"base lanes {string.Join(" ",new[]{150f,500,900,1500,2800}.Select(d=>$"{d:0}:{path.BaseLane(d):0.00}"))}; stops={route.Stops.Count}; passengers={route.TotalPassengers}; poles={route.Sites.Count(s=>s.Pole)}");
-        for(int i=0;i<route.Stops.Count;i++)
-        {
-            var stop=route.Stops[i];
-            GD.Print($"ANTILA_ROUTE_PIN {route.Number} stop {i+1} {stop.Name}: distance={stop.Distance}; lane={stop.Lane:0.00}; centre={path.At(stop.Distance,stop.Lane)}; "+
-                $"{(route.Sites[i].Pole?"pole":"shelter")}; clear={route.Sites[i].Clear}; street={path.StreetAt(stop.Distance)}");
-        }
     }
 
     // Test driver: pure-pursuit steering on the route lane, bend and stop braking, signals obeyed, doors at every bay.
@@ -827,14 +817,6 @@ public partial class Main
         try
         {
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            // Summaries for every service print first, so a slow or interrupted site scan still reports them.
-            PrintSceneryPins();
-            foreach(var route in Routes.Where(r=>!r.Nathan))
-            {
-                PrintRoutePins(route);
-                var (samples,covered,longest)=WalkCoverage(route);
-                GD.Print($"ANTILA_WALK_COVERAGE: {route.Number} {covered}/{samples} near walkers, longest gap {longest} m");
-            }
             foreach(var route in Routes.Where(r=>!r.Nathan))
             {
                 var path=route.Path;var runs=new List<string>();float runStart=-1,last=-1;string kinds="";

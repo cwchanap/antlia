@@ -1,6 +1,6 @@
 # Bus routes and trip results
 
-**Scheduled alignments.** H2 and H3 follow their harbour drives in the legal direction of travel from the [surveyed free-drive directions](MAP_REVIEW_FIXES.md#free-drive-directions). Before this change they used the older archived point order, which ran parts of both services against one-way traffic. Their stop distances are **provisional** until the new paths have been surveyed in the engine. H2 starts 1,250 m along drive 7: the earlier part of that drive runs the same Yen Chow Street sections in both directions, and the nearest-point lookup behind guidance and stops cannot tell the two passes apart. Stop locations and passenger totals remain fictional. The original audit covers 29 shortcuts and their branches. The [Sun Tin Wai drive](SHA_TIN_COUNTRYSIDE.md) and [five Sha Tin District circuits](SHA_TIN_DISTRICT.md) have separate direction and turn checks.
+**Scheduled alignments.** H2 and H3 follow their harbour drives in the legal direction of travel recorded in the Transport Department centreline survey, the same [surveyed directions](MAP_REVIEW_FIXES.md#free-drive-directions) the free drives use. Before December 2026 they used the older archived point order, which ran parts of both services against one-way traffic. OpenStreetMap one-way data served only as a review cross-check; none of it is bundled or read by the game. H2 starts 1,250 m along drive 7: the earlier part of that drive runs the same Yen Chow Street sections in both directions, and the nearest-point lookup behind guidance and stops cannot tell the two passes apart. Legal direction is all this establishes. The services, their stops and passenger totals remain fictional. The original direction audit covers 29 shortcuts and their branches. The [Sun Tin Wai drive](SHA_TIN_COUNTRYSIDE.md) and [five Sha Tin District circuits](SHA_TIN_DISTRICT.md) have separate direction and turn checks.
 
 The game opens on the drive selection screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. The fourth card starts Free drive. Pick Tsim Sha Tsui, Mong Kok, Hung Hom, Wan Chai, Kai Tak, Tsuen Wan, Sham Tseng, Tai Wai, Sha Tin Centre, Fo Tan, University Station or Ma On Shan. The five Sha Tin District previews also show Shift+5 through Shift+9 alongside F5–F9 for guided circuits. The starting positions use Nathan Road and the existing directed drive approaches. A route-free bus has no scheduled stops, passengers or scoring. The guided drives are still available through their shortcuts.
 
@@ -20,27 +20,31 @@ All three services are fictional. Route numbers, stop names, stop placements and
 
 `Data/routes.json` holds the table. A leg is either `{"nathan": lane}` (the H1 corridor and its stops) or `{"drive": n, "from": metres, "to": metres}` (a government-derived drive from `Data/cross-harbour-runtime.json`, followed in its surveyed direction and optionally cut to that stretch). The runtime file projects canonical `Data/cross-harbour.json`; stop distances are metres along the joined route.
 
-The table and lane fitting load before decorative scenery. H2 and H3 share a temporary carriageway index for lane fitting and pedestrian placement. The game releases it after placing the route walkers. The Wong Tai Sin geometry check rebuilds and releases it separately. Generated park and street objects keep out of a fixed table of reserved corridors, `SceneryStopReservations`, taken from the stop sites used before the services moved to the legal directions. The seeded scenery and the baked terrain masks depend on that table, so moving a service stop does not move scenery. A new stop therefore has to be chosen where the scenery already leaves room: `CheckRoutes` fails if any decorative object or walking path reaches into a current stop corridor, and if a service doubles back closely enough for a position on it to resolve to the wrong distance. Walking passengers also keep out of the current corridors. Actual stops are constructed after the buildings and scenery. The 19 October Mong Kok check caught a generated detail occupying Wong Chuk Street's shelter area; [the scenery follow-up](MONG_KOK_OPEN_SPACES.md) records the fix and driving evidence.
+The table and lane fitting load before decorative scenery. H2 and H3 share a temporary carriageway index for lane fitting and pedestrian placement. The game releases it after placing the route walkers. The Wong Tai Sin geometry check rebuilds and releases it separately.
 
-The tables below are the current **provisional** sites. Each stop takes a shelter where the pavement allows one and a flag pole otherwise; `--stop-survey` and `--route-check` print which, with the lane and stop centre.
+Generated park and street objects keep out of a fixed table of reserved corridors, `SceneryStopReservations`, taken from the stop sites used before the services moved to the legal directions. The seeded scenery and the baked terrain masks depend on that placement: letting them follow the live stop list moved kiosks, whose paving pads are baked into the harbour mask. Moving a service stop therefore moves no scenery, and a new stop has to be chosen where the scenery already leaves room. `CheckRoutes` fails if any decorative object or walking path reaches into a current stop corridor. Walking passengers also keep out of the current corridors. Actual stops are constructed after the buildings and scenery. The 19 October Mong Kok check caught a generated detail occupying Wong Chuk Street's shelter area; [the scenery follow-up](MONG_KOK_OPEN_SPACES.md) records the fix and driving evidence.
 
-| H2 stop | Chinese | Distance | Passengers |
-| --- | --- | --- | --- |
-| Cheung Sha Wan Road | 長沙灣道 | 125 m | 8 |
-| Wong Chuk Street | 黃竹街 | 560 m | 7 |
-| Prince Edward | 太子 | 1,095 m | 5 |
-| Mong Kok Road | 旺角道 | 1,541 m | 10 |
-| Nelson Street | 奶路臣街 | 1,815 m | 12 |
-| Waterloo Road | 窩打老道 | 2,471 m | 9 |
-| Gascoigne Road | 加士居道 | 2,860 m | 3 |
-| Saigon Street (terminus) | 西貢街 | 3,166 m | 6 |
+Each stop takes a shelter where the pavement allows one and a flag pole otherwise.
 
-| H3 stop | Chinese | Distance | Passengers |
-| --- | --- | --- | --- |
-| Hong Chong Road | 康莊道 | 460 m | 9 |
-| Tunnel Interchange | 紅隧轉車站 | 1,140 m | 14 |
-| Marsh Road | 馬師道 | 4,725 m | 4 |
-| Hung Hing Road (terminus) | 鴻興道 | 4,945 m | 6 |
+| H2 stop | Chinese | Distance | Furniture | Passengers |
+| --- | --- | --- | --- | --- |
+| Cheung Sha Wan Road | 長沙灣道 | 125 m | pole | 8 |
+| Wong Chuk Street | 黃竹街 | 560 m | shelter | 7 |
+| Prince Edward | 太子 | 1,095 m | pole | 5 |
+| Mong Kok Road | 旺角道 | 1,541 m | shelter | 10 |
+| Nelson Street | 奶路臣街 | 1,815 m | shelter | 12 |
+| Waterloo Road | 窩打老道 | 2,471 m | shelter | 9 |
+| Gascoigne Road | 加士居道 | 2,860 m | shelter | 3 |
+| Saigon Street (terminus) | 西貢街 | 3,166 m | shelter | 6 |
+
+| H3 stop | Chinese | Distance | Furniture | Passengers |
+| --- | --- | --- | --- | --- |
+| Hong Chong Road | 康莊道 | 165 m | shelter | 9 |
+| Tunnel Interchange | 紅隧轉車站 | 1,425 m | shelter | 14 |
+| Marsh Road | 馬師道 | 4,725 m | shelter | 4 |
+| Hung Hing Road (terminus) | 鴻興道 | 4,945 m | shelter | 6 |
+
+Tunnel Interchange sits on the toll-plaza approach, which the centreline data names Cross Harbour Tunnel, to stand near the real interchange beside the Kowloon toll plaza. The route loops back there past Hong Chong Road, so the first stop is early on the northbound leg: the route-selector map needs H3's stop pins about 158 m apart to keep them legible (`CheckServiceMarkerSpacing`, run by `--map-guides-check`).
 
 ## Playing a route
 
@@ -63,12 +67,12 @@ The results screen shows journey time, distance actually driven, average speed, 
 The harbour roads are government centrelines given authored widths: 12 m on the ground, 6 or 12 m on decks, and 7.3 m between the tube ledges. Bus lanes are fitted from those widths, not from surveyed lane markings.
 
 - **Reference line.** Centrelines jog several metres through junctions. H2 and H3 run on a line averaged over ±8 m with its normal taken from a 20 m chord, so a large lane offset does not jump at a jog. H1 keeps RoadMap's exact 5 m stations.
-- **Kerbside lane.** Every 2.5 m the fit scans left for the first 2.5 m of ground that no same-level carriageway covers. That edge plus 2.4 m is the running lane. Painted gaps under 2.5 m between twin carriageways are crossed: a harbour street lamp needs 2.6 m, so none stands in a narrower gap. Nathan Road north of Jordan is two parallel centrelines in the data. Southbound, the kerb is on the outer side, so H2 stays about 4 m left of its own centreline there.
+- **Kerbside lane.** Every 2.5 m the fit scans left for the first 2.5 m of ground that no same-level carriageway covers. That edge plus 2.4 m is the running lane. Painted gaps under 2.5 m between twin carriageways are crossed: a harbour street lamp needs 2.6 m, so none stands in a narrower gap. Nathan Road north of Jordan is two parallel centrelines in the data. Southbound, the kerb is on the outer side, so H2 stays about 4 m left of its own centreline there. H2 has no junction turn prompts; H3 has five.
 - **Hard edges.** In a tube the lane is the left lane (−1.85 m), and on a deck it keeps 1.55 m inside the edge, for a bus length either side so the body is inside before a portal.
 - **Smoothing.** A ±25 m median removes junction mouths, inside-turn offsets are capped to leave an 11 m turning radius, and lane changes are limited to 0.12 m per metre, always resolved toward the line.
 - **Stops.** A bay sits 0.4 m nearer the kerb than the running lane. A shelter needs clear pavement 4.9 m beyond the bay centre; where Mong Kok pavements are narrower, a flag pole stands beside the bay door and the queue waits 3.3 m out. Sites must be clear of building footprints, harbour scenery and other carriageways. Scenery does not yield to a moved stop, so the site has to fit around it.
 
-`--stop-survey` prints the fitted lane every 25 m and every 5 m stretch that is straight, at ground level, steady in lane and has pavement for a shelter (S) or a pole (P), plus each service's length, turns, stop centres and walker coverage. Stops are chosen from that output. While they are provisional, pull request CI runs it as a temporary step that cannot fail the build.
+`--stop-survey` prints the fitted lane every 25 m and every 5 m stretch that is straight, at ground level, steady in lane and has pavement for a shelter (S) or a pole (P). Stops are chosen from that output, then checked against the stop spacing, map-pin spacing and scenery-clearance assertions.
 
 ## Map drawing
 
@@ -97,9 +101,7 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 ./run.command --headless -- --self-test              # includes --route-check after the harbour drives
 ```
 
-`--route-check` asserts the route table (three services, H1 identical to Nathan Road, lengths 3,283 m and 5,019 m, 8 stops / 60 passengers on H2, 4 stops / 33 passengers on H3, no junction turns on H2 and five on H3, every 5 m of each service resolving back to its own distance, at most nine stops per service because the results table lists nine rows, and stop labels on the expanded map that stay inside it, clear of district names). It steps the menu with the same input actions as play, starts a free drive from route select and from H3 to check that no service shows on the blinds or map, skips a stop to prove the missed-stop rule, abandons H2 with Tab, then drives every route with the player's controller. A scripted driver steers by pure pursuit, brakes for bends, bays and red signals, and opens the doors at each bay. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m, finish at the terminus, and stop within 3 m of every mark. Each logged arrival must come more than 3.5 s before that stop's boarding finished. H3 must descend below −30 m in the tube.
-
-While the H2 and H3 stops are provisional, fitted lanes, stop centres and pole/shelter counts are printed as `ANTILA_ROUTE_PIN` lines and not pinned. Failures in the measured values and in individual drives are collected and raised after every service has been driven.
+`--route-check` asserts the route table (three services, H1 identical to Nathan Road, lengths 3,283 m and 5,019 m, 8 stops / 60 passengers with two flag poles on H2, 4 stops / 33 passengers with four shelters on H3, no junction turns on H2 and five on H3, the fitted lane at five distances on each of H2 and H3, all twelve of their stop centres, every 5 m of each service resolving back to its own distance, at most nine stops per service because the results table lists nine rows, scenery and walking paths clear of every stop corridor, and stop labels on the expanded map that stay inside it, clear of district names). It steps the menu with the same input actions as play, starts a free drive from route select and from H3 to check that no service shows on the blinds or map, skips a stop to prove the missed-stop rule, abandons H2 with Tab, then drives every route with the player's controller. A scripted driver steers by pure pursuit, brakes for bends, bays and red signals, and opens the doors at each bay. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m, finish at the terminus, and stop within 3 m of every mark. Each logged arrival must come more than 3.5 s before that stop's boarding finished. H3 must descend below −30 m in the tube.
 
 `--route-capture` stages the bus at bays for its stills; only `results-h1.png` follows a driven trip.
 
@@ -144,3 +146,15 @@ The sourced Hong Chong Road branch `TD_105213` passes through H3's earlier 435 m
 ## Replay startup residency — 7 November 2026
 
 A replay loads detailed buildings around the remembered service's start from the first bus reset. Previously H2/H3 replay briefly loaded the H1 area before resetting to the selected service; evicting those intermediate chunks could flush renderer work during scene construction. The later `BeginRoute` still owns the fresh trip, passengers, audio, blinds and camera mode. See the [startup-memory follow-up](STARTUP_PERFORMANCE.md#renderer-allocations-during-construction--7-november-2026) for the native driving/reload evidence.
+
+## Verification — 22 December 2026
+
+Pull request CI ran commit `e6c5cdb` with Godot 4.6.2 .NET, headless on Linux, and passed. It built with **0 warnings / 0 errors** and ran `--map-guides-check`, a temporary stop survey, `--terrain-mask-check` and `--route-check`.
+
+- H2 measured 3,283 m, with no junction turns. The drive covered 3,115 m in 466 s: 8 stops, 60 passengers.
+- H3 measured 5,019 m, with five junction turns. The drive covered 4,925 m in 646 s: 4 stops, 33 passengers.
+- H1 was unchanged: 1,078 m in 226 s, 3 stops, 26 passengers. No drive had a contact or a red-light crossing. Times are the game clock, not a benchmark.
+- All three terrain masks matched their committed data, and the retained harbour scenery counts stayed at 1,553 trees, 5,385 lamps, 544 pedestrians and 138 kiosks.
+- Walker coverage, sampled every 5 m at ground level: H2 621 of 629 samples within 40 m of a walking path, longest gap 25 m. H3 271 of 486, longest gap **445 m**. The coverage rule is asserted for H2 only, so H3 has a long stretch with no walkers nearby.
+
+After that run, Hong Chong Road moved from 460 m to 165 m and Tunnel Interchange from 1,140 m to 1,425 m, and the measured values became permanent assertions. The two new stop centres were computed outside the engine with a port of `RoutePath` that reproduced the run's other H2 and H3 stop centres to within 5 cm. That run's stop survey reported shelter room at both sites, and an outside-the-engine model of the roadside placement candidates put none inside either stop corridor. **The new positions and assertions have not been run in the engine**, and the H3 drive and walker figures above are for the earlier positions.
