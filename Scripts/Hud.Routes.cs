@@ -314,7 +314,7 @@ public partial class Hud
             ("AVERAGE SPEED",$"{speed:0} km/h"),("STOPS SERVED",$"{served.Count} / {route.Stops.Count}"+(Game.StopsMissed>0?$"   ({Game.StopsMissed} missed)":"")),
             ("PASSENGERS CARRIED",$"{Game.Passengers}"),("BAY ACCURACY",served.Count>0?$"{served.Average(s=>s.Offset):0.0} m from the mark":"—"),
             ("CONTACTS",$"{Game.TripContacts}"),("RED LIGHTS CROSSED",$"{Game.TripRedLights}"),
-            ("SPEEDING",Game.TripSpeedingEvents==0?"0":$"{Game.TripSpeedingEvents}   (peak +{Game.TripSpeedingPeak:0})")};
+            ("SPEEDING",Game.TripSpeedingEvents==0?"0":$"{Game.TripSpeedingEvents}   (peak +{Game.TripSpeedingPeak:0} km/h)")};
         for(int k=0;k<stats.Length;k++)
         {
             float x=405+k%2*330,y=262+k/2*58;

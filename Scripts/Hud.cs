@@ -289,7 +289,8 @@ public partial class Hud : Control
         }
         Text($"{bus.Kmh:00}",48,800,57,Game.Overspeeding?new Color("ff6551"):null);
         Text("km/h",140,798,17,_muted);
-        if(SpeedLimitBadge is int speedLimit)
+        int? badge=SpeedLimitBadge;
+        if(badge is int speedLimit)
         {
             bool over=Game.Overspeeding;
             DrawCircle(new(262,770),23,over?new Color("ffd084"):_paper);
@@ -324,7 +325,7 @@ public partial class Hud : Control
             Panel(372,757,670,46);
             Text("MAP LIMIT    "+limit,392,786,16,new Color("ffd084"));
         }
-        else if(Game.Overspeeding && SpeedLimitBadge is int overLimit)
+        else if(Game.Overspeeding && badge is int overLimit)
         {
             float x=Game.CabView?438:350,y=Game.CabView?130:753;
             Panel(x,y,Game.CabView?654:702,50);
