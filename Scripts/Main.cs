@@ -1201,6 +1201,10 @@ public partial class Main : Node3D
             Check(ov.Warning && speedingStarted,"a new excursion must count again");
             (ov,_)=Overspeed.Step(ov,50,50,1);
             Check(!ov.Warning && ov.OverDuration==0,"the excursion must end back at the limit");
+            for(int i=0;i<59;i++)(ov,_)=Overspeed.Step(ov,54,50,1f/60);
+            Check(!ov.Warning,"59 physics ticks are still short of a second");
+            (ov,speedingStarted)=Overspeed.Step(ov,54,50,1f/60);
+            Check(ov.Warning && speedingStarted,"the 60th physics tick must complete the second");
             var initial=Bus.Position;
             Bus.AutomaticTest=true;Bus.TestThrottle=1;
             for(int i=0;i<90;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
