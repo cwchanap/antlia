@@ -823,9 +823,10 @@ public partial class Main : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if(IsLoading || Bus==null || Paused || Complete || MapOpen)return;
-        var (overspeed,speedingEnded)=Overspeed.Step(_overspeed,Bus.Kmh,PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z),(float)delta);
-        if(speedingEnded){_speedingEvents++;_tripSpeedingPeak=Mathf.Max(_tripSpeedingPeak,_overspeed.Peak);}
+        var (overspeed,speedingStarted)=Overspeed.Step(_overspeed,Bus.Kmh,PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z),(float)delta);
         _overspeed=overspeed;
+        if(speedingStarted)_speedingEvents++;
+        if(Overspeeding)_tripSpeedingPeak=Mathf.Max(_tripSpeedingPeak,_overspeed.Peak);
         _signalClock=Mathf.PosMod(_signalClock+(float)delta,54);
         UpdateSignals();
         // ponytail: fixed-speed lane followers; add junction decisions with network traffic routing.
@@ -1177,21 +1178,27 @@ public partial class Main : Node3D
             Check(BusController.IntegrateSpeed(0,1,0,false,true,1)==0,"door interlock");
             Check(BusController.IntegrateSpeed(0,1,0,true,false,1)<0,"reverse");
             var ov=new OverspeedState();
+            bool speedingStarted;
             (ov,_)=Overspeed.Step(ov,53,50,1); // exactly 3 km/h over must not itself start an excursion
             Check(ov.OverDuration==0 && !ov.Warning,"exactly the threshold must not count as over it");
-            (ov,_)=Overspeed.Step(ov,54,50,.6f); // +4 km/h, under a second so far
-            Check(Mathf.IsEqualApprox(ov.OverDuration,.6f) && !ov.Warning,"the warning must wait a full second over the threshold");
-            bool speedingEnded;
-            (ov,speedingEnded)=Overspeed.Step(ov,54,50,.5f); // crosses a full second
-            Check(ov.Warning && !speedingEnded && Mathf.IsEqualApprox(ov.Peak,4),"the warning starts after a second and records the peak excess");
-            (ov,_)=Overspeed.Step(ov,60,50,1); // a bigger excess
-            Check(Mathf.IsEqualApprox(ov.Peak,10),"peak excess must track the worst point of the excursion");
+            (ov,speedingStarted)=Overspeed.Step(ov,54,50,.6f); // +4 km/h, under a second so far
+            Check(Mathf.IsEqualApprox(ov.OverDuration,.6f) && !ov.Warning && !speedingStarted,"the warning must wait a full second over the threshold");
+            (ov,speedingStarted)=Overspeed.Step(ov,54,50,.5f); // crosses a full second
+            Check(ov.Warning && speedingStarted && Mathf.IsEqualApprox(ov.Peak,4),"the event must count as soon as the warning starts");
+            (ov,speedingStarted)=Overspeed.Step(ov,60,50,1); // a bigger excess
+            Check(!speedingStarted && Mathf.IsEqualApprox(ov.Peak,10),"peak excess must track the worst point of the excursion");
+            (ov,speedingStarted)=Overspeed.Step(ov,52,50,1); // eased off, still above the limit
+            Check(ov.Warning && !speedingStarted,"one drifting offence must stay one event until the bus is back at the limit");
             (ov,_)=Overspeed.Step(ov,60,null,5); // an unposted stretch mid-excursion
-            Check(ov.Warning && Mathf.IsEqualApprox(ov.Peak,10),"an unknown posting must judge nothing, not end the excursion");
-            (ov,speedingEnded)=Overspeed.Step(ov,52,50,1); // back under the limit
-            Check(speedingEnded && !ov.Warning && ov.OverDuration==0,"the event must end once back under the limit");
-            (ov,speedingEnded)=Overspeed.Step(ov,70,null,1); // never over the threshold while unposted
-            Check(!ov.Warning && !speedingEnded,"an unposted road must never be judged as speeding");
+            Check(ov.Warning && Mathf.IsEqualApprox(ov.Peak,10),"an unknown posting must hold the excursion without judging it");
+            (ov,_)=Overspeed.Step(ov,50,null,1); // slowed to the last known limit while unposted
+            Check(!ov.Warning && ov.OverDuration==0,"an excursion must close against the last known limit off the posted road");
+            (ov,speedingStarted)=Overspeed.Step(ov,70,null,1); // fast while unposted
+            Check(!ov.Warning && !speedingStarted,"an unposted road must never start an excursion");
+            (ov,speedingStarted)=Overspeed.Step(ov,54,50,1);
+            Check(ov.Warning && speedingStarted,"a new excursion must count again");
+            (ov,_)=Overspeed.Step(ov,50,50,1);
+            Check(!ov.Warning && ov.OverDuration==0,"the excursion must end back at the limit");
             var initial=Bus.Position;
             Bus.AutomaticTest=true;Bus.TestThrottle=1;
             for(int i=0;i<90;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -1218,8 +1225,8 @@ public partial class Main : Node3D
             Bus.TestThrottle=0;Bus.TestBrake=0;
             await CheckSideStreet("HAIPHONG ROAD",350,true);
             await CheckSideStreet("GRANVILLE ROAD",503,false);
-            // A short physical drive on Nathan Road proves the HUD warning, one recorded trip
-            // event and that a restart clears it, on top of the pure step-function checks above.
+            // A short physical drive on Nathan Road proves the HUD warning, one trip event recorded
+            // while still speeding and that a restart clears it, on top of the step checks above.
             Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));
             int postedLimit=PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z)??throw new Exception("Nathan Road must have a posted limit for the overspeed check");
             Bus.TestThrottle=1;Bus.TestBrake=Bus.TestSteer=0;
@@ -1229,12 +1236,13 @@ public partial class Main : Node3D
             Check(!Overspeeding,"the HUD must not warn the instant the limit is cleared");
             for(int i=0;i<70;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(Overspeeding,"HUD must warn after a second more than 3 km/h over the posted limit");
+            Check(TripSpeedingEvents==1 && TripSpeedingPeak>Overspeed.Threshold,"the event must be recorded while still speeding, so ending the route keeps it");
             Bus.TestThrottle=0;Bus.TestBrake=1;
-            for(int i=0;i<300 && Bus.Kmh>postedLimit;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            for(int i=0;i<300 && Overspeeding;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Bus.TestBrake=0;
-            Check(!Overspeeding && TripSpeedingEvents==1,"one speeding event must be recorded once back under the limit");
-            ResetTrip();
-            Check(TripSpeedingEvents==0,"a restart must clear the speeding count");
+            Check(!Overspeeding && Bus.Kmh<=postedLimit && TripSpeedingEvents==1,"the warning must close back at the limit without counting again");
+            _overspeed=new OverspeedState(2,10,postedLimit);ResetTrip();
+            Check(!Overspeeding && TripSpeedingEvents==0 && TripSpeedingPeak==0,"a restart must clear the speeding stats and any live warning");
             int contacts=Bus.Collisions;
             int redLights=RedLightCrossings;
             float serviceStartDistance=Bus.DistanceDriven;

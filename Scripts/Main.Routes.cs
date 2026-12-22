@@ -386,7 +386,7 @@ public partial class Main
     {
         StopIndex=0;Elapsed=0;StopLog.Clear();
         _tripContacts=Bus.Collisions;_tripRedLights=RedLightCrossings;_tripDistance=Bus.DistanceDriven;
-        _tripSpeedingEvents=_speedingEvents;_tripSpeedingPeak=0;
+        _tripSpeedingEvents=_speedingEvents;_tripSpeedingPeak=0;_overspeed=default;
     }
 
     public void BeginRoute(int index)
@@ -402,7 +402,7 @@ public partial class Main
     private void FinishRoute(bool abandoned)
     {
         if(abandoned){CancelBoarding();Boarding=0;}
-        Complete=true;Abandoned=abandoned;Paused=false;MapOpen=false;
+        Complete=true;Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;
         Bus.SetPhysicsProcess(false);
         Bus.StopAudio();
         ShowNotice(abandoned?$"{Route.Number} ended before the terminus.":$"Service complete. Thank you for driving {Route.Number}.");

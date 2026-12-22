@@ -314,12 +314,6 @@ public partial class Hud : Control
             Panel(x,y,Game.CabView?654:702,50);
             Text(Game.Notice,x+20,y+31,16,_paper);
         }
-        else if(Game.Overspeeding && SpeedLimitBadge is int overLimit)
-        {
-            float x=Game.CabView?438:350,y=Game.CabView?130:753;
-            Panel(x,y,Game.CabView?654:702,50);
-            Text($"OVER THE LIMIT  —  {overLimit} km/h on {TitleCase(street)}",x+20,y+31,16,new Color("f2b16c"));
-        }
         else if(OncomingLaneWarning)
         {
             Panel(420,757,565,46);
@@ -329,6 +323,12 @@ public partial class Hud : Control
         {
             Panel(372,757,670,46);
             Text("MAP LIMIT    "+limit,392,786,16,new Color("ffd084"));
+        }
+        else if(Game.Overspeeding && SpeedLimitBadge is int overLimit)
+        {
+            float x=Game.CabView?438:350,y=Game.CabView?130:753;
+            Panel(x,y,Game.CabView?654:702,50);
+            Text($"OVER THE LIMIT  —  {overLimit} km/h on {TitleCase(street)}",x+20,y+31,16,new Color("f2b16c"));
         }
         Text(DataCredit,31,889,9,_muted);
         if(Game.Complete)DrawResults();
