@@ -96,7 +96,7 @@ public partial class Main
                     names.AddRange(Enumerable.Repeat(StreetName(road.Name),road.Points.Count-(member==0?0:1)));
                 }
                 if(names.Count!=points.Count)throw new InvalidOperationException($"Drive {drive} street names do not match its points");
-                float along=0;int before=route.Path.Points.Count;bool joined=before==0;
+                float along=0,before=route.Path.Length;bool joined=route.Path.Points.Count==0;
                 for(int i=0;i<points.Count && along<=until;i++)
                 {
                     if(i>0)along+=points[i].DistanceTo(points[i-1]);
@@ -105,7 +105,8 @@ public partial class Main
                     if(!joined && route.Path.Points[^1].DistanceTo(points[i])>=.12f)throw new InvalidOperationException($"{route.Number} drive {drive} does not start where the previous leg ends");
                     joined=true;route.Path.Add(points[i],0,names[i]);
                 }
-                if(route.Path.Points.Count==before)throw new InvalidOperationException($"{route.Number} drive {drive} adds no points: its cut starts past the end of the drive");
+                // A single point, or only the join itself, is an empty leg.
+                if(route.Path.Length-before<.12f)throw new InvalidOperationException($"{route.Number} drive {drive} adds no length: its cut holds no stretch of the drive");
             }
             if(!route.Nathan){route.Path.Smooth();FitKerbLanes(route.Path);}
             // Bays sit 0.4 m nearer the kerb than the running lane unless the data names a lane.
