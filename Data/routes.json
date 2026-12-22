@@ -1,7 +1,7 @@
 {
   "metadata": {
     "description": "Authored bus services for the route select screen. Route numbers, stop names, stop placements and waiting passengers are fictional prototype data, not published bus routes or timetables.",
-    "geometry": "Legs reuse existing alignments: 'nathan' is the Nathan Road service corridor in nathan-road.json (its stops stay there); 'drive' indexes the government-derived drives in cross-harbour.json, followed in the surveyed legal direction from drive-directions.json and optionally cut at 'to' metres.",
+    "geometry": "Legs reuse existing alignments: 'nathan' is the Nathan Road service corridor in nathan-road.json (its stops stay there); 'drive' indexes the government-derived drives in cross-harbour.json, followed in the surveyed legal direction from drive-directions.json and optionally cut to the stretch between 'from' and 'to' metres of that drive.",
     "units": "start, stop distance and lane are metres along / across the joined route; negative lane is left of the centreline in the direction of travel.",
     "created": "2026-10-17"
   },
@@ -14,30 +14,30 @@
     },
     {
       "number": "H2", "name": "Sham Shui Po → Mong Kok → Jordan", "zh": "深水埗 → 旺角 → 佐敦", "area": "KOWLOON NORTH", "difficulty": "Medium", "color": "d08a2c",
-      "summary": "Sham Shui Po side streets, then south down Nathan Road.",
+      "summary": "Cheung Sha Wan Road, then south down Nathan Road.",
       "start": 22,
-      "legs": [{"drive": 7}, {"drive": 5}],
+      "legs": [{"drive": 7, "from": 1250}, {"drive": 5}],
       "stops": [
-        {"name": "Pei Ho Street", "zh": "北河街", "distance": 90, "passengers": 3},
-        {"name": "Kweilin Street", "zh": "桂林街", "distance": 360, "passengers": 5},
-        {"name": "Cheung Sha Wan Road", "zh": "長沙灣道", "distance": 1440, "passengers": 8},
-        {"name": "Wong Chuk Street", "zh": "黃竹街", "distance": 1720, "passengers": 7},
-        {"name": "Bute Street", "zh": "弼街", "distance": 2540, "passengers": 10},
-        {"name": "Shantung Street", "zh": "山東街", "distance": 3130, "passengers": 12},
-        {"name": "Waterloo Road", "zh": "窩打老道", "distance": 3620, "passengers": 9},
-        {"name": "Saigon Street", "zh": "西貢街", "distance": 4430, "passengers": 6}
+        {"name": "Cheung Sha Wan Road", "zh": "長沙灣道", "distance": 125, "passengers": 8},
+        {"name": "Wong Chuk Street", "zh": "黃竹街", "distance": 560, "passengers": 7},
+        {"name": "Prince Edward", "zh": "太子", "distance": 1095, "passengers": 5},
+        {"name": "Mong Kok Road", "zh": "旺角道", "distance": 1541, "passengers": 10},
+        {"name": "Nelson Street", "zh": "奶路臣街", "distance": 1815, "passengers": 12},
+        {"name": "Waterloo Road", "zh": "窩打老道", "distance": 2471, "passengers": 9},
+        {"name": "Gascoigne Road", "zh": "加士居道", "distance": 2860, "passengers": 3},
+        {"name": "Saigon Street", "zh": "西貢街", "distance": 3166, "passengers": 6}
       ]
     },
     {
-      "number": "H3", "name": "Hung Hom → Wan Chai", "zh": "紅磡 → 灣仔", "area": "CROSS-HARBOUR", "difficulty": "Medium", "color": "2f7fa8",
-      "summary": "Through the Cross-Harbour Tunnel to the island.",
+      "number": "H3", "name": "Tsim Sha Tsui East → Wan Chai", "zh": "尖東 → 灣仔", "area": "CROSS-HARBOUR", "difficulty": "Medium", "color": "2f7fa8",
+      "summary": "Salisbury Road, then through the Cross-Harbour Tunnel.",
       "start": 22,
-      "legs": [{"drive": 0}, {"drive": 1, "to": 1400}],
+      "legs": [{"drive": 0}, {"drive": 1, "to": 1290}],
       "stops": [
         {"name": "Hong Chong Road", "zh": "康莊道", "distance": 460, "passengers": 9},
-        {"name": "Tunnel Interchange", "zh": "紅隧轉車站", "distance": 1160, "passengers": 14},
+        {"name": "Tunnel Interchange", "zh": "紅隧轉車站", "distance": 1140, "passengers": 14},
         {"name": "Marsh Road", "zh": "馬師道", "distance": 4725, "passengers": 4},
-        {"name": "Hung Hing Road", "zh": "鴻興道", "distance": 5085, "passengers": 6}
+        {"name": "Hung Hing Road", "zh": "鴻興道", "distance": 4945, "passengers": 6}
       ]
     }
   ]

@@ -578,7 +578,7 @@ public partial class Main
         bool Island(Vector3 p,float margin)=>Geometry2D.IsPointInPolygon(new(p.X,p.Z),IslandLand) &&
             CoastClear(new(p.X,p.Z),margin+2,islandCoastSegments,islandCoastByCell);
         bool Clear(Vector3 p,float margin,bool includeWaterfront=true,bool precise=false)=>((p.Z<0?KowloonNorthBounds.Grow(-margin-1).HasPoint(new(p.X,p.Z)):Island(p,margin)) || West(p,margin) || East(p,margin)) &&
-            ClearOfServiceStops(p,margin) &&
+            ClearOfSceneryReservations(p,margin) &&
             ClearEasternReservations(new(p.X,p.Z),margin) &&
             ClearLots(new(p.X,p.Z),margin,precise) &&
             ClearDetails(p,margin) &&
@@ -785,9 +785,10 @@ public partial class Main
         }
         IndexPlacedDetails();
         yield return 11;
-        BuildRouteWalks(p=>Clear(p,.82f,precise:true) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
+        // Walkers feed no scenery or mask pins, so they also keep out of the live bays.
+        BuildRouteWalks(p=>Clear(p,.82f,precise:true) && ClearOfServiceStops(p,.82f) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
         _kerbGrid=null; // Release the shared lane and pavement lookup after the last placement pass.
-        BuildOuterWalks(p=>Clear(p,.82f) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
+        BuildOuterWalks(p=>Clear(p,.82f) && ClearOfServiceStops(p,.82f) && ClearRoads(new(p.X,p.Z),.82f,chingCheungByCell));
         BatchStreetLamps(streetLamps);
         trees+=townTrees;lamps+=townLamps;
         _harbourSceneryCounts=(trees,lamps,people,kiosks);

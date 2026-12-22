@@ -67,6 +67,9 @@ public partial class Main
 
     private void LoadRoutes()
     {
+        // Services follow each drive in its surveyed legal direction, never the archived point order.
+        if(!_hasNativeWaterfrontDirections)
+            throw new InvalidOperationException("Service drive legs need the surveyed travel directions from "+KowloonAreaRoadPath);
         using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/routes.json"));
         foreach(var row in doc.RootElement.GetProperty("routes").EnumerateArray())
         {
@@ -83,10 +86,8 @@ public partial class Main
                     continue;
                 }
                 int drive=leg.GetProperty("drive").GetInt32();
+                float since=leg.TryGetProperty("from",out var from)?from.GetSingle():0;
                 float until=leg.TryGetProperty("to",out var to)?to.GetSingle():float.MaxValue;
-                // Services follow each drive in its surveyed legal direction, never the archived point order.
-                if(!_hasNativeWaterfrontDirections)
-                    throw new InvalidOperationException("Service drive legs need the surveyed travel directions from "+KowloonAreaRoadPath);
                 var points=_harbourRoutes[drive].Points;var names=new List<string>();
                 foreach(var (id,member) in _harbourRouteSources[drive].Select((id,i)=>(id,i)))
                 {
@@ -98,7 +99,7 @@ public partial class Main
                 for(int i=0;i<points.Count && along<=until;i++)
                 {
                     if(i>0)along+=points[i].DistanceTo(points[i-1]);
-                    route.Path.Add(points[i],0,names[i]);
+                    if(along>=since)route.Path.Add(points[i],0,names[i]);
                 }
             }
             if(!route.Nathan){route.Path.Smooth();FitKerbLanes(route.Path);}
@@ -268,7 +269,10 @@ public partial class Main
     private bool ShelterFits(RoutePath path,float d,float lane)=>StopSiteClear(path.At(d,lane-4.9f),1.2f) && Enumerable.Range(-1,3).All(k=>StopSiteClear(path.At(d+k*3-1,lane-3.8f),.4f));
     private bool PoleFits(RoutePath path,float d,float lane)=>StopSiteClear(path.At(d+4,lane-2.6f),.3f) && Enumerable.Range(-1,3).All(k=>StopSiteClear(path.At(d+k*3-1,lane-3.3f),.4f));
 
-    // Keep shelters, queues and their bench/bin space available before decorative scenery is built.
+    private static bool ClearOfStopCorridor(Vector2 p,float radius,Vector2 a,Vector2 b)=>
+        p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,a,b))>=radius+2.2f;
+
+    // Shelters, queues and their bench/bin space of the services as they are now.
     private bool ClearOfServiceStops(Vector3 position,float radius)
     {
         var p=new Vector2(position.X,position.Z);
@@ -276,8 +280,37 @@ public partial class Main
             foreach(var stop in route.Stops)
             {
                 var a=route.Path.At(stop.Distance-9,stop.Lane-4.7f);var b=route.Path.At(stop.Distance+17,stop.Lane-4.7f);
-                if(p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,new(a.X,a.Z),new(b.X,b.Z)))<radius+2.2f)return false;
+                if(!ClearOfStopCorridor(p,radius,new(a.X,a.Z),new(b.X,b.Z)))return false;
             }
+        return true;
+    }
+
+    // Seeded scenery and the baked terrain masks are pinned to the original stop sites, so moving a service stop never moves scenery.
+    private static readonly (Vector2 A,Vector2 B)[] SceneryStopReservations={
+        // H1: Middle Road, Kowloon Park, Jordan Road
+        (new(-11.756571f,-45.17158f),new(-13.769575f,-70.528f)),
+        (new(-43.604034f,-525.20496f),new(-45.331432f,-551.20496f)),
+        (new(-78.86155f,-1090.2312f),new(-80.53375f,-1116.2312f)),
+        // H2: Saigon, Waterloo, Shantung, Bute, Wong Chuk, Cheung Sha Wan Road, Kweilin, Pei Ho
+        (new(-98.61371f,-1307.1307f),new(-101.21193f,-1333.05f)),
+        (new(-169.21118f,-1907.0542f),new(-173.73933f,-1932.657f)),
+        (new(-258.8692f,-2390.2551f),new(-263.70642f,-2415.8013f)),
+        (new(-383.755f,-3042.8762f),new(-388.6217f,-3069.03f)),
+        (new(-709.18085f,-3686.3213f),new(-724.1933f,-3698.6875f)),
+        (new(-993.22296f,-3926.3748f),new(-1013.16736f,-3943.0435f)),
+        (new(-1184.9053f,-3957.8696f),new(-1165.1824f,-3940.929f)),
+        (new(-1145.9939f,-3735.1682f),new(-1163.5801f,-3716.0178f)),
+        // H3: Hong Chong Road, Tunnel Interchange, Hung Hing Road, Marsh Road
+        (new(896.8576f,-1026.6708f),new(886.3206f,-1002.9017f)),
+        (new(813.9769f,-800.0919f),new(812.37427f,-774.9252f)),
+        (new(954.58954f,1378.7749f),new(930.7572f,1390.2137f)),
+        (new(656.8842f,1384.7255f),new(632.8162f,1391.5728f))};
+
+    private static bool ClearOfSceneryReservations(Vector3 position,float radius)
+    {
+        var p=new Vector2(position.X,position.Z);
+        foreach(var (a,b) in SceneryStopReservations)
+            if(!ClearOfStopCorridor(p,radius,a,b))return false;
         return true;
     }
 
@@ -527,17 +560,25 @@ public partial class Main
         var h1=Routes[0];
         Check(h1.Nathan && h1.Path.Points.Count==231 && Mathf.Abs(h1.Path.Length-Map.Length)<.5f && h1.Stops.Count==3 && h1.TotalPassengers==26,$"H1 keeps the Nathan Road corridor and its three stops: {h1.Path.Points.Count} points, {h1.Path.Length} m");
         for(float d=0;d<=Map.Length;d+=37)Check(h1.Path.At(d,-7.3f).DistanceTo(Map.At(d,-7.3f))<.05f && Mathf.Abs(h1.LaneAt(d)+7.3f)<.01f,$"H1 path leaves Nathan Road at {d} m");
-        // PROVISIONAL until H2 and H3 are re-surveyed on their legal-direction paths. Every measured value prints
-        // before anything asserts, and Pin failures are raised only after all services have been driven.
-        // ponytail: re-pin fitted lanes, stop centres and pole/shelter counts from these lines with the final sites.
+        // PROVISIONAL until H2 and H3 are re-surveyed on their legal-direction paths: every measured value prints
+        // before anything asserts, and Pin failures are raised only after all services have been driven. Re-pin
+        // fitted lanes, stop centres and pole/shelter counts from these lines.
         foreach(var route in Routes.Skip(1))PrintRoutePins(route);
         var provisional=new List<string>();
         void Pin(bool ok,string message){if(!ok)provisional.Add(message);}
-        Pin(Mathf.Abs(Routes[1].Path.Length-4537)<2 && Mathf.Abs(Routes[2].Path.Length-5127)<2,"H2 and H3 route lengths");
+        Pin(Mathf.Abs(Routes[1].Path.Length-3283)<2 && Mathf.Abs(Routes[2].Path.Length-5019)<2,"H2 and H3 route lengths");
         Check(Routes[1].Stops.Count==8 && Routes[1].TotalPassengers==60 && Routes[2].Stops.Count==4 && Routes[2].TotalPassengers==33,"H2 and H3 stop tables");
-        Pin(Routes[1].Path.Turns.Count==7 && Routes[2].Path.Turns.Count==5,"junction turn prompts");
+        Pin(Routes[1].Path.Turns.Count==0 && Routes[2].Path.Turns.Count==5,"junction turn prompts");
         Check(Routes.All(r=>r.Stops.Count<=9),"the results table lists at most nine stops: "+string.Join(", ",Routes.Select(r=>$"{r.Number} {r.Stops.Count}")));
         Check(_islandDetails.All(d=>ClearOfServiceStops(d.Position,d.Radius)),"decorative scenery must leave service stop furniture and queues clear");
+        Check(_walkers.All(w=>new[]{-1,0,1}.All(end=>ClearOfServiceStops(w.Center+w.Direction*w.HalfLength*end,.64f))),"walking paths must keep out of service stop queues");
+        // Guidance and stop logic take the nearest point of the whole line, so a service must not double back on itself.
+        foreach(var route in Routes)
+            for(float d=0;d<=route.Path.Length;d+=5)
+            {
+                float found=route.Path.Project(route.Path.At(d,route.LaneAt(d))).Distance;
+                Check(Mathf.Abs(found-d)<3,$"{route.Number} overlaps itself: {d} m projects to {found:0} m");
+            }
         // Expanded-map stop labels must stay inside the map, above its footer, clear of district names and of each other.
         foreach(var route in Routes)
         {
@@ -660,7 +701,7 @@ public partial class Main
                 GD.Print($"ANTILA_ROUTE_DRIVE_OK: {route.Number} {TripDistance:0} m in {Elapsed:0} s; {StopsServed} stops, {Passengers} passengers, bay offsets {string.Join("/",StopLog.Select(s=>$"{s.Offset:0.0}"))}; no contacts or red lights");
             }
             // PROVISIONAL: drive every service before failing, so one blocked path does not hide another.
-            catch(Exception error){provisional.Add(error.Message);GD.Print($"ANTILA_ROUTE_DRIVE_FAILED: {error.Message}");}
+            catch(Exception error){provisional.Add(error.ToString());GD.Print($"ANTILA_ROUTE_DRIVE_FAILED: {error}");}
         }
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;Engine.TimeScale=1;
         BeginRoute(0);
@@ -748,12 +789,12 @@ public partial class Main
             await ToSignal(GetTree().CreateTimer(3),SceneTreeTimer.SignalName.Timeout);
             await Save("route-select");
             Briefing=true;await Save("briefing");Briefing=false;
-            Staged(1,Routes[1].Stops[6].Distance-28,false);StopIndex=6;await Save("h2-waterloo-pole-stop");
-            Staged(1,Routes[1].Stops[5].Distance-70,true);StopIndex=5;await Save("h2-mong-kok-cab");
-            Staged(1,Routes[1].Stops[1].Distance-32,false);StopIndex=1;await Save("h2-yu-chau-street");
+            Staged(1,Routes[1].Stops[5].Distance-28,false);StopIndex=5;await Save("h2-waterloo-stop");
+            Staged(1,Routes[1].Stops[3].Distance-70,true);StopIndex=3;await Save("h2-mong-kok-cab");
+            Staged(1,Routes[1].Stops[1].Distance-32,false);StopIndex=1;await Save("h2-wong-chuk-street");
             Staged(2,Routes[2].Stops[1].Distance-30,false);StopIndex=1;await Save("h3-tunnel-interchange");
-            Staged(2,1600,true);StopIndex=2;await Save("h3-tube-cab");
-            Staged(1,Routes[1].Stops[5].Distance-70,false);StopIndex=5;MapOpen=true;Hud.QueueRedraw();await Save("h2-map");MapOpen=false;
+            Staged(2,2400,true);StopIndex=2;await Save("h3-tube-cab");
+            Staged(1,Routes[1].Stops[3].Distance-70,false);StopIndex=3;MapOpen=true;Hud.QueueRedraw();await Save("h2-map");MapOpen=false;
             Staged(2,Routes[2].Stops[1].Distance-30,false);StopIndex=1;MapOpen=true;Hud.QueueRedraw();await Save("h3-map");MapOpen=false;
             ShowRouteSelect();StartFreeDrive(0);MapOpen=true;Hud.QueueRedraw();await Save("free-drive-map");MapOpen=false;
             // The drive itself needs no frames drawn; software renderers would otherwise take most of an hour.

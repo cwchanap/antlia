@@ -73,7 +73,8 @@ public partial class Main
         GD.Print("ANTILA_SHARED_BOX_MESHES_OK: shared geometry, independent materials and collision sizes");
     }
 
-    // Scenery yields to service stop reservations, so these pins move when a stop moves. Print what was built.
+    // PROVISIONAL, remove with the temporary CI steps: prints what was built beside the pins asserted below (the sites
+    // are repeated there). SceneryStopReservations holds the scenery, so moving a service stop must not move them.
     private void PrintSceneryPins()
     {
         GD.Print($"ANTILA_SCENERY_PIN counts (trees, lamps, people, kiosks): retained {_harbourSceneryBeforeLocal??_harbourSceneryCounts}; final {_harbourSceneryCounts}");
