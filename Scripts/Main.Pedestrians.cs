@@ -215,6 +215,20 @@ public partial class Main
         mesh.SetBlendShapeValue((w.Step+1)%8,(frame-first)*weight);
     }
 
+    private (int Samples,int Covered,int Longest) WalkCoverage(ServiceRoute route)
+    {
+        int samples=0,covered=0,gap=0,longest=0;
+        for(float d=route.Start;d<=route.Stops[^1].Distance;d+=5)
+        {
+            var p=route.Path.At(d,route.LaneAt(d));
+            if(Mathf.Abs(p.Y)>1){gap=0;continue;}
+            samples++;
+            if(_walkers.Any(w=>w.Center.DistanceSquaredTo(p)<40*40)){covered++;gap=0;}
+            else {gap+=5;longest=Math.Max(gap,longest);}
+        }
+        return (samples,covered,longest);
+    }
+
     private void CheckPedestrians()
     {
         if(!_walkers.Any(w=>Map.Bounds.HasPoint(new(w.Center.X,w.Center.Z))) ||
@@ -223,15 +237,7 @@ public partial class Main
         CheckWalkingSurfaces();
         foreach(var route in Routes)
         {
-            int samples=0,covered=0,gap=0,longest=0;
-            for(float d=route.Start;d<=route.Stops[^1].Distance;d+=5)
-            {
-                var p=route.Path.At(d,route.LaneAt(d));
-                if(Mathf.Abs(p.Y)>1){gap=0;continue;}
-                samples++;
-                if(_walkers.Any(w=>w.Center.DistanceSquaredTo(p)<40*40)){covered++;gap=0;}
-                else {gap+=5;longest=Math.Max(gap,longest);}
-            }
+            var (samples,covered,longest)=WalkCoverage(route);
             GD.Print($"ANTILA_WALK_COVERAGE: {route.Number} {covered}/{samples} near walkers, longest gap {longest} m");
             if(route.Number=="H2" && (covered<.95f*samples || longest>50))
                 throw new Exception("H2 needs walking paths along the northern service corridor");

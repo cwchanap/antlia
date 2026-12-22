@@ -160,8 +160,6 @@ public partial class Main
         LoadKowloonArea(baseRuntime);
         LoadNorthwestDriveRoutes(baseRuntime);
         LoadWestDrive(baseRuntime);
-        // Service stop distances in routes.json reference the original alignment indexes.
-        _serviceAlignments=_harbourRoutes.Select((r,i)=>(r.Points,_harbourRouteSources[i])).ToArray();
         LoadDriveDirections();
         BindAreaDrives();
         _fullWongTaiSinDistrict=IsFullWongTaiSinDistrict(root) || HasChoiHungDrive;

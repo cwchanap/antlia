@@ -14,7 +14,7 @@ The [compressed survey](../Data/drive-direction-survey.json.gz) contains 1,887 n
 
 [The compiler](../Tools/import_drive_directions.py) checks the paths against restrictions for franchised buses, treating applicable time-limited bans as active. It rejects unknown or mixed travel directions, open joins and prohibited turns on playable drives. Local road coverage can stop at a restricted junction. Splitting the 161 coverage paths there gives 219 arms. Together with 26 harbour drives, the Kwun Tong return and two Sha Tin paths, the [runtime file](../Data/drive-directions.json) contains 248 paths for 190 source sequences. The compiler also checks the Stonecutters and Kwun Tong approach joins.
 
-The fictional H2 and H3 stop distances reference the original harbour data. Those schedules and service alignments are preserved and are outside the free-drive direction audit.
+The fictional H2 and H3 services follow the same direction-checked drives. Their stop distances are metres along those paths and are provisional until surveyed; see [bus routes](ROUTES.md).
 
 Run these commands from the project root with the project’s Python geodata dependencies. Omit `--check` on the first command to regenerate the runtime file from the saved survey.
 
