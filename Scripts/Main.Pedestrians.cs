@@ -101,7 +101,7 @@ public partial class Main
             if(_footpathDetails.Any(d=>d.Pose.Origin.DistanceSquaredTo(at)<100 &&
                 Geometry2D.IntersectPolygons(path,FootpathPolygon(d.Pose,d.Half)).Count>0))return;
             for(int j=-1;j<=1;j++)
-                if(!ClearOfSceneryReservations(at+forward*j*half,.64f) || !ClearOfServiceStops(at+forward*j*half,.64f))return;
+                if(!ClearOfServiceStops(at+forward*j*half,.64f))return;
             var a=at-forward*half;var b=at+forward*half;
             if(_pavementPoles.Any(p=>p.DistanceTo(Geometry3D.GetClosestPointToSegment(p,a,b))<.71f))return;
             AddWalker(at,forward,half);

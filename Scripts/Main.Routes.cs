@@ -69,7 +69,7 @@ public partial class Main
     {
         // Services follow each drive in its surveyed legal direction, never the archived point order.
         if(!_hasNativeWaterfrontDirections)
-            throw new InvalidOperationException("Service drive legs need the surveyed travel directions from "+KowloonAreaRoadPath);
+            throw new InvalidOperationException($"Service drive legs need the surveyed travel directions in res://Data/drive-directions.json, enabled by waterfront_native_directions in {KowloonAreaRoadPath}");
         using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/routes.json"));
         foreach(var row in doc.RootElement.GetProperty("routes").EnumerateArray())
         {
@@ -88,6 +88,7 @@ public partial class Main
                 int drive=leg.GetProperty("drive").GetInt32();
                 float since=leg.TryGetProperty("from",out var from)?from.GetSingle():0;
                 float until=leg.TryGetProperty("to",out var to)?to.GetSingle():float.MaxValue;
+                if(since<0 || since>=until)throw new InvalidOperationException($"{route.Number} drive {drive} has an invalid cut from {since} m to {until} m");
                 var points=_harbourRoutes[drive].Points;var names=new List<string>();
                 foreach(var (id,member) in _harbourRouteSources[drive].Select((id,i)=>(id,i)))
                 {
@@ -95,7 +96,7 @@ public partial class Main
                     names.AddRange(Enumerable.Repeat(StreetName(road.Name),road.Points.Count-(member==0?0:1)));
                 }
                 if(names.Count!=points.Count)throw new InvalidOperationException($"Drive {drive} street names do not match its points");
-                float along=0;bool joined=route.Path.Points.Count==0;
+                float along=0;int before=route.Path.Points.Count;bool joined=before==0;
                 for(int i=0;i<points.Count && along<=until;i++)
                 {
                     if(i>0)along+=points[i].DistanceTo(points[i-1]);
@@ -104,6 +105,7 @@ public partial class Main
                     if(!joined && route.Path.Points[^1].DistanceTo(points[i])>=.12f)throw new InvalidOperationException($"{route.Number} drive {drive} does not start where the previous leg ends");
                     joined=true;route.Path.Add(points[i],0,names[i]);
                 }
+                if(route.Path.Points.Count==before)throw new InvalidOperationException($"{route.Number} drive {drive} adds no points: its cut starts past the end of the drive");
             }
             if(!route.Nathan){route.Path.Smooth();FitKerbLanes(route.Path);}
             // Bays sit 0.4 m nearer the kerb than the running lane unless the data names a lane.
@@ -782,7 +784,7 @@ public partial class Main
             await ToSignal(GetTree().CreateTimer(3),SceneTreeTimer.SignalName.Timeout);
             await Save("route-select");
             Briefing=true;await Save("briefing");Briefing=false;
-            Staged(1,Routes[1].Stops[5].Distance-28,false);StopIndex=5;await Save("h2-waterloo-stop");
+            Staged(1,Routes[1].Stops[2].Distance-28,false);StopIndex=2;await Save("h2-prince-edward-pole-stop");
             Staged(1,Routes[1].Stops[3].Distance-70,true);StopIndex=3;await Save("h2-mong-kok-cab");
             Staged(1,Routes[1].Stops[1].Distance-32,false);StopIndex=1;await Save("h2-wong-chuk-street");
             Staged(2,Routes[2].Stops[1].Distance-30,false);StopIndex=1;await Save("h3-tunnel-interchange");
