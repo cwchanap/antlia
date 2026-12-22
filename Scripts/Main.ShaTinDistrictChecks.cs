@@ -31,6 +31,10 @@ public partial class Main
         if(_easternShore.Length!=4 || TseungKwanOCoast().Sum(line=>line.Length-1)!=3692)
             throw new Exception("The eastern GPS shoreline must omit the survey clipping edges");
         var junction=HarbourRoads[_harbourRoadIndex["TD_100166"]].Points[0];
+        // The eastern tile must join Tate's Cairn without cutting it or walling off its own north edge.
+        if(ShaTinGroundHeight(new(5792,-6976))<250 ||
+            new[]{6048f,6400,7168}.Any(x=>Mathf.Abs(ShaTinGroundHeight(new(x,-7200))-ShaTinGroundHeight(new(x,-7168)))>30))
+            throw new Exception("Cliff where the Tseung Kwan O terrain tile joins Tate's Cairn");
         var space=GetWorld3D().DirectSpaceState;
         using(var survey=new RoadSurvey(this))
         {

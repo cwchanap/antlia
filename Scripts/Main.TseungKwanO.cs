@@ -8,6 +8,8 @@ public partial class Main
 {
     private Rect2 _tseungKwanOBounds;
     private Vector2[][] _easternShore=Array.Empty<Vector2[]>();
+    // The Sha Tin district's own heights, before the eastern tile is laid over them.
+    private float[] _districtOnlySurvey=Array.Empty<float>();
 
     private readonly record struct Footbridge(int Id,Vector2 Start,Vector2 End,float Width);
     private Footbridge[] _footbridges=Array.Empty<Footbridge>();
@@ -55,6 +57,7 @@ public partial class Main
         var combined=new float[columns*rows];
         for(int row=0;row<_shaTinTerrainRows;row++)
             Array.Copy(_shaTinSurvey,row*_shaTinTerrainColumns,combined,row*columns,_shaTinTerrainColumns);
+        _districtOnlySurvey=(float[])combined.Clone();
         int i=0;
         foreach(var sample in samples.EnumerateArray())
         {
