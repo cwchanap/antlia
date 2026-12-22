@@ -98,14 +98,14 @@ jobs:
       - name: Build, import and check map guides
         if: github.event_name == 'pull_request'
         run: ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --map-guides-check
-      # TEMPORARY: remove once H2 and H3 stops are re-surveyed. Prints ANTILA_SURVEY*, *_PIN and coverage lines.
-      - name: TEMP stop survey
+      # PROVISIONAL: remove once H2 and H3 stops are re-surveyed. Prints ANTILA_SURVEY*, *_PIN and coverage lines.
+      - name: PROVISIONAL stop survey
         if: github.event_name == 'pull_request'
         continue-on-error: true
         timeout-minutes: 20
         run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --stop-survey'
-      # TEMPORARY: confirms moved stop reservations leave the baked terrain masks unchanged.
-      - name: TEMP terrain mask check
+      # PROVISIONAL: confirms the pinned scenery reservations leave the baked terrain masks as committed.
+      - name: PROVISIONAL terrain mask check
         if: github.event_name == 'pull_request'
         continue-on-error: true
         timeout-minutes: 20

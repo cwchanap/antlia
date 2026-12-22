@@ -36,7 +36,7 @@ public partial class Main
         {
             var xy=fixture.GetProperty("position");var at=new Vector3(xy[0].GetSingle(),0,xy[1].GetSingle());
             float radius=fixture.GetProperty("radius").GetSingle(),scale=fixture.GetProperty("scale").GetSingle();
-            if(!ClearOfServiceStops(at,radius))continue;
+            if(!ClearOfSceneryReservations(at,radius))continue;
             PlaceScenery(fixture.GetProperty("asset").GetString()!,at,fixture.GetProperty("yaw").GetSingle(),Vector3.One*scale,900);
             _islandDetails.Add((at,radius));_recreationProps.Add((fixture.GetProperty("site").GetString()!,at,radius));
         }

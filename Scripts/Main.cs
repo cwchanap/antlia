@@ -1098,9 +1098,9 @@ public partial class Main : Node3D
                 await CheckWaterfrontDrives();
                 QuitGame();return;
             }
-            // The survey only measures, so it runs ahead of the scenery pins that moved stops disturb.
+            // The survey only measures, so it runs ahead of the checks and still reports when one of them would fail.
             if(OS.GetCmdlineUserArgs().Contains("--stop-survey")){await SurveyStops();return;}
-            // PROVISIONAL: a scenery pin must not hide the service drives while H2/H3 stops are re-surveyed.
+            // PROVISIONAL: a failed scenery pin must not hide the service drives while H2/H3 are re-surveyed.
             Exception? scenery=null;
             try{CheckHarbourSceneryFiltering();}
             catch(Exception error) when(OS.GetCmdlineUserArgs().Contains("--route-check")){scenery=error;GD.Print("ANTILA_SCENERY_CHECK_FAILED: "+error.Message);}

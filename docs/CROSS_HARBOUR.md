@@ -1,6 +1,6 @@
 # Cross-Harbour Tunnel extension
 
-The [December direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the southbound free drive to the bore containing `ID_06075` and the northbound return to the bore containing `ID_010882`. **T** still launches from Hung Hom. **M** shows the selected crossing. The stored service distances for H3 refer to the earlier scheduled alignment.
+The [December direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the southbound free drive to the bore containing `ID_06075` and the northbound return to the bore containing `ID_010882`. **T** still launches from Hung Hom. **M** shows the selected crossing. H3 crosses in the southbound bore, the same legal direction as the free drive; see [bus routes](ROUTES.md).
 
 The 8 October 2026 [government-map corrections](GOVERNMENT_MAP_FIXES.md) supersede the earlier island boundary, flattened elevated-road geometry and exact-metre-scale wording below. Earlier verification records apply to their original snapshots.
 

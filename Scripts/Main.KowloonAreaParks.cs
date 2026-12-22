@@ -90,7 +90,7 @@ public partial class Main
     private void AddAreaParkFixture(JsonElement row,string name,float radius,float scale)
     {
         var at=AreaParkPoint(row,0);
-        if(!ClearOfServiceStops(at,radius))return;
+        if(!ClearOfSceneryReservations(at,radius))return;
         PlaceScenery(name,at,0,Vector3.One*scale,900);
         _islandDetails.Add((at,radius));
         _kowloonAreaParkFixtures.Add(at);
