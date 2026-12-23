@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Antila is a single-scene Godot 4.6 **.NET / C#** bus-driving prototype set in Tsim Sha Tsui / Jordan, Kowloon. Road alignments and building massing come from HK Government open data; everything else is authored. See `README.md` for the player-facing description and `docs/PLAN.md` for scope.
+Antila is a single-scene Godot 4.6 **.NET / C#** bus-driving prototype set in Tsim Sha Tsui / Jordan, Kowloon. Road alignments, building massing and the bus route lines and stops come from HK Government open data; everything else is authored. See `README.md` for the player-facing description and `docs/PLAN.md` for scope.
 
 ## Build, run, verify
 
@@ -32,10 +32,10 @@ Godot user args (all defined in `Main._Ready`):
 | `--streaming-loader-check` | Isolated failed-load token cleanup and repaired-asset retry regression |
 | `--map-buffer-check` | HUD map geometry, native render-buffer budget and 2× resize refresh; requires the native renderer, not headless |
 | `--self-test` | Everything: terrain and HUD map checks, building streaming, markings, footpaths, audio, regressions, signals, harbour drives, routes, then a physically driven 1.08 km route through all three stops. `--shard=harbour`, `shatin` or `tko` runs only those drives and their checks; `--shard=core` runs the rest |
-| `--route-check` | Route table, menu/briefing/results flow, missed and abandoned trips, then H1, H2 and H3 driven terminus to terminus; add `--route=H2` to drive one route |
+| `--route-data-check` | Assemble and dry-drive every bus route from JSON alone (no binary assets), then quit |
+| `--route-check` | Route data, every route's stops, menu/briefing/results flow, missed and abandoned trips, then KMB 281 driven terminus to terminus; `--route=<number>` or `--route=all` drives others |
 | `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and chips, collision box, a short drive, chase and cab cameras, stop-line distance, a 180 km/h private car run over a crest on the Ma On Shan Bypass, and bus doors/seats/blinds after switching back; also part of `--self-test` |
 | `--vehicle-capture` | Save the vehicle picker and each vehicle's chase and cab views to `evidence/vehicles/`, then quit |
-| `--stop-survey` | Prints fitted lanes and candidate stop sites (S shelter, P pole) for H2/H3, then quits |
 | `--road-check` / `--footpath-check` / `--building-check` / `--signal-check` | Early-exit subsets of the same `RunChecks` cascade — cheapest first |
 | `--capture`, `--signal-capture`, `--audio-review`, `--route-capture` | Save rendered/recorded evidence, then quit |
 | `--building-review`, `--footpath-review`, `--road-review` | Scenery capture sets; add `--before` to write `before-*` filenames |
@@ -65,7 +65,9 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 - `Main.cs` — lifecycle, terrain/street/neighborhood construction, camera, service progression, captures, `RunChecks`
 - `Main.BuildingStreaming.cs` / `Main.BuildingStreamingChecks.cs` — building chunk residency and its loader/streaming regressions
 - `Main.MapChecks.cs` — HUD map geometry and native render-buffer/resize checks
-- `Main.Routes.cs` — `ServiceRoute`, `Data/routes.json` loading, kerbside lane fitting, stop construction (shelter or pole), route select/briefing/results flow, `CheckRoutes` and the scripted `DriveRoute` test driver
+- `Main.Routes.cs` — `ServiceRoute`, the `Data/bus-routes.json` catalog, progress tracking, route select/briefing/results flow
+- `Main.RouteBuild.cs` — `LoadLine` (road sections to route line, kerbside lane fitting) and stop construction (shelter or pole)
+- `Main.RouteChecks.cs` — `CheckRouteData`, `CheckRoutes`, the scripted `DriveRoute` test driver and route captures
 - `Main.Signals.cs` — `TrafficSignal`, `SignalAspect`, 48 approaches across 14 junctions
 - `Main.Vehicles.cs` — the session's vehicle pick, the picker's keys and clicks, vehicle checks and captures; `Hud.Vehicles.cs` draws the picker row
 - `Main.RoadDetails.cs`, `Main.Footpaths.cs`, `Main.BuildingReview.cs`, `Main.AudioReview.cs`
@@ -73,11 +75,11 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 
 Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `VehicleProfile` (the drivable vehicle table, see `docs/VEHICLES.md`), `BusController : CharacterBody3D` (one body for every vehicle: `Apply` swaps model, wheels, doors, collision box, audio and camera offsets; `VehicleProfile.Doors` and `.Cockpit` gate those features, which only the bus has; `Coach` is the fitted double-decker, which carries the blinds, seats and lamps), `Hud : Control` (partial; `Hud.Routes.cs` draws route select, briefing, turn banner and results; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
 
-`LoadRoutes` runs after the harbour and Sha Tin road alignments are ready, before buildings and decorative scenery. Decorative scenery keeps out of the fixed `SceneryStopReservations` sites (the pre-December stop sites that the seeded scenery and baked terrain masks depend on), so moving a stop moves no scenery; `ClearOfServiceStops` covers the live bays for walkers and checks. H2/H3 use the direction-signed drives from `LoadDriveDirections`. `BuildStops` later fits and constructs the actual stops against the finished lots and scenery; do not load the route table a second time there. H1 reuses RoadMap's 5 m stations exactly; H2/H3 run on a smoothed reference line with lanes fitted to the carriageway widths (see `docs/ROUTES.md`). `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`.
+`LoadRoutes` runs after the harbour and Sha Tin road alignments are ready. It reads the catalog and builds only the selected route's line; `LoadLine` builds others when first selected, and `BuildStops` fits their stops once the world exists. Decorative scenery keeps out of the fixed `SceneryStopReservations` sites (stop sites of the earlier fictional services that the seeded scenery and baked terrain masks depend on), so changing routes moves no scenery; `ClearOfServiceStops` covers the live bays for walkers and checks. Trip progress follows the bus from its last position (`Track`), because routes cross their own roads — do not replace it with a whole-line nearest-point lookup. `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`. See `docs/ROUTES.md`.
 
 **`RoadMap`** is the geometric authority. It parses `Data/nathan-road.json` at construction, joins same-name segments into polylines, and exposes the queries the rest of the build depends on: `At(distance, lane)`, `Forward`/`Heading`, `Project(position)`, `CanPaintLane`, `ClearOfRoads`, `LotClear`, `NearSideRoad`. It also generates the three-channel terrain surface mask (asphalt / paving / park) at 3 px per metre, consumed by `Assets/Materials/terrain.gdshader`. One blended terrain surface replaces stacked road meshes — do not add coplanar road geometry.
 
-**Coordinates:** +X east, **−Z north**, 1 world unit = 1 metre, ground plane at Y = 0. Route positions are expressed as a distance along the H1 corridor (or a `RoutePath`) plus a signed lane offset, negative to the left (the H1 northbound driving lane is −7.3).
+**Coordinates:** +X east, **−Z north**, 1 world unit = 1 metre, ground plane at Y = 0. Route positions are expressed as a distance along the Nathan Road corridor (or a `RoutePath`) plus a signed lane offset, negative to the left (the corridor's northbound driving lane is −7.3).
 
 **Physics layers:** layer 1 = world/static, layer 2 = bus. The bus is a kinematic `CharacterBody3D` with a bicycle steering model — no suspension or drivetrain sim.
 
@@ -98,6 +100,7 @@ Use explicit binary targets for GLB, PNG, RES, WAV, OGG, MP3, compressed survey 
 The game ships fully offline with **no Python, Shapely or network dependency at runtime**. Tools are regeneration-only:
 
 - `Tools/import_map.py` (stdlib only) — TD `CENTERLINE.kmz` → `Data/roads.geojson` + `Data/nathan-road.json`
+- `Tools/import_bus_routes.py` (stdlib only) — TD bus stops and route lines → `Data/bus-routes.json` + `Data/bus-routes/*.json`; a new route is one line in its `ROUTES` list
 - `Tools/import_buildings.py` — needs `.venv-geodata` (`uv venv .venv-geodata && uv pip install --python .venv-geodata/bin/python -r Tools/requirements-geodata.txt`); CSDI footprints → `Data/building-layout.json`
 - `Tools/import_open_spaces.py` — same geodata environment; selected iB1000 sites/sports → `Data/mong-kok-open-spaces.json`; source boundaries, authored planting/fittings
 - `Tools/model_*.py` / `import_passengers.py` — run **through Blender MCP**, not `python3`. Each creates its own isolated Blender scene, exports only its own objects to `Assets/Models/*.glb`, and restores the user's previous scene. Preserve that isolation in any new modeling script.
@@ -111,6 +114,6 @@ Data files carry provenance (source URL, download timestamp, SHA-256, origin). R
 - **Every change is verified in-engine and recorded.** `evidence/` holds the run logs and rendered PNGs referenced from `README.md` and `docs/`; `--*-review` flags with `--before` produce before/after pairs. `Art/before-*/` keeps prior asset states for comparison.
 - Each feature area has a companion doc — `docs/ROUTES.md`, `docs/TRAFFIC_LIGHTS.md`, `docs/GOVERNMENT_BUILDINGS.md`, `docs/FOOTPATH_POLISH.md`, `docs/ROAD_POLISH.md`, `docs/AUDIO_ASSETS.md`, `docs/DECORATION_ASSETS.md`, `docs/REALISM_ASSETS.md`, `docs/PASSENGER_ASSETS.md`, `docs/VEHICLES.md` — covering sources, exact generation prompts, approximations and check commands. Update the matching doc alongside code.
 - C# is deliberately dense: compact one-line bodies, expression members, tuple lists as data tables, minimal spacing in the newer partials. `<Nullable>enable</Nullable>` is on; the codebase uses `= null!` for fields initialized in `_Ready`.
-- Numeric constants in checks (231 map points, 1150 m, 437 sections, 26 passengers, 53 roof probes; H2 3,283 m / 8 stops / 60 passengers, H3 5,019 m / 4 stops / 33 passengers) are asserted, not incidental. Changing the data means updating those assertions.
+- Numeric constants in checks (231 map points, 1150 m, 437 sections, 53 roof probes) are asserted, not incidental. Changing the data means updating those assertions.
 - The build is expected to be **0 warnings / 0 errors**.
-- Claims about the prototype stay honest: it is stylized, road widths/stops/traffic are authored, H1 is fictional, and no surveyed reconstruction or performance benchmark is claimed. Keep new documentation to that standard.
+- Claims about the prototype stay honest: it is stylized, road widths, lanes, traffic and waiting passengers are authored, and no surveyed reconstruction or performance benchmark is claimed. Keep new documentation to that standard.
