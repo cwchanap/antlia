@@ -29,6 +29,7 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         Check(Routes.Count>0 && Routes.Select(r=>r.Number).Distinct().Count()==Routes.Count,"route numbers must be unique");
+        int returns=0;
         foreach(var route in Routes)
         {
             LoadLine(route);
@@ -49,9 +50,29 @@ public partial class Main
                 float found=Track(route,path.At(d,route.LaneAt(d)),path.Forward(d),ref progress).Distance;
                 Check(Mathf.Abs(found-d)<3,$"{route.Number} progress jumps at {d} m ({path.StreetAt(d)}): {found:0} m");
             }
+            // Where the nearest line is an outbound pass, a bus that lost its place must rejoin the leg back once
+            // past that pass. Before it, the same pose is a bus facing the wrong way, which must not skip ahead.
+            for(float d=route.Start;d<=stops[^1].Distance;d+=5)
+            {
+                var at=path.At(d,route.LaneAt(d));var forward=path.Forward(d);
+                float outbound=path.Project(at).Distance,past=outbound+200;
+                if(forward.Dot(path.Forward(outbound))>-.9f || past>=d || path.Project(at,route.Start-60,route.Start+160).Gap<=25 ||
+                    path.Project(at,past-60,past+160).Gap<=25)continue;
+                returns++;
+                float stale=route.Start;
+                if(outbound>stale)
+                {
+                    Track(route,at,forward,ref stale);
+                    Check(stale==route.Start,$"{route.Number} skips ahead at {outbound:0} m ({path.StreetAt(outbound)}) to {stale:0} m");
+                }
+                stale=past;
+                float found=Track(route,at,forward,ref stale).Distance;
+                Check(Mathf.Abs(found-d)<3,$"{route.Number} does not rejoin the leg back at {d} m ({path.StreetAt(d)}): {found:0} m");
+            }
             var (time,worst,bay)=SimulateDrive(route);
             GD.Print($"ANTILA_ROUTE_DATA: {route.Number} {path.Length:0} m, {stops.Count} stops, {route.TotalPassengers} passengers, {path.Turns.Count} turns; simulated {time:0} s, worst lane error {worst:0.00} m, worst bay offset {bay:0.0} m");
         }
+        Check(returns>0,"the rejoin check needs a route that drives a road both ways");
         GD.Print($"ANTILA_ROUTE_DATA_OK: {Routes.Count} routes assembled and drivable");
     }
 
@@ -211,6 +232,7 @@ public partial class Main
         Press(Key.Enter);Press(Key.Down);
         Check(Idle() && Hud.Searching && Listed.Count==0,"no match must not open or start anything");
         Click(Hud.ClearSearchButton);Check(!Hud.Searching && Filter.Query=="" && Results()==every,"the clear button must reset the search");
+        Click(Hud.SearchBox);Click(Hud.ClearSearchButton);Check(!Hud.Searching,"the clear button must leave an empty search box");
         Click(Hud.SearchBox);await Type("281");Click(Hud.FreeCard);
         Check(ChoosingFreeDrive && !Hud.Searching && Filter.Query=="281","a click elsewhere must leave the search box");
         Press(Key.F,ctrl:true);Check(Hud.Searching && !ChoosingFreeDrive,"searching leaves free drive");

@@ -101,8 +101,9 @@ public sealed class RoutePath
     public float Heading(float distance) => Mathf.Atan2(-Forward(distance).X, -Forward(distance).Z);
 
     // Height joins plan distance so a deep tunnel never projects onto the street above it.
-    // A distance window keeps routes that cross or repeat their own roads on the right pass.
-    public (float Distance, float Lateral, float Gap) Project(Vector3 position, float from = 0, float to = float.MaxValue)
+    // A distance window keeps routes that cross or repeat their own roads on the right pass. A facing
+    // leaves out segments that run against it: a road driven both ways has one centreline for both.
+    public (float Distance, float Lateral, float Gap) Project(Vector3 position, float from = 0, float to = float.MaxValue, Vector3 facing = default)
     {
         float best = float.MaxValue, along = 0, lateral = 0;
         int count = _smooth.Count > 0 ? _smooth.Count : Points.Count;
@@ -113,6 +114,7 @@ public sealed class RoutePath
             var b = _smooth.Count > 0 ? _smooth[i + 1].Centre : Points[i + 1];
             var delta = b - a;
             var flat = new Vector3(delta.X, 0, delta.Z);
+            if (flat.Dot(facing) < 0) continue;
             var offset = new Vector3(position.X - a.X, 0, position.Z - a.Z);
             float t = Mathf.Clamp(offset.Dot(flat) / Mathf.Max(flat.LengthSquared(), .0001f), 0, 1);
             var side = offset - flat * t;

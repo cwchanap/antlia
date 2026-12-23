@@ -118,10 +118,11 @@ public partial class Main
         if(e is InputEventKey {Pressed:true,Keycode:Key.F12}){Capture();return;}
         Vector2? at=e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click?Hud.Virtual(click.Position):null;
         if(Briefing){BriefingInput(e,at);return;}
+        bool searching=Hud.Searching; // a click leaves the box before its target is read
         if(e is InputEventMouseButton {Pressed:true})Hud.LeaveSearch();
         // Ahead of the shortcuts, where F starts the Kai Tak drive.
         if(e is InputEventKey {Pressed:true,Keycode:Key.F} find && (find.CtrlPressed || find.MetaPressed)){Hud.FocusSearch();return;}
-        if(at is {} point && ListClick(point))return;
+        if(at is {} point && ListClick(point,searching))return;
         if(FreeDriveMenuInput(e))return;
         int slot=CardKey(e),turn=Arrow(e);
         if(e.IsActionPressed("menu_up"))SelectDriveCard(-1);
@@ -135,14 +136,15 @@ public partial class Main
     }
 
     // Mouse targets of the result list: search box, chips, cards and both pagers.
-    private bool ListClick(Vector2 at)
+    private bool ListClick(Vector2 at,bool searching)
     {
         bool preview=!ChoosingFreeDrive && Listed.Count>0;
         var (areas,lengths)=Hud.FilterChips();
         int area=areas.FindIndex(c=>c.Rect.HasPoint(at)),length=lengths.FindIndex(c=>c.Rect.HasPoint(at));
         var page=PageRoutes;
         int slot=Enumerable.Range(0,page.Count).FirstOrDefault(i=>Hud.RouteCard(i).HasPoint(at),-1);
-        if(Filter.Query!="" && Hud.ClearSearchButton.HasPoint(at))Hud.ClearSearch();
+        // The box reads "ESC  Clear" while it has focus, even when empty.
+        if((searching || Filter.Query!="") && Hud.ClearSearchButton.HasPoint(at))Hud.ClearSearch();
         else if(Hud.SearchBox.HasPoint(at))Hud.FocusSearch();
         else if(area>=0){Filter.Area=areas[area].Area;ApplyFilter();}
         else if(length>=0){Filter.Length=lengths[length].Length;ApplyFilter();}
