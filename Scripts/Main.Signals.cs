@@ -261,6 +261,13 @@ public partial class Main
         SetPhysicsProcess(false); Bus.SetPaused(true);
         var savedTraffic = _traffic.ToArray();
         float clock = _signalClock;
+        // Start from the spawn layout, so wherever traffic had got to cannot block the queue checked below.
+        for (int i = 0; i < _traffic.Count; i++)
+        {
+            float at = TaxiSpawnDistance(i);
+            _traffic[i].Body.Transform = new(new Basis(Vector3.Up, Map.Heading(at) + Mathf.Pi), Map.At(at, 7.35f));
+            _traffic[i] = (_traffic[i].Body, at);
+        }
         _signalClock = 30; UpdateSignals();
         var north = _signals[0];
         var right = north.Forward.Cross(Vector3.Up);
