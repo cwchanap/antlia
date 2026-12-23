@@ -31,6 +31,8 @@ Godot user args (all defined in `Main._Ready`):
 | `--map-buffer-check` | HUD map geometry, native render-buffer budget and 2× resize refresh; requires the native renderer, not headless |
 | `--self-test` | Everything: terrain and HUD map checks, building streaming, markings, footpaths, audio, regressions, signals, harbour drives, routes, then a physically driven 1.08 km route through all three stops |
 | `--route-check` | Route table, menu/briefing/results flow, missed and abandoned trips, then H1, H2 and H3 driven terminus to terminus; add `--route=H2` to drive one route |
+| `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and chips, collision box, a short drive, chase and cab cameras, stop-line distance, and bus doors/seats/blinds after switching back; also part of `--self-test` |
+| `--vehicle-capture` | Save the vehicle picker and each vehicle's chase and cab views to `evidence/vehicles/`, then quit |
 | `--stop-survey` | Prints fitted lanes and candidate stop sites (S shelter, P pole) for H2/H3, then quits |
 | `--road-check` / `--footpath-check` / `--building-check` / `--signal-check` | Early-exit subsets of the same `RunChecks` cascade — cheapest first |
 | `--capture`, `--signal-capture`, `--audio-review`, `--route-capture` | Save rendered/recorded evidence, then quit |
@@ -63,10 +65,11 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 - `Main.MapChecks.cs` — HUD map geometry and native render-buffer/resize checks
 - `Main.Routes.cs` — `ServiceRoute`, `Data/routes.json` loading, kerbside lane fitting, stop construction (shelter or pole), route select/briefing/results flow, `CheckRoutes` and the scripted `DriveRoute` test driver
 - `Main.Signals.cs` — `TrafficSignal`, `SignalAspect`, 48 approaches across 14 junctions
+- `Main.Vehicles.cs` — the session's vehicle pick, the picker's keys and clicks, vehicle checks and captures; `Hud.Vehicles.cs` draws the picker row
 - `Main.RoadDetails.cs`, `Main.Footpaths.cs`, `Main.BuildingReview.cs`, `Main.AudioReview.cs`
 - `Main.OpenSpaces.cs` — government-bounded Mong Kok recreation surfaces, furniture and checks
 
-Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `BusController : CharacterBody3D`, `Hud : Control` (partial; `Hud.Routes.cs` draws route select, briefing, turn banner and results; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
+Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `VehicleProfile` (the drivable vehicle table, see `docs/VEHICLES.md`), `BusController : CharacterBody3D` (one body for every vehicle: `Apply` swaps model, collision box, audio and camera offsets; `Coach` is the fitted double-decker, the only one with doors, seats, blinds and a cockpit), `Hud : Control` (partial; `Hud.Routes.cs` draws route select, briefing, turn banner and results; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
 
 `LoadRoutes` runs after the harbour and Sha Tin road alignments are ready, before buildings and decorative scenery. Decorative scenery keeps out of the fixed `SceneryStopReservations` sites (the pre-December stop sites that the seeded scenery and baked terrain masks depend on), so moving a stop moves no scenery; `ClearOfServiceStops` covers the live bays for walkers and checks. H2/H3 use the direction-signed drives from `LoadDriveDirections`. `BuildStops` later fits and constructs the actual stops against the finished lots and scenery; do not load the route table a second time there. H1 reuses RoadMap's 5 m stations exactly; H2/H3 run on a smoothed reference line with lanes fitted to the carriageway widths (see `docs/ROUTES.md`). `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`.
 
@@ -104,7 +107,7 @@ Data files carry provenance (source URL, download timestamp, SHA-256, origin). R
 ## Working conventions
 
 - **Every change is verified in-engine and recorded.** `evidence/` holds the run logs and rendered PNGs referenced from `README.md` and `docs/`; `--*-review` flags with `--before` produce before/after pairs. `Art/before-*/` keeps prior asset states for comparison.
-- Each feature area has a companion doc — `docs/ROUTES.md`, `docs/TRAFFIC_LIGHTS.md`, `docs/GOVERNMENT_BUILDINGS.md`, `docs/FOOTPATH_POLISH.md`, `docs/ROAD_POLISH.md`, `docs/AUDIO_ASSETS.md`, `docs/DECORATION_ASSETS.md`, `docs/REALISM_ASSETS.md`, `docs/PASSENGER_ASSETS.md` — covering sources, exact generation prompts, approximations and check commands. Update the matching doc alongside code.
+- Each feature area has a companion doc — `docs/ROUTES.md`, `docs/TRAFFIC_LIGHTS.md`, `docs/GOVERNMENT_BUILDINGS.md`, `docs/FOOTPATH_POLISH.md`, `docs/ROAD_POLISH.md`, `docs/AUDIO_ASSETS.md`, `docs/DECORATION_ASSETS.md`, `docs/REALISM_ASSETS.md`, `docs/PASSENGER_ASSETS.md`, `docs/VEHICLES.md` — covering sources, exact generation prompts, approximations and check commands. Update the matching doc alongside code.
 - C# is deliberately dense: compact one-line bodies, expression members, tuple lists as data tables, minimal spacing in the newer partials. `<Nullable>enable</Nullable>` is on; the codebase uses `= null!` for fields initialized in `_Ready`.
 - Numeric constants in checks (231 map points, 1150 m, 437 sections, 26 passengers, 53 roof probes; H2 3,283 m / 8 stops / 60 passengers, H3 5,019 m / 4 stops / 33 passengers) are asserted, not incidental. Changing the data means updating those assertions.
 - The build is expected to be **0 warnings / 0 errors**.

@@ -1,6 +1,6 @@
 # Antila — Kowloon Bus
 
-A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour, Sha Tin and the Tseung Kwan O area of Sai Kung District, Hong Kong. Explore in Free drive or pick one of three fictional services and drive a cream-and-red double-decker to its terminus. H1 runs up Nathan Road from Tsim Sha Tsui to Jordan, H2 runs south from Sham Shui Po through Mong Kok to Jordan, and H3 crosses the harbour from Tsim Sha Tsui East to Wan Chai. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
+A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour, Sha Tin and the Tseung Kwan O area of Sai Kung District, Hong Kong. Explore in Free drive or pick one of three fictional services and drive a cream-and-red double-decker to its terminus. Free drives can also use a minibus, taxi or private car. H1 runs up Nathan Road from Tsim Sha Tsui to Jordan, H2 runs south from Sham Shui Po through Mong Kok to Jordan, and H3 crosses the harbour from Tsim Sha Tsui East to Wan Chai. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
 
 ![Expanded Kowloon and Cross-Harbour map](evidence/lai-chi-kok-expansion-2026-10-12/map.png)
 
@@ -10,7 +10,7 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour
 
 If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc`, [restore the assets with DVC](docs/DVC.md) before opening Godot. The game runs offline after setup.
 
-**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of 16 starting points with a click or **Left / Right**, then press **Enter**. **R** resets to that starting point and **Tab** returns to the menu. The 39 guided drives have their own shortcuts. Try **F1** for the [Tseung Kwan O to Hang Hau circuit](docs/TSEUNG_KWAN_O.md) or **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back. **Shift+1** through **Shift+9** also work for the nine circuits.
+**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of 16 starting points with a click or **Left / Right**, pick a [vehicle](docs/VEHICLES.md) (bus, minibus, taxi or private car) with a click or **`[` / `]`**, then press **Enter**. Guided drives use the same pick; services are always driven in the bus. **R** resets to that starting point and **Tab** returns to the menu. The 39 guided drives have their own shortcuts. Try **F1** for the [Tseung Kwan O to Hang Hau circuit](docs/TSEUNG_KWAN_O.md) or **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back. **Shift+1** through **Shift+9** also work for the nine circuits.
 
 The corner GPS follows the bus with the road ahead at the top. **M** opens a north-up street map centered on your position. Drag or press the arrow keys to pan. Zoom with the wheel or **+ / −** and press **Home** to recenter. On a service or guided drive, press **Enter** on the map for the complete itinerary. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
 
@@ -34,12 +34,13 @@ Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C pic
 | --- | --- |
 | Up / Down, 1–3 | Move between the four cards or select a numbered service |
 | Space on the menu | Choose Free drive. Left / Right selects a starting point. |
+| `[` / `]` on the Free drive card | Change vehicle: bus, minibus, taxi or private car |
 | Enter | Open the briefing, start the route, or leave the results |
 | W / Up | Accelerate |
 | S / Down | Brake |
 | A, D / Left, Right | Steer |
 | Space | Handbrake, held |
-| E | Open / close left-side doors, while stopped |
+| E | Open / close left-side doors, while stopped (bus only) |
 | Q | Drive / reverse, while stopped |
 | C | Chase / right-hand cab camera |
 | M | Open the nearby street map. M or Escape closes it and restores the previous pause state. |
@@ -60,7 +61,7 @@ Choose H1, H2 or H3 with Up / Down or 1–3, press Enter for the briefing (C pic
 | X | Start the Hammer Hill → Choi Hung drive from route select or while stopped |
 | Z | Start the Stonecutters Island drive from route select or while stopped |
 | Shift+Z | Start the westbound Lin Cheung Road waterfront drive from route select or while stopped |
-| `[` / `]` | Start Beacon Hill eastbound / westbound from route select or while stopped |
+| `[` / `]` | Start Beacon Hill eastbound / westbound from route select (other than the Free drive card) or while stopped |
 | `\` | Start the Lai Po Road to Hing Wah Street West link from route select or while stopped |
 | `/` | Start the westbound Ching Cheung Road drive from route select or while stopped |
 | 4 | Start the Diamond Hill Station interchange drive from route select or while stopped |
@@ -133,6 +134,7 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - Scattered park trees, connected park paths, and physical outer boundaries. Nathan Road now connects through both former internal barriers to the surrounding junctions.
 - A 10.7 m double-decker modeled through Blender MCP, with sliding doors, turning hubs and a right-hand driving cab with working speed and steering gauges.
 - A C# bicycle steering model with acceleration, braking, reverse, collision response and a door movement interlock.
+- A minibus, taxi and private car for free and guided drives, each with its own size, speed and cameras. Their models and sounds are [placeholders](docs/VEHICLES.md).
 - Forty-eight traffic-light approaches at fourteen junctions, with Blender-modeled poles, lit lenses, stop lines, coordinated phases and taxi stopping.
 - A chase camera that pulls forward at physical walls, plus map controls that keep driving, doors, gear and traffic paused.
 - Sequential boarding, 26 passengers, a fitted district minimap and full M-key overview, pause/restart and completion summary.
@@ -278,7 +280,9 @@ Verified on 13 September 2026: the full self-test passes both tunnel directions,
 
 ```sh
 ./run.command --headless -- --self-test
+./run.command --headless -- --vehicle-check
 ./run.command -- --capture
+./run.command -- --vehicle-capture
 ./run.command -- --signal-capture
 ./run.command -- --audio-review
 python3 Tools/generate_audio.py --check-review
