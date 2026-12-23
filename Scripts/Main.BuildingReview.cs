@@ -281,7 +281,7 @@ public partial class Main
         string folder=(OS.GetCmdlineUserArgs().Contains("--before")?"before-":"")+(roads?"road-review":footpaths?"footpath-review":"building-review");
         System.IO.Directory.CreateDirectory(ProjectSettings.GlobalizePath("res://evidence/"+folder));
         await ToSignal(GetTree().CreateTimer(1),SceneTreeTimer.SignalName.Timeout);
-        float parkStop=Map.Stops[1].Distance;
+        float parkStop=ParkBay;
         var landing=_crossingLandings.MinBy(l=>l.Origin.DistanceSquaredTo(Map.At(parkStop)));
         var chatham=Map.NearestStreet(new(390,0,-545),"CHATHAM ROAD SOUTH");
         var axis=chatham.Forward.Z<0?chatham.Forward:-chatham.Forward;
@@ -290,7 +290,7 @@ public partial class Main
         var views=roads?new[] {
             ("nathan-approach",Map.At(305,-7.3f)+Vector3.Up*3,Map.At(350,-5)),
             ("haiphong-junction",Map.At(325,-8)+Vector3.Up*30,Map.At(350)),
-            ("park-bus-bay",Map.At(505,-3)+Vector3.Up*32,Map.At(529,-5)),
+            ("park-bus-bay",Map.At(parkStop-30,-3)+Vector3.Up*32,Map.At(parkStop-6,-5)),
             ("canton-lanes",new Vector3(-414,25,-651),new Vector3(-406,0,-706)),
             ("chatham-junction",new Vector3(420,60,-565),new Vector3(397,0,-611)),
             ("chatham-driver",driver-axis*12+Vector3.Up*3,driver+axis*55+Vector3.Up),

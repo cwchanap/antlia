@@ -183,9 +183,20 @@ public partial class Main
     // Obstacles standing before any stop was built, so a route's stops do not depend on which routes came first.
     private (Vector3 Center,float Radius)[]? _stopSiteObstacles;
 
-    // The world build step: the selected route's stops and the marker over the next bay.
+    // Bays of the services that run on Nathan Road. Its lane paint is laid once, so it breaks at these
+    // whichever service is selected.
+    private readonly List<(string Name,Vector3 P,Vector3 F)> _nathanBays=new();
+    // The evidence views aim at the default service's second bay: KMB 1, Kimberley Road, beside Kowloon Park.
+    private float ParkBay=>Map.Project(Route.Path.At(Route.Stops[1].Distance)).Distance;
+
+    // The world build step: those bays, the selected route's stops and the marker over the next bay.
     private void BuildStops()
     {
+        foreach(var route in Routes.Where(r=>FileAccess.GetFileAsString("res://Data/"+r.File).Contains("\"NATHAN\"")))
+        {
+            FitStops(route);
+            _nathanBays.AddRange(route.Stops.Select(s=>(s.Name,route.Path.At(s.Distance,s.Lane),route.Path.Forward(s.Distance))));
+        }
         BuildStops(Route);ShowStops(queues:true);
         _stopMarker=new Node3D();AddChild(_stopMarker);
         var targetMat=new StandardMaterial3D {AlbedoColor=new Color(.39f,.85f,.7f,.32f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,
@@ -194,13 +205,33 @@ public partial class Main
         GD.Print($"ANTILA_ROUTES: {Routes.Count} routes; built {Route.Number}, {Route.Stops.Count} stops, {Route.Path.Length/1000:0.00} km");
     }
 
+    // Moves each stop to where its bay and street furniture have room.
+    private void FitStops(ServiceRoute route)
+    {
+        if(route.Sites.Count>0)return;
+        LoadLine(route);
+        var shared=_kerbGrid;_kerbGrid=BuildKerbGrid(CellsAlong(route.Path));
+        _stopSiteObstacles??=_footpathObstacles.ToArray();
+        var path=route.Path;
+        for(int i=0;i<route.Stops.Count;i++)
+        {
+            var stop=route.Stops[i];
+            var (d,pole,clear)=FitStop(path,stop.Distance,i==0?41:route.Stops[i-1].Distance+40,
+                i==route.Stops.Count-1?path.Length-19:route.Stops[i+1].Distance-40);
+            route.Stops[i]=(stop.Name,stop.Chinese,d,path.BaseLane(d)-.4f,stop.Passengers);
+            route.Sites.Add((pole,clear));
+        }
+        route.Start=Mathf.Max(8,route.Stops[0].Distance-33);
+        _kerbGrid=shared;
+    }
+
     // Bay paint, shelters or poles and waiting queues, under one node so only the selected service is out.
     private void BuildStops(ServiceRoute route)
     {
         if(route.Furniture!=null)return;
+        FitStops(route);
         var furniture=new Node3D {Name="Service_"+route.Number};AddChild(furniture);route.Furniture=furniture;
         var shared=_kerbGrid;_kerbGrid=BuildKerbGrid(CellsAlong(route.Path));
-        _stopSiteObstacles??=_footpathObstacles.ToArray();
         using var paint=new SurfaceTool();paint.Begin(Mesh.PrimitiveType.Triangles);
         var path=route.Path;
         void Bay(float d,float lane,float width,float length)
@@ -214,11 +245,8 @@ public partial class Main
         for(int i=0;i<route.Stops.Count;i++)
         {
             var stop=route.Stops[i];
-            var (d,pole,clear)=FitStop(path,stop.Distance,i==0?41:route.Stops[i-1].Distance+40,
-                i==route.Stops.Count-1?path.Length-19:route.Stops[i+1].Distance-40);
-            float lane=path.BaseLane(d)-.4f;
-            route.Stops[i]=stop=(stop.Name,stop.Chinese,d,lane,stop.Passengers);
-            route.Sites.Add((pole,clear));
+            var (pole,clear)=route.Sites[i];
+            float d=stop.Distance,lane=stop.Lane;
             if(pole)
             {
                 // Narrow pavements take a flag pole beside the bay door instead of a shelter.
@@ -264,7 +292,6 @@ public partial class Main
         var mesh=new MeshInstance3D {Mesh=paint.Commit(),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride=new StandardMaterial3D {AlbedoColor=new("e1b954"),Roughness=.95f}};
         furniture.AddChild(mesh);
-        route.Start=Mathf.Max(8,route.Stops[0].Distance-33);
         _kerbGrid=shared;
         // Walkers give way to the bays and queues.
         foreach(var walker in _walkers.Where(w=>new[]{-1,0,1}.Any(end=>!ClearOfStops(route,w.Center+w.Direction*w.HalfLength*end,.64f))).ToArray())
@@ -278,7 +305,9 @@ public partial class Main
     private (float Distance,bool Pole,bool Clear) FitStop(RoutePath path,float at,float low,float high)
     {
         var offsets=new[]{0f,-4,4,-8,8,-12,12,-16,16,-20,20}
-            .Where(o=>o==0 || at+o>=low && at+o<=high && Mathf.Abs(Mathf.AngleDifference(path.Heading(at+o-12),path.Heading(at+o+12)))<Mathf.DegToRad(8)).ToArray();
+            .Where(o=>o==0 || at+o>=low && at+o<=high && Mathf.Abs(Mathf.AngleDifference(path.Heading(at+o-12),path.Heading(at+o+12)))<Mathf.DegToRad(8))
+            // A bay never lies across a pedestrian crossing or a signal's stop line.
+            .Where(o=>ClearOfCrossingPaint(path.At(at+o,path.BaseLane(at+o)-.4f),path.Forward(at+o),4.4f,16)).ToArray();
         foreach(float offset in offsets)
         {
             float d=at+offset,lane=path.BaseLane(d)-.4f;

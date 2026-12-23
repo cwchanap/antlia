@@ -54,7 +54,7 @@ The tool matches each listed route to the game's own road sections, following on
 
 Everything on these screens also works with the mouse.
 
-**Search** matches the start of a route number, part of an area name, or part of a stop, origin or destination name in English or Chinese. A card found by a place says which one. Typing a listed route's whole number selects that route, so "1" does not leave 211 selected. **Filters** are one row of area chips and one row of length chips; they combine with the search. Area chips come from the catalog and length chips show only the bands that have a route, so a new route or area needs no menu code. Five cards show per page. The selected route is always one of the results, and with no results nothing can be started.
+**Search** matches the start of a route number, part of an area name, or part of a stop, origin or destination name in English or Chinese. A card found by a place says which one. Typing a listed route's whole number selects that route, so "1" does not leave 211 selected; a choice made afterwards with the arrows or chips stays. **Filters** are one row of area chips and one row of length chips; they combine with the search. Area chips come from the catalog and length chips show only the bands that have a route, so a new route or area needs no menu code. Five cards show per page. The selected route is always one of the results, and with no results nothing can be started.
 
 Stop lists show ten stops per page. The preview map numbers the listed stops that have room for a number and shows the rest as dots. The M map during a trip keeps the next stop in view.
 
@@ -74,7 +74,7 @@ The bus pulls toward a 70 km/h top speed, the legal cap for a bus in Hong Kong r
 
 ## How a route is laid out
 
-The catalog loads at startup. A route's line, lanes and turns are built when it is first selected. Its stops and queues are built with the world for the route selected then, otherwise on its first drive, so more routes do not slow loading and highlighting a card places nothing. Only the selected route's stops are out.
+The catalog loads at startup. A route's line, lanes and turns are built when it is first selected. Its stops and queues are built with the world for the route selected then, otherwise on its first drive, so more routes do not slow loading and highlighting a card places nothing. Only the selected route's stops are out. The exception is a route on Nathan Road: its line is built and its stops are placed with the world, because the corridor's lane lines and arrows break at its bays whichever route is selected.
 
 The harbour roads are government centrelines given authored widths. Bus lanes are fitted from those widths, not from surveyed lane markings.
 
@@ -82,7 +82,7 @@ The harbour roads are government centrelines given authored widths. Bus lanes ar
 - **Kerbside lane.** Every 2.5 m the fit scans left for the first 2.5 m of ground that no same-level carriageway covers. That edge plus 2.4 m is the running lane. On decks and in tubes the lane stays inside the hard edge. Inside left turns it moves toward the line, a median removes junction mouths, and lane changes are limited to 0.12 m per metre. On the Nathan Road corridor the lane stays at −7.3.
 - **Progress.** Guidance, stop detection and the map follow the bus from where it last was (60 m back to 160 m ahead), because routes cross and repeat their own roads. After a reset it rejoins the line where the bus is on it and heading the right way.
 - **Road edges.** The harbour and district roads are separate strips, and the lane may cut a junction corner or follow a merge onto the next one. Where a neighbouring strip sits a little above the bus underside, the bus rides over its edge (up to 0.35 m) instead of stopping against it. This applies only to road surfaces marked as continuous road profiles; walls, parapets and kerbs elsewhere still stop the bus.
-- **Stops.** A bay sits 0.4 m nearer the kerb than the running lane. A shelter needs clear pavement 4.9 m beyond the bay centre; otherwise a flag pole stands beside the bay door. Sites must be clear of building footprints, scenery, carriageways and the two Kowloon Park entrances on Nathan Road. Where the published position has no room, the bay moves up to 20 m along a straight stretch. Where nowhere has room for furniture and a full queue, a pole and its queue stand on the kerb edge; `--route-check` logs these.
+- **Stops.** A bay sits 0.4 m nearer the kerb than the running lane. A shelter needs clear pavement 4.9 m beyond the bay centre; otherwise a flag pole stands beside the bay door. Sites must be clear of building footprints, scenery, carriageways and the two Kowloon Park entrances on Nathan Road, and a bay never lies across a pedestrian crossing or a signal's stop line. Where the published position has no room, the bay moves up to 20 m along a straight stretch. Where nowhere has room for furniture and a full queue, a pole and its queue stand on the kerb edge; `--route-check` logs these.
 
 Generated park and street objects keep out of a fixed table of reserved corridors, `SceneryStopReservations`, taken from stop sites of the earlier fictional services. The seeded scenery and the baked terrain masks depend on that placement, so changing routes moves no scenery. Walking passengers feed neither, so they keep out of the current stops only; route-side walks are generated for the route selected when the world is built.
 
@@ -151,3 +151,12 @@ Checked the same day, without the binary assets:
 - The footpath check first failed: KMB 1's Kimberley Road shelter stood 3.6 m from the Kowloon Park entrance at 560 m. Stops now keep clear of both entrances and that bay moves 4 m.
 
 CI does not run `--self-test` on pull requests, and the full in-world run has not been done.
+
+### After a second code review
+
+Checked the same day, without the binary assets:
+
+- Build: 0 errors, and no warnings from the changed files. `--route-data-check` passed, including a menu check that types a route number, arrows to another result and presses Enter.
+- In stand-in worlds, `--route-check` drove KMB 281 and KMB 1, and the road marking, footpath and review-regression checks, the end of `--self-test`, the HUD check and the six services of the map guide check passed.
+- The crossing check, now run against real bays, first failed: KMB 1's Middle Road bay lay across the zebra crossing at 110 m and its shelter removed the west tactile landing. The bay now sits 12 m further on and the landing is back.
+- The `--capture` and review cameras were rendered with stand-in models and frame the Kimberley Road bay. The images in `evidence/` have not been regenerated.
