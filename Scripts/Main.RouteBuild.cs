@@ -360,7 +360,7 @@ public partial class Main
         bool Road(int i)
         {
             var s=_kerbGrid.Segments[i];
-            return s.Yb>-6 && flat.DistanceTo(Geometry2D.GetClosestPointToSegment(flat,s.A,s.B))<6+margin;
+            return s.Yb>-6 && flat.DistanceTo(Geometry2D.GetClosestPointToSegment(flat,s.A,s.B))<s.Half+margin;
         }
         return LotClear(flat,margin) && !_islandDetails.Any(d=>p.DistanceTo(d.Position)<d.Radius+margin) &&
             !(_stopSiteObstacles??_footpathObstacles.ToArray()).Any(o=>o.Center.DistanceTo(p)<o.Radius+margin) && Map.ClearOfRoads(p,margin) &&
