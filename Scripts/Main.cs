@@ -50,9 +50,9 @@ public partial class Main : Node3D
     private void BuildScene()
     {
         var args=OS.GetCmdlineUserArgs();
-        var shard=args.FirstOrDefault(a=>a.StartsWith("--shard"));
-        if(shard!=null && (!args.Contains("--self-test") || shard is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko")))
-            throw new Exception("Use --self-test --shard=core|harbour|shatin|tko, not "+shard);
+        var shards=args.Where(a=>a.StartsWith("--shard")).ToArray();
+        if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko")))
+            throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko, not "+string.Join(" ",shards));
         bool driveMemory=args.Contains("--drive-memory");
         _profileStartup=args.Contains("--startup-memory") || driveMemory;
         StartupMemory("initial");
