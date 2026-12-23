@@ -839,6 +839,10 @@ public partial class Main : Node3D
             float travel=(float)delta*6.5f;
             var (signal,metres)=NextSignal(body.Transform,2.25f);
             if(signal!=null && signal.Aspect!=SignalAspect.Green)travel=Mathf.Min(travel,Mathf.Max(0,metres-1.2f));
+            // Taxis share one lane, so they queue by distance along it. On a bend the lane point can step back up to
+            // 0.9 m; without this 1.5 m gap a taxi stepped into the one queued behind it and both stayed stuck for good.
+            foreach(var (other,at) in _traffic)
+                if(other!=body)travel=Mathf.Min(travel,Mathf.Max(0,Mathf.PosMod(distance-at,Map.Length-25)-6));
             float next=Mathf.PosMod(distance-12-travel,Map.Length-25)+12;
             var destination=new Transform3D(new Basis(Vector3.Up,Map.Heading(next)+Mathf.Pi),Map.At(next,7.35f));
             bool wraps=next>distance;
