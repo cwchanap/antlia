@@ -12,7 +12,7 @@ On a Mac, use **Shift+5** through **Shift+9** on the number row to avoid the sys
 | Shift+8 or F8 | Ma On Shan | Shek Mun via Wu Kai Sha | 11.54 km |
 | Shift+9 or F9 | Tai Wai | Wu Kai Sha via University Station | 23.27 km |
 
-Distances follow the horizontal centreline. The bus takes the left lane and rounds corners, so its odometer will differ. The first four starts also appear on the **Free drive** card. Select a place and press **Enter** to roam without a guide. **=** and **comma** still start the [Lion Rock Tunnel and Sun Tin Wai drives](SHA_TIN_COUNTRYSIDE.md). The three scheduled services are unchanged.
+Distances follow the horizontal centreline. The bus takes the left lane and rounds corners, so its odometer will differ. The first four starts also appear on the **Free drive** card. Select a place and press **Enter** to roam without a guide. **=** and **comma** still start the [Lion Rock Tunnel and Sun Tin Wai drives](SHA_TIN_COUNTRYSIDE.md).
 
 ## Extent
 
@@ -57,8 +57,8 @@ Run the in-engine checks with Godot 4.6.2 .NET. For MCP use the Godot project la
 | `--sha-tin-district-check` | The Wai’s 42 m upper podium, all 28 joins, grades, 384,517 support and headroom samples across the centreline, lane centres and both sides of the bus, all 161 crossings, cab names and speed postings, the six wheels at each launch, then five full circuits and the bypass with the real bus |
 | `--sha-tin-district-drives --circuit=F9` | A single circuit, including the return. Use F5 through F9, or `--circuit=bypass` for the Ma On Shan Bypass and its approaches |
 | `--sha-tin-check` | Retained terrain, both Lion Rock directions, station headroom and all six wheel positions on the Sun Tin Wai loop |
-| `--map-guides-check` | All 16 starts, 39 guided drives and three services, map switching, restart and resume |
-| `--route-check` | Switch from H2 to F9 after a missed stop, verify a fresh trip and drive each service to its terminus |
+| `--map-guides-check` | All 16 starts, 39 guided drives and six services, map switching, restart and resume |
+| `--route-check` | Switch from a running service to F9 after a missed stop, verify a fresh trip and drive KMB 281 to its terminus; `--route=all` drives every service |
 | `--loading-check` | Cold Po Lam launch, repeated input and a warm service switch |
 | `--map-buffer-check` and `--gps-check` | Native map cache, rendering budget, resizing, positioning, labels and the Sha Tin Station ramp at maximum zoom |
 | `--sha-tin-district-review` | Native selector, cab, GPS, guides, overview, street and aerial captures in `evidence/sha-tin-district/` |

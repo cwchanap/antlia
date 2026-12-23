@@ -44,7 +44,7 @@ Packaged detail is 1,074,387,480 bytes, skyline proxies 105,782,192 bytes and th
 
 ## Verification and memory
 
-The focused engine check covers bounded starting residency, negative bounds/cell edges, distant teleports, real roof collision, destroyed nodes and disposed mesh ownership, background loading, obsolete requests and return to H1. The full self-test includes it.
+The focused engine check covers bounded starting residency, negative bounds/cell edges, distant teleports, real roof collision, destroyed nodes and disposed mesh ownership, background loading, obsolete requests and return to the start. The full self-test includes it.
 
 Run `just run --headless -- --restart-check` to check scene reloads. The GPS captures driving input while open, so the first case closes the map and checks that the bus remains paused before restarting. A missed restart now fails the check immediately. All nine reloads restored the same H1 state with 54 of 3,687 detailed building chunks, 3,796 mesh nodes and 55 collision shapes in the city subtree. See `evidence/ram8/restart.log`.
 

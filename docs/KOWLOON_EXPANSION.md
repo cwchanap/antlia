@@ -4,7 +4,7 @@ This records the first northern expansion. See [West Kowloon / Sham Shui Po](WES
 
 Kowloon now continues north from Jordan through Yau Ma Tei to Mong Kok. The added land region is **1.55 km east–west × 2.159 km north–south**, with overall map bounds of **4.61 × 5.58 km**. One world unit remains one metre. The original Tsim Sha Tsui / Jordan H1 service, its three stops, both tunnel directions and all five earlier free-drive/test routes are retained.
 
-Press **K while stopped** to start the **2.109 km Jordan → Yau Ma Tei → Mong Kok drive** on Nathan Road. **M** opens the map and **R** returns to H1. This is free exploration, with no additional passenger service or turn-by-turn navigation. The street network also includes Shanghai Street, Portland Street, Temple Street, Canton Road, Waterloo Road, Dundas Street, Argyle Street and Mong Kok Road. Roads end within an authored boundary; the rectangular extent does not promise a road at every point.
+Press **K while stopped** to start the **2.109 km Jordan → Yau Ma Tei → Mong Kok drive** on Nathan Road. **M** opens the map and **R** returns to the route. This is free exploration, with no additional passenger service or turn-by-turn navigation. The street network also includes Shanghai Street, Portland Street, Temple Street, Canton Road, Waterloo Road, Dundas Street, Argyle Street and Mong Kok Road. Roads end within an authored boundary; the rectangular extent does not promise a road at every point.
 
 ## Government sources and processing
 
