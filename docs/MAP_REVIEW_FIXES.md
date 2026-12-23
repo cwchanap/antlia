@@ -83,10 +83,10 @@ Run with Godot 4.6.2 .NET after building and importing the project. Pass each fl
 | `--west-drive-check` | L drive, lane and body probes |
 | `--northwest-drive-routes-check` | N, B, U and O launches, traces and drives |
 | `--harbour-clearance-check` | Gloucester and Kai Tak approaches, retained-road scan and eight moving junction and ramp checks |
-| `--navigation-review` | Native screenshots of the drive picker, GPS, guided drives and an H2 stop approach with the 3D scene in `evidence/navigation/` |
-| `--gps-check` | Native HUD pixel checks on a plain background. Covers five bridge crossings on both maps, guided route legends, H2 at 27 m, 22 m and the stop itself, and the itinerary before and after abandoning service. Saves images in `evidence/navigation/gps/`. |
-| `--map-guides-check` | Sixteen route-free starts, all 39 guided shortcuts and three services, launch position and heading, GPS controls, itinerary, overview, pause and resume, marker spacing and the Austin warning |
-| `--route-check` | H1, H2 and H3 service flow and driving |
+| `--navigation-review` | Native screenshots of the drive picker, GPS, guided drives and a bus route stop approach with the 3D scene in `evidence/navigation/` |
+| `--gps-check` | Native HUD pixel checks on a plain background. Covers five bridge crossings on both maps, guided route legends, a bus route stop at 27 m, 22 m and the stop itself, and the itinerary before and after abandoning service. Saves images in `evidence/navigation/gps/`. |
+| `--map-guides-check` | Sixteen route-free starts, all 39 guided shortcuts and every bus route, launch position and heading, GPS controls, itinerary, overview, pause and resume, marker spacing and the Austin warning |
+| `--route-check` | Bus route data, stops, menu flow and driving ([routes](ROUTES.md)) |
 | `--sha-tin-check` | Terrain, building supports, landmark clearance, both tunnel drives and chassis |
 | `--kwun-tong-check` | Outward and return paths and switching to the tunnel guide |
 | `--map-check` | Six grade-separated crossings, carriageway, coastline and roof checks |

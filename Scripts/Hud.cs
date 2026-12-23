@@ -18,6 +18,7 @@ public partial class Hud : Control
         EnsureRawMapLines();
         _routeMap=CreateMapViewport(RouteMapArea);
         RefreshRouteMap();
+        CreateSearchBox();
         GetViewport().SizeChanged+=RefreshMapCanvases;
     }
 
@@ -273,7 +274,7 @@ public partial class Hud : Control
             var stop=Game.Route.Stops[Game.StopIndex];
             Panel(30,121,382,113);
             Text($"NEXT STOP   {Game.StopIndex+1} / {Game.Route.Stops.Count}",48,149,12,_mint);
-            Text(Elide(stop.Name,350,25),48,180,25);
+            TextFit(stop.Name,48,180,350,25);
             Text(Elide(ServiceInstruction,354,14),48,208,14,_muted);
             if(Game.Boarding>0)
             {
@@ -443,11 +444,11 @@ public partial class Hud : Control
             if(Game.HasTseungKwanO && font.GetStringSize(EasternShortcutRow,HorizontalAlignment.Left,-1,14).X>630-MapShortcutLeft)
                 throw new InvalidOperationException("The Tseung Kwan O shortcuts must fit the regional map");
             float longest=Game.FreeDrivePlaces.Max(place=>font.GetStringSize(place,HorizontalAlignment.Left,-1,15).X);
-            if(longest>PlaceButton(0).Size.X-35 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>820 ||
+            if(longest>PlaceButton(0).Size.X-35 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
                 Main.FreeDriveVehicles.Any(v=>font.GetStringSize(v.Name,HorizontalAlignment.Left,-1,15).X>VehicleChip(0).Size.X-82 ||
-                    font.GetStringSize($"ENTER    Start free drive in a {v.Name.ToLowerInvariant()}",HorizontalAlignment.Left,-1,19).X>StartButton.Size.X-30) ||
+                    font.GetStringSize($"ENTER    Start free drive in a {v.Name.ToLowerInvariant()}",HorizontalAlignment.Left,-1,19).X>FreeStartButton.Size.X-30) ||
                 VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>1380 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
-                FreeCard.End.Y>StartButton.Position.Y)
+                FreeStartButton.Position.Y<GuidedHintY+28)
                 throw new InvalidOperationException($"Free drive picker does not fit in {font.GetFontName()}");
             if(infill.Length>0)
             {

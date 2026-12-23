@@ -3,20 +3,20 @@ using System.Linq;
 
 public partial class Hud
 {
-    internal Rect2 VehicleChip(int i)=>new(640+i*182,496,172,62);
+    internal Rect2 VehicleChip(int i)=>new(640+i*182,440,172,50);
 
     private void DrawVehiclePicker()
     {
-        Text("VEHICLE",640,487,13,_mint);
-        Text("[  /  ]  Change",1240,487,13,_muted);
+        Text("VEHICLE",640,432,13,_mint);
+        Text("[  /  ]  Change",1240,432,13,_muted);
         for(int i=0;i<Main.FreeDriveVehicles.Length;i++)
         {
             var vehicle=Main.FreeDriveVehicles[i];var r=VehicleChip(i);
             bool selected=vehicle==Main.Vehicle;
             Card(r,selected,selected?null:new Color(.07f,.15f,.15f,.9f));
-            DrawVehicleIcon(vehicle,r.Position+new Vector2(10,10));
-            Text(vehicle.Name,r.Position.X+78,r.Position.Y+22,15,selected?_mint:_paper);
-            Text($"Top {vehicle.TopKmh:0} km/h",r.Position.X+78,r.Position.Y+43,11,_mint);
+            DrawVehicleIcon(vehicle,r.Position+new Vector2(10,9));
+            Text(vehicle.Name,r.Position.X+78,r.Position.Y+21,15,selected?_mint:_paper);
+            Text($"Top {vehicle.TopKmh:0} km/h",r.Position.X+78,r.Position.Y+39,11,_mint);
         }
     }
 

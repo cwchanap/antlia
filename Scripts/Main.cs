@@ -90,7 +90,7 @@ public partial class Main : Node3D
         LoadShaTinMap();
         LoadRoutes();
         // Route data needs no scene or binary assets.
-        if(args.Contains("--route-data-check")){SelfTest=true;CheckRouteData();QuitGame();return;}
+        if(args.Contains("--route-data-check")){SelfTest=true;CheckRouteData();LoadFreeDriveStarts();CreateHud();CallDeferred(MethodName.RunRouteMenuCheck);return;}
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
@@ -685,6 +685,7 @@ public partial class Main : Node3D
             return;
         }
         if(Complete && e.IsActionPressed("confirm")){ShowRouteSelect();return;}
+        if(Complete && !MapOpen && ResultsInput(e))return;
         if(e.IsActionPressed("restart"))
         {
             if(Roaming){BeginRoaming();return;}
