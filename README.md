@@ -279,8 +279,8 @@ Verified on 20 September 2026: the expanded Wan Chai / Causeway Bay scene passes
 Verified on 13 September 2026: the full self-test passes both tunnel directions, the island return loop, all original city checks, both side-street turns and the complete H1 service without unintended contacts. The crossing has a focused physics check (`./run.command --headless -- --harbour-check`) and a native render review (`./run.command --disable-vsync -- --harbour-review`). Current logs and six renders are under `evidence/harbour/`; see [Cross-Harbour verification and limits](docs/CROSS_HARBOUR.md).
 
 ```sh
-./run.command --headless -- --self-test
-./run.command --headless -- --vehicle-check
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --vehicle-check
 ./run.command -- --capture
 ./run.command -- --vehicle-capture
 ./run.command -- --signal-capture
@@ -290,7 +290,7 @@ python3 Tools/generate_audio.py --check-review
 
 For the eastern circuits, run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --tseung-kwan-o-check`. Use `./run.command --windowed --resolution 1440x900 -- --tseung-kwan-o-review` for the selector, GPS, road and skyline captures.
 
-Pull requests run `--map-guides-check`, `--route-check` and `--vehicle-check`. These check the guided starts and maps, drive H1, H2 and H3 to their termini and check each drivable vehicle. Pushes to `main` and manual runs of **Game build and self-test** run the full suite, including physical drives through the free-drive network. For a manual run, select the branch to test in GitHub Actions.
+Pull requests, pushes to `main` and manual runs of **Game build and self-test** run the full suite, including physical drives through the free-drive network, as four parallel jobs. Each adds `--shard=core`, `harbour`, `shatin` or `tko` to the self-test command. The core job also checks the guided starts and maps with `--map-guides-check`. For a manual run, select the branch to test in GitHub Actions.
 
 The first command runs the C# in-engine checks and returns a nonzero exit code on failure. It checks audio imports, loop lengths, overlapping effects, pause/resume, mute and reset cleanup, terrain-mask placement, junction marking rules, 3,110 bus-sized physics queries across the road network, map loading, acceleration, braking, the overspeed warning and its trip count, reverse, moving-door rejection, outer-boundary collision, wrong-side boarding rejection, passenger model groups, map-open controls and nested pause, chase-camera obstruction/smoothing and cab placement, taxi stop/resume and occupied loop destinations, physical turns from Nathan Road onto Haiphong Road and Granville Road beyond the former lateral boundaries, and a complete physically driven route through all three stops, including the removal of boarded queues. `--capture` saves actual rendered chase, cab, park-stop, bus/shelter, decoration, passenger, camera-near-wall, west/east street, full-map, aerial, Salisbury/Chatham junction and block-density views (the aerial survey capture disables distance fog for readability), then exits. See `evidence/self-test.log`, `evidence/capture.log` and the PNGs for the recorded run.
 

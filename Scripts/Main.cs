@@ -50,6 +50,9 @@ public partial class Main : Node3D
     private void BuildScene()
     {
         var args=OS.GetCmdlineUserArgs();
+        var shard=args.FirstOrDefault(a=>a.StartsWith("--shard"));
+        if(shard!=null && (!args.Contains("--self-test") || shard is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko")))
+            throw new Exception("Use --self-test --shard=core|harbour|shatin|tko, not "+shard);
         bool driveMemory=args.Contains("--drive-memory");
         _profileStartup=args.Contains("--startup-memory") || driveMemory;
         StartupMemory("initial");
@@ -1018,6 +1021,27 @@ public partial class Main : Node3D
             void Check(bool ok,string message) { if(!ok)throw new Exception(message); }
             if(OS.GetCmdlineUserArgs().Contains("--map-buffer-check")){Hud.CheckMapGeometry();await CheckMapBufferBudget();QuitGame();return;}
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            // CI runs --self-test as four shards. The full run calls the same blocks; core is the rest of the cascade.
+            string? shard=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--shard="))?[8..];
+            async System.Threading.Tasks.Task CheckShaTinSuite()
+            {
+                CheckShaTinTerrain();
+                await CheckShaTinBuildingSeats();
+                await CheckShaTinRoads();
+                CheckDistrictNetwork();
+                await CheckDistrictDrives();
+            }
+            async System.Threading.Tasks.Task CheckTseungKwanOSuite()
+            {
+                CheckTseungKwanO();
+                await CheckDistrictDrives(east:true);
+            }
+            if(shard is "harbour" or "shatin" or "tko")
+            {
+                await (shard=="harbour"?CheckHarbour():shard=="shatin"?CheckShaTinSuite():CheckTseungKwanOSuite());
+                GD.Print("ANTILA_SELF_TEST_SHARD_OK: "+shard);
+                QuitGame();return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--detail-check")){CheckAssetDetails();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--sun-tin-wai-check"))
             {
@@ -1138,7 +1162,8 @@ public partial class Main : Node3D
             if(OS.GetCmdlineUserArgs().Contains("--road-check")) { QuitGame(); return; }
             await CheckBuildings();
             await CheckMongKokOpenSpaces();
-            CheckEasternOpenSpaces();
+            // A self-test runs this once, inside CheckHarbour.
+            if(!OS.GetCmdlineUserArgs().Contains("--self-test"))CheckEasternOpenSpaces();
             await CheckPocketGardenRendering();
             CheckAssetDetails();
             await CheckFootpaths();
@@ -1149,16 +1174,15 @@ public partial class Main : Node3D
             await CheckReviewRegressions();
             await CheckTrafficSignals();
             if(OS.GetCmdlineUserArgs().Contains("--signal-check")) { QuitGame(); return; }
-            await CheckHarbour();
-            if(HasShaTinDrive && OS.GetCmdlineUserArgs().Contains("--self-test"))
+            // Only the full run gets past here with these, so add their checks inside what the shards call.
+            if(shard!="core")
             {
-                CheckShaTinTerrain();
-                await CheckShaTinBuildingSeats();
-                await CheckShaTinRoads();
-                CheckDistrictNetwork();
-                await CheckDistrictDrives();
-                CheckTseungKwanO();
-                await CheckDistrictDrives(east:true);
+                await CheckHarbour();
+                if(HasShaTinDrive && OS.GetCmdlineUserArgs().Contains("--self-test"))
+                {
+                    await CheckShaTinSuite();
+                    await CheckTseungKwanOSuite();
+                }
             }
             await CheckRoutes();
             Check(Map.Points.Count==231 && Map.Length==1150,"map geometry");
@@ -1293,6 +1317,7 @@ public partial class Main : Node3D
             Check(RedLightCrossings==redLights,"route driver must obey red traffic lights");
             Check(Bus.DistanceDriven-serviceStartDistance>1070,"full route must be physically driven");
             GD.Print("ANTILA_SELF_TEST_OK: map, acceleration, brakes, overspeed warning and trip count, physical reverse, moving-door lock, barrier collision, wrong-side rejection; drove 1.08 km with steering, 3 stops, 26 passengers, no route contacts");
+            if(shard!=null)GD.Print("ANTILA_SELF_TEST_SHARD_OK: "+shard);
             QuitGame();
         }
         catch(Exception error) { GD.PushError("ANTILA_SELF_TEST_FAILED: "+error); QuitGame(1); }
