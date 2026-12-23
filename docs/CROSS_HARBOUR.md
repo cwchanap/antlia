@@ -55,7 +55,7 @@ The current map uses the reviewed November WGS84 centreline and turn archives. T
 
 ```sh
 ./run.command --headless -- --harbour-check
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ./run.command --disable-vsync -- --harbour-review
 ./run.command -- --harbour
 ```

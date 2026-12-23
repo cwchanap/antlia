@@ -79,7 +79,7 @@ The importer asserts valid geometry, road/park clearance, absence of overlapping
 
 ```sh
 ./run.command --headless -- --building-check
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ./run.command --disable-vsync -- --building-review
 ./run.command --disable-vsync -- --road-review
 ```

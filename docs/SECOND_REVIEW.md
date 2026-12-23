@@ -13,7 +13,7 @@ The key-binding audit found Godot already deduplicates repeated arrow bindings; 
 
 ## Verification
 
-Run `./run.command --headless -- --self-test`. The retained review check covers map controls and nested pause, camera obstruction and smoothing, the unobstructed chase/cab positions, taxi approach/wait/resume, traffic pausing with the map, and occupied/clear loop destinations. It also runs the existing clearance, side-street driving and full three-stop service checks.
+Run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test`. The retained review check covers map controls and nested pause, camera obstruction and smoothing, the unobstructed chase/cab positions, taxi approach/wait/resume, traffic pausing with the map, and occupied/clear loop destinations. It also runs the existing clearance, side-street driving and full three-stop service checks.
 
 Run `./run.command -- --capture` for the normal views plus `evidence/camera-wall.png`, taken at the previously obstructed pose. The earlier rendered views are retained in `evidence/before-second-review/`.
 

@@ -29,7 +29,7 @@ The script creates an isolated scene and restores the previous scene afterward. 
 ```sh
 ./run.command --headless -- --building-check
 ./run.command --disable-vsync -- --building-review
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ```
 
 The building check also runs at the start of the full self-test. It verifies lot separation, road/park clearance, one rendered instance per lot, single-mesh imports, model dimensions and retained tile textures/tints. The rear details fit within the existing 8.1 m half-depth; projecting front signs remain decorative overhead geometry outside the ground footprint.

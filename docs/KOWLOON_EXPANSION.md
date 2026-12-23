@@ -32,7 +32,7 @@ Road widths, lane markings, flat terrain, boundary walls, facades, foliage and s
 # Through Blender MCP: Tools/model_tunnel.py
 # Through Blender MCP: Tools/model_government_buildings.py with NORTH=True
 ./run.command --headless -- --kowloon-check
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ./run.command --headless -- --restart-check
 ```
 
