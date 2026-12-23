@@ -179,6 +179,8 @@ public partial class Main
         Check(!Menu && !Roaming && ActiveFreeDriveGuide!=null && Vehicle==FreeDriveVehicles[^1] && Bus.Profile==Vehicle,
             "a guided drive must keep [ and use the picked vehicle");
 
+        await CheckTopSpeed();
+
         // A service goes back to the bus, with its doors, seats and blinds.
         BeginRoute(0);
         Check(Bus.Profile==VehicleProfile.Bus && Bus.Model==Bus.Coach && Fitted(VehicleProfile.Bus),"services must use the bus");
@@ -194,7 +196,51 @@ public partial class Main
         Check(OnBoard>0 && _seats.Any(seat=>seat.IsVisibleInTree()),"boarded passengers must be seated again");
         Check(_frontBlind!.IsVisibleInTree() && _frontBlind.Text.StartsWith(Route.Number),"the destination blind must return");
         Vehicle=VehicleProfile.Bus;BeginRoute(0);
-        GD.Print("ANTILA_VEHICLE_CHECKS_OK: four vehicles picked, driven and viewed; handling curves; bus doors, seats and blinds restored");
+        GD.Print("ANTILA_VEHICLE_CHECKS_OK: four vehicles picked, driven and viewed; handling curves; top speed on a grade; bus doors, seats and blinds restored");
+    }
+
+    // Full throttle in the private car down 1.8 km of the Ma On Shan Bypass, climbing 44 m at up to 7.7%
+    // to a crest and dropping 34 m beyond. No bend is under 450 m radius; at top speed the car needs 312 m.
+    private async Task CheckTopSpeed()
+    {
+        var vehicle=Vehicle=VehicleProfile.Car;
+        var path=SourcePath("TD_60955","TD_60565","TD_279746","TD_62546");
+        const int start=5; // clear of the join behind
+        var forward=path[start+1]-path[start];
+        StartOffDuty(path[start],Mathf.Atan2(-forward.X,-forward.Z),false);
+        Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=true;
+        for(int i=0;i<10;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); // settle onto the road
+        // The follow camera trails about 3.5 m at top speed; at the bus's follow rate it would trail 10 m.
+        float reach=vehicle.Chase.Length()+7,fastest=0,furthest=0,low=Bus.Position.Y,high=low;
+        int contacts=Bus.Collisions,closest=start,tick=0;
+        Bus.TestThrottle=1;
+        for(;tick<3600 && closest<path.Count-40;tick++)
+        {
+            // Pure pursuit, aiming further ahead as speed rises.
+            float look=Mathf.Max(10,Bus.Speed*.8f);
+            int aim=closest;
+            while(aim<path.Count-1 && Bus.Position.DistanceTo(path[aim])<look)aim++;
+            var to=path[aim]-Bus.Position;
+            float error=Mathf.AngleDifference(Bus.Rotation.Y,Mathf.Atan2(-to.X,-to.Z));
+            Bus.TestSteer=Mathf.Clamp(Mathf.Atan(2*vehicle.Wheelbase*Mathf.Sin(error)/look)/BusController.SteeringLock(vehicle,Bus.Speed),-1,1);
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            for(int i=closest+1;i<Math.Min(path.Count,closest+20);i++)
+                if(Bus.Position.DistanceSquaredTo(path[i])<Bus.Position.DistanceSquaredTo(path[closest]))closest=i;
+            float off=Bus.Position.DistanceTo(Geometry3D.GetClosestPointToSegment(Bus.Position,path[closest-1],path[closest]));
+            off=Mathf.Min(off,Bus.Position.DistanceTo(Geometry3D.GetClosestPointToSegment(Bus.Position,path[closest],path[closest+1])));
+            float camera=Camera.GlobalPosition.DistanceTo(Bus.GlobalPosition);
+            // The 6.8 m carriageway leaves 2.5 m either side of the car.
+            if(!Bus.IsOnFloor() || Bus.Collisions!=contacts || off>2.5f || camera>reach)
+                throw new Exception($"Vehicle: top speed drive failed at tick {tick}, {Bus.Position}, {Bus.Kmh:0} km/h: on floor {Bus.IsOnFloor()}, "+
+                    $"contacts {Bus.Collisions-contacts}, {off:0.00} m off the centreline, camera {camera:0.0} m away (limit {reach:0.0})");
+            fastest=Mathf.Max(fastest,Bus.Speed);furthest=Mathf.Max(furthest,camera);
+            low=Mathf.Min(low,Bus.Position.Y);high=Mathf.Max(high,Bus.Position.Y);
+        }
+        Bus.TestThrottle=Bus.TestSteer=0;Bus.AutomaticTest=false;
+        if(closest<path.Count-40 || fastest<vehicle.TopSpeed-1 || high-low<30)
+            throw new Exception($"Vehicle: top speed drive proved too little by tick {tick}, {Bus.Position}, {Bus.Kmh:0} km/h: "+
+                $"node {closest}/{path.Count}, fastest {fastest*3.6f:0} km/h, climbed {high-low:0.0} m");
+        GD.Print($"ANTILA_VEHICLE_TOP_SPEED_OK: {fastest*3.6f:0} km/h, {high-low:0} m of grade, camera within {furthest:0.0} m, {tick} grounded ticks");
     }
 
     private async void CaptureVehicles()
