@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 public partial class BusController : CharacterBody3D
 {
@@ -17,6 +18,11 @@ public partial class BusController : CharacterBody3D
     // Keep centimetre-scale steps accurate after hundreds of kilometres.
     public double DistanceDriven { get; private set; }
     public float Kmh => Mathf.Abs(Speed) * 3.6f;
+    // The vehicle being driven. Coach is the fitted double-decker, which stays built while another
+    // vehicle is in use; Model is whichever one is on the road.
+    public VehicleProfile Profile { get; private set; } = VehicleProfile.Bus;
+    public float Nose => Profile.Nose;
+    public Node3D Coach = null!;
     public Node3D Model = null!;
     public Action<string>? Notify;
     public Action<Transform3D, Transform3D>? Moved;
@@ -29,7 +35,10 @@ public partial class BusController : CharacterBody3D
     private readonly Dictionary<string, AudioStreamPlayer> _audio = new();
     private bool _brakeArmed;
     public bool CabAudio;
-    private readonly List<(Node3D Node,Basis Initial)> _wheels = new();
+    private readonly Dictionary<VehicleProfile,(Node3D Node,(Node3D Node,Basis Initial)[] Wheels)> _models = new();
+    private (Node3D Node,Basis Initial)[] _wheels = [];
+    private readonly BoxShape3D _box = new();
+    private CollisionShape3D _collider = null!;
     private float _wheelAngle;
     private readonly List<(Node3D Node, Vector3 Closed)> _doors = new();
     private float _doorAmount;
@@ -40,24 +49,23 @@ public partial class BusController : CharacterBody3D
         CollisionLayer = 2;
         CollisionMask = 1;
         FloorSnapLength = .4f;
-        AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(2.48f, 4.2f, 10.55f) }, Position = new(0, 2.12f, 0) });
-        Model = GD.Load<PackedScene>("res://Assets/Models/bus.glb").Instantiate<Node3D>();
-        AddChild(Model);
-        foreach (var node in Model.FindChildren("Wheel_*", "Node3D", true, false))
+        _collider=new CollisionShape3D { Shape = _box };
+        AddChild(_collider);
+        Coach = Model = GD.Load<PackedScene>("res://Assets/Models/bus.glb").Instantiate<Node3D>();
+        // Every vehicle is built here, so choosing one later only toggles which is shown.
+        foreach (var vehicle in VehicleProfile.All)
         {
-            var wheel=(Node3D)node;
-            _wheels.Add((wheel,wheel.Basis));
+            var model = vehicle.Coach ? Coach : Stretched(vehicle);
+            AddChild(model);
+            _models[vehicle]=(model,model.FindChildren("Wheel_*", "Node3D", true, false).Select(n => ((Node3D)n, ((Node3D)n).Basis)).ToArray());
         }
-        foreach (var node in Model.FindChildren("Door_*", "Node3D", true, false))
+        foreach (var node in Coach.FindChildren("Door_*", "Node3D", true, false))
             _doors.Add(((Node3D)node,((Node3D)node).Position));
         foreach(var (name,volume,loop) in new[]{("engine",-14f,true),("rolling",-60f,true),("city",-18f,true),
             ("door-open",-9f,false),("door-close",-9f,false),("air-brake",-10f,false),
             ("horn",-8f,false),("stop-bell",-10f,false),("contact",-8f,false)})
         {
-            var sound=GD.Load<AudioStreamWav>($"res://Assets/Audio/{name}.wav");
-            sound.LoopMode=loop?AudioStreamWav.LoopModeEnum.Forward:AudioStreamWav.LoopModeEnum.Disabled;
-            sound.LoopEnd=(int)Math.Round(sound.GetLength()*sound.MixRate);
-            var player=new AudioStreamPlayer {Name="Audio_"+name,Stream=sound,VolumeDb=volume};
+            var player=new AudioStreamPlayer {Name="Audio_"+name,Stream=Wav(name,loop),VolumeDb=volume};
             AddChild(player);_audio[name]=player;
             if(loop)player.Play();
         }
@@ -65,25 +73,102 @@ public partial class BusController : CharacterBody3D
         music.Loop=true;
         var musicPlayer=new AudioStreamPlayer {Name="Audio_music",Stream=music,VolumeDb=-16};
         AddChild(musicPlayer);_audio["music"]=musicPlayer;musicPlayer.Play();
+        Apply(VehicleProfile.Bus);
     }
 
-    // Hong Kong law caps a bus at 70 km/h even where the posting is higher (Road Traffic Ordinance
-    // s.40(5)). LegacyCeiling is the old ~52 km/h cap: acceleration below it is unchanged, and the
-    // bus tapers to a slower rate above it rather than keeping full acceleration all the way up.
-    public const float TopSpeed = 70f / 3.6f;
-    private const float LegacyCeiling = 14.4f, BaseAccel = 1.7f, TaperAccel = .5f;
+    // Swaps the vehicle on this body. Callers follow it with ResetAt, so no motion or door state carries over.
+    public void Apply(VehicleProfile vehicle)
+    {
+        var (model,wheels)=_models[vehicle];
+        bool shown=Model.Visible; // the cab view hides the vehicle
+        foreach(var other in _models.Values)other.Node.Visible=false;
+        model.Visible=shown;
+        Model=model;_wheels=wheels;Profile=vehicle;
+        _box.Size=vehicle.Body;
+        _collider.Position=new(0,vehicle.Body.Y/2+.02f,0);
+        var engine=_audio["engine"];
+        if(engine.Stream.ResourcePath!=$"res://Assets/Audio/{vehicle.EngineAudio}.wav")
+        {
+            engine.Stream=Wav(vehicle.EngineAudio,true);engine.Play();
+        }
+    }
 
-    public static float IntegrateSpeed(float speed, float throttle, float brake, bool reverse, bool doorsOpen, float dt)
+    private static AudioStreamWav Wav(string name,bool loop)
+    {
+        var sound=GD.Load<AudioStreamWav>($"res://Assets/Audio/{name}.wav");
+        sound.LoopMode=loop?AudioStreamWav.LoopModeEnum.Forward:AudioStreamWav.LoopModeEnum.Disabled;
+        sound.LoopEnd=(int)Math.Round(sound.GetLength()*sound.MixRate);
+        return sound;
+    }
+
+    // Stretches a stand-in model to the vehicle's body size, centred and standing on the ground.
+    private static Node3D Stretched(VehicleProfile vehicle)
+    {
+        var root=new Node3D {Name="Model_"+vehicle.Name.Replace(" ",""),Visible=false};
+        var asset=GD.Load<PackedScene>($"res://Assets/Models/{vehicle.Model}.glb").Instantiate<Node3D>();
+        root.AddChild(asset);
+        var points=new List<Vector3>();
+        foreach(var part in asset.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
+        {
+            var place=part.Transform;
+            for(var node=part.GetParent();node!=root;node=node.GetParent())
+                if(node is Node3D parent)place=parent.Transform*place;
+            if(vehicle.TrimAbove>0)part.Mesh=Trimmed(part.Mesh,place,vehicle.TrimAbove);
+            points.AddRange(part.Mesh.GetFaces().Select(point=>place*point));
+            if(vehicle.Paint is not Color paint)continue;
+            for(int surface=0;surface<part.Mesh.GetSurfaceCount();surface++)
+                if(part.Mesh.SurfaceGetMaterial(surface) is BaseMaterial3D enamel && enamel.ResourceName.Contains("vermilion"))
+                {
+                    // Override a copy: the parked and ambient taxis share the imported material.
+                    var tinted=(BaseMaterial3D)enamel.Duplicate();
+                    tinted.AlbedoColor=paint;
+                    part.SetSurfaceOverrideMaterial(surface,tinted);
+                }
+        }
+        var bounds=points.Aggregate(new Aabb(points[0],Vector3.Zero),(box,point)=>box.Expand(point));
+        var scale=vehicle.Body/bounds.Size;
+        var centre=bounds.GetCenter();
+        asset.Scale=scale;
+        asset.Position=-new Vector3(centre.X,bounds.Position.Y,centre.Z)*scale;
+        return root;
+    }
+
+    // The stand-in is one merged mesh, so its roof sign can only come off by height.
+    private static ArrayMesh Trimmed(Mesh source,Transform3D place,float height)
+    {
+        var result=new ArrayMesh();
+        for(int surface=0;surface<source.GetSurfaceCount();surface++)
+        {
+            var arrays=source.SurfaceGetArrays(surface);
+            var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var indices=arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            if(indices.Length==0)indices=Enumerable.Range(0,vertices.Length).ToArray();
+            var kept=indices.Chunk(3).Where(face=>face.Any(i=>(place*vertices[i]).Y<=height)).SelectMany(face=>face).ToArray();
+            if(kept.Length==0)continue;
+            arrays[(int)Mesh.ArrayType.Index]=kept;
+            result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+            result.SurfaceSetMaterial(result.GetSurfaceCount()-1,source.SurfaceGetMaterial(surface));
+        }
+        return result;
+    }
+
+    public static float IntegrateSpeed(VehicleProfile vehicle, float speed, float throttle, float brake, bool reverse, bool doorsOpen, float dt)
     {
         if (doorsOpen) return Mathf.MoveToward(speed, 0, 8 * dt);
-        if (brake > 0) return Mathf.MoveToward(speed, 0, 5.5f * brake * dt);
+        if (brake > 0) return Mathf.MoveToward(speed, 0, vehicle.Braking * brake * dt);
         if (throttle > 0)
         {
-            if (reverse) return Mathf.MoveToward(speed, -3.5f, BaseAccel * throttle * dt);
-            return Mathf.MoveToward(speed, TopSpeed, (speed < LegacyCeiling ? BaseAccel : TaperAccel) * throttle * dt);
+            if (reverse) return Mathf.MoveToward(speed, -3.5f, vehicle.Accel * throttle * dt);
+            return Mathf.MoveToward(speed, vehicle.TopSpeed, (speed < vehicle.Knee ? vehicle.Accel : vehicle.Taper) * throttle * dt);
         }
         return Mathf.MoveToward(speed, 0, .27f * dt);
     }
+
+    private static readonly float FullLock = Mathf.DegToRad(32);
+    // tan(lock) <= grip * wheelbase / v^2 holds lateral acceleration at or below grip. The bus has
+    // unlimited grip here, so it keeps the full lock at every speed.
+    public static float SteeringLock(VehicleProfile vehicle, float speed) =>
+        Mathf.Min(FullLock, Mathf.Atan(vehicle.Grip * vehicle.Wheelbase / (speed * speed)));
 
     // This extra query layer marks continuous road profiles. Ordinary collision
     // still uses layer 1, so a wall or podium cannot set the road pitch.
@@ -93,8 +178,8 @@ public partial class BusController : CharacterBody3D
     private float? RoadPitch(Vector3 forward)
     {
         // A single contact normal can alternate between the nose and tail on
-        // a crest. Measure the chord just inside the 10.55 m collision box.
-        const float span=4.5f;
+        // a crest. Measure the chord just inside the collision box.
+        float span=Profile.PitchSpan;
         var space=GetWorld3D().DirectSpaceState;
         float? Height(Vector3 at)
         {
@@ -118,19 +203,21 @@ public partial class BusController : CharacterBody3D
         float steer = AutomaticTest ? TestSteer : Input.GetAxis("steer_right", "steer_left");
         if (!AutomaticTest && Input.IsActionPressed("handbrake")) brake = 1;
         Braking=brake>.01f;
-        Speed = IntegrateSpeed(Speed, throttle, brake, Reverse, DoorInterlock, dt);
+        Speed = IntegrateSpeed(Profile, Speed, throttle, brake, Reverse, DoorInterlock, dt);
         if(Mathf.Abs(Speed)>2)_brakeArmed=true;
-        if(_brakeArmed && Mathf.Abs(Speed)<.3f && brake>0)
+        if(Profile.Coach && _brakeArmed && Mathf.Abs(Speed)<.3f && brake>0)
         {
             Sound("air-brake");_brakeArmed=false;
         }
-        Steering = Mathf.MoveToward(Steering, steer * Mathf.DegToRad(32), dt * 1.0f);
+        // The wheel takes as long to reach a narrowed lock as a full one, so a tap stays a small correction.
+        float wheelLock = SteeringLock(Profile, Speed);
+        Steering = Mathf.Clamp(Mathf.MoveToward(Steering, steer * wheelLock, dt * (wheelLock / FullLock)), -wheelLock, wheelLock);
         // ponytail: kinematic bicycle model; add suspension/weight transfer when handling needs it.
-        float yaw = Speed / 6.0f * Mathf.Tan(Steering) * dt;
+        float yaw = Speed / Profile.Wheelbase * Mathf.Tan(Steering) * dt;
         // Test the full body rotation so a stopped bus cannot steer through a wall.
         var prior = Rotation;
         var flatForward=new Vector3(-Mathf.Sin(Rotation.Y),0,-Mathf.Cos(Rotation.Y));
-        // Follow the floor grade so the long bus nose cannot catch a rising road triangle.
+        // Follow the floor grade so a long nose cannot catch a rising road triangle.
         float? grade=IsOnFloor()?RoadPitch(flatForward):null;
         float pitch=grade??(IsOnFloor()?Mathf.Asin(flatForward.Slide(GetFloorNormal()).Normalized().Y):Rotation.X);
         Rotation=new(pitch,Rotation.Y+yaw,0);
@@ -161,7 +248,7 @@ public partial class BusController : CharacterBody3D
         }
         // The bus moves along local -Z. The top of each tyre must travel in that direction.
         // Rebuild from the imported axes so long drives cannot accumulate hub tilt.
-        _wheelAngle=(_wheelAngle-Speed/.54f*dt)%Mathf.Tau;
+        _wheelAngle=(_wheelAngle-Speed/Profile.WheelRadius*dt)%Mathf.Tau;
         var roll=new Basis(Vector3.Right,_wheelAngle);
         foreach(var (wheel,rest) in _wheels)wheel.Basis=roll*rest;
         bool wasClosing = !DoorsOpen && DoorInterlock;
@@ -172,7 +259,7 @@ public partial class BusController : CharacterBody3D
         float blend=1-Mathf.Exp(-4*dt);
         var engine=_audio["engine"];
         // ponytail: one pitched engine loop; add RPM layers with a simulated gearbox.
-        engine.PitchScale=Mathf.Lerp(engine.PitchScale,.85f+Kmh/95+throttle*.18f,blend);
+        engine.PitchScale=Mathf.Lerp(engine.PitchScale,Profile.EnginePitch+Kmh/Profile.PitchKmh+throttle*.18f,blend);
         engine.VolumeDb=Mathf.Lerp(engine.VolumeDb,-14+throttle*5-(CabAudio?2:0),blend);
         _audio["rolling"].VolumeDb=Mathf.Lerp(_audio["rolling"].VolumeDb,
             Mathf.Lerp(-60,-12,Mathf.Clamp(Kmh/40,0,1)),blend);
@@ -205,6 +292,7 @@ public partial class BusController : CharacterBody3D
 
     public bool ToggleDoors()
     {
+        if (!Profile.Coach) return false;
         if (Mathf.Abs(Speed) > .15f)
         {
             Notify?.Invoke("Stop completely before opening the doors");

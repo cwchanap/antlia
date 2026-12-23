@@ -208,7 +208,7 @@ public partial class Main : Node3D
         yield return (87,"Preparing pedestrian paths");
         BuildCityWalks();
         StartupMemory("walks");
-        yield return (93,"Preparing your bus and starting area");
+        yield return (93,"Preparing your vehicle and starting area");
         _roadSpeedIndex=BuildRoadSpeedIndex();
         Bus = new BusController { Notify = ShowNotice, Moved = CheckSignalCrossing, BeforeReset = PrepareWorldAt, BeforePhysics = UpdateWorldPhysics };
         AddChild(Bus);
@@ -217,7 +217,7 @@ public partial class Main : Node3D
         FitBus();
         BuildCab();
         StartupMemory("vehicle");
-        _vehicleMeshes=Bus.Model.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
+        _vehicleMeshes=Bus.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
     }
 
     private static void RegisterInput()
@@ -700,7 +700,7 @@ public partial class Main : Node3D
         CabView=cab;
         Bus.CabAudio=cab;
         Bus.Model.Visible=!cab;
-        _cab.Visible=cab;
+        _cab.Visible=cab && Bus.Profile.Coach; // other vehicles have no cockpit model yet
         Camera.Fov=cab?73:62;
         Camera.Near=cab?.25f:.7f;
         UpdateCamera(1,true);
@@ -901,19 +901,20 @@ public partial class Main : Node3D
     private void UpdateCamera(float dt,bool snap)
     {
         Vector3 target;
+        var vehicle=Bus.Profile;
         if(CabView)
         {
-            Camera.GlobalTransform=Bus.GlobalTransform*new Transform3D(Basis.Identity,new(.73f,2.02f,-4.65f));
+            Camera.GlobalTransform=Bus.GlobalTransform*new Transform3D(Basis.Identity,vehicle.Eye);
             return;
         }
-        target=Bus.ToGlobal(new(0,7.6f,15.8f));
+        target=Bus.ToGlobal(vehicle.Chase);
         target=snap?target:Camera.GlobalPosition.Lerp(target,1-Mathf.Exp(-5*dt));
-        var origin=Bus.GlobalPosition+Vector3.Up*(Bus.Position.Y<-1?3.5f:4.6f);
+        var origin=Bus.GlobalPosition+Vector3.Up*(Bus.Position.Y<-1?vehicle.TunnelSweepHeight:vehicle.SweepHeight);
         _cameraSweep.Transform=new(Basis.Identity,origin);
         _cameraSweep.Motion=target-origin;
         float fraction=GetWorld3D().DirectSpaceState.CastMotion(_cameraSweep)[0];
         Camera.GlobalPosition=origin+_cameraSweep.Motion*fraction;
-        Camera.LookAt(Bus.GlobalPosition-Bus.GlobalBasis.Z*5+Vector3.Up*2.6f);
+        Camera.LookAt(Bus.GlobalPosition-Bus.GlobalBasis.Z*vehicle.LookAhead+Vector3.Up*vehicle.LookHeight);
     }
 
     private async System.Threading.Tasks.Task CheckSideStreet(string name,float junction,bool west)
@@ -1178,16 +1179,16 @@ public partial class Main : Node3D
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(Routes[0].Waiting.Count==3 && Routes[0].Waiting.All(group=>group.GetChildCount()==4),"passenger models at every stop");
             float v=0;
-            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
+            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,1,0,false,false,1f/60);
             Check(v>14 && v<14.4f,"acceleration must match the legacy curve below the old ~52 km/h ceiling");
-            for(int i=0;i<200;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
-            Check(v>14.4f && v<BusController.TopSpeed-1,"acceleration must taper above the old ceiling");
-            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(v,1,0,false,false,1f/60);
-            Check(Mathf.Abs(v-BusController.TopSpeed)<.01f,"bus must taper up to and never exceed the 70 km/h legal cap");
-            for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(v,0,1,false,false,1f/60);
+            for(int i=0;i<200;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,1,0,false,false,1f/60);
+            Check(v>14.4f && v<VehicleProfile.Bus.TopSpeed-1,"acceleration must taper above the old ceiling");
+            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,1,0,false,false,1f/60);
+            Check(Mathf.Abs(v-VehicleProfile.Bus.TopSpeed)<.01f,"bus must taper up to and never exceed the 70 km/h legal cap");
+            for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,0,1,false,false,1f/60);
             Check(v==0,"brakes must stop without reversing");
-            Check(BusController.IntegrateSpeed(0,1,0,false,true,1)==0,"door interlock");
-            Check(BusController.IntegrateSpeed(0,1,0,true,false,1)<0,"reverse");
+            Check(BusController.IntegrateSpeed(VehicleProfile.Bus,0,1,0,false,true,1)==0,"door interlock");
+            Check(BusController.IntegrateSpeed(VehicleProfile.Bus,0,1,0,true,false,1)<0,"reverse");
             var ov=new OverspeedState();
             bool speedingStarted;
             (ov,_)=Overspeed.Step(ov,53,50,1); // exactly 3 km/h over must not itself start an excursion
