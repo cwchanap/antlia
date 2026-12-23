@@ -210,7 +210,9 @@ public partial class Main
             await Save("picker");
             for(int i=0;i<FreeDriveVehicles.Length;i++)
             {
-                _vehiclePick=i;BeginRoaming();NoticeTime=0;Bus.SetPaused(true);
+                _vehiclePick=i;BeginRoaming();
+                for(int tick=0;tick<10;tick++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); // settle onto the road
+                NoticeTime=0;Bus.SetPaused(true);
                 string name=Vehicle.Name.ToLowerInvariant().Replace(' ','-');
                 foreach(var (view,cab) in new[]{("chase",false),("cab",true)})
                 {

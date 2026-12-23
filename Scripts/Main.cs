@@ -910,7 +910,8 @@ public partial class Main : Node3D
             return;
         }
         target=Bus.ToGlobal(vehicle.Chase);
-        target=snap?target:Camera.GlobalPosition.Lerp(target,1-Mathf.Exp(-5*dt));
+        // Above the bus's top speed the follow rate rises with speed, so a fast car does not leave the camera behind.
+        target=snap?target:Camera.GlobalPosition.Lerp(target,1-Mathf.Exp(-5*dt*Mathf.Max(1,Mathf.Abs(Bus.Speed)/VehicleProfile.Bus.TopSpeed)));
         var origin=Bus.GlobalPosition+Vector3.Up*(Bus.Position.Y<-1?vehicle.TunnelSweepHeight:vehicle.SweepHeight);
         _cameraSweep.Transform=new(Basis.Identity,origin);
         _cameraSweep.Motion=target-origin;
