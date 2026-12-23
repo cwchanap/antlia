@@ -12,7 +12,7 @@ The six services are real franchised bus routes. Numbers, stop names, stop posit
 
 | Route | Operator | From → to | Length | Stops | Passengers |
 | --- | --- | --- | --- | --- | --- |
-| 1 | KMB | Tsim Sha Tsui → Chuk Yuen Estate | 9.0 km | 24 | 115 |
+| 1 | KMB | Tsim Sha Tsui → Chuk Yuen Estate | 8.9 km | 24 | 115 |
 | 211 | KMB | Tsui Chuk Garden → Wong Tai Sin Station (circular) | 5.1 km | 17 | 68 |
 | 281 | KMB | Tai Wai Station → Sun Tin Wai (circular) | 4.0 km | 9 | 36 |
 | 81K | KMB | Sun Tin Wai → Sui Wo Court | 7.8 km | 15 | 62 |

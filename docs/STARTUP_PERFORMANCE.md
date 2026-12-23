@@ -389,7 +389,7 @@ The rendered menu used **2,410.2 MiB less RSS (87.4%)**. A repeat measured 347.7
 
 Driving still needs the shared city. The Tai Wai check measured 1,916.2 MiB after three process frames in Free drive. The first H1 service measured about 2,776 MiB in an external RSS sample after seven driving frames. These short samples depend on camera, location and renderer. They do not establish a sustained driving budget or a macOS physical footprint.
 
-Run `just memory` for the cold menu. Run `just run -- --startup-memory --loading-check` to trace construction and measure the first Po Lam frames, then check reuse on H2. The headless regression command is `just run --headless --fixed-fps 60 -- --loading-check`. The latter two commands automatically choose the drive.
+Run `just memory` for the cold menu. Run `just run -- --startup-memory --loading-check` to trace construction and measure the first Po Lam frames, then check reuse on a second service. The headless regression command is `just run --headless --fixed-fps 60 -- --loading-check`. The latter two commands automatically choose the drive.
 
 Local evidence includes `evidence/ram3/final.log` for the baseline and `evidence/ram4/` for the new measurements. See `final.log`, `repeat.log`, `tai-wai.log`, `h1.csv`, `h1-loading11.png`, `h1-loading24.png`, `h1-drive.png`, `roam-location.png` and `shortcut-drive.png`. All 63 world construction reports matched the prior build after excluding diagnostic, selector and screenshot messages and allowing for the changed load order.
 
@@ -421,7 +421,7 @@ After the wheel alignment fix, a final rendered repeat peaked at 2,766 MiB (2.70
 
 These are short local measurements. The software renderer contributes to process RSS, and macOS Activity Monitor uses different accounting. Sustained driving under 2 GiB remains unverified.
 
-Run `just run -- --loading-check` to check the cold selector, Po Lam, H2, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for all three services. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
+Run `just run -- --loading-check` to check the cold selector, Po Lam, a second service, district texture eviction and prefetch. Run `just run --headless --fixed-fps 60 -- --streaming-check` to check cell residency and clearance, and `just run -- --route-check` for the route checks; `--route=all` drives every service. Local evidence in `evidence/ram5/` includes the benchmark commands in `README.md`, the matched traces, `summary.csv`, `validation.log`, `report.html` and the separate `heap.log` diagnostic.
 
 The final headless `--self-test` passed, including 76 physical harbour and district drives, both side-street turns, the six wheel hubs, all 14 signal junctions, collision and service checks. See `evidence/ram5/self-test.log`. The final rendered service repeat is in `finish.csv` and `finish.log`.
 

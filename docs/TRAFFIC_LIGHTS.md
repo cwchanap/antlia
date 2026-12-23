@@ -8,7 +8,7 @@ Fourteen authored junctions provide 48 incoming approaches and 96 signal heads, 
 | Canton Road | Haiphong, Austin / Austin Road West |
 | Chatham Road South | Granville, Mody |
 
-The expansion adds nine junctions and 31 approaches. Named-road projection reuses `RoadMap.NearestStreet`; approaches beyond the H1 endpoint use the full physical road centreline so the Jordan signals are not clamped to the service-route end.
+The expansion adds nine junctions and 31 approaches. Named-road projection reuses `RoadMap.NearestStreet`; approaches beyond the corridor drive's endpoint use the full physical road centreline so the Jordan signals are not clamped there.
 
 Signal poles use the nearest clear kerb location around their intended position, checking the combined road footprint and building lots and keeping at least three metres between poles. This keeps repeaters out of lanes at skewed crossings and split carriageways. The in-engine check also verifies all 96 poles clear the road and building collision bodies.
 

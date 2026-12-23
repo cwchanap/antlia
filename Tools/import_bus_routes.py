@@ -60,6 +60,16 @@ def angle(a):
     return abs((a + math.pi) % (2 * math.pi) - math.pi)
 
 
+def closest(p, a, b, start, end, low, high):
+    """(t, gap) of the point nearest p on segment a-b, which runs from distance start to end along its line,
+    keeping to the part of it between distances low and high."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    span = max(end - start, 1e-9)
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / max(dx * dx + dz * dz, 1e-9)
+    t = max(0, (low - start) / span, min(1, (high - start) / span, t))
+    return t, math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1])
+
+
 class Road:
     def __init__(self, points, one_way, raised, tunnel, name, level):
         # points are (x, y or None, z); one_way is +1 along the points, -1 against them, 0 both ways.
@@ -161,12 +171,10 @@ class Line:
         for k in self.grid.get((int(p[0] // 50), int(p[1] // 50)), ()):
             if self.along[k + 1] < low or self.along[k] > high:
                 continue
-            a, b = self.points[k], self.points[k + 1]
-            dx, dz = b[0] - a[0], b[1] - a[1]
-            t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz)))
-            gap = math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1])
+            a, b, start, end = self.points[k], self.points[k + 1], self.along[k], self.along[k + 1]
+            t, gap = closest(p, a, b, start, end, low, high)
             if gap < best[0]:
-                best = (gap, self.along[k] + t * (self.along[k + 1] - self.along[k]), math.atan2(dz, dx))
+                best = (gap, start + t * (end - start), math.atan2(b[1] - a[1], b[0] - a[0]))
         return best
 
 
@@ -292,12 +300,10 @@ class Polyline:
         for k, (a, b) in enumerate(zip(self.points, self.points[1:])):
             if self.along[k + 1] < low or self.along[k] > high:
                 continue
-            span = self.along[k + 1] - self.along[k]
-            dx, dz = b[0] - a[0], b[1] - a[1]
-            t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / max(dx * dx + dz * dz, 1e-9)))
-            gap = math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1])
+            start, end = self.along[k], self.along[k + 1]
+            t, gap = closest(p, a, b, start, end, low, high)
             if gap < best[0]:
-                best = (gap, max(low, min(high, self.along[k] + t * span)))
+                best = (gap, start + t * (end - start))
         return best
 
 
