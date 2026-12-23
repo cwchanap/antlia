@@ -27,7 +27,22 @@ The minibus, taxi and private car have no art or sound of their own yet:
 
 ## Changing a vehicle
 
-`Scripts/VehicleProfile.cs` is the table. To use a finished model, set `Model` to its GLB name in `Assets/Models/` and remove `Paint` and `TrimAbove`. The model is scaled to `Body`, and nodes named `Wheel_*` turn at `WheelRadius`. `EngineAudio` names the looping WAV in `Assets/Audio/`. Only the `bus` model is treated as a coach with doors, seats, blinds and a cockpit.
+`Scripts/VehicleProfile.cs` is the table. `EngineAudio` names the looping WAV in `Assets/Audio/`.
+
+The three stand-ins are marked `Placeholder`. Only those are stretched to `Body`, repainted with `Paint` and cut down by `TrimAbove`. A finished model is loaded at its own size, as the bus is, so deliver it as a GLB in `Assets/Models/`:
+
+- in metres, built to the profile's `Body` size, which stays the collision box and places the nose for signals;
+- standing on the ground at the origin, centred on it, nose towards -Z (Godot axes);
+- with turning wheels as separate `Wheel_*` nodes whose origins are on their axles. They turn about X at `WheelRadius`.
+
+Then set `Model` to the GLB's name and remove `Placeholder`, `Paint` and `TrimAbove`. Nothing rescales or trims it, so mirrors may stick out past `Body`.
+
+Two flags turn on features, and only the bus sets them:
+
+- `Doors` allows **E** and animates the model's `Door_*` mesh nodes like the bus's plug doors: 18 cm out towards -X, then 55 cm along Z (backwards if the name contains `_L`, otherwise forwards).
+- `Cockpit` shows the fitted cab interior, which is built to the bus's dimensions, and starts guided drives in cab view.
+
+The blinds, seats, lamps and air brake sound belong to the `bus` model.
 
 ## Checks
 
@@ -36,4 +51,4 @@ The minibus, taxi and private car have no art or sound of their own yet:
 ./run.command -- --vehicle-capture            # PNGs in evidence/vehicles/
 ```
 
-The check covers each vehicle's speed, braking and steering curves, the picker keys and chips, the collision box and model, a short drive without contact, the chase and cab cameras, stop-line distance, and the bus's doors, seats and blinds after switching back.
+The check covers each vehicle's speed, braking and steering curves, the picker keys and chips, the collision box and model (a placeholder must fill its box), a short drive without contact, the chase and cab cameras, stop-line distance, and the bus's doors, seats and blinds after switching back.

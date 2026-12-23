@@ -35,12 +35,12 @@ public partial class BusController : CharacterBody3D
     private readonly Dictionary<string, AudioStreamPlayer> _audio = new();
     private bool _brakeArmed;
     public bool CabAudio;
-    private readonly Dictionary<VehicleProfile,(Node3D Node,(Node3D Node,Basis Initial)[] Wheels)> _models = new();
+    private readonly Dictionary<VehicleProfile,(Node3D Node,(Node3D Node,Basis Initial)[] Wheels,(Node3D Node,Vector3 Closed)[] Doors)> _models = new();
     private (Node3D Node,Basis Initial)[] _wheels = [];
     private readonly BoxShape3D _box = new();
     private CollisionShape3D _collider = null!;
     private float _wheelAngle;
-    private readonly List<(Node3D Node, Vector3 Closed)> _doors = new();
+    private (Node3D Node,Vector3 Closed)[] _doors = [];
     private float _doorAmount;
 
     public override void _Ready()
@@ -51,16 +51,15 @@ public partial class BusController : CharacterBody3D
         FloorSnapLength = .4f;
         _collider=new CollisionShape3D { Shape = _box };
         AddChild(_collider);
-        Coach = Model = GD.Load<PackedScene>("res://Assets/Models/bus.glb").Instantiate<Node3D>();
+        Coach = Model = Load("bus");
         // Every vehicle is built here, so choosing one later only toggles which is shown.
         foreach (var vehicle in VehicleProfile.All)
         {
-            var model = vehicle.Coach ? Coach : Stretched(vehicle);
+            var model = vehicle.Coach ? Coach : vehicle.Placeholder ? Stretched(vehicle) : Load(vehicle.Model);
             AddChild(model);
-            _models[vehicle]=(model,model.FindChildren("Wheel_*", "Node3D", true, false).Select(n => ((Node3D)n, ((Node3D)n).Basis)).ToArray());
+            Node3D[] Parts(string pattern) => model.FindChildren(pattern, "Node3D", true, false).Cast<Node3D>().ToArray();
+            _models[vehicle]=(model,Parts("Wheel_*").Select(n => (n, n.Basis)).ToArray(),Parts("Door_*").Select(n => (n, n.Position)).ToArray());
         }
-        foreach (var node in Coach.FindChildren("Door_*", "Node3D", true, false))
-            _doors.Add(((Node3D)node,((Node3D)node).Position));
         foreach(var (name,volume,loop) in new[]{("engine",-14f,true),("rolling",-60f,true),("city",-18f,true),
             ("door-open",-9f,false),("door-close",-9f,false),("air-brake",-10f,false),
             ("horn",-8f,false),("stop-bell",-10f,false),("contact",-8f,false)})
@@ -79,11 +78,11 @@ public partial class BusController : CharacterBody3D
     // Swaps the vehicle on this body. Callers follow it with ResetAt, so no motion or door state carries over.
     public void Apply(VehicleProfile vehicle)
     {
-        var (model,wheels)=_models[vehicle];
+        var (model,wheels,doors)=_models[vehicle];
         bool shown=Model.Visible; // the cab view hides the vehicle
         foreach(var other in _models.Values)other.Node.Visible=false;
         model.Visible=shown;
-        Model=model;_wheels=wheels;Profile=vehicle;
+        Model=model;_wheels=wheels;_doors=doors;Profile=vehicle;
         _box.Size=vehicle.Body;
         _collider.Position=new(0,vehicle.Body.Y/2+.02f,0);
         var engine=_audio["engine"];
@@ -101,11 +100,13 @@ public partial class BusController : CharacterBody3D
         return sound;
     }
 
+    internal static Node3D Load(string model) => GD.Load<PackedScene>($"res://Assets/Models/{model}.glb").Instantiate<Node3D>();
+
     // Stretches a stand-in model to the vehicle's body size, centred and standing on the ground.
     private static Node3D Stretched(VehicleProfile vehicle)
     {
         var root=new Node3D {Name="Model_"+vehicle.Name.Replace(" ",""),Visible=false};
-        var asset=GD.Load<PackedScene>($"res://Assets/Models/{vehicle.Model}.glb").Instantiate<Node3D>();
+        var asset=Load(vehicle.Model);
         root.AddChild(asset);
         var points=new List<Vector3>();
         foreach(var part in asset.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
@@ -292,7 +293,7 @@ public partial class BusController : CharacterBody3D
 
     public bool ToggleDoors()
     {
-        if (!Profile.Coach) return false;
+        if (!Profile.Doors) return false;
         if (Mathf.Abs(Speed) > .15f)
         {
             Notify?.Invoke("Stop completely before opening the doors");
