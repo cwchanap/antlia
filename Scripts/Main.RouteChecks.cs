@@ -202,6 +202,17 @@ public partial class Main
         Press(Key.F,ctrl:true);Check(Hud.Searching && !ChoosingFreeDrive,"searching leaves free drive");
         Press(Key.Escape);
 
+        // The vehicle picker is on the free drive card, and the search box keeps its keys.
+        var picked=Vehicle;Vehicle=FreeDriveVehicles[0];
+        Click(Hud.SearchBox);Press(Key.Bracketright,unicode:']');Press(Key.Bracketleft,unicode:'[');await Frame();
+        Check(Idle() && Hud.Searching && Vehicle==FreeDriveVehicles[0] && Filter.Query=="][",
+            $"brackets must type in the search box: '{Filter.Query}', {Vehicle.Name}");
+        Press(Key.Escape);Click(Hud.FreeCard);
+        Press(Key.Bracketright);Check(Idle() && ChoosingFreeDrive && Vehicle==FreeDriveVehicles[1],"] on the free drive card must take the next vehicle");
+        Press(Key.Bracketleft);Check(Idle() && Vehicle==FreeDriveVehicles[0],"[ must go back");
+        Click(Hud.VehicleChip(2));Check(Idle() && Vehicle==FreeDriveVehicles[2],"a chip must pick its vehicle");
+        Vehicle=picked;
+
         // Stop pages: the preview's buttons, then the briefing's buttons and arrows.
         PreviewRoute(Index("1"));
         Click(Hud.NextStops);Check(StopPage==1,"preview next stops");
@@ -230,7 +241,7 @@ public partial class Main
         Click(Hud.NextResults);Check(ResultPage==1 && Complete,"results next button");
         StopLog.Clear();Complete=false;ResultPage=0;
         ShowRouteSelect();PreviewRoute(0);
-        GD.Print($"ANTILA_ROUTE_MENU_OK: {Routes.Count} routes; card and stop pages, chips, search, empty results and key capture");
+        GD.Print($"ANTILA_ROUTE_MENU_OK: {Routes.Count} routes; card and stop pages, chips, search, empty results, key capture and the vehicle picker");
     }
 
     // The bus model's steering and pedals without physics, so a bend it cannot take shows up before a world drive.
@@ -270,29 +281,35 @@ public partial class Main
         Bus.ResetAt(Route.Path.At(distance,lateral??Route.LaneAt(distance)),Route.Path.Heading(distance));
     }
 
-    // Road strips meet at slightly different heights (296M has three such edges): the bus must ride over
-    // a low road edge, while the same step on anything that is not a road still stops it.
+    // Road strips meet at slightly different heights (296M has three such edges): every vehicle must ride
+    // over a low road edge, while the same step on anything that is not a road still stops it.
     private async Task CheckRoadLip()
     {
         var at=new Vector3(0,300,0); // clear of the world
-        foreach(bool road in new[]{true,false})
+        foreach(var vehicle in VehicleProfile.All)
         {
-            var ground=new Node3D {Position=at};AddChild(ground);
-            foreach(var (top,near,far) in new[]{(0f,20f,-2f),(.25f,-2f,-30f)})
+            Bus.Apply(vehicle);
+            foreach(bool road in new[]{true,false})
             {
-                Vector3 a=new(-6,top,near),b=new(6,top,near),c=new(-6,top,far),d=new(6,top,far);
-                var slab=new StaticBody3D {CollisionLayer=road?1|BusController.GradeSurface:1};ground.AddChild(slab);
-                slab.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
+                var ground=new Node3D {Position=at};AddChild(ground);
+                foreach(var (top,near,far) in new[]{(0f,20f,-2f),(.25f,-2f,-30f)})
+                {
+                    Vector3 a=new(-6,top,near),b=new(6,top,near),c=new(-6,top,far),d=new(6,top,far);
+                    var slab=new StaticBody3D {CollisionLayer=road?1|BusController.GradeSurface:1};ground.AddChild(slab);
+                    slab.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
+                }
+                Bus.ResetAt(at+new Vector3(0,0,12),0);
+                float past=-2.5f-vehicle.Nose; // the whole vehicle is beyond the edge at z=-2
+                int contacts=Bus.Collisions;Bus.AutomaticTest=true;Bus.TestThrottle=1;
+                for(int i=0;i<600 && Bus.Collisions==contacts && Bus.Position.Z>past;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                float z=Bus.Position.Z,rise=Bus.Position.Y-at.Y;bool stopped=Bus.Collisions>contacts;
+                Bus.TestThrottle=0;ground.QueueFree();
+                if(road?stopped || z>past || rise<.15f:!stopped || z<vehicle.Nose-2.5f)
+                    throw new Exception($"A 0.25 m {(road?"road edge must be ridden over":"step that is not a road must stop the vehicle")} ({vehicle.Name}): z={z:0.00}, rise={rise:0.00}, contact={stopped}");
             }
-            Bus.ResetAt(at+new Vector3(0,0,12),0);
-            int contacts=Bus.Collisions;Bus.AutomaticTest=true;Bus.TestThrottle=1;
-            for(int i=0;i<600 && Bus.Collisions==contacts && Bus.Position.Z>1;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            float z=Bus.Position.Z;bool stopped=Bus.Collisions>contacts;
-            Bus.TestThrottle=0;ground.QueueFree();
-            if(road?stopped || z>1:!stopped || z<2.5f)
-                throw new Exception($"A 0.25 m {(road?"road edge must be ridden over":"step that is not a road must stop the bus")}: z={z:0.00}, contact={stopped}");
         }
-        GD.Print("ANTILA_ROAD_LIP_OK: the bus rides over a low road edge and stops at the same step elsewhere (the one test contact above is expected)");
+        Bus.Apply(VehicleProfile.Bus);
+        GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road edge and stops at the same step elsewhere (one expected test contact each above)");
     }
 
     private async Task CheckRoutes()
