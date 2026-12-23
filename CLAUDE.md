@@ -31,7 +31,7 @@ Godot user args (all defined in `Main._Ready`):
 | `--streaming-check` | Building residency, background approach, eviction, real collision and teleport/return checks |
 | `--streaming-loader-check` | Isolated failed-load token cleanup and repaired-asset retry regression |
 | `--map-buffer-check` | HUD map geometry, native render-buffer budget and 2× resize refresh; requires the native renderer, not headless |
-| `--self-test` | Everything: terrain and HUD map checks, building streaming, markings, footpaths, audio, regressions, signals, harbour drives, routes, then a physically driven 1.08 km route through all three stops. `--shard=harbour`, `shatin` or `tko` runs only those drives and their checks; `--shard=core` runs the rest |
+| `--self-test` | Everything: terrain and HUD map checks, building streaming, markings, footpaths, audio, regressions, signals, harbour drives, the route checks, then a physically driven 1.08 km of the Nathan Road corridor. `--shard=harbour`, `shatin` or `tko` runs only those drives and their checks; `--shard=core` runs the rest |
 | `--route-data-check` | Assemble and dry-drive every bus route from JSON alone (no binary assets), then quit |
 | `--route-check` | Route data, every route's stops, menu/briefing/results flow, missed and abandoned trips, then KMB 281 driven terminus to terminus; `--route=<number>` or `--route=all` drives others |
 | `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and chips, collision box, a short drive, chase and cab cameras, stop-line distance, a 180 km/h private car run over a crest on the Ma On Shan Bypass, and bus doors/seats/blinds after switching back; also part of `--self-test` |
