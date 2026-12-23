@@ -185,7 +185,7 @@ public partial class Main
         BeginRoute(0);
         Check(Bus.Profile==VehicleProfile.Bus && Bus.Model==Bus.Coach && Fitted(VehicleProfile.Bus),"services must use the bus");
         var stop=Route.Stops[0];
-        Bus.ResetAt(Route.Path.At(stop.Distance,stop.Lane),Route.Path.Heading(stop.Distance));
+        PlaceOnRoute(stop.Distance,stop.Lane);
         var doors=Bus.Coach.FindChildren("Door_*","Node3D",true,false).Cast<Node3D>().ToArray();
         var closed=doors.Select(door=>door.Position).ToArray();
         await Frames(10);

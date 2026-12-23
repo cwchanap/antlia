@@ -47,7 +47,7 @@ The tool matches each listed route to the game's own road sections, following on
 | --- | --- |
 | Route select | Up / Down moves through the listed routes and the Free drive card; Left / Right or the Prev / Next buttons turn the page; 1–5 or a click picks a card. Enter, or a second click, opens the briefing. Esc clears a search. |
 | Search box | Click it or press Ctrl+F (Cmd+F). Every key goes to the box. Up / Down move through the results, Enter opens the briefing, Esc clears and leaves. |
-| Free drive | Space on the menu or click the card. Left / Right or a click selects a start. Enter or the start button launches. R resets to that start. Tab returns to the previously selected route. |
+| Free drive | Space on the menu or click the card. Left / Right or a click selects a start, `[` / `]` or a click selects a [vehicle](VEHICLES.md). Enter or the start button launches. R resets to that start. Tab returns to the previously selected route. |
 | Briefing | Enter starts, C picks chase or cab view, Left / Right turns the stop page, Escape returns. |
 | Driving | Tab ends the route early. R restarts the same route. Escape pauses. |
 | Results | Left / Right turns the stop table. R drives the route again, Enter or Tab returns to route select. |
@@ -81,7 +81,7 @@ The harbour roads are government centrelines given authored widths. Bus lanes ar
 - **Reference line.** The sections are joined, averaged over ±8 m so junction jogs do not jerk the lane, then corners tighter than a 12 m radius are eased so the bus model can turn them. Easing can cut a few metres inside a junction corner.
 - **Kerbside lane.** Every 2.5 m the fit scans left for the first 2.5 m of ground that no same-level carriageway covers. That edge plus 2.4 m is the running lane. On decks and in tubes the lane stays inside the hard edge. Inside left turns it moves toward the line, a median removes junction mouths, and lane changes are limited to 0.12 m per metre. On the Nathan Road corridor the lane stays at −7.3.
 - **Progress.** Guidance, stop detection and the map follow the bus from where it last was (60 m back to 160 m ahead), because routes cross and repeat their own roads. After a reset it rejoins the line where the bus is on it and heading the right way.
-- **Road edges.** The harbour and district roads are separate strips, and the lane may cut a junction corner or follow a merge onto the next one. Where a neighbouring strip sits a little above the bus underside, the bus rides over its edge (up to 0.35 m) instead of stopping against it. This applies only to road surfaces marked as continuous road profiles; walls, parapets and kerbs elsewhere still stop the bus.
+- **Road edges.** The harbour and district roads are separate strips, and the lane may cut a junction corner or follow a merge onto the next one. Where a neighbouring strip sits a little above the vehicle's underside, the bus or any other [vehicle](VEHICLES.md) rides over its edge (up to 0.35 m) instead of stopping against it. This applies only to road surfaces marked as continuous road profiles; walls, parapets and kerbs elsewhere still stop the bus.
 - **Stops.** A bay sits 0.4 m nearer the kerb than the running lane. A shelter needs clear pavement 4.9 m beyond the bay centre; otherwise a flag pole stands beside the bay door. Sites must be clear of building footprints, scenery, carriageways and the two Kowloon Park entrances on Nathan Road, and a bay never lies across a pedestrian crossing or a signal's stop line. Where the published position has no room, the bay moves up to 20 m along a straight stretch. Where nowhere has room for furniture and a full queue, a pole and its queue stand on the kerb edge; `--route-check` logs these.
 
 Generated park and street objects keep out of a fixed table of reserved corridors, `SceneryStopReservations`, taken from stop sites of the earlier fictional services. The seeded scenery and the baked terrain masks depend on that placement, so changing routes moves no scenery. Walking passengers feed neither, so they keep out of the current stops only; route-side walks are generated for the route selected when the world is built.
@@ -111,12 +111,12 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 ./run.command --headless -- --loading-check           # cold previews, first load, repeated input and reuse
 ./run.command -- --map-buffer-check                   # native renderer only; HUD geometry, buffers and 2x resize refresh
 ./run.command -- --route-capture                      # evidence/routes/*.png: menu, briefing, staged bays, maps, KMB 281 results
-./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test  # includes --route-check after the harbour drives
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test  # includes --route-check and --vehicle-check after the harbour drives
 ```
 
-`--route-data-check` reads only JSON, so it runs without the DVC binary assets. It asserts that each route matches its catalog length within 1%, that stops are in order and at least 59 m apart, that the lane stays on the kerb side, that progress follows the line every 5 m, and that a simulation of the bus steering and pedals reaches every stop within 3.5 m of the lane and 3 m of each mark. It then drives route select, the briefing and a stand-in results table through real input events: paging, filter chips, search in both languages, an empty result, and that typing reaches no shortcut.
+`--route-data-check` reads only JSON, so it runs without the DVC binary assets. It asserts that each route matches its catalog length within 1%, that stops are in order and at least 59 m apart, that the lane stays on the kerb side, that progress follows the line every 5 m, and that a simulation of the bus steering and pedals reaches every stop within 3.5 m of the lane and 3 m of each mark. It then drives route select, the briefing and a stand-in results table through real input events: paging, filter chips, search in both languages, an empty result, that typing reaches no shortcut and that the vehicle keys and chips work only outside the search box.
 
-`--route-check` also builds every route's stops and checks that highlighting a card builds none, that shelters stand under their own route's node, queues, map labels and walker clearance, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, checks that the bus rides over a low road edge but not the same step elsewhere, then drives with the player's controller. It repeats the menu checks in the running game. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
+`--route-check` also builds every route's stops and checks that highlighting a card builds none, that shelters stand under their own route's node, queues, map labels and walker clearance, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, checks that every drivable vehicle rides over a low road edge but not the same step elsewhere, then drives with the player's controller. It repeats the menu checks in the running game. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
 
 ## Limits
 
@@ -160,3 +160,12 @@ Checked the same day, without the binary assets:
 - In stand-in worlds, `--route-check` drove KMB 281 and KMB 1, and the road marking, footpath and review-regression checks, the end of `--self-test`, the HUD check and the six services of the map guide check passed.
 - The crossing check, now run against real bays, first failed: KMB 1's Middle Road bay lay across the zebra crossing at 110 m and its shelter removed the west tactile landing. The bay now sits 12 m further on and the landing is back.
 - The `--capture` and review cameras were rendered with stand-in models and frame the Kimberley Road bay. The images in `evidence/` have not been regenerated.
+
+### After rebasing onto the drivable vehicles
+
+Checked the same day, without the binary assets:
+
+- Build: 0 errors; the 14 nullable warnings are the ones `main` builds with.
+- `--route-data-check` passed, including new menu checks for the vehicle keys and chips.
+- In stand-in worlds with stub models, textures and audio, `--route-check --route=all` drove all six routes with every stop served, no contact and no red-light crossing, and each of the four vehicles rode over a low road edge and stopped at the same step elsewhere. `--vehicle-check` passed, including the 180 km/h run on the Ma On Shan Bypass road solids. The HUD, map guide, road marking, footpath, signal and review-regression checks and the end of `--self-test` passed; the outer barrier probe was skipped.
+- Not run: the parts of `--self-test` that need the real assets (buildings, open spaces, audio, streaming, harbour and district drives), and `--loading-check` and `--map-buffer-check`.

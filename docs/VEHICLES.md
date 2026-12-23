@@ -1,8 +1,8 @@
 # Drivable vehicles
 
-Free drive and every guided drive can be driven in a bus, minibus, taxi or private car. The services H1, H2 and H3 are driven in the bus. A guided drive starts in cab view in the bus and in chase view in the others.
+Free drive and every guided drive can be driven in a bus, minibus, taxi or private car. The [bus route services](ROUTES.md) are always driven in the bus. A guided drive starts in cab view in the bus and in chase view in the others.
 
-On **Choose a drive**, select Free drive and click a chip in the **Vehicle** row, or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. From the other cards, and from a drive while stopped, `[` / `]` still start the Beacon Hill drives.
+On **Choose a drive**, select Free drive and click a chip in the **Vehicle** row, or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. From a route card, and from a drive while stopped, `[` / `]` still start the Beacon Hill drives. While the route search box has focus they are typed as text.
 
 | Vehicle | Length x width | Top speed | 0 to 50 km/h | Modes |
 | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ These are authored game values, not measurements of real vehicles.
 
 ## Handling
 
-Each vehicle has its own collision box, wheelbase and cameras. The minibus, taxi and car steer less sharply as speed rises, which caps lateral acceleration at 5, 7 and 8 m/s² so that a fast car stays controllable with a keyboard. The bus accelerates and steers as it did before there was a choice. All four use the same kinematic model, with no suspension, drivetrain or weight transfer. Signals measure from the nose of the vehicle being driven.
+Each vehicle has its own collision box, wheelbase and cameras. The minibus, taxi and car steer less sharply as speed rises, which caps lateral acceleration at 5, 7 and 8 m/s² so that a fast car stays controllable with a keyboard. The bus accelerates and steers as it did before there was a choice. All four use the same kinematic model, with no suspension, drivetrain or weight transfer. Signals measure from the nose of the vehicle being driven, and all four [ride over a low road edge](ROUTES.md#how-a-route-is-laid-out) instead of stopping against it.
 
 ## Placeholders
 
@@ -51,6 +51,6 @@ The blinds, seats, lamps and air brake sound belong to the `bus` model.
 ./run.command -- --vehicle-capture            # PNGs in evidence/vehicles/
 ```
 
-The check covers each vehicle's speed, braking and steering curves, the picker keys and chips, the collision box and model (a placeholder must fill its box), a short drive without contact, the chase and cab cameras, stop-line distance, and the bus's doors, seats and blinds after switching back.
+The check covers each vehicle's speed, braking and steering curves, the picker keys and chips, the collision box and model (a placeholder must fill its box), a short drive without contact, the chase and cab cameras, stop-line distance, and the bus's doors, seats and blinds after switching back. The route checks add the picker on the new route select screen (`--route-data-check`, which needs no binary assets) and drive each vehicle over a low road edge (`--route-check`).
 
 It also drives the private car at full throttle down the Ma On Shan Bypass, which climbs 44 m at up to 7.7% to a crest and drops again. On every physics tick the car must be on the floor, free of contact, within 2.5 m of the centreline and no more than 7 m further from the chase camera than at rest. It must get within 4 km/h of its 180 km/h top speed.
