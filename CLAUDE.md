@@ -53,7 +53,7 @@ RoadMap → LoadHarbourMap → LoadShaTinMap → LoadRoutes → LoadFreeDriveSta
 → Hud and drive selection on a fresh launch
 → PrepareParkEntrances → BuildEnvironment → BuildShaTinCountryside → BuildGovernmentBuildings
 → BuildMongKokOpenSpaces → BuildHarbourScenery → BuildStreet
-→ BuildNeighborhoods → BuildStops → BuildTrafficLights → BuildRoads → BuildRoadDetails
+→ BuildNeighborhoods → BuildTrafficLights → BuildStops → BuildRoads → BuildRoadDetails
 → BuildFootpaths → FinishStreetMeshes → BuildCityWalks → BusController → Camera → BuildCab
 → selected drive and local building detail
 ```
@@ -66,6 +66,7 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 - `Main.BuildingStreaming.cs` / `Main.BuildingStreamingChecks.cs` — building chunk residency and its loader/streaming regressions
 - `Main.MapChecks.cs` — HUD map geometry and native render-buffer/resize checks
 - `Main.Routes.cs` — `ServiceRoute`, the `Data/bus-routes.json` catalog, progress tracking, route select/briefing/results flow
+- `Main.RouteMenu.cs` — route search, area and length filters, card and stop paging, menu input
 - `Main.RouteBuild.cs` — `LoadLine` (road sections to route line, kerbside lane fitting) and stop construction (shelter or pole)
 - `Main.RouteChecks.cs` — `CheckRouteData`, `CheckRoutes`, the scripted `DriveRoute` test driver and route captures
 - `Main.Signals.cs` — `TrafficSignal`, `SignalAspect`, 48 approaches across 14 junctions
@@ -73,9 +74,9 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 - `Main.RoadDetails.cs`, `Main.Footpaths.cs`, `Main.BuildingReview.cs`, `Main.AudioReview.cs`
 - `Main.OpenSpaces.cs` — government-bounded Mong Kok recreation surfaces, furniture and checks
 
-Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `VehicleProfile` (the drivable vehicle table, see `docs/VEHICLES.md`), `BusController : CharacterBody3D` (one body for every vehicle: `Apply` swaps model, wheels, doors, collision box, audio and camera offsets; `VehicleProfile.Doors` and `.Cockpit` gate those features, which only the bus has; `Coach` is the fitted double-decker, which carries the blinds, seats and lamps), `Hud : Control` (partial; `Hud.Routes.cs` draws route select, briefing, turn banner and results; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
+Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `VehicleProfile` (the drivable vehicle table, see `docs/VEHICLES.md`), `BusController : CharacterBody3D` (one body for every vehicle: `Apply` swaps model, wheels, doors, collision box, audio and camera offsets; `VehicleProfile.Doors` and `.Cockpit` gate those features, which only the bus has; `Coach` is the fitted double-decker, which carries the blinds, seats and lamps), `Hud : Control` (partial; `Hud.RouteSelect.cs` draws route select and its search box, `Hud.Routes.cs` the briefing, turn banner and results; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
 
-`LoadRoutes` runs after the harbour and Sha Tin road alignments are ready. It reads the catalog and builds only the selected route's line; `LoadLine` builds others when first selected, and `BuildStops` fits their stops once the world exists. Decorative scenery keeps out of the fixed `SceneryStopReservations` sites (stop sites of the earlier fictional services that the seeded scenery and baked terrain masks depend on), so changing routes moves no scenery; `ClearOfServiceStops` covers the live bays for walkers and checks. Trip progress follows the bus from its last position (`Track`), because routes cross their own roads — do not replace it with a whole-line nearest-point lookup. `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`. See `docs/ROUTES.md`.
+`LoadRoutes` runs after the harbour and Sha Tin road alignments are ready. It reads the catalog and builds only the selected route's line; `LoadLine` builds others when first selected (the world build also loads the routes on Nathan Road, whose bays break the lane paint), and `BuildStops` puts a route's shelters and queues out when its drive starts. `BuildTrafficLights` runs first so bays can keep off stop lines. Decorative scenery keeps out of the fixed `SceneryStopReservations` sites (stop sites of the earlier fictional services that the seeded scenery and baked terrain masks depend on), so changing routes moves no scenery; `ClearOfServiceStops` covers the live bays for walkers and checks. Trip progress follows the bus from its last position (`Track`), because routes cross their own roads — do not replace it with a whole-line nearest-point lookup. `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`. See `docs/ROUTES.md`.
 
 **`RoadMap`** is the geometric authority. It parses `Data/nathan-road.json` at construction, joins same-name segments into polylines, and exposes the queries the rest of the build depends on: `At(distance, lane)`, `Forward`/`Heading`, `Project(position)`, `CanPaintLane`, `ClearOfRoads`, `LotClear`, `NearSideRoad`. It also generates the three-channel terrain surface mask (asphalt / paving / park) at 3 px per metre, consumed by `Assets/Materials/terrain.gdshader`. One blended terrain surface replaces stacked road meshes — do not add coplanar road geometry.
 
