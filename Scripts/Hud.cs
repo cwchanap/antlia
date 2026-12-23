@@ -295,8 +295,10 @@ public partial class Hud : Control
             Text(action,76,274,13,_paper);
             Text($"{signalDistance:0} m  •  {signal.Name}",76,304,13,_muted);
         }
-        Text($"{bus.Kmh:00}",48,800,57,Game.Overspeeding?new Color("ff6551"):null);
-        Text("km/h",140,798,17,_muted);
+        string speed=$"{bus.Kmh:00}";
+        Text(speed,48,800,57,Game.Overspeeding?new Color("ff6551"):null);
+        // Three digits push the unit along.
+        Text("km/h",Mathf.Max(140,56+_font.GetStringSize(speed,HorizontalAlignment.Left,-1,57).X),798,17,_muted);
         int? badge=SpeedLimitBadge;
         if(badge is int speedLimit)
         {
@@ -308,12 +310,15 @@ public partial class Hud : Control
             Text(limit,262-width/2,778,20,new Color("253735"));
         }
         Text(bus.Reverse?"R":"D",51,837,23,_mint);
-        Text(bus.DoorStatus,87,834,12,bus.DoorInterlock?_mint:_muted);
+        bool doors=bus.Profile.Coach;
+        // A vehicle without doors is only ever off duty, so its name and mode take the door status line.
+        Text(doors?bus.DoorStatus:$"{bus.Profile.Name.ToUpperInvariant()}  •  {(Game.Roaming?"FREE DRIVE":"GUIDED DRIVE")}",87,834,12,bus.DoorInterlock?_mint:_muted);
         Text(Game.Roaming?$"{Game.TripDistance/1000:0.00} km driven":Game.HarbourDrive?"Not in service":$"{Game.OnBoard} aboard  /  {Game.Passengers} carried",87,852,12,_muted);
         if(!Game.MapOpen)DrawNavigation(street,false);
         Panel(330,823,722,44);
         Chip("W","Throttle",346,851);Chip("S","Brake",464,851);Chip("A/D","Steer",568,851);
-        Chip("E","Doors",684,851);Chip("C","Camera",788,851);Chip("Q","Gear",912,851);
+        if(doors)Chip("E","Doors",684,851);
+        Chip("C","Camera",doors?788:684,851);Chip("Q","Gear",doors?912:808,851);
         Text("SPACE Handbrake    H Horn    V "+(AudioServer.IsBusMute(0)?"Unmute":"Sound")+"    M Map & free drives    "+(Game.HarbourDrive?"TAB Routes":"TAB End route")+"    R Restart    ESC Pause",382,889,11,_paper);
         if(!Game.HarbourDrive && !Game.Complete && !Game.MapOpen)DrawTurnBanner(projection.Distance);
         if(Game.NoticeTime>0 && !Game.Complete)
@@ -349,11 +354,11 @@ public partial class Hud : Control
             Panel(460,282,520,302);
             Text("TAKE A BREATHER",495,330,14,_mint);
             Text(Game.HarbourDrive?"Drive paused.":"Service paused.",495,377,32);
-            Text("Your bus is safely paused.",495,417,17,_muted);
+            Text($"Your {bus.Profile.Name.ToLowerInvariant()} is safely paused.",495,417,17,_muted);
             Text("ESC   Resume     R   Restart",495,462,19,_paper);
             Text(Game.HarbourDrive?"TAB   Back to route select":$"TAB   End {Game.Route.Number} and see your stats",495,496,15,_paper);
             Text("W / S  Throttle / brake     A / D  Steer",495,530,14,_muted);
-            Text("E  Doors    C  Camera    Q  Gear    H  Horn",495,557,14,_muted);
+            Text((doors?"E  Doors    ":"")+"C  Camera    Q  Gear    H  Horn",495,557,14,_muted);
         }
         if(Game.MapOpen)DrawExpandedMap(projection.Distance,street);
     }
@@ -437,6 +442,9 @@ public partial class Hud : Control
                 throw new InvalidOperationException("The Tseung Kwan O shortcuts must fit the regional map");
             float longest=Game.FreeDrivePlaces.Max(place=>font.GetStringSize(place,HorizontalAlignment.Left,-1,15).X);
             if(longest>PlaceButton(0).Size.X-35 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>820 ||
+                Main.FreeDriveVehicles.Any(v=>font.GetStringSize(v.Name,HorizontalAlignment.Left,-1,15).X>VehicleChip(0).Size.X-82 ||
+                    font.GetStringSize($"ENTER    Start free drive in a {v.Name.ToLowerInvariant()}",HorizontalAlignment.Left,-1,19).X>StartButton.Size.X-30) ||
+                VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>1380 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
                 RouteCard(Game.Routes.Count).End.Y>StartButton.Position.Y)
                 throw new InvalidOperationException($"Free drive picker does not fit in {font.GetFontName()}");
             if(infill.Length>0)

@@ -58,9 +58,9 @@ public partial class Hud
         RefreshRouteMap();
     }
 
-    private void Card(Rect2 r,bool selected)
+    private void Card(Rect2 r,bool selected,Color? fill=null)
     {
-        var style=new StyleBoxFlat {BgColor=selected?new Color(.07f,.15f,.15f,.97f):_panel,CornerRadiusTopLeft=5,CornerRadiusTopRight=5,
+        var style=new StyleBoxFlat {BgColor=fill??(selected?new Color(.07f,.15f,.15f,.97f):_panel),CornerRadiusTopLeft=5,CornerRadiusTopRight=5,
             CornerRadiusBottomLeft=5,CornerRadiusBottomRight=5,BorderColor=_mint,BorderWidthLeft=selected?2:0,BorderWidthTop=selected?2:0,
             BorderWidthRight=selected?2:0,BorderWidthBottom=selected?2:0};
         DrawStyleBox(style,r);
@@ -127,11 +127,11 @@ public partial class Hud
             Text("Free drive",156,free.Position.Y+35,21);
             Text("SPACE",518,free.Position.Y+32,12,_mint);
             Text("Choose a starting point and drive anywhere.",156,free.Position.Y+62,15);
-            Text("No timetable, stops or scoring",156,free.Position.Y+86,13,_mint);
+            Text("Any vehicle  •  no timetable or scoring",156,free.Position.Y+86,13,_mint);
             if(Game.ChoosingFreeDrive)
             {
                 DrawRect(StartButton,_mint);
-                Text("ENTER    Start free drive",80,798,19,new Color("12201f"));
+                Text($"ENTER    Start free drive in a {Game.Vehicle.Name.ToLowerInvariant()}",80,798,19,new Color("12201f"));
             }
             else
             {
@@ -146,7 +146,7 @@ public partial class Hud
         else DrawServicePreview(route);
         Panel(60,836,1320,40);
         Text(Game.Briefing?"ENTER  Start driving        C  Camera        ESC  Back to routes        V  Sound":
-            Game.ChoosingFreeDrive?"← / →  Starting point        ENTER  Start free drive        ↑ / ↓  Change mode        ESC  Back":
+            Game.ChoosingFreeDrive?"← / →  Starting point        [ / ]  Vehicle        ENTER  Start free drive        ↑ / ↓  Change mode        ESC  Back":
             $"↑ / ↓  Choose        1–{Game.Routes.Count}  Service        SPACE  Free drive        ENTER  Briefing        V  "+(AudioServer.IsBusMute(0)?"Unmute":"Sound"),80,862,13,_paper);
         Text(DataCredit,31,889,9,_muted);
     }
@@ -158,8 +158,9 @@ public partial class Hud
         Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],640,145,29);
         if(Game.FreeDriveCircuitKey is {} key)
             Text($"{key} or Shift+{1+(key-Key.F1)}   Guided circuit",1120,141,15,_mint);
-        var area=new Rect2(640,169,720,390);
+        var area=new Rect2(640,160,720,300);
         DrawGpsSurface(new(area,Flat(position),.72f,0,area.GetCenter()),position,heading,true);
+        DrawVehiclePicker();
         for(int i=0;i<Game.FreeDrivePlaces.Count;i++)
         {
             var r=PlaceButton(i);

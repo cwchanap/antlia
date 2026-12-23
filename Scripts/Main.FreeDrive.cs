@@ -77,6 +77,7 @@ public partial class Main
             ChoosingFreeDrive=true;return true;
         }
         if(!ChoosingFreeDrive)return false;
+        if(VehicleMenuInput(e))return true;
         if(e.IsActionPressed("confirm")){LaunchRoaming();return true;}
         if(e.IsActionPressed("pause")){ChoosingFreeDrive=false;return true;}
         if(e is InputEventKey {Pressed:true,Keycode:Key.Left or Key.Right} arrow)

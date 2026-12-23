@@ -193,7 +193,7 @@ public partial class Hud
             DrawGuidePin(label,number);
         }
         if(FreeDriveGuideArea.HasPoint(vehicle))DrawMapBus(vehicle);
-        else Text("Bus is outside the route map",1053,421,13,_paper);
+        else Text($"{Game.Bus.Profile.Name} is outside the route map",1053,421,13,_paper);
 
         Text("DIRECTIONS",1053,222,13,_muted);
         DrawLine(new(1053,251),new(1082,251),_mint,3.8f,true);

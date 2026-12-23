@@ -946,6 +946,7 @@ public partial class Main
         foreach(var route in Routes)foreach(var group in route.Waiting)group.Visible=false;
         Passengers=0;Boarding=0;_arrivedAt=null;
         HarbourDrive=true;Complete=false;SetBlinds();
+        Bus.Apply(Vehicle);
         Bus.ResetAt(position,heading);
         ResetTrip();
         Bus.SetPaused(false);Bus.RestartAudio();SetCab(cab);
