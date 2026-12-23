@@ -131,7 +131,7 @@ public partial class Hud
             if(Game.ChoosingFreeDrive)
             {
                 DrawRect(StartButton,_mint);
-                Text($"ENTER    Start free drive in a {Game.Vehicle.Name.ToLowerInvariant()}",80,798,19,new Color("12201f"));
+                Text($"ENTER    Start free drive in a {Main.Vehicle.Name.ToLowerInvariant()}",80,798,19,new Color("12201f"));
             }
             else
             {

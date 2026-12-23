@@ -702,7 +702,7 @@ public partial class Main : Node3D
         CabView=cab;
         Bus.CabAudio=cab;
         Bus.Model.Visible=!cab;
-        _cab.Visible=cab && Bus.Profile.Coach; // other vehicles have no cockpit model yet
+        _cab.Visible=cab && Bus.Profile.Cockpit; // other vehicles have no cockpit model yet
         Camera.Fov=cab?73:62;
         Camera.Near=cab?.25f:.7f;
         UpdateCamera(1,true);

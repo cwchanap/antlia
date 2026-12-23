@@ -310,7 +310,7 @@ public partial class Hud : Control
             Text(limit,262-width/2,778,20,new Color("253735"));
         }
         Text(bus.Reverse?"R":"D",51,837,23,_mint);
-        bool doors=bus.Profile.Coach;
+        bool doors=bus.Profile.Doors;
         // A vehicle without doors is only ever off duty, so its name and mode take the door status line.
         Text(doors?bus.DoorStatus:$"{bus.Profile.Name.ToUpperInvariant()}  •  {(Game.Roaming?"FREE DRIVE":"GUIDED DRIVE")}",87,834,12,bus.DoorInterlock?_mint:_muted);
         Text(Game.Roaming?$"{Game.TripDistance/1000:0.00} km driven":Game.HarbourDrive?"Not in service":$"{Game.OnBoard} aboard  /  {Game.Passengers} carried",87,852,12,_muted);

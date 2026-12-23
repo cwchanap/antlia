@@ -8,9 +8,8 @@ public partial class Main
 {
     // The pick lasts for the session, across the scene reload that restarts a service. Services are
     // always driven in the bus; free drive and every guided drive use the pick.
-    private static int _vehiclePick;
+    internal static VehicleProfile Vehicle=VehicleProfile.Bus;
     internal static readonly VehicleProfile[] FreeDriveVehicles=VehicleProfile.All.Where(v=>v.Modes.HasFlag(DriveModes.FreeDrive)).ToArray();
-    internal VehicleProfile Vehicle=>FreeDriveVehicles[_vehiclePick];
 
     // The free drive card's vehicle row. From other cards [ and ] keep starting the Beacon Hill drives.
     private bool VehicleMenuInput(InputEvent e)
@@ -19,12 +18,13 @@ public partial class Main
         {
             var at=Hud.Virtual(click.Position);
             for(int i=0;i<FreeDriveVehicles.Length;i++)
-                if(Hud.VehicleChip(i).HasPoint(at)){_vehiclePick=i;return true;}
+                if(Hud.VehicleChip(i).HasPoint(at)){Vehicle=FreeDriveVehicles[i];return true;}
         }
         if(e is not InputEventKey {Pressed:true,Echo:false} key)return false;
         var code=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;
         if(code is not (Key.Bracketleft or Key.Bracketright))return false;
-        _vehiclePick=Mathf.PosMod(_vehiclePick+(code==Key.Bracketright?1:-1),FreeDriveVehicles.Length);
+        int next=Array.IndexOf(FreeDriveVehicles,Vehicle)+(code==Key.Bracketright?1:-1);
+        Vehicle=FreeDriveVehicles[Mathf.PosMod(next,FreeDriveVehicles.Length)];
         return true;
     }
 
@@ -99,7 +99,7 @@ public partial class Main
             Bus.GetChildren().OfType<Node3D>().Count(node=>node!=box && node.Visible)==1;
 
         ShowRouteSelect();Press(Key.Space);
-        _vehiclePick=0;
+        Vehicle=VehicleProfile.Bus;
         Press(Key.Bracketright);
         Check(Menu && ChoosingFreeDrive && Vehicle==FreeDriveVehicles[1],"] must select the next vehicle");
         Press(Key.Bracketleft);Press(Key.Bracketleft);
@@ -114,7 +114,8 @@ public partial class Main
             FreeDrivePlace=0;Press(Key.Enter);
             Check(!Menu && Roaming && Bus.Profile==vehicle && Bus.IsPhysicsProcessing(),$"free drive did not start in the {name}");
             Check(Fitted(vehicle) && Bus.Model.Visible && Bus.Coach.Visible==vehicle.Coach,$"{name} collision box or model");
-            if(!vehicle.Coach)
+            // Only stand-ins are reshaped; a finished model keeps the size it was made at.
+            if(vehicle.Placeholder)
             {
                 var points=Meshes(Bus.Model).SelectMany(mesh=>
                 {
@@ -125,7 +126,15 @@ public partial class Main
                 Check((bounds.Size-vehicle.Body).Length()<.02f && Mathf.Abs(bounds.Position.Y)<.02f,$"{name} model {bounds.Size} must fill its {vehicle.Body} box");
                 Check(vehicle.Paint is not Color paint || Meshes(Bus.Model).Any(mesh=>Enumerable.Range(0,mesh.Mesh.GetSurfaceCount())
                     .Any(s=>mesh.GetSurfaceOverrideMaterial(s) is BaseMaterial3D enamel && enamel.AlbedoColor==paint)),$"{name} paint");
-                Check(vehicle.TrimAbove==0 || Faces(Bus.Model)<Faces(Bus.GetNode("Model_Taxi")),$"only the taxi carries a roof sign, not the {name}");
+                if(vehicle.TrimAbove>0)
+                {
+                    var untrimmed=BusController.Load(vehicle.Model);
+                    Check(Faces(Bus.Model)<Faces(untrimmed),$"the {name} must lose the stand-in's roof sign");
+                    untrimmed.Free();
+                }
+            }
+            if(!vehicle.Doors)
+            {
                 Press(Key.E);
                 Check(!Bus.ToggleDoors() && !Bus.DoorInterlock,$"the {name} has no doors to open");
             }
@@ -148,7 +157,7 @@ public partial class Main
                 Check(GetWorld3D().DirectSpaceState.IntersectShape(query,1).Count==0 && Bus.ToLocal(Camera.GlobalPosition).Z>vehicle.Nose,
                     $"the {name} chase camera must sit clear behind it");
             SetCab(true);
-            Check(Camera.GlobalPosition.DistanceTo(Bus.ToGlobal(vehicle.Eye))<.01f && _cab.Visible==vehicle.Coach && !Bus.Model.Visible,$"{name} cab view");
+            Check(Camera.GlobalPosition.DistanceTo(Bus.ToGlobal(vehicle.Eye))<.01f && _cab.Visible==vehicle.Cockpit && !Bus.Model.Visible,$"{name} cab view");
             SetCab(false);
 
             // Stop lines are measured from this vehicle's nose.
@@ -184,7 +193,7 @@ public partial class Main
         AdvanceService(4);
         Check(OnBoard>0 && _seats.Any(seat=>seat.IsVisibleInTree()),"boarded passengers must be seated again");
         Check(_frontBlind!.IsVisibleInTree() && _frontBlind.Text.StartsWith(Route.Number),"the destination blind must return");
-        _vehiclePick=0;BeginRoute(0);
+        Vehicle=VehicleProfile.Bus;BeginRoute(0);
         GD.Print("ANTILA_VEHICLE_CHECKS_OK: four vehicles picked, driven and viewed; handling curves; bus doors, seats and blinds restored");
     }
 
@@ -205,15 +214,15 @@ public partial class Main
                 GD.Print($"ANTILA_VEHICLE_CAPTURE: {name}.png");
             }
             ShowRouteSelect();ChoosingFreeDrive=true;FreeDrivePlace=0;
-            _vehiclePick=Array.IndexOf(FreeDriveVehicles,VehicleProfile.Taxi);Hud.QueueRedraw();
+            Vehicle=VehicleProfile.Taxi;Hud.QueueRedraw();
             await ToSignal(GetTree().CreateTimer(3),SceneTreeTimer.SignalName.Timeout);
             await Save("picker");
-            for(int i=0;i<FreeDriveVehicles.Length;i++)
+            foreach(var vehicle in FreeDriveVehicles)
             {
-                _vehiclePick=i;BeginRoaming();
+                Vehicle=vehicle;BeginRoaming();
                 for(int tick=0;tick<10;tick++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); // settle onto the road
                 NoticeTime=0;Bus.SetPaused(true);
-                string name=Vehicle.Name.ToLowerInvariant().Replace(' ','-');
+                string name=vehicle.Name.ToLowerInvariant().Replace(' ','-');
                 foreach(var (view,cab) in new[]{("chase",false),("cab",true)})
                 {
                     SetCab(cab);Hud.QueueRedraw();await Save($"{name}-{view}");
