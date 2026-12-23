@@ -45,17 +45,26 @@ The tool matches each listed route to the game's own road sections, following on
 
 | Screen | Keys |
 | --- | --- |
-| Route select | Up / Down or a click selects a card. Three services show at a time; keys 1–3 pick one of those shown. Enter opens its briefing. The [guided shortcuts](../README.md#play) start immediately. |
-| Free drive | Space on the menu or click the card. Left / Right or a click selects a start. Enter or the start button launches. R resets to that start. Tab returns to the previously selected service. |
-| Briefing | Enter starts, C picks chase or cab view, Escape returns. |
+| Route select | Up / Down moves through the listed routes and the Free drive card; Left / Right or the Prev / Next buttons turn the page; 1–5 or a click picks a card. Enter, or a second click, opens the briefing. Esc clears a search. |
+| Search box | Click it or press Ctrl+F (Cmd+F). Every key goes to the box. Up / Down move through the results, Enter opens the briefing, Esc clears and leaves. |
+| Free drive | Space on the menu or click the card. Left / Right or a click selects a start. Enter or the start button launches. R resets to that start. Tab returns to the previously selected route. |
+| Briefing | Enter starts, C picks chase or cab view, Left / Right turns the stop page, Escape returns. |
 | Driving | Tab ends the route early. R restarts the same route. Escape pauses. |
-| Results | R drives the route again, Enter or Tab returns to route select. |
+| Results | Left / Right turns the stop table. R drives the route again, Enter or Tab returns to route select. |
+
+Everything on these screens also works with the mouse.
+
+**Search** matches the start of a route number, part of an area name, or part of a stop, origin or destination name in English or Chinese. A card found by a place says which one. **Filters** are one row of area chips and one row of length chips; they combine with the search. Area chips come from the catalog and length chips show only the bands that have a route, so a new route or area needs no menu code. Five cards show per page. The selected route is always one of the results, and with no results nothing can be started.
+
+Stop lists show ten stops per page. The preview map numbers the listed stops that have room for a number and shows the rest as dots. The M map during a trip keeps the next stop in view.
+
+The [guided drive shortcuts](../README.md#play) still start from the menu and are listed on the Free drive panel. **4** and **5** are card keys while a route is selected, so select the Free drive card first for those two drives. Menu code is in `Scripts/Main.RouteMenu.cs` and `Scripts/Hud.RouteSelect.cs`.
 
 Pull into the green bay, stop with the bus aligned to the road and press E. After four seconds of boarding, press E again. The parking brake releases when the sliding doors finish closing. A stop left more than 30 m behind counts as missed so the trip can go on; the terminus can never be missed. Serving the terminus ends the trip. A banner warns of each junction turn on the route from 220 m ahead.
 
 The HUD distinguishes passengers aboard from the total carried. Up to four figures represent each stop's full headcount. At each served stop after the first, the earliest party still on the bus leaves through the middle door. Each new party crosses the front step and takes a seat with the same outfit. On a long route the parties riding longest give up their seats when the bus is nearly full; the total carried is unaffected. Closing the doors early restores the original queue and seats. The counts change only at the end of the four seconds. Missed stops have no exchange.
 
-The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts, red-light crossings and speeding, with a table of the last stops. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Signals and taxis exist only on the original Nathan Road and Tsim Sha Tsui junctions, which only KMB 1 passes.
+The results screen shows journey time, distance actually driven, average speed, stops served and missed, passengers boarded, bay accuracy (the mean distance from the bus centre to the stop mark when boarding finished), contacts, red-light crossings and speeding, with a table of every stop, ten per page. The table's ARRIVED time is when the doors first opened in that bay, not when boarding finished. Signals and taxis exist only on the original Nathan Road and Tsim Sha Tsui junctions, which only KMB 1 passes.
 
 ## Overspeed
 
@@ -91,7 +100,7 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 ## Reproduce checks and views
 
 ```sh
-./run.command --headless -- --route-data-check        # every route: assembly, lane, stops, progress tracking, a simulated drive
+./run.command --headless -- --route-data-check        # every route: assembly, lane, stops, progress tracking, a simulated drive; then the menu
 ./run.command --headless -- --route-check             # the above, then stops for every route, boarding, menu flow, and KMB 281 driven
 ./run.command --headless -- --route-check --route=296M
 ./run.command --headless -- --route-check --route=all # drive all six (a long run)
@@ -104,9 +113,9 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test  # includes --route-check after the harbour drives
 ```
 
-`--route-data-check` reads only JSON, so it runs without the DVC binary assets. It asserts that each route matches its catalog length within 1%, that stops are in order and at least 59 m apart, that the lane stays on the kerb side, that progress follows the line every 5 m, and that a simulation of the bus steering and pedals reaches every stop within 3.5 m of the lane and 3 m of each mark.
+`--route-data-check` reads only JSON, so it runs without the DVC binary assets. It asserts that each route matches its catalog length within 1%, that stops are in order and at least 59 m apart, that the lane stays on the kerb side, that progress follows the line every 5 m, and that a simulation of the bus steering and pedals reaches every stop within 3.5 m of the lane and 3 m of each mark. It then drives route select, the briefing and a stand-in results table through real input events: paging, filter chips, search in both languages, an empty result, and that typing reaches no shortcut.
 
-`--route-check` also builds every route's stops and checks queues, map labels and walker clearance, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, then drives with the player's controller. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
+`--route-check` also builds every route's stops and checks queues, map labels and walker clearance, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, then drives with the player's controller. It repeats the menu checks in the running game. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
 
 ## Limits
 
@@ -119,6 +128,11 @@ Runs used Godot 4.6.2 .NET headless on Linux, without the DVC binary assets.
 - Build: 0 errors, and no warnings from the changed files.
 - `--route-data-check` passed for all six routes. Worst simulated lane error was 2.33 m (KMB 211) and worst bay offset 2.1 m.
 - A temporary harness, not committed, ran the `--route-check` and `--route=all` code in a stand-in world: the real bus controller and signals, a floor along each route line, building footprints as walls, and stub models and audio. All six were driven to their termini with every stop served, no contact and no red-light crossing. It has no parapets, piers, scenery or street props, so **it does not replace the in-world run**, which has not been done here.
+
+The route menu was checked the same day, again without the binary assets:
+
+- `--route-data-check` passed, including the menu checks. In the stand-in world `--route-check` (driving KMB 281) and the map guide check passed with the menu in place.
+- Route select, search, filters, the briefing, the results table and the M map were driven with real X11 mouse and keyboard events under Xvfb at 1440×900, and the screenshots inspected. Chinese text was pasted into the search box; composing it with an input method was not tried.
 
 ## Earlier records
 

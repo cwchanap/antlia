@@ -53,14 +53,6 @@ public partial class Main
         ShowNotice($"Free drive   •   {FreeDrivePlaces[FreeDrivePlace]}   •   M for local map");
     }
 
-    private void SelectDriveCard(int delta)
-    {
-        int count=Routes.Count+1;
-        int index=((ChoosingFreeDrive?Routes.Count:RouteIndex)+delta+count)%count;
-        if(index==Routes.Count)ChoosingFreeDrive=true;
-        else PreviewRoute(index);
-    }
-
     private bool FreeDriveMenuInput(InputEvent e)
     {
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
@@ -68,7 +60,7 @@ public partial class Main
             var at=Hud.Virtual(click.Position);
             if(Hud.FreeCard.HasPoint(at)){ChoosingFreeDrive=true;return true;}
             if(!ChoosingFreeDrive)return false;
-            if(Hud.StartButton.HasPoint(at)){LaunchRoaming();return true;}
+            if(Hud.FreeStartButton.HasPoint(at)){LaunchRoaming();return true;}
             for(int i=0;i<FreeDrivePlaces.Count;i++)
                 if(Hud.PlaceButton(i).HasPoint(at)){FreeDrivePlace=i;return true;}
         }

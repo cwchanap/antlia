@@ -97,7 +97,7 @@ public partial class Main
             Check(ChoosingFreeDrive && Menu && !Bus.IsPhysicsProcessing(),"location picker must pause driving");
             if(i==1)KeyPress(Key.Right);else Click(Hud.PlaceButton(i));
             Check(FreeDrivePlace==i,"wrong start selected");
-            if(i%2==0)KeyPress(Key.Enter);else Click(Hud.StartButton);
+            if(i%2==0)KeyPress(Key.Enter);else Click(Hud.FreeStartButton);
             var start=Bus.GlobalPosition;
             Check(!Menu && Roaming && ActiveFreeDriveGuide==null && !Hud.MapShowsService && !Complete &&
                 Bus.IsPhysicsProcessing() && _frontBlind!.Text=="NOT IN SERVICE" && _rearBlind!.Text=="" &&

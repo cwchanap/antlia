@@ -16,8 +16,8 @@ public sealed class ServiceRoute
     public Color Color;
     public string Name=>$"{Origin} → {Destination}";
     public string Chinese=>$"{OriginChinese} {(Circular?"↻":"→")} {DestinationChinese}";
-    public string Difficulty=>Length<5000?"Easy":Length<8000?"Medium":"Hard";
-    public string Summary=>$"{Operator}   •   {Area}"+(Circular?"   •   Circular":"");
+    public string Title=>Circular?$"{Name} (circular)":Name;
+    public string OperatorName=>Operator=="CTB"?"Citybus":Operator;
     public string Heading=>Name.ToUpper().Replace(" → ","  →  ");
     public int StopCount=>StopNames.Length;
 
@@ -97,6 +97,7 @@ public partial class Main
                 Circular=row.GetProperty("circular").GetBoolean(),Length=row.GetProperty("length").GetSingle(),Color=new Color(Text("color")),
                 StopNames=stops.Select(s=>s[0].GetString()!).ToArray(),StopNamesChinese=stops.Select(s=>s[1].GetString()!).ToArray()});
         }
+        Listed=Enumerable.Range(0,Routes.Count).ToList();
         RouteIndex=Math.Clamp(_pendingRoute,0,Routes.Count-1);
         Route=Routes[RouteIndex];
         LoadLine(Route);
@@ -172,7 +173,7 @@ public partial class Main
     {
         ChoosingFreeDrive=false;_freeDriveGuide=null;
         if(Bus!=null)ResetPassengers();
-        RouteIndex=index;Route=Routes[index];StopIndex=0;Passengers=0;Boarding=0;_arrivedAt=null;
+        RouteIndex=index;Route=Routes[index];StopIndex=StopPage=0;Passengers=0;Boarding=0;_arrivedAt=null;
         LoadLine(Route);
         if(Bus!=null)BuildStops(Route);
         Hud.ShowRouteMap(Route);
@@ -204,7 +205,7 @@ public partial class Main
     private void FinishRoute(bool abandoned)
     {
         if(abandoned){CancelBoarding();Boarding=0;}
-        Complete=true;Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;
+        Complete=true;Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;ResultPage=0;
         Bus.SetPhysicsProcess(false);
         Bus.StopAudio();
         ShowNotice(abandoned?$"{Route.Number} ended before the terminus.":$"Service complete. Thank you for driving {Route.Number}.");
@@ -257,6 +258,7 @@ public partial class Main
             foreach(var (key,shift) in shortcuts)
             {
                 ShowRouteSelect();
+                if(key is Key.Key4 or Key.Key5)Press(Key.Space); // card keys while a route is selected
                 Press(key,shift);
                 if(!HarbourDrive || ActiveFreeDriveGuide is not {Outward.Length:>1} guide)
                     throw new Exception($"Missing guide for {key}, shift={shift}");
@@ -317,36 +319,6 @@ public partial class Main
                 return true;
             }
         return false;
-    }
-
-    private void LaunchService()=>LaunchDrive($"{Route.Number}    {Route.Name}",()=>BeginRoute(RouteIndex));
-    private void MenuInput(InputEvent e)
-    {
-        if(e.IsActionPressed("mute")){AudioServer.SetBusMute(0,!AudioServer.IsBusMute(0));return;}
-        if(e is InputEventKey {Pressed:true,Keycode:Key.F12}){Capture();return;}
-        if(Briefing)
-        {
-            if(e.IsActionPressed("confirm"))LaunchService();
-            else if(e.IsActionPressed("pause") || e.IsActionPressed("routes"))Briefing=false;
-            else if(e.IsActionPressed("camera"))BriefingCab=!BriefingCab;
-            else if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click && Hud.StartButton.HasPoint(Hud.Virtual(click.Position)))LaunchService();
-            return;
-        }
-        if(FreeDriveMenuInput(e))return;
-        // The number keys pick a card on the shown page; higher digits belong to free drive shortcuts.
-        int first=Hud.FirstCard,shown=Math.Min(Hud.CardsPerPage,Routes.Count-first);
-        if(e.IsActionPressed("menu_up"))SelectDriveCard(-1);
-        else if(e.IsActionPressed("menu_down"))SelectDriveCard(1);
-        else if(e.IsActionPressed("confirm"))Briefing=true;
-        else if(TryFreeDriveShortcut(e))return;
-        else if(e is InputEventKey {Pressed:true,Echo:false} key && key.Keycode>=Key.Key1 && key.Keycode<Key.Key1+shown)
-            PreviewRoute(first+(int)(key.Keycode-Key.Key1));
-        else if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
-        {
-            var at=Hud.Virtual(click.Position);
-            for(int i=first;i<first+shown;i++)
-                if(Hud.RouteCard(i-first).HasPoint(at)){if(!ChoosingFreeDrive && i==RouteIndex)Briefing=true;else PreviewRoute(i);}
-        }
     }
 
     private void UpdateMenuCamera(float dt)

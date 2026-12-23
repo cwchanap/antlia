@@ -85,15 +85,16 @@ public partial class Main
             bool Started()=>!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(points[0])<3 &&
                 _frontBlind!.Text=="NOT IN SERVICE" && !Hud.MapShowsService;
 
-            ShowRouteSelect();_UnhandledInput(shortcut);
-            if(!Started())throw new Exception($"Physical {key} must start {name} from route select");
+            using var freeDrive=new InputEventKey {Keycode=Key.Space,PhysicalKeycode=Key.Space,Pressed=true};
+            ShowRouteSelect();_UnhandledInput(freeDrive);_UnhandledInput(shortcut);
+            if(!Started())throw new Exception($"Physical {key} must start {name} from the free drive screen");
             _UnhandledInput(tab);
             if(!Menu || RouteIndex!=selected || !Hud.MapShowsService)
                 throw new Exception($"Tab from {name} must return to the selected service");
             BeginRoute(selected);_UnhandledInput(shortcut);
             if(!Started())throw new Exception($"Physical {key} must start {name} while stopped");
             BeginRoute(selected);_pendingRoute=pending;
-            GD.Print($"ANTILA_WONG_TAI_SIN_CONNECTION_READY_OK: {name}; physical {key} from menu and stopped driving; {_harbourRouteSources[index].Length} signed sections; {support} lane-support probes");
+            GD.Print($"ANTILA_WONG_TAI_SIN_CONNECTION_READY_OK: {name}; physical {key} from the free drive screen and stopped driving; {_harbourRouteSources[index].Length} signed sections; {support} lane-support probes");
         }
     }
 
