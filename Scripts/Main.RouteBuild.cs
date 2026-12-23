@@ -353,6 +353,7 @@ public partial class Main
     private bool LotClear(Vector2 p,float margin)=>!_lots.Any(l=>l.Bounds.Grow(margin).HasPoint(p) && InsideLot(p,l.Polygon,margin));
 
     // Street furniture and queues need pavement: no building, scenery, carriageway or tunnel mouth underfoot.
+    // The Kowloon Park entrances stay open too, by more than a shelter's 3.4 m obstacle radius.
     private bool StopSiteClear(Vector3 p,float margin)
     {
         var flat=new Vector2(p.X,p.Z);
@@ -362,7 +363,7 @@ public partial class Main
             var s=_kerbGrid.Segments[i];
             return s.Yb>-6 && flat.DistanceTo(Geometry2D.GetClosestPointToSegment(flat,s.A,s.B))<s.Half+margin;
         }
-        return LotClear(flat,margin) && !_islandDetails.Any(d=>p.DistanceTo(d.Position)<d.Radius+margin) &&
+        return LotClear(flat,margin) && !NearParkEntrance(p,margin+3.4f) && !_islandDetails.Any(d=>p.DistanceTo(d.Position)<d.Radius+margin) &&
             !(_stopSiteObstacles??_footpathObstacles.ToArray()).Any(o=>o.Center.DistanceTo(p)<o.Radius+margin) && Map.ClearOfRoads(p,margin) &&
             !(_kerbGrid.Cells.TryGetValue(KerbCell(p.X,p.Z),out var near) && near.Any(Road));
     }

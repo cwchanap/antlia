@@ -4,8 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
-// One franchised route from Data/bus-routes.json. The catalog fields serve the menu; the line, stops and
-// queues are built only when the route is first selected, so adding routes does not slow loading.
+// One franchised route from Data/bus-routes.json. The catalog fields serve the menu; the line is built
+// when the route is first selected and the stops and queues when it is first driven, so adding routes
+// does not slow loading.
 public sealed class ServiceRoute
 {
     public string Number="",Operator="",Area="",File="";
@@ -27,7 +28,7 @@ public sealed class ServiceRoute
     public float Start;
     public int TotalPassengers=>Stops.Sum(s=>s.Passengers);
 
-    // Filled by Main.BuildStops once the world exists.
+    // Filled by Main.BuildStops: with the world for the route selected then, else on the first drive.
     public Node3D? Furniture;
     public readonly List<Node3D> Waiting=new();
     public readonly List<(bool Pole,bool Clear)> Sites=new();
@@ -175,7 +176,6 @@ public partial class Main
         if(Bus!=null)ResetPassengers();
         RouteIndex=index;Route=Routes[index];StopIndex=StopPage=0;Passengers=0;Boarding=0;_arrivedAt=null;
         LoadLine(Route);
-        if(Bus!=null)BuildStops(Route);
         Hud.ShowRouteMap(Route);
         if(Bus==null)return;
         Bus.Apply(VehicleProfile.Bus); // services run with the bus
@@ -195,6 +195,9 @@ public partial class Main
     public void BeginRoute(int index)
     {
         Menu=Briefing=false;Paused=MapOpen=HarbourDrive=Complete=Abandoned=false;
+        // Stops are built for a drive, not while browsing: placing them is slow. Fitting can move a
+        // stop, so it comes before the bus is put at the start.
+        LoadLine(Routes[index]);BuildStops(Routes[index]);
         PreviewRoute(index);_pendingRoute=index;
         ResetTrip();
         Bus.SetPhysicsProcess(true);Bus.SetPaused(false);Bus.RestartAudio();

@@ -47,12 +47,15 @@ public partial class Main
     public void Search(string text){Filter.Query=text;ApplyFilter();}
     public void BeginSearch(){ChoosingFreeDrive=false;Hud.QueueRedraw();}
 
-    // Keeps the selected route while it is still listed, else takes the first result.
+    // Keeps the selected route while it is still listed, else takes the first result. Text that is a
+    // listed route's number takes that route: "1" must not leave 211 selected.
     private void ApplyFilter()
     {
         Listed=Enumerable.Range(0,Routes.Count).Where(i=>Filter.Match(Routes[i])!=null).ToList();
         ChoosingFreeDrive=false;
-        if(Listed.Count>0 && !Listed.Contains(RouteIndex))PreviewRoute(Listed[0]);
+        int exact=Listed.FindIndex(i=>Routes[i].Number.Equals(Filter.Query.Trim(),StringComparison.OrdinalIgnoreCase));
+        int pick=exact>=0?Listed[exact]:Listed.Count==0 || Listed.Contains(RouteIndex)?RouteIndex:Listed[0];
+        if(pick!=RouteIndex)PreviewRoute(pick);
         Hud.QueueRedraw();
     }
 

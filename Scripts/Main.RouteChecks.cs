@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -87,19 +88,34 @@ public partial class Main
         void LengthChip(int band)=>Click(Hud.FilterChips().Lengths.Single(c=>c.Length==band).Rect);
         string Results()=>string.Join(",",Listed.Select(i=>Routes[i].Number));
         bool Idle()=>Menu && !Briefing && !IsLoading && !HarbourDrive;
-        string every=string.Join(",",Routes.Select(r=>r.Number));
+        // What the menu should show comes from the catalog, so adding a route needs no change here.
+        static string Numbers(IEnumerable<ServiceRoute> routes)=>string.Join(",",routes.Select(r=>r.Number));
+        List<ServiceRoute> Found(string query)=>Routes.Where(r=>r.Number.StartsWith(query,StringComparison.OrdinalIgnoreCase) ||
+            r.StopNames.Concat(r.StopNamesChinese).Concat(new[]{r.Area,r.Origin,r.OriginChinese,r.Destination,r.DestinationChinese})
+                .Any(text=>text.Contains(query,StringComparison.OrdinalIgnoreCase))).ToList();
+        int Band(ServiceRoute route)=>Enumerable.Range(1,RouteFilter.Lengths.Length-1).Single(b=>RouteFilter.InBand(route,b));
+        string every=Numbers(Routes);
         int Index(string number)=>Routes.FindIndex(r=>r.Number==number);
         const int cards=Hud.CardsPerPage;
+        int pages=Pages(Routes.Count,cards),last=(pages-1)*cards;
 
         ShowRouteSelect();Hud.ClearSearch();PreviewRoute(0);await Frame();
         bool muted=AudioServer.IsBusMute(0);
-        Check(Results()==every && Pages(Listed.Count,cards)==2 && CardPage==0,"six routes must list on two pages: "+Results());
+        Check(Results()==every && CardPage==0,"every route must be listed, from the first page: "+Results());
 
         // Card pages: arrows, pager buttons, number keys and clicks.
-        Press(Key.Right);Check(CardPage==1 && RouteIndex==cards,"right must open the next page");
-        Press(Key.Right);Check(CardPage==1 && RouteIndex==cards,"the last page must not wrap");
-        Press(Key.Key3);Press(Key.Key4);Check(Idle() && RouteIndex==cards,"a number without a card must do nothing");
-        Press(Key.Left);Check(CardPage==0 && RouteIndex==0,"left must open the previous page");
+        Check(pages>1,"the pager checks need a second page of routes");
+        for(int page=1;page<pages;page++)
+        {
+            Press(Key.Right);Check(CardPage==page && RouteIndex==page*cards,"right must open the next page");
+        }
+        Press(Key.Right);Check(CardPage==pages-1 && RouteIndex==last,"the last page must not wrap");
+        for(int slot=Routes.Count-last;slot<cards;slot++)Press(Key.Key1+slot);
+        Check(Idle() && RouteIndex==last,"a number without a card must do nothing");
+        for(int page=pages-2;page>=0;page--)
+        {
+            Press(Key.Left);Check(CardPage==page && RouteIndex==page*cards,"left must open the previous page");
+        }
         Press(Key.Key5);Check(Idle() && RouteIndex==4,"5 must pick the fifth card");
         Press(Key.Key2);Check(RouteIndex==1,"2 must pick the second card");
         Click(Hud.NextCards);Check(RouteIndex==cards,"the next button must page");
@@ -113,9 +129,14 @@ public partial class Main
         Check(areas.Select(c=>c.Area).SequenceEqual(Routes.Select(r=>r.Area).Distinct().Prepend("")),"one chip per area");
         Check(areas.Select(c=>c.Rect).Concat(lengths.Select(c=>c.Rect)).All(r=>r.Position.X>=60 && r.End.X<=580) &&
             Hud.RouteCard(cards-1).End.Y<=Hud.PreviousCards.Position.Y,"chips and cards must fit above the pager");
-        AreaChip("Sha Tin");Check(Results()=="281,81K" && RouteIndex==Index("281"),"area chip: "+Results());
-        LengthChip(1);Check(Results()=="281","area and length together: "+Results());
-        LengthChip(3);await Frame();
+        // The area with the most length bands, so that adding a length chip can narrow it.
+        var area=Routes.GroupBy(r=>r.Area).MaxBy(g=>g.Select(Band).Distinct().Count())!.ToList();
+        int kept=area.Contains(Route)?RouteIndex:Routes.IndexOf(area[0]);
+        AreaChip(area[0].Area);Check(Results()==Numbers(area) && RouteIndex==kept,"area chip: "+Results());
+        int band=Band(area[0]);
+        LengthChip(band);Check(Results()==Numbers(area.Where(r=>Band(r)==band)),"area and length together: "+Results());
+        // Not every catalog has an empty pair of chips, so filter by an area that has no route.
+        Filter.Area="nowhere";ApplyFilter();await Frame();
         Check(Listed.Count==0,"an empty combination must list nothing: "+Results());
         int held=RouteIndex;
         Press(Key.Enter);Press(Key.Key1);Press(Key.Right);Click(Hud.RouteCard(0));
@@ -134,20 +155,33 @@ public partial class Main
 
         PreviewRoute(0);Click(Hud.SearchBox);Check(Hud.Searching,"a click must focus the search box");
         await Type("sun tin wai");
-        Check(Results()=="281,81K" && RouteIndex==Index("281"),"stop search: "+Results());
+        Check(Results()==Numbers(Found("sun tin wai")) && Listed.Contains(RouteIndex),"stop search: "+Results());
         Check(Filter.Match(Routes[Index("281")])=="stops at Sun Tin Wai Estate" && Filter.Match(Routes[Index("81K")])=="starts at Sun Tin Wai",
             "a result must say which place matched");
-        Press(Key.Down);Check(RouteIndex==Index("81K"),"down must move through the results");
-        Press(Key.Down);Check(RouteIndex==Index("281"),"the results must wrap");
+        var shown=Listed.ToList();int start=shown.IndexOf(RouteIndex);
+        for(int step=1;step<=shown.Count;step++)
+        {
+            Press(Key.Down);Check(RouteIndex==shown[(start+step)%shown.Count],"down must move through the results and wrap");
+        }
+        int above=shown[(start+shown.Count-1)%shown.Count];
         Press(Key.Up);Press(Key.Enter);
-        Check(Briefing && !Hud.Searching && !IsLoading && RouteIndex==Index("81K"),"Enter must brief the selected result");
+        Check(Briefing && !Hud.Searching && !IsLoading && RouteIndex==above,"Enter must brief the selected result");
         Press(Key.Escape);Check(Idle() && Filter.Query=="sun tin wai","the search must survive the briefing");
         Press(Key.Escape);Check(Filter.Query=="" && Results()==every,"Esc outside the box must clear the search");
 
-        foreach(var (query,expected) in new[]{("黃大仙","211"),("天虹小學","1,211"),("翠竹","211"),("tseung kwan","296M"),("28","281"),("KAI TAK","22D")})
+        // Both languages, either case and part of a number.
+        foreach(var query in new[]{"黃大仙","天虹小學","翠竹","tseung kwan","28","KAI TAK"})
         {
             Press(Key.Escape);Click(Hud.SearchBox);await Type(query);
-            Check(Results()==expected,$"search '{query}' listed {Results()}, not {expected}");
+            var found=Found(query);
+            Check(found.Count>0 && Results()==Numbers(found),$"search '{query}' listed {Results()}, not {Numbers(found)}");
+        }
+        // A route's number selects that route, even from another route that the number also lists.
+        foreach(var route in Routes)
+        {
+            Press(Key.Escape);PreviewRoute(Routes.IndexOf(Found(route.Number).LastOrDefault(r=>r!=route)??route));
+            Click(Hud.SearchBox);await Type(route.Number);
+            Check(Route==route,$"typing {route.Number} selected {Route.Number}");
         }
         await Type("zzz");
         Press(Key.Enter);Press(Key.Down);
@@ -261,9 +295,11 @@ public partial class Main
         CheckRouteData();
         int driven=Routes.FindIndex(r=>r.Number==DrivenRoute);
         Check(driven>=0,$"route {DrivenRoute} is missing");
-        // Build every route's stops, as selecting each one does.
+        // Build every route's stops, as driving each one does.
         for(int i=0;i<Routes.Count;i++)
         {
+            bool built=Routes[i].Furniture!=null;PreviewRoute(i);
+            Check(built || Routes[i].Furniture==null,$"highlighting {Routes[i].Number} must not build its stops");
             BeginRoute(i);var route=Route;
             Check(route.Sites.Count==route.Stops.Count && route.Waiting.Count==route.Stops.Count,$"{route.Number} stops were not built");
             for(int s=0;s<route.Stops.Count;s++)
@@ -274,6 +310,14 @@ public partial class Main
                 if(route.Sites[s].Clear)
                     Check(queue.All(p=>LotClear(new(p.Position.X,p.Position.Z),.2f) && _islandDetails.All(d=>d.Position.DistanceTo(p.Position)>=d.Radius)),
                         $"{route.Number} {stop.Name} queue stands in a building or scenery");
+            }
+            // A shelter added to the scene instead of this node would stay on the street under other routes.
+            for(int s=0;s<route.Stops.Count;s++)
+            {
+                if(route.Sites[s].Pole)continue;
+                var site=route.Path.At(route.Stops[s].Distance,route.Stops[s].Lane-4.9f);
+                Check(route.Furniture!.GetChildren().OfType<Node3D>().Any(n=>n.Position.DistanceTo(site)<.1f),
+                    $"{route.Number} {route.Stops[s].Name} shelter is not under the route's furniture node");
             }
             Check(Routes.All(r=>r.Furniture==null || r.Furniture.Visible==(r==route)),"only the selected route's stops may be out");
             var cramped=route.Stops.Where((_,s)=>!route.Sites[s].Clear).Select(s=>s.Name).ToList();
