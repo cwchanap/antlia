@@ -286,7 +286,7 @@ public partial class Main
         }).ToArray();
         var carriageways=HarbourRoads.SelectMany(r=>Enumerable.Range(1,r.Points.Count-1).Where(j=>r.Points[j].Y>-6)
             .Select(j=>(A:new Vector2(r.Points[j-1].X,r.Points[j-1].Z),B:new Vector2(r.Points[j].X,r.Points[j].Z),Half:Mathf.Max(12,r.Width)/2))).ToArray();
-        float widest=_eastRecreationProps.Max(prop=>prop.Radius);
+        float widest=_eastRecreationProps.Select(prop=>prop.Radius).DefaultIfEmpty().Max();
         using var paving=HarbourSurveyImage();
         using var recreation=RecreationMaskForChecks();
         long recreationBytes=(long)recreation.GetWidth()*recreation.GetHeight()*3;
