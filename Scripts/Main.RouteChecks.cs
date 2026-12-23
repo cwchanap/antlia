@@ -176,6 +176,16 @@ public partial class Main
             var found=Found(query);
             Check(found.Count>0 && Results()==Numbers(found),$"search '{query}' listed {Results()}, not {Numbers(found)}");
         }
+        // Only new text takes the exact number: after an arrow, Enter and the chips keep the result it reached.
+        string number=Routes.Select(r=>r.Number).FirstOrDefault(n=>Found(n).Count>1)??"";
+        Check(number!="","the arrow checks need a number that also lists another route");
+        Press(Key.Escape);Click(Hud.SearchBox);await Type(number);
+        Press(Key.Down);
+        int arrowed=RouteIndex;
+        Press(Key.Enter);
+        Check(Briefing && RouteIndex==arrowed && Route.Number!=number,$"{number}, Down, Enter briefed {Route.Number}");
+        Press(Key.Escape);AreaChip("");
+        Check(RouteIndex==arrowed,$"a chip that keeps the arrowed route selected {Route.Number}");
         // A route's number selects that route, even from another route that the number also lists.
         foreach(var route in Routes)
         {

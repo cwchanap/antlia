@@ -195,8 +195,8 @@ public partial class Main : Node3D
         BuildStreet();
         BuildNeighborhoods();
         yield return (53,"Preparing bus stops and passengers");
+        BuildTrafficLights(); // before the stops, whose bays keep off the stop lines
         BuildStops();
-        BuildTrafficLights();
         StartupMemory("streets");
         yield return (58,"Painting road markings");
         BuildRoads();
@@ -744,8 +744,8 @@ public partial class Main : Node3D
             GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath($"res://evidence/{(cab?"cab":"chase")}.png"));
         }
         SetCab(false);
-        float parkStop=Map.Stops[1].Distance;
-        Bus.ResetAt(Map.At(parkStop,-7.3f),Map.Heading(parkStop));
+        float parkStop=ParkBay;
+        PlaceOnRoute(Route.Stops[1].Distance,Route.Stops[1].Lane);
         StopIndex=1;
         Bus.ToggleDoors();
         await ToSignal(GetTree().CreateTimer(1),SceneTreeTimer.SignalName.Timeout);

@@ -29,6 +29,7 @@ public sealed class ServiceRoute
     public int TotalPassengers=>Stops.Sum(s=>s.Passengers);
 
     // Filled by Main.BuildStops: with the world for the route selected then, else on the first drive.
+    // Sites comes from Main.FitStops, which the Nathan Road services need with the world.
     public Node3D? Furniture;
     public readonly List<Node3D> Waiting=new();
     public readonly List<(bool Pole,bool Clear)> Sites=new();

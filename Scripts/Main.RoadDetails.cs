@@ -35,12 +35,14 @@ public partial class Main
         return true;
     }
 
+    // 3 m each side of the bay centre, so the lane divider beside the kerb lane breaks too.
+    private bool OverlapsNathanBay(Vector3 p,Vector3 f,float width,float length)=>
+        _nathanBays.Any(bay=>MarkingOverlaps(p,f,width,length,bay.P,bay.F,3,-9,9));
+
     private bool LanePaintClear(Vector3 p,Vector3 f,float width,float length,int road)
     {
         if(PaintCrossesKowloonAreaOpening(p,f.Cross(Vector3.Up)*width/2,f*length/2) ||
-            !ClearOfCrossingPaint(p,f,width,length) || !PaintOnRoad(p,f,width,length))return false;
-        foreach(var stop in Map.Stops)
-            if(MarkingOverlaps(p,f,width,length,Map.At(stop.Distance,-7.3f),Map.Forward(stop.Distance),2.6f,-9,9))return false;
+            !ClearOfCrossingPaint(p,f,width,length) || !PaintOnRoad(p,f,width,length) || OverlapsNathanBay(p,f,width,length))return false;
         return Map.CanPaintLane(p,f,road) && Map.CanPaintLane(p-f*length/2,f,road) && Map.CanPaintLane(p+f*length/2,f,road);
     }
 
@@ -125,7 +127,7 @@ public partial class Main
             Mathf.Abs(combined.Width-reversed.Width)>.01f || combined.Owner!=reversed.Owner)
             throw new Exception("Parallel Chatham segments must produce one direction-independent carriageway");
         GD.Print($"ANTILA_CARRIAGEWAY_OK: Chatham width {combined.Width:0.0} m, {RoadMap.LanesPerDirection(combined.Width)*2} lanes, consistent centre in both directions");
-        if(_roadArrows<30 || _junctionBoxes!=3 || _roadPaintChecks.Count<500)
+        if(_roadArrows<30 || _junctionBoxes!=3 || _roadPaintChecks.Count<500 || _nathanBays.Count==0)
             throw new Exception("Missing road detail coverage");
         foreach(var (p,f,width,length,lane) in _roadPaintChecks)
         {
@@ -133,7 +135,7 @@ public partial class Main
             foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})
                 if(Map.ClearOfRoads(p+f.Cross(Vector3.Up)*x*width/2+f*z*length/2,-.15f))
                     throw new Exception("Road paint leaves asphalt at "+p);
-            if(lane && Map.Stops.Any(s=>MarkingOverlaps(p,f,width,length,Map.At(s.Distance,-7.3f),Map.Forward(s.Distance),2.6f,-9,9)))
+            if(lane && OverlapsNathanBay(p,f,width,length))
                 throw new Exception("Lane guides overlap bus bay at "+p);
         }
         foreach(var (center,p,f) in _arrowChecks)
@@ -146,9 +148,9 @@ public partial class Main
                 MarkingOverlaps(b.P,b.F,1.5f,4.5f,a.P,a.F,.75f,-2.25f,2.25f))
                 throw new Exception("Duplicate arrow footprints at "+a.P);
         }
-        foreach(var stop in Map.Stops)
-            if(!ClearOfCrossingPaint(Map.At(stop.Distance,-7.3f),Map.Forward(stop.Distance),4.4f,16))
-                throw new Exception("Bus bay obstructs pedestrian crossing: "+stop.Name);
+        foreach(var bay in _nathanBays)
+            if(!ClearOfCrossingPaint(bay.P,bay.F,4.4f,16))
+                throw new Exception("Bus bay obstructs pedestrian crossing: "+bay.Name);
         var approach=_signals.First();
         if(LanePaintClear(approach.Stop-approach.Forward.Cross(Vector3.Up)*5,approach.Forward,.14f,3,-1))
             throw new Exception("Stop line must interrupt lane guides");
