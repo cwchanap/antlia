@@ -33,7 +33,7 @@ Blender MCP generated a compact street-tree variant from the existing bark/leaf 
 # Through Blender MCP: Tools/model_tunnel.py;
 # Tools/model_government_buildings.py with ISLAND=True;
 # Tools/model_assets.py with ONLY_STREET_DETAIL=True.
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ./run.command --headless -- --island-check # focused scenic driving and crossing geometry checks
 ```
 

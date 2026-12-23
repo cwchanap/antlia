@@ -36,7 +36,7 @@ Turning drivers must yield to oncoming traffic. There are no protected turn arro
 ## Reproduce checks and views
 
 ```sh
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ./run.command --headless -- --signal-check
 ./run.command -- --signal-capture
 ```

@@ -43,7 +43,7 @@ Pavement stone and herringbone paving now use desktop BC1 imports. Source PNGs, 
 ```sh
 ./run.command --headless -- --footpath-check
 ./run.command --disable-vsync -- --footpath-review
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ```
 
 The focused check verifies placement on pavement, road/building/pole/furniture clearance, crossing openings and continuous paved park connections. It uses 2.4 m wide physics probes to check both wall gaps, and verifies clearance beside recorded tree trunks and furniture. The full self-test includes these checks before its existing road, bus, traffic, audio and route checks.

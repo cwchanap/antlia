@@ -6,7 +6,7 @@ set positional-arguments
 default:
     @just --list
 
-# Rebuild local C#, import assets, launch. Extra args go to Godot, e.g. `just run --headless -- --self-test`
+# Rebuild local C#, import assets, launch. Extra args go to Godot, e.g. `just run --headless --fixed-fps 60 --single-threaded-scene -- --self-test`
 run *args:
     ./run.command "$@"
 

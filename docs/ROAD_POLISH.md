@@ -15,7 +15,7 @@ Existing generated textures are reused; paint remains batched by colour. Yellow 
 
 ```sh
 ./run.command --headless -- --road-check
-./run.command --headless -- --self-test
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
 ./run.command --disable-vsync -- --road-review
 ```
 
