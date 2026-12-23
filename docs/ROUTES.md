@@ -81,6 +81,7 @@ The harbour roads are government centrelines given authored widths. Bus lanes ar
 - **Reference line.** The sections are joined, averaged over ±8 m so junction jogs do not jerk the lane, then corners tighter than a 12 m radius are eased so the bus model can turn them. Easing can cut a few metres inside a junction corner.
 - **Kerbside lane.** Every 2.5 m the fit scans left for the first 2.5 m of ground that no same-level carriageway covers. That edge plus 2.4 m is the running lane. On decks and in tubes the lane stays inside the hard edge. Inside left turns it moves toward the line, a median removes junction mouths, and lane changes are limited to 0.12 m per metre. On the Nathan Road corridor the lane stays at −7.3.
 - **Progress.** Guidance, stop detection and the map follow the bus from where it last was (60 m back to 160 m ahead), because routes cross and repeat their own roads. After a reset it rejoins the line where the bus is on it and heading the right way.
+- **Road edges.** The harbour and district roads are separate strips, and the lane may cut a junction corner or follow a merge onto the next one. Where a neighbouring strip sits a little above the bus underside, the bus rides over its edge (up to 0.35 m) instead of stopping against it. This applies only to road surfaces marked as continuous road profiles; walls, parapets and kerbs elsewhere still stop the bus.
 - **Stops.** A bay sits 0.4 m nearer the kerb than the running lane. A shelter needs clear pavement 4.9 m beyond the bay centre; otherwise a flag pole stands beside the bay door. Sites must be clear of building footprints, scenery and carriageways. Where the published position has no room, the bay moves up to 20 m along a straight stretch. Where nowhere has room for furniture and a full queue, a pole and its queue stand on the kerb edge; `--route-check` logs these.
 
 Generated park and street objects keep out of a fixed table of reserved corridors, `SceneryStopReservations`, taken from stop sites of the earlier fictional services. The seeded scenery and the baked terrain masks depend on that placement, so changing routes moves no scenery. Walking passengers feed neither, so they keep out of the current stops only; route-side walks are generated for the route selected when the world is built.
@@ -115,7 +116,7 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 
 `--route-data-check` reads only JSON, so it runs without the DVC binary assets. It asserts that each route matches its catalog length within 1%, that stops are in order and at least 59 m apart, that the lane stays on the kerb side, that progress follows the line every 5 m, and that a simulation of the bus steering and pedals reaches every stop within 3.5 m of the lane and 3 m of each mark. It then drives route select, the briefing and a stand-in results table through real input events: paging, filter chips, search in both languages, an empty result, and that typing reaches no shortcut.
 
-`--route-check` also builds every route's stops and checks queues, map labels and walker clearance, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, then drives with the player's controller. It repeats the menu checks in the running game. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
+`--route-check` also builds every route's stops and checks queues, map labels and walker clearance, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, checks that the bus rides over a low road edge but not the same step elsewhere, then drives with the player's controller. It repeats the menu checks in the running game. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
 
 ## Limits
 
@@ -133,6 +134,12 @@ The route menu was checked the same day, again without the binary assets:
 
 - `--route-data-check` passed, including the menu checks. In the stand-in world `--route-check` (driving KMB 281) and the map guide check passed with the menu in place.
 - Route select, search, filters, the briefing, the results table and the M map were driven with real X11 mouse and keyboard events under Xvfb at 1440×900, and the screenshots inspected. Chinese text was pasted into the search box; composing it with an input method was not tried.
+
+### First in-world drive
+
+CI then drove all six routes with the real assets. KMB 1, 211, 281, 81K and 22D completed. KMB 296M stopped at 212 m, where the front corner of the bus met the open edge of the adjoining road strip on Po Lam Road North. The stand-in world above had no district road solids, so it could not show this.
+
+A second temporary harness built the code-generated Sha Tin and Tseung Kwan O world, with stub models, textures and audio, and reproduced that contact at the same position. It found two more on 296M, at 3,865 m on Po Fung Road and 6,381 m on Po Shun Road, with the edges 0.05–0.23 m above the bus underside. With the road-edge rule all 22 stops of 296M are served with no contact, and KMB 281 and 81K drive as before. KMB 1, 211 and 22D meet no road surface that the rule applies to. The in-world run of 296M has not been repeated here.
 
 ## Earlier records
 
