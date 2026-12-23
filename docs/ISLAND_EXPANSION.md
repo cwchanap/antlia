@@ -2,7 +2,7 @@
 
 For the current western extent, data conversion and checks, see [Central / Admiralty expansion — 5 October](CENTRAL_EXPANSION.md). The figures below record the September expansion.
 
-The island district now spans 2.35 km east–west and 1 km north–south: an authored land area of 2.35 km², compared with the previous 1.02 × 0.79 km apron. The complete map bounds are about 3.14 × 3.55 km. Press **I while stopped** to start island free drive, **T** for the original tunnel approach, **M** for the map and **R** to return to H1. Island free drive is exploration, without additional passenger-service stops or turn-by-turn navigation.
+The island district now spans 2.35 km east–west and 1 km north–south: an authored land area of 2.35 km², compared with the previous 1.02 × 0.79 km apron. The complete map bounds are about 3.14 × 3.55 km. Press **I while stopped** to start island free drive, **T** for the original tunnel approach, **M** for the map and **R** to return to the route. Island free drive is exploration, without additional passenger-service stops or turn-by-turn navigation.
 
 ## Road and building sources
 
@@ -16,7 +16,7 @@ The existing importer derives **2,180 island parts** from 1,996 retained source 
 
 ## Street detail
 
-The expanded island has 122 trees, 170 lamp posts, 64 posed pedestrians and 18 news kiosks, plus planters, benches, street-name boards and the extended promenade. Placement rejects roads, building bounds and nearby props. People are decorative and do not board the H1 bus. Kiosks have collision bodies; smaller details retain the prototype's simplified collision treatment. Detail meshes stop rendering at 350 m, pedestrians at 100 m.
+The expanded island has 122 trees, 170 lamp posts, 64 posed pedestrians and 18 news kiosks, plus planters, benches, street-name boards and the extended promenade. Placement rejects roads, building bounds and nearby props. People are decorative and do not board the bus. Kiosks have collision bodies; smaller details retain the prototype's simplified collision treatment. Detail meshes stop rendering at 350 m, pedestrians at 100 m.
 
 The driving HUD exposes the I shortcut, keeps the data credit clear of the controls and removes the old speed/gear overlay that duplicated the live cab instruments.
 
