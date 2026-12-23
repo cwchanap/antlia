@@ -61,7 +61,7 @@ public partial class Hud : Control
             var stop=route.Stops[Game.StopIndex];
             float metres=Mathf.Max(0,stop.Distance-projection.Distance);
             string street=TitleCase(route.Path.StreetAt(projection.Distance));
-            return !Game.NearRoute(projection.Distance,20) ? $"Exploring • M map • R returns to {route.Number}" :
+            return !Game.NearRoute(projection.Distance,20) ? $"Exploring • M map • R returns to Route {route.Number}" :
                 Game.IsAtStop() ? bus.DoorsOpen ? "Boarding passengers…" : "Stop & press E to open doors" :
                 projection.Distance>stop.Distance+7 ? "Stop missed — reverse carefully or press R" :
                 $"{metres:0} m   •   "+(street==""?"Follow the route line":$"Keep left on {street}");
@@ -255,7 +255,10 @@ public partial class Hud : Control
         string street=Game.CurrentStreet();
         Panel(30,28,382,80);
         DrawRect(new(30,28,76,80),Game.HarbourDrive?new Color("c75236"):Game.Route.Color);
-        Text(Game.HarbourDrive?"HK":Game.Route.Number,Game.HarbourDrive?34:44,81,Game.HarbourDrive?26:37);
+        string number=Game.HarbourDrive?"HK":Game.Route.Number;
+        int numberSize=Game.HarbourDrive?26:37;
+        while(TextWidth(number,numberSize)>66)numberSize--; // "296M" and "81K" do not fit at full size
+        TextCentered(number,68,81,numberSize);
         Text(Game.HarbourDrive?(Game.Roaming?"FREE DRIVE":"GUIDED DRIVE"):Game.Route.Area,123,61,22);
         Text(Game.HarbourDrive?"EXPLORE HONG KONG":Elide(Game.Route.Heading,280,13),124,87,13,_muted);
         Panel(1118,28,292,60);
@@ -330,8 +333,9 @@ public partial class Hud : Control
             // The route-free cab has no turn banner. Use that top row so
             // the launch notice leaves overhead directions in view.
             float y=Game.CabView?(Game.HarbourDrive?28:130):753;
-            Panel(x,y,Game.CabView?654:702,50);
-            Text(Game.Notice,x+20,y+31,16,_paper);
+            float width=Game.CabView?654:702;
+            Panel(x,y,width,50);
+            TextFit(Game.Notice,x+20,y+31,width-40,16); // a long terminus name shrinks to stay in the panel
         }
         else if(OncomingLaneWarning)
         {
@@ -359,7 +363,7 @@ public partial class Hud : Control
             Text(Game.HarbourDrive?"Drive paused.":"Service paused.",495,377,32);
             Text($"Your {bus.Profile.Name.ToLowerInvariant()} is safely paused.",495,417,17,_muted);
             Text("ESC   Resume     R   Restart",495,462,19,_paper);
-            Text(Game.HarbourDrive?"TAB   Back to route select":$"TAB   End {Game.Route.Number} and see your stats",495,496,15,_paper);
+            Text(Game.HarbourDrive?"TAB   Back to route select":$"TAB   End Route {Game.Route.Number} and see your stats",495,496,15,_paper);
             Text("W / S  Throttle / brake     A / D  Steer",495,530,14,_muted);
             Text((doors?"E  Doors    ":"")+"C  Camera    Q  Gear    H  Horn",495,557,14,_muted);
         }

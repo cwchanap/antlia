@@ -985,13 +985,13 @@ public partial class Main
         if(infill || route>=ShaTinCentreIndex || route is KaiTakDriveIndex or DiamondHillDriveIndex or ChoiHungDriveIndex or StonecuttersDriveIndex or
             DiamondHillInterchangeDriveIndex or PrinceEdwardRoadEastDriveIndex or KwunTongDriveIndex or KwunTongTownCentreDriveIndex or ShaTinDriveIndex or SunTinWaiIndex)
         {
-            ShowNotice(name+(infill?" • M map":$" • M map • R returns to {Route.Number}"));
+            ShowNotice(name+(infill?" • M map":$" • M map • R returns to Route {Route.Number}"));
             return;
         }
         string area=route==13?"Kowloon City / Wong Tai Sin":route==12?"Hung Hom / Whampoa / To Kwa Wan / Kowloon City":route==11?"Ting Kau / Sham Tseng":
             route==10?"Kwai Chung / Tsuen Wan":route==9?"Mei Foo / Lai King / Kwai Chung":route==8?"Sham Shui Po / Cheung Sha Wan / Lai Chi Kok":
             route==6?"Sham Shui Po / Tai Kok Tsui / West Kowloon":route==5?"Jordan / Yau Ma Tei / Mong Kok":route==4?"Admiralty / Central":"Wan Chai / Causeway Bay";
-        ShowNotice(route==0?$"Follow the tunnel signs. M opens the map; R returns to {Route.Number}.":$"{area} • M map • R returns to {Route.Number}");
+        ShowNotice(route==0?$"Follow the tunnel signs. M opens the map; R returns to Route {Route.Number}.":$"{area} • M map • R returns to Route {Route.Number}");
     }
 
     private int CheckGovernmentRoads(List<string> failures)

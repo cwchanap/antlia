@@ -15,13 +15,14 @@ public sealed class RouteFilter
     public static bool InBand(ServiceRoute route,int band)=>route.Length>=Lengths[band].From && route.Length<Lengths[band].To;
 
     // Null when the route is filtered out. Otherwise the place the search text found, or "" when
-    // there is nothing to point out: no text, or it matched the number or area.
+    // there is nothing to point out: no text, or it matched the number, operator or area.
     public string? Match(ServiceRoute route)
     {
         if((Area!="" && route.Area!=Area) || !InBand(route,Length))return null;
         string query=Query.Trim();
         bool Has(string text)=>text.Contains(query,StringComparison.OrdinalIgnoreCase);
-        if(query=="" || route.Number.StartsWith(query,StringComparison.OrdinalIgnoreCase) || Has(route.Area))return "";
+        bool Starts(string text)=>text.StartsWith(query,StringComparison.OrdinalIgnoreCase);
+        if(query=="" || Starts(route.Number) || Starts($"{route.OperatorName} {route.Number}") || Has(route.Area))return "";
         if(Has(route.Origin))return "starts at "+route.Origin;
         if(Has(route.OriginChinese))return "starts at "+route.OriginChinese;
         if(route.StopNames.Concat(route.StopNamesChinese).FirstOrDefault(Has) is {} stop)return "stops at "+stop;
@@ -48,14 +49,16 @@ public partial class Main
     public void Search(string text,bool typing=false){bool typed=typing || text!=Filter.Query;Filter.Query=text;ApplyFilter(typed);}
     public void BeginSearch(){ChoosingFreeDrive=false;Hud.QueueRedraw();}
 
-    // Keeps the selected route while it is still listed, else takes the first result. Newly typed text that
-    // is a listed route's number takes that route: "1" must not leave 211 selected.
+    // Newly typed text takes the listed route with that number, else the first result, so it opens on the
+    // first page. Otherwise the selected route stays while it is still listed.
     private void ApplyFilter(bool typed=false)
     {
         Listed=Enumerable.Range(0,Routes.Count).Where(i=>Filter.Match(Routes[i])!=null).ToList();
         ChoosingFreeDrive=false;
-        int exact=typed?Listed.FindIndex(i=>Routes[i].Number.Equals(Filter.Query.Trim(),StringComparison.OrdinalIgnoreCase)):-1;
-        int pick=exact>=0?Listed[exact]:Listed.Count==0 || Listed.Contains(RouteIndex)?RouteIndex:Listed[0];
+        string query=Filter.Query.Trim();
+        bool fresh=typed && query!=""; // clearing the box keeps the selection
+        int exact=fresh?Listed.FindIndex(i=>Routes[i].Number.Equals(query,StringComparison.OrdinalIgnoreCase)):-1;
+        int pick=exact>=0?Listed[exact]:Listed.Count==0 || !fresh && Listed.Contains(RouteIndex)?RouteIndex:Listed[0];
         if(pick!=RouteIndex)PreviewRoute(pick);
         Hud.QueueRedraw();
     }

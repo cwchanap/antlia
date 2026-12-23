@@ -203,7 +203,7 @@ public partial class Main
         ResetTrip();
         Bus.SetPhysicsProcess(true);Bus.SetPaused(false);Bus.RestartAudio();
         SetCab(BriefingCab);
-        Notice=$"Welcome aboard {Route.Number}. Pull into {Route.Stops[0].Name}, stop and press E.";NoticeTime=9;
+        Notice=$"Welcome aboard Route {Route.Number}. Pull into {Route.Stops[0].Name}, stop and press E.";NoticeTime=9;
     }
 
     private void FinishRoute(bool abandoned)
@@ -212,7 +212,7 @@ public partial class Main
         Complete=true;Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;ResultPage=0;
         Bus.SetPhysicsProcess(false);
         Bus.StopAudio();
-        ShowNotice(abandoned?$"{Route.Number} ended before the terminus.":$"Service complete. Thank you for driving {Route.Number}.");
+        ShowNotice(abandoned?$"Route {Route.Number} ended before the terminus.":$"Service complete. Thank you for driving Route {Route.Number}.");
     }
 
     private void StartFreeDrive(int drive,bool linCheung=false)
