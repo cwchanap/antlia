@@ -1,0 +1,21 @@
+{
+"number":"22D",
+"sections":["TD_260213","-TD_165314","-TD_165301","TD_165300","-TD_165305","-TD_165303","-TD_284733","-TD_284738","TD_284737","-TD_284729","-TD_261237","-TD_285655","-TD_281803","-TD_284188","-TD_284206","-TD_280463","-TD_284290","-TD_266568","-TD_266566","-TD_266605","-TD_266570","-TD_267098","TD_267095","-TD_266608","-TD_266612","-TD_266614","-TD_266626","-TD_266627","-TD_285334","-TD_266628","-TD_266637","-TD_266641","-TD_266642","-TD_266655","-TD_266648","-TD_266647","-TD_266646","-TD_266645","-TD_266640","-TD_266630","-TD_285337","-TD_266631","-TD_266639","-TD_266623","-TD_266625","-TD_266610","-TD_266609","-TD_267095","TD_267098","-TD_266574","-TD_266604","-TD_266657","-TD_266564","-TD_266658","-TD_285316","-TD_266569","-TD_284288","-TD_280443","-TD_284207","-TD_285648","-TD_281805","-TD_281783","-TD_280464","TD_261238","-TD_261236","-TD_284737","TD_284738","-TD_165306","-TD_165300","TD_165301","TD_165314","-TD_260213"],
+"from":56.0,
+"length":6641.9,
+"stops":[
+{"name":"Kai Tak - MTR Exit A, Muk On Street","at":41,"passengers":4},
+{"name":"EMSD Headquarters, Shing Kai Road","at":528.4,"passengers":6},
+{"name":"Shing Fung Road Park, Shing Fung Road","at":1427.3,"passengers":4},
+{"name":"Miami Quay, Shing Fung Road","at":2698.9,"passengers":2},
+{"name":"The Pavilia Forest, Shing Fung Road","at":3160.6,"passengers":3},
+{"name":"Shing King Street, Shing Fung Road","at":3503.2,"passengers":7},
+{"name":"Cullinan Harbour, Shing Fung Road","at":3853.4,"passengers":5},
+{"name":"Victoria Voyage, Shing Fung Road","at":4293.3,"passengers":5},
+{"name":"Twin Victoria, Shing Fung Road","at":4506.3,"passengers":4},
+{"name":"Shing Fung Road Park, Shing Fung Road","at":5203.8,"passengers":2},
+{"name":"Muk Tai Street, Shing Kai Road","at":5840.6,"passengers":5},
+{"name":"EMSD Headquarters, Shing Kai Road","at":6084.7,"passengers":7},
+{"name":"Kai Tak - MTR Exit A, Muk On Street","at":6621.9,"passengers":0}
+]
+}

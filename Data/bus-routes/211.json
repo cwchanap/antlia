@@ -1,0 +1,25 @@
+{
+"number":"211",
+"sections":["-TD_103411","-TD_284300","-TD_103412","-TD_103259","-TD_103293","-TD_103269","-TD_103297","-TD_103298","-TD_103415","-TD_103944","-TD_102708","-TD_102668","-TD_103802","-TD_103805","-TD_102669","-TD_102658","-TD_102663","-TD_102601","-TD_285287","-TD_285289","-TD_103822","-TD_103837","-TD_103955","TD_102949","-TD_102937","-TD_102938","-TD_102804","-TD_102787","-TD_102788","-TD_102798","-TD_102822","-TD_103823","-TD_102828","-TD_102817","-TD_261466","-TD_102761","-TD_102715","-TD_272331","-TD_102670","-TD_103804","-TD_102669","-TD_102658","-TD_102663","-TD_102664","-TD_102671","-TD_102667","TD_102708","TD_103944","TD_103415","-TD_103303","TD_103297","TD_103269","TD_103293","TD_103259","TD_103412","TD_284300"],
+"from":21.61,
+"length":5103.02,
+"stops":[
+{"name":"Tsui Chuk Garden","at":41,"passengers":3},
+{"name":"Block 4, Tsui Chuk Garden","at":249.0,"passengers":3},
+{"name":"Block 1, Tsui Chuk Garden","at":395.3,"passengers":5},
+{"name":"Pang Ching Court","at":576.1,"passengers":5},
+{"name":"Rainbow Primary School","at":873.5,"passengers":2},
+{"name":"Ma Chai Hang Recreation Ground","at":1193.3,"passengers":2},
+{"name":"Wong Tai Sin BBI - Wong Tai Sin Temple","at":1842.2,"passengers":6},
+{"name":"Fung Tak Park","at":2740.3,"passengers":4},
+{"name":"Wong Tai Sin Fire Station","at":2903.4,"passengers":5},
+{"name":"Wong Tai Sin Temple","at":3224.2,"passengers":5},
+{"name":"Lung Cheung Govt. Sec. School","at":3534.1,"passengers":5},
+{"name":"Tin Wang Court","at":3979.0,"passengers":7},
+{"name":"Rainbow Primary School","at":4285.3,"passengers":7},
+{"name":"Pang Ching Court","at":4645.9,"passengers":5},
+{"name":"Tsui Chuk Shopping Centre","at":4775.7,"passengers":2},
+{"name":"Block.5, Tsui Chuk Garden","at":4967.1,"passengers":2},
+{"name":"Tsui Chuk Garden","at":5083.0,"passengers":0}
+]
+}
