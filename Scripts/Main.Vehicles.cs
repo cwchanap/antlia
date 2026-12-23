@@ -200,7 +200,7 @@ public partial class Main
     }
 
     // Full throttle in the private car down 1.8 km of the Ma On Shan Bypass, climbing 44 m at up to 7.7%
-    // to a crest and dropping 34 m beyond. No bend is under 450 m radius; at top speed the car needs 312 m.
+    // to a crest and dropping 34 m beyond. Bends are about 400 m radius or more; at top speed the car needs 312 m.
     private async Task CheckTopSpeed()
     {
         var vehicle=Vehicle=VehicleProfile.Car;
