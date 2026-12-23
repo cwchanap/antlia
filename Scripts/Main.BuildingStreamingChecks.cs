@@ -216,7 +216,7 @@ public partial class Main
         bool headless=DisplayServer.GetName()=="headless";
         bool NearbyMissing(Vector3 position)=>_buildingChunks.Any(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,position)<=BuildingLoadRadius*BuildingLoadRadius);
         int detailed=_city.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>().Count(m=>m.Name.ToString().StartsWith("District"));
-        if(detailed>=500)throw new Exception($"Building streaming eagerly retained {detailed} detailed chunks at H1");
+        if(detailed>=500)throw new Exception($"Building streaming eagerly retained {detailed} detailed chunks at the first start");
         Check(_buildingChunks.Count>=3170 && detailed>50,"Streaming manifest or starting building window missing");
         Check(BuildingDistanceSquared(new Rect2(-128,-128,256,256),new Vector3(-128,0,128))==0 &&
             BuildingDistanceSquared(new Rect2(-128,-128,256,256),new Vector3(-131,0,132))==25,
@@ -258,7 +258,7 @@ public partial class Main
             var oldModel=retired.Instance!;var oldMesh=retired.Resources.OfType<Mesh>().First();
             var destinations=new List<Vector3>{_harbourRoutes[10].Points[^1],_harbourRoutes[13].Points[^1]};
             if(HasKaiTakDrive)destinations.Add(KaiTakDriveStart);
-            destinations.Add(Routes[2].Path.At(Routes[2].Start,Routes[2].LaneAt(Routes[2].Start)));
+            destinations.Add(_harbourRoutes[0].Points[0]);
             destinations.Add(original);
             foreach(var destination in destinations)
             {
@@ -271,7 +271,7 @@ public partial class Main
                 if(teleports++==0)Check(!GodotObject.IsInstanceValid(oldModel) && oldMesh.NativeInstance==IntPtr.Zero,"Eviction retained old building nodes or managed mesh ownership");
                 GD.Print($"ANTILA_STREAMING_WINDOW: {destination}; {_buildingChunks.Count(c=>c.Instance!=null)} detail chunks");
             }
-            GD.Print($"ANTILA_SCENERY_STREAMING_OK: {_sceneryCells.Values.Where(c=>c.Live!=null).Sum(c=>c.Props.Count)}/{placements} props at H1, stable clearance, eviction and return");
+            GD.Print($"ANTILA_SCENERY_STREAMING_OK: {_sceneryCells.Values.Where(c=>c.Live!=null).Sum(c=>c.Props.Count)}/{placements} props at the first start, stable clearance, eviction and return");
             // Approach a real chunk boundary through the runtime streaming path.
             var next=_buildingChunks.Where(c=>c.Instance==null).OrderBy(c=>BuildingDistanceSquared(c.Bounds,original)).First();
             var center=new Vector3(next.Bounds.GetCenter().X,0,next.Bounds.GetCenter().Y);

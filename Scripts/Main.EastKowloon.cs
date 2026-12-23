@@ -220,7 +220,6 @@ public partial class Main
     {
         await CheckEastKowloon();
         SelfTest=true;SetProcess(false);SetPhysicsProcess(false);Bus.SetPaused(true);Hud.Visible=false;Bus.Model.Visible=false;
-        Routes[2].Waiting[0].Visible=true;
         Camera.Far=6000;
         string folder=ProjectSettings.GlobalizePath("res://evidence/east-kowloon-expansion-2026-10-21");
         DirAccess.MakeDirRecursiveAbsolute(folder);
@@ -230,9 +229,7 @@ public partial class Main
             ("to-kwa-wan",new Vector3(2450,270,-2210),new Vector3(1810,0,-2650)),
             ("kowloon-city",new Vector3(2150,220,-3510),new Vector3(1750,0,-3910)),
             ("eastern-waterfront",new Vector3(3450,1600,-900),new Vector3(1550,0,-2350)),
-            ("whampoa-street",new Vector3(1864,3,-1058),new Vector3(1827,3,-1081)),
-            ("hong-chong-stop",Routes[2].Path.At(Routes[2].Stops[0].Distance-22,Routes[2].Stops[0].Lane+6)+Vector3.Up*9,
-                Routes[2].Path.At(Routes[2].Stops[0].Distance,Routes[2].Stops[0].Lane-3.8f)+Vector3.Up*2)})
+            ("whampoa-street",new Vector3(1864,3,-1058),new Vector3(1827,3,-1081))})
         {
             PrepareWorldAt(p.Y<20?p:target);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -245,6 +242,6 @@ public partial class Main
         await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);RenderingServer.ForceDraw(false);
         using(var image=GetViewport().GetTexture().GetImage())
             if(image.SavePng($"{folder}/map.png")!=Error.Ok)throw new Exception("East Kowloon map capture failed");
-        GD.Print("ANTILA_EAST_KOWLOON_CAPTURE_OK: seven district/stop views and map");QuitGame();
+        GD.Print("ANTILA_EAST_KOWLOON_CAPTURE_OK: six district views and map");QuitGame();
     }
 }

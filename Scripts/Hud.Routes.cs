@@ -11,11 +11,36 @@ public partial class Hud
     private Rect2 _routeBounds=new(-1000,-1200,2000,1500);
     private float RouteScale=>RouteMapArea.Size.X/_routeBounds.Size.X;
     public Rect2 StartButton=>new(60,764,520,52);
+    public const int CardsPerPage=3;
     public Rect2 RouteCard(int i)=>new(60,190+i*124,520,108);
+    public int FirstCard=>Game.RouteIndex/CardsPerPage*CardsPerPage; // the page holding the selected route
+    public Rect2 FreeCard=>RouteCard(CardsPerPage);
     internal Rect2 PlaceButton(int i)=>new(640+i%4*182,582+i/4*56,174,47);
     public Vector2 Virtual(Vector2 p)=>p*new Vector2(1440,900)/GetViewportRect().Size;
     private static string TitleCase(string name)=>CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     private static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
+    // Real stop names run long; shorten them to the space there is.
+    private string Elide(string text,float width,int size)
+    {
+        float Width(string value)=>_font.GetStringSize(value,HorizontalAlignment.Left,-1,size).X;
+        if(Width(text)<=width)return text;
+        while(text.Length>1 && Width(text+"…")>width)text=text[..^1];
+        return text.TrimEnd()+"…";
+    }
+    // Long routes list only the stops around the one that matters.
+    internal static (int First,int Count) StopWindow(int total,int focus,int size=9)=>
+        (Math.Clamp(focus-size/2,0,Math.Max(0,total-size)),Math.Min(size,total));
+    // Short lists show every stop; long ones the first few, a count and the terminus.
+    private static IEnumerable<int> Itinerary(int total)=>total<=8?Enumerable.Range(0,total):Enumerable.Range(0,6).Append(-1).Append(total-1);
+    // Numbers every pin that has room; the next stop, terminus and first stop take precedence.
+    private static bool[] NumberedPins(IReadOnlyList<Vector2> pins,int next)
+    {
+        var numbered=new bool[pins.Count];
+        var kept=new List<Vector2>();
+        foreach(int i in new[]{next,pins.Count-1,0}.Concat(Enumerable.Range(0,pins.Count)))
+            if(i>=0 && i<pins.Count && kept.All(k=>k.DistanceTo(pins[i])>=22)){numbered[i]=true;kept.Add(pins[i]);}
+        return numbered;
+    }
     private Vector2 MapPoint(Vector3 p)=>RouteMapArea.Position+(new Vector2(p.X,p.Z)-_routeBounds.Position)*RouteScale;
 
     private void RefreshRouteMap()=>RenderMapOnce(_routeMap,canvas=>
@@ -108,19 +133,21 @@ public partial class Hud
         if(Game.Briefing)DrawBriefing(route);
         else
         {
-            for(int i=0;i<Game.Routes.Count;i++)
+            int first=FirstCard,last=Math.Min(first+CardsPerPage,Game.Routes.Count);
+            Text($"{first+1}–{last} of {Game.Routes.Count} services   •   ↑ / ↓ for more",60,178,12,_muted);
+            for(int i=first;i<last;i++)
             {
-                var r=RouteCard(i);var card=Game.Routes[i];
+                var r=RouteCard(i-first);var card=Game.Routes[i];
                 Card(r,!Game.ChoosingFreeDrive && i==Game.RouteIndex);
                 DrawRect(new(r.Position,new(76,r.Size.Y)),card.Color);
-                Text(card.Number,r.Position.X+12,r.Position.Y+67,34);
-                Text(card.Name,r.Position.X+96,r.Position.Y+34,20);
-                Text($"{i+1}",r.End.X-26,r.Position.Y+32,14,_muted);
-                Text(card.Chinese,r.Position.X+96,r.Position.Y+57,14,_muted);
-                Text($"{card.Path.Length/1000:0.00} km   •   {card.Stops.Count} stops   •   {card.Difficulty}",r.Position.X+96,r.Position.Y+80,13,_mint);
+                Text(card.Number,r.Position.X+7,r.Position.Y+67,card.Number.Length>3?24:34);
+                Text(Elide(card.Name,386,20),r.Position.X+96,r.Position.Y+34,20);
+                Text($"{i-first+1}",r.End.X-26,r.Position.Y+32,14,_muted);
+                Text(Elide(card.Chinese,410,14),r.Position.X+96,r.Position.Y+57,14,_muted);
+                Text($"{card.Length/1000:0.00} km   •   {card.StopCount} stops   •   {card.Difficulty}",r.Position.X+96,r.Position.Y+80,13,_mint);
                 Text(card.Summary,r.Position.X+96,r.Position.Y+99,12,_muted);
             }
-            var free=RouteCard(Game.Routes.Count);
+            var free=FreeCard;
             Card(free,Game.ChoosingFreeDrive);
             DrawRect(new(free.Position,new(76,free.Size.Y)),new Color("29695e"));
             DrawCompass(free.Position+new Vector2(38,54),-.53f,22);
@@ -147,7 +174,7 @@ public partial class Hud
         Panel(60,836,1320,40);
         Text(Game.Briefing?"ENTER  Start driving        C  Camera        ESC  Back to routes        V  Sound":
             Game.ChoosingFreeDrive?"← / →  Starting point        [ / ]  Vehicle        ENTER  Start free drive        ↑ / ↓  Change mode        ESC  Back":
-            $"↑ / ↓  Choose        1–{Game.Routes.Count}  Service        SPACE  Free drive        ENTER  Briefing        V  "+(AudioServer.IsBusMute(0)?"Unmute":"Sound"),80,862,13,_paper);
+            $"↑ / ↓  Choose        1–{Math.Min(CardsPerPage,Game.Routes.Count-FirstCard)}  Service        SPACE  Free drive        ENTER  Briefing        V  "+(AudioServer.IsBusMute(0)?"Unmute":"Sound"),80,862,13,_paper);
         Text(DataCredit,31,889,9,_muted);
     }
 
@@ -173,31 +200,33 @@ public partial class Hud
 
     private void DrawServicePreview(ServiceRoute route)
     {
-        Text($"{route.Number}   {route.Name}",640,98,18);
+        Text(Elide($"{route.Number}   {route.Name}",720,18),640,98,18);
         SizeRouteMap();
         DrawRect(RouteMapArea,new Color(.03f,.07f,.07f,.9f));
         DrawTextureRect(_routeMap.GetTexture(),RouteMapArea,false);
         DrawRouteOverlay(route);
         Text("N ↑",RouteMapArea.End.X-34,RouteMapArea.Position.Y+22,13,_mint);
         Text($"STOPS   •   {route.Path.Length/1000:0.00} km   •   {route.TotalPassengers} passengers waiting",640,690,12,_mint);
-        for(int i=0;i<route.Stops.Count;i++)
-            Text($"{i+1}   {route.Stops[i].Name}",640+(i%2)*362,718+(i/2)*24,14,i==route.Stops.Count-1?_paper:_muted);
+        foreach(var (i,row) in Itinerary(route.Stops.Count).Select((i,row)=>(i,row)))
+            Text(i<0?$"+ {route.Stops.Count-7} more stops":Elide($"{i+1}   {route.Stops[i].Name}",350,14),640+(row%2)*362,718+(row/2)*24,14,i==route.Stops.Count-1?_paper:_muted);
     }
 
     private void DrawBriefing(ServiceRoute route)
     {
         Card(new(60,190,520,560),false);
         DrawRect(new(60,190,76,84),route.Color);
-        Text(route.Number,72,249,34);
-        Text(route.Name,156,226,20);
-        Text(route.Chinese,156,252,14,_muted);
+        Text(route.Number,67,249,route.Number.Length>3?24:34);
+        Text(Elide(route.Name,408,20),156,226,20);
+        Text(Elide(route.Chinese,408,14),156,252,14,_muted);
         Text($"{route.Path.Length/1000:0.00} km   •   {route.Stops.Count} stops   •   {route.Difficulty}",80,304,14,_mint);
         Text("STOPS IN ORDER",80,340,12,_mint);
-        for(int i=0;i<route.Stops.Count;i++)
+        foreach(var (i,row) in Itinerary(route.Stops.Count).Select((i,row)=>(i,row)))
         {
-            var stop=route.Stops[i];float y=368+i*26;
+            float y=368+row*26;
+            if(i<0){Text($"+ {route.Stops.Count-7} more stops",110,y,15,_muted);continue;}
+            var stop=route.Stops[i];
             Text($"{i+1}",84,y,14,_mint);
-            Text(stop.Name+"   "+stop.Chinese,110,y,15,i==route.Stops.Count-1?_paper:_muted);
+            Text(Elide(stop.Name+"   "+stop.Chinese,370,15),110,y,15,i==route.Stops.Count-1?_paper:_muted);
             Text($"{stop.Distance-route.Start:0} m",490,y,13,_muted);
         }
         Text("CAMERA",80,600,12,_mint);
@@ -226,7 +255,7 @@ public partial class Hud
         SizeRouteMap();
         DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
         Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
-        Text($"{route.Number}   {route.Name}",135,147,24);
+        Text(Elide($"{route.Number}   {route.Name}",840,24),135,147,24);
         Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
         Text("Enter  Local map     Shift+M  Overview",995,169,13,_mint);
         DrawRect(area,new Color("0b181a"));
@@ -239,9 +268,19 @@ public partial class Hud
         var vehicle=Project(Game.Bus.GlobalPosition);
         Text("STOPS   /   "+route.Number,903,219,14,_mint);
         var pins=route.Stops.Select(stop=>Project(route.Path.At(stop.Distance))).ToArray();
+        var numbered=NumberedPins(pins,Game.StopIndex);
+        var (first,count)=StopWindow(pins.Length,Game.StopIndex);
         for(int i=0;i<pins.Length;i++)
         {
             var p=pins[i];
+            Color color=IsNextStop(i)?new Color("ffd084"):i<Game.StopIndex?_mint:_paper;
+            if(i>=first && i<first+count)
+            {
+                int row=i-first;
+                Text(Elide($"{i+1}     {route.Stops[i].Name}",330,17),903,262+row*44,17,color);
+                if(IsNextStop(i))Text("NEXT",1244,262+row*44,12,color);
+            }
+            if(!numbered[i]){DrawCircle(p,3,color);continue;}
             if(area.HasPoint(vehicle) && p.DistanceTo(vehicle)<21)
             {
                 var spot=new[]{Vector2.Right,Vector2.Left,Vector2.Up,Vector2.Down}.Select(v=>p+v*38)
@@ -249,27 +288,29 @@ public partial class Hud
                 DrawLine(p,spot,_paper,1.5f,true);p=spot;
             }
             string number=(i+1).ToString();
-            Color color=IsNextStop(i)?new Color("ffd084"):i<Game.StopIndex?_mint:_paper;
             DrawCircle(p,11,_panel);DrawCircle(p,9,color);
-            DrawString(_font,p+new Vector2(-3.5f,4),number,HorizontalAlignment.Left,-1,12,_panel);
-            Text($"{number}     {route.Stops[i].Name}",903,262+i*44,17,color);
-            if(IsNextStop(i))Text("NEXT",1244,262+i*44,12,color);
+            DrawString(_font,p+new Vector2(-_font.GetStringSize(number,HorizontalAlignment.Left,-1,12).X/2,4),number,HorizontalAlignment.Left,-1,12,_panel);
         }
         if(area.HasPoint(vehicle))DrawMapBus(vehicle);
         else Text("Outside route view • Enter for local map",903,675,14,_muted);
         Text($"{route.Path.Length/1000:0.00} km    •    {route.Stops.Count} stops",903,711,14,_muted);
     }
 
+    // Pins too close to number become dots; the next stop always keeps its number.
     internal void CheckServiceMarkerSpacing(ServiceRoute route)
     {
-        var bounds=RouteMapBounds(route);float scale=RouteMapArea.Size.X/bounds.Size.X;
-        var pins=route.Stops.Select(s=>Flat(route.Path.At(s.Distance))).ToArray();
-        float minimum=float.MaxValue;
-        for(int i=0;i<pins.Length;i++)
-        for(int j=0;j<i;j++)minimum=Mathf.Min(minimum,pins[i].DistanceTo(pins[j])*scale);
-        if(minimum<22 || minimum/scale*MapTransform(true).Scale<4)
-            throw new Exception($"{route.Number} stop markers overlap on a driving map");
-        GD.Print($"ANTILA_SERVICE_PINS_OK: {route.Number} minimum separation {minimum:0.0} px");
+        float scale=RouteMapArea.Size.X/RouteMapBounds(route).Size.X;
+        var pins=route.Stops.Select(s=>Flat(route.Path.At(s.Distance))*scale).ToArray();
+        int most=0;
+        for(int next=0;next<pins.Length;next++)
+        {
+            var numbered=NumberedPins(pins,next);
+            var shown=pins.Where((_,i)=>numbered[i]).ToArray();
+            if(!numbered[next] || shown.Any(a=>shown.Count(b=>a.DistanceTo(b)<22)>1))
+                throw new Exception($"{route.Number} stop markers overlap on the route map");
+            most=Math.Max(most,shown.Length);
+        }
+        GD.Print($"ANTILA_SERVICE_PINS_OK: {route.Number} {most}/{pins.Length} stops numbered on the route map");
     }
 
     private void DrawRouteOverlay(ServiceRoute route)
@@ -278,15 +319,20 @@ public partial class Hud
         DrawPolyline(line,new Color(0,0,0,.5f),9,true);
         DrawPolyline(line,route.Color,5,true);
         DrawCircle(line[0],6,_paper);
-        for(int i=0;i<route.Stops.Count;i++)
+        var pins=route.Stops.Select(s=>MapPoint(route.Path.At(s.Distance))).ToArray();
+        var numbered=NumberedPins(pins,-1);
+        for(int i=0;i<pins.Length;i++)
         {
-            var p=MapPoint(route.Path.At(route.Stops[i].Distance));
-            DrawCircle(p,10,_panel);DrawCircle(p,8,i==route.Stops.Count-1?_mint:_paper);
+            var p=pins[i];var color=i==pins.Length-1?_mint:_paper;
+            if(!numbered[i]){DrawCircle(p,3,color);continue;}
+            DrawCircle(p,10,_panel);DrawCircle(p,8,color);
             string label=$"{i+1}";
             DrawString(_font,p+new Vector2(-_font.GetStringSize(label,HorizontalAlignment.Left,-1,11).X/2,4),label,HorizontalAlignment.Left,-1,11,new Color("12201f"));
         }
-        var end=MapPoint(route.Path.At(route.Stops[^1].Distance));
-        Text(route.Stops[^1].Name.ToUpper(),end.X+14,end.Y-10,12,_paper);
+        var end=pins[^1];
+        string terminus=route.Stops[^1].Name.ToUpper();
+        float room=_font.GetStringSize(terminus,HorizontalAlignment.Left,-1,12).X;
+        Text(terminus,Mathf.Min(end.X+14,RouteMapArea.End.X-room-8),end.Y-10,12,_paper);
     }
 
     private void DrawTurnBanner(float distance)
@@ -307,8 +353,8 @@ public partial class Hud
         DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.7f));
         Panel(370,92,700,780);
         Text(Game.Abandoned?"ROUTE ENDED EARLY":"END OF THE LINE",405,136,14,_mint);
-        Text(Game.Abandoned?$"{route.Number} stopped short of the terminus.":$"Welcome to {route.Stops[^1].Name}.",405,182,30);
-        Text($"{route.Number}   {route.Name}",405,214,16,_muted);
+        Text(Game.Abandoned?$"{route.Number} stopped short of the terminus.":Elide($"Welcome to {route.Stops[^1].Name}.",640,30),405,182,30);
+        Text(Elide($"{route.Number}   {route.Name}",630,16),405,214,16,_muted);
         var served=Game.StopLog.Where(s=>!s.Missed).ToList();
         double speed=Game.Elapsed>1?Game.TripDistance/Game.Elapsed*3.6:0;
         var stats=new (string Label,string Value)[]{
@@ -325,10 +371,13 @@ public partial class Hud
         }
         DrawRect(new(405,552,630,1),new Color(.84f,.90f,.83f,.18f));
         foreach(var (label,x) in new[]{("STOP",405f),("ARRIVED",720f),("BAY",830f),("BOARDED",930f)})Text(label,x,576,12,_mint);
-        for(int j=0;j<Game.StopLog.Count && j<9;j++)
+        // Nine rows fit: a longer trip shows its last eight stops under a count of the rest.
+        int earlier=Game.StopLog.Count>9?Game.StopLog.Count-8:0;
+        if(earlier>0)Text($"… {earlier} earlier stops",405,604,14,_muted);
+        for(int j=earlier;j<Game.StopLog.Count;j++)
         {
-            var stop=Game.StopLog[j];float y=604+j*25;
-            Text($"{j+1}   {stop.Name}",405,y,14,stop.Missed?_muted:_paper);
+            var stop=Game.StopLog[j];float y=604+(j-earlier+(earlier>0?1:0))*25;
+            Text(Elide($"{j+1}   {stop.Name}",300,14),405,y,14,stop.Missed?_muted:_paper);
             if(stop.Missed){Text("missed",720,y,14,new Color("f2b16c"));continue;}
             Text(Clock(stop.Time),720,y,14,_paper);
             Text($"{stop.Offset:0.0} m",830,y,14,_paper);

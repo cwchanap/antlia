@@ -126,7 +126,7 @@ public partial class Main
         first.Seat.Visible=false;
         _leaving.Visible=true;
         var stop=Route.Stops[StopIndex];
-        var kerb=Route.Path.At(stop.Distance-2.7f,stop.Lane-(Route.Sites[StopIndex].Pole?3.3f:3.8f));
+        var kerb=Route.Path.At(stop.Distance-2.7f,stop.Lane-Route.QueueOffset(StopIndex));
         float exit=Boarding<1.63f?2-Mathf.Clamp(Boarding-.63f,0,1):1-Mathf.Clamp((Boarding-1.63f)/2.24f,0,1);
         WalkThroughDoor(_leaving,kerb,-.45f,exit,false,first.Person.Rest.Basis.Scale.Y);
     }
@@ -148,6 +148,12 @@ public partial class Main
             _riding.Enqueue(entry);
             OnBoard+=entry.Person.Count;
             _nextSeat=(_nextSeat+1)%_seats.Count;
+        }
+        // Long routes board more parties than the bus seats: the longest-riding make room for the next stop.
+        while(_riding.Count>_seats.Count-4)
+        {
+            var (person,seat)=_riding.Dequeue();
+            seat.Visible=false;OnBoard-=person.Count;
         }
         RestoreQueue();
     }

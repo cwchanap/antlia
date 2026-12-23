@@ -5,7 +5,7 @@ using System.Linq;
 
 public partial class Hud : Control
 {
-    private const string DataCredit="© HKSAR Govt · CSDI · HAD/TD/LandsD/HyD/CEDD/LCSD · 19 Dec 2026";
+    private const string DataCredit="© HKSAR Govt · CSDI · HAD/TD/LandsD/HyD/CEDD/LCSD · 23 Dec 2026";
     public Main Game = null!;
     private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
     private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");
@@ -56,7 +56,7 @@ public partial class Hud : Control
         get
         {
             if(Game.Complete)return "";
-            var bus=Game.Bus;var route=Game.Route;var projection=route.Path.Project(bus.GlobalPosition);
+            var bus=Game.Bus;var route=Game.Route;var projection=Game.TrackRoute();
             var stop=route.Stops[Game.StopIndex];
             float metres=Mathf.Max(0,stop.Distance-projection.Distance);
             string street=TitleCase(route.Path.StreetAt(projection.Distance));
@@ -75,7 +75,8 @@ public partial class Hud : Control
     private const int MapShortcutFontSize=13;
 
     // Expanded-map stop labels list the terminus first in the clear north-east corner, away from district names and the footer.
-    public static Vector2 MapStopLabelAt(int count,int i)=>new(1105,228+(count-1-i)*(count>4?22:28));
+    public static Vector2 MapStopLabelAt(int count,int i)=>new(1105,228+(count-1-i)*(count>8?20:count>4?22:28));
+    private string MapStopLabel(ServiceRoute route,int i)=>Elide($"{route.Number} · {route.Stops[i].Name}",196,13);
 
     private static readonly (string Label,Vector3 At,Vector2 LabelAt)[] MapDistricts={
         ("KOWLOON CITY",new Vector3(1750,0,-3900),new Vector2(912,394)),
@@ -155,11 +156,12 @@ public partial class Hud : Control
     }
 
     // Text boxes on the expanded map: district names, then a route's stop labels; the route check keeps them apart.
-    public (Rect2[] Districts,Rect2[] Stops) ExpandedMapLabels(ServiceRoute route)
+    public (Rect2[] Districts,Rect2[] Stops) ExpandedMapLabels(ServiceRoute route,int focus=0)
     {
         Rect2 Box(Vector2 at,string text)=>new(at.X,at.Y-13,_font.GetStringSize(text,HorizontalAlignment.Left,-1,13).X,17);
+        var (first,count)=StopWindow(route.Stops.Count,focus);
         return (DistrictLabels().Select(d=>Box(d.LabelAt,d.Label)).ToArray(),
-            route.Stops.Select((stop,i)=>Box(MapStopLabelAt(route.Stops.Count,i),$"{route.Number} · {stop.Name}")).ToArray());
+            Enumerable.Range(0,count).Select(i=>Box(MapStopLabelAt(count,i),MapStopLabel(route,first+i))).ToArray());
     }
 
     private (Vector2 Origin,float Scale) MapTransform(bool expanded)
@@ -248,13 +250,13 @@ public partial class Hud : Control
         if(Game.Menu){DrawRouteSelect();return;}
         if(Game.Bus==null)return;
         var bus=Game.Bus;
-        var projection=Game.Route.Path.Project(bus.GlobalPosition);
+        var projection=Game.TrackRoute();
         string street=Game.CurrentStreet();
         Panel(30,28,382,80);
         DrawRect(new(30,28,76,80),Game.HarbourDrive?new Color("c75236"):Game.Route.Color);
         Text(Game.HarbourDrive?"HK":Game.Route.Number,Game.HarbourDrive?34:44,81,Game.HarbourDrive?26:37);
         Text(Game.HarbourDrive?(Game.Roaming?"FREE DRIVE":"GUIDED DRIVE"):Game.Route.Area,123,61,22);
-        Text(Game.HarbourDrive?"EXPLORE HONG KONG":Game.Route.Heading,124,87,13,_muted);
+        Text(Game.HarbourDrive?"EXPLORE HONG KONG":Elide(Game.Route.Heading,280,13),124,87,13,_muted);
         Panel(1118,28,292,60);
         Text("ANTILA  /  BUS DRIVING",1135,51,16);
         Text("10:24 AM     •     HONG KONG",1135,73,12,_muted);
@@ -271,8 +273,8 @@ public partial class Hud : Control
             var stop=Game.Route.Stops[Game.StopIndex];
             Panel(30,121,382,113);
             Text($"NEXT STOP   {Game.StopIndex+1} / {Game.Route.Stops.Count}",48,149,12,_mint);
-            Text(stop.Name,48,180,25);
-            Text(ServiceInstruction,48,208,14,_muted);
+            Text(Elide(stop.Name,350,25),48,180,25);
+            Text(Elide(ServiceInstruction,354,14),48,208,14,_muted);
             if(Game.Boarding>0)
             {
                 DrawRect(new(48,221,346,3),new Color("354b48"));
@@ -445,7 +447,7 @@ public partial class Hud : Control
                 Main.FreeDriveVehicles.Any(v=>font.GetStringSize(v.Name,HorizontalAlignment.Left,-1,15).X>VehicleChip(0).Size.X-82 ||
                     font.GetStringSize($"ENTER    Start free drive in a {v.Name.ToLowerInvariant()}",HorizontalAlignment.Left,-1,19).X>StartButton.Size.X-30) ||
                 VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>1380 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
-                RouteCard(Game.Routes.Count).End.Y>StartButton.Position.Y)
+                FreeCard.End.Y>StartButton.Position.Y)
                 throw new InvalidOperationException($"Free drive picker does not fit in {font.GetFontName()}");
             if(infill.Length>0)
             {
@@ -507,13 +509,15 @@ public partial class Hud : Control
             int reached=path.Along.FindLastIndex(a=>a<distance);
             DrawPolyline(line,new Color("5e897c"),6,true);
             if(reached>0)DrawPolyline(line[..(reached+1)],_mint,3,true);
+            var (listed,rows)=StopWindow(stops.Count,Game.StopIndex);
             for(int i=0;i<stops.Count;i++)
             {
-                var stop=stops[i];var p=Point(path.At(stop.Distance));
+                var p=Point(path.At(stops[i].Distance));
                 DrawCircle(p,2,i<Game.StopIndex?_mint:_paper);
-                var labelAt=MapStopLabelAt(stops.Count,i);
+                if(i<listed || i>=listed+rows)continue;
+                var labelAt=MapStopLabelAt(rows,i-listed);
                 DrawLine(p,labelAt+new Vector2(-8,-4),new Color(.55f,.66f,.62f,.43f),1,true);
-                Text($"{Game.Route.Number} · {stop.Name}",labelAt.X,labelAt.Y,13,IsNextStop(i)?_paper:_muted);
+                Text(MapStopLabel(Game.Route,i),labelAt.X,labelAt.Y,13,IsNextStop(i)?_paper:_muted);
             }
         }
         if(Game.ActiveFreeDriveGuide is {} active)

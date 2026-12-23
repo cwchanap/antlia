@@ -66,7 +66,7 @@ public partial class Main
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
         {
             var at=Hud.Virtual(click.Position);
-            if(Hud.RouteCard(Routes.Count).HasPoint(at)){ChoosingFreeDrive=true;return true;}
+            if(Hud.FreeCard.HasPoint(at)){ChoosingFreeDrive=true;return true;}
             if(!ChoosingFreeDrive)return false;
             if(Hud.StartButton.HasPoint(at)){LaunchRoaming();return true;}
             for(int i=0;i<FreeDrivePlaces.Count;i++)

@@ -82,11 +82,11 @@ public partial class Main
             var bus=Bus;
             Press(Key.Tab);Press(Key.Key2);Press(Key.Enter);Press(Key.Enter);
             if(Menu || HarbourDrive || RouteIndex!=1 || IsLoading || bus!=Bus)
-                throw new Exception("Expected a warm switch to H2");
+                throw new Exception("Expected a warm switch to the second service");
             if(_districtMask==null || _terrain.GetShaderParameter("surface_mask").As<Texture2D>()!=_districtMask ||
                 _districtTiles==null || _terrain.GetShaderParameter("district_tiles").As<Texture2D>()!=_districtTiles ||
                 _harbourPaint.GetShaderParameter("district_mask").As<Texture2D>()!=_districtTiles)
-                throw new Exception("H2 did not restore the shared district mask");
+                throw new Exception("The second service did not restore the shared district mask");
             // Exercise an approach followed by a jump while a background request is pending.
             var edge=new Vector3(Map.Bounds.End.X+DistrictViewRadius(),0,Map.Bounds.GetCenter().Y);
             var retired=_districtMask;var fine=_districtTiles;
@@ -97,7 +97,7 @@ public partial class Main
             if(_districtRequest==null && _districtMask==null)throw new Exception("District prefetch did not start");
             UpdateDistrictMask(Camera.GlobalPosition);
             if(_districtRequest!=null || _districtMask==null)throw new Exception("Destination failed to finish district prefetch");
-            GD.Print("ANTILA_LOADING_OK: map previews, Po Lam, repeated input, H2 reuse, district texture eviction and prefetch");
+            GD.Print("ANTILA_LOADING_OK: map previews, Po Lam, repeated input, warm service switch, district texture eviction and prefetch");
             QuitGame();
         }
         catch(Exception error){GD.PushError("ANTILA_LOADING_CHECK_FAILED: "+error);QuitGame(1);}

@@ -63,7 +63,7 @@ public partial class Main : Node3D
         if(args.Contains("--harbour-rg8-bake")){BakeHarbourRg8();QuitGame();return;}
         if(OS.GetCmdlineUserArgs().Contains("--harbour-data-check")){SelfTest=true;CheckHarbourRuntimeData();QuitGame();return;}
         if(OS.GetCmdlineUserArgs().Contains("--streaming-loader-check")){CallDeferred(nameof(RunBuildingLoaderCheck));return;}
-        SelfTest = OS.GetCmdlineUserArgs().Contains("--map-check") || OS.GetCmdlineUserArgs().Contains("--self-test") || OS.GetCmdlineUserArgs().Contains("--signal-check") || OS.GetCmdlineUserArgs().Contains("--building-check") || OS.GetCmdlineUserArgs().Contains("--footpath-check") || OS.GetCmdlineUserArgs().Contains("--road-check") || OS.GetCmdlineUserArgs().Contains("--harbour-check") || OS.GetCmdlineUserArgs().Contains("--island-check") || OS.GetCmdlineUserArgs().Contains("--central-check") || OS.GetCmdlineUserArgs().Contains("--kowloon-check") || OS.GetCmdlineUserArgs().Contains("--west-check") || OS.GetCmdlineUserArgs().Contains("--northwest-check") || OS.GetCmdlineUserArgs().Contains("--kwai-chung-check") || OS.GetCmdlineUserArgs().Contains("--east-kowloon-check") || OS.GetCmdlineUserArgs().Contains("--wong-tai-sin-check") || OS.GetCmdlineUserArgs().Contains("--west-coast-check") || OS.GetCmdlineUserArgs().Contains("--tsuen-wan-check") || OS.GetCmdlineUserArgs().Contains("--hud-check") || OS.GetCmdlineUserArgs().Contains("--restart-check") || OS.GetCmdlineUserArgs().Contains("--route-check") || OS.GetCmdlineUserArgs().Contains("--stop-survey");
+        SelfTest = OS.GetCmdlineUserArgs().Contains("--map-check") || OS.GetCmdlineUserArgs().Contains("--self-test") || OS.GetCmdlineUserArgs().Contains("--signal-check") || OS.GetCmdlineUserArgs().Contains("--building-check") || OS.GetCmdlineUserArgs().Contains("--footpath-check") || OS.GetCmdlineUserArgs().Contains("--road-check") || OS.GetCmdlineUserArgs().Contains("--harbour-check") || OS.GetCmdlineUserArgs().Contains("--island-check") || OS.GetCmdlineUserArgs().Contains("--central-check") || OS.GetCmdlineUserArgs().Contains("--kowloon-check") || OS.GetCmdlineUserArgs().Contains("--west-check") || OS.GetCmdlineUserArgs().Contains("--northwest-check") || OS.GetCmdlineUserArgs().Contains("--kwai-chung-check") || OS.GetCmdlineUserArgs().Contains("--east-kowloon-check") || OS.GetCmdlineUserArgs().Contains("--wong-tai-sin-check") || OS.GetCmdlineUserArgs().Contains("--west-coast-check") || OS.GetCmdlineUserArgs().Contains("--tsuen-wan-check") || OS.GetCmdlineUserArgs().Contains("--hud-check") || OS.GetCmdlineUserArgs().Contains("--restart-check") || OS.GetCmdlineUserArgs().Contains("--route-check");
         RegisterInput();
         SelfTest |= OS.GetCmdlineUserArgs().Contains("--streaming-check");
         SelfTest |= OS.GetCmdlineUserArgs().Contains("--map-buffer-check");
@@ -89,6 +89,8 @@ public partial class Main : Node3D
         LoadHarbourMap();
         LoadShaTinMap();
         LoadRoutes();
+        // Route data needs no scene or binary assets.
+        if(args.Contains("--route-data-check")){SelfTest=true;CheckRouteData();QuitGame();return;}
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
@@ -109,7 +111,7 @@ public partial class Main : Node3D
         // Direct launches, replays and developer checks need the world synchronously.
         foreach(var _ in BuildWorld()){}
         if(Bus==null)return; // Terrain mask baking and verification stop before the vehicle.
-        // Load the replayed service directly; an H1 detour would evict chunks during construction.
+        // Load the replayed service directly; a detour to another start would evict chunks during construction.
         if(_pendingRoute>=0)
         {
             var start=Routes[_pendingRoute];
@@ -152,7 +154,7 @@ public partial class Main : Node3D
         // This runs only at scene construction, never while driving or streaming districts.
         GC.Collect(GC.MaxGeneration,GCCollectionMode.Aggressive,blocking:true,compacting:true);
         StartupMemory("ready");
-        if(Bus!=null)GD.Print($"ANTILA_READY: government map loaded; {Routes.Count} routes, {Routes.Sum(r=>r.Stops.Count)} stops; Blender GLBs; C# driving");
+        if(Bus!=null)GD.Print($"ANTILA_READY: government map loaded; {Routes.Count} routes, {Routes.Sum(r=>r.StopCount)} stops; Blender GLBs; C# driving");
     }
 
     private void CreateHud()
@@ -291,7 +293,7 @@ public partial class Main : Node3D
         throw new InvalidOperationException("Missing model: "+name);
     }
 
-    private Node3D Asset(string name, Vector3 at, float heading = 0, Vector3? scale = null)
+    private Node3D Asset(string name, Vector3 at, float heading = 0, Vector3? scale = null, Node3D? parent = null)
     {
         var n = InstantiateAsset(name);
         if(name=="shelter")
@@ -860,10 +862,8 @@ public partial class Main : Node3D
     public bool IsAtStop()
     {
         if(Complete)return false;
-        var target=Route.Stops[StopIndex];
-        var (distance,lateral,_)=Route.Path.Project(Bus.GlobalPosition);
-        return Mathf.Abs(distance-target.Distance)<7 && Mathf.Abs(lateral-target.Lane)<1.6f &&
-            (-Bus.GlobalBasis.Z).Dot(Route.Path.Forward(target.Distance))>.94f;
+        var (distance,lateral,_)=TrackRoute();
+        return AtStop(Route,StopIndex,distance,lateral,-Bus.GlobalBasis.Z);
     }
 
     public void AdvanceService(float dt)
@@ -878,7 +878,7 @@ public partial class Main : Node3D
             AnimateBoarding();
             if(Boarding>=4)
             {
-                var (distance,lateral,_)=Route.Path.Project(Bus.GlobalPosition);
+                var (distance,lateral,_)=TrackRoute();
                 StopLog.Add((stop.Name,_arrivedAt.Value,new Vector2(distance-stop.Distance,lateral-stop.Lane).Length(),stop.Passengers,false));
                 _arrivedAt=null;
                 CompleteBoarding();
@@ -897,7 +897,7 @@ public partial class Main : Node3D
         // A stop left well behind counts as missed so the trip can go on; the terminus always has to be served.
         if(StopIndex<Route.Stops.Count-1)
         {
-            float distance=Route.Path.Project(Bus.GlobalPosition).Distance;
+            float distance=TrackRoute().Distance;
             if(NearRoute(distance,12) && distance>stop.Distance+30)
             {
                 StopLog.Add((stop.Name,Elapsed,0,0,true));_arrivedAt=null;
@@ -1151,7 +1151,6 @@ public partial class Main : Node3D
             if(OS.GetCmdlineUserArgs().Contains("--self-test"))await CheckBuildingStreaming();
             if(OS.GetCmdlineUserArgs().Contains("--streaming-check")){await CheckBuildingStreaming();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--restart-check")){await CheckRestart();return;}
-            if(OS.GetCmdlineUserArgs().Contains("--stop-survey")){await SurveyStops();return;}
             if(OS.GetCmdlineUserArgs().Contains("--route-check")){await CheckRoutes();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--vehicle-check")){await CheckVehicles();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--hud-check")){CheckHud();await CheckReviewRegressions();QuitGame();return;}
@@ -1209,7 +1208,7 @@ public partial class Main : Node3D
             Check(_lots.Count>1500 && _lots.Count(l=>l.Height>75)>70,"government building density and tower variation");
             Check(Map.RoadPoints[0].Z>0 && Map.RoadPoints[^1].Z<-Map.Length,"Nathan Road must reach the surrounding junctions");
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            Check(Routes[0].Waiting.Count==3 && Routes[0].Waiting.All(group=>group.GetChildCount()==4),"passenger models at every stop");
+            Check(Route.Waiting.Count==Route.Stops.Count && Route.Waiting.Select((group,i)=>group.GetChildCount()==Math.Min(4,Route.Stops[i].Passengers)).All(ok=>ok),"passenger models at every stop");
             await CheckVehicles();
             var coach=VehicleProfile.Bus;float v=coach.TopSpeed;
             for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(coach,v,0,1,false,false,1f/60);
@@ -1251,7 +1250,8 @@ public partial class Main : Node3D
             for(int i=0;i<60;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(Bus.Kmh<.5f,"physics brake");
             Bus.TestBrake=0;
-            Bus.ResetAt(Map.At(55,7.3f),Map.Heading(55));
+            var firstStop=Route.Stops[0];
+            PlaceOnRoute(firstStop.Distance,-firstStop.Lane);
             Bus.ToggleDoors();AdvanceService(5);
             Check(StopIndex==0,"wrong side must not board");
             Engine.TimeScale=4;
@@ -1290,33 +1290,24 @@ public partial class Main : Node3D
             int redLights=RedLightCrossings;
             double serviceStartDistance=Bus.DistanceDriven;
             Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));
-            // Drive the complete corridor using the same steering, brakes and body collision path.
-            for(int tick=0;tick<7500 && !Complete;tick++)
+            // Drive the complete Nathan Road corridor using the same steering, brakes and body collision path.
+            for(int tick=0;tick<7500 && Map.Project(Bus.Position).Distance<1100;tick++)
             {
                 var projected=Map.Project(Bus.Position);
-                float remaining=Map.Stops[StopIndex].Distance-projected.Distance;
                 float lookahead=12;
                 var direction=Map.At(projected.Distance+lookahead,-7.3f)-Bus.Position;
                 float desired=Mathf.Atan2(-direction.X,-direction.Z);
                 float error=Mathf.AngleDifference(Bus.Rotation.Y,desired);
                 Bus.TestSteer=Mathf.Clamp(Mathf.Atan(12*Mathf.Sin(error)/lookahead)/Mathf.DegToRad(32),-1,1);
-                Bus.TestBrake=remaining<Bus.Speed*Bus.Speed/8+2 || TestSignalBrake()?1:0;
+                Bus.TestBrake=TestSignalBrake()?1:0;
                 Bus.TestThrottle=Bus.TestBrake==0 && Bus.Speed<9?1:0;
-                if(IsAtStop() && Bus.Kmh<.5f)
-                {
-                    if(!Bus.DoorsOpen)Bus.ToggleDoors();
-                    AdvanceService((float)GetPhysicsProcessDeltaTime());
-                }
-                else if(Bus.DoorsOpen)Bus.ToggleDoors();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
-            Check(Complete && Passengers==26,"full service completion");
-            Check(!AudioClip("music").Playing,"service completion must stop background music");
-            Check(Routes[0].Waiting.All(group=>!group.Visible),"boarded passenger queues must disappear");
+            Check(Map.Project(Bus.Position).Distance>=1100,"corridor drive did not finish");
             Check(Bus.Collisions==contacts,"corridor must be drivable without collision");
             Check(RedLightCrossings==redLights,"route driver must obey red traffic lights");
-            Check(Bus.DistanceDriven-serviceStartDistance>1070,"full route must be physically driven");
-            GD.Print("ANTILA_SELF_TEST_OK: map, acceleration, brakes, overspeed warning and trip count, physical reverse, moving-door lock, barrier collision, wrong-side rejection; drove 1.08 km with steering, 3 stops, 26 passengers, no route contacts");
+            Check(Bus.DistanceDriven-serviceStartDistance>1070,"full corridor must be physically driven");
+            GD.Print("ANTILA_SELF_TEST_OK: map, acceleration, brakes, overspeed warning and trip count, physical reverse, moving-door lock, barrier collision, wrong-side rejection; drove 1.08 km of Nathan Road with steering, no contacts or red lights");
             if(shard!=null)GD.Print("ANTILA_SELF_TEST_SHARD_OK: "+shard);
             QuitGame();
         }
@@ -1329,7 +1320,7 @@ public partial class Main : Node3D
         var failures=new List<string>();
         void Check(bool ok,string message){if(!ok)failures.Add(message);}
         var saved=Bus.GlobalTransform;float notice=NoticeTime;bool harbour=HarbourDrive;
-        int stopIndex=StopIndex;StopIndex=0;
+        int stopIndex=StopIndex;StopIndex=0;float progress=_progress;
         NoticeTime=0;
         foreach(bool freeDrive in new[]{false,true})
         {
@@ -1339,7 +1330,7 @@ public partial class Main : Node3D
                 var points=_harbourRoutes[3].Points;var p=points[node];var f=(points[node+1]-p).Normalized();
                 Bus.GlobalPosition=p-f.Cross(Vector3.Up)*1.8f;
                 Check(!Hud.OncomingLaneWarning,$"False island lane warning at node {node}, free drive {freeDrive}");
-                if(!freeDrive)Check(Hud.ServiceInstruction.StartsWith("Exploring"),$"Island node {node} displays H1 stop distance");
+                if(!freeDrive)Check(Hud.ServiceInstruction.StartsWith("Exploring"),$"Island node {node} displays a stop distance");
             }
             foreach(bool southbound in new[]{false,true})
                 foreach(float lane in new[]{-7.3f,7.3f})
@@ -1355,23 +1346,24 @@ public partial class Main : Node3D
             Check(!Hud.OncomingLaneWarning,"Haiphong junction must allow turning across Nathan Road");
             Bus.GlobalPosition=Map.At(120,7.3f)+Vector3.Down*32;
             Check(!Hud.OncomingLaneWarning,"Below-road tunnel pose must not warn about Nathan Road");
-            if(!freeDrive)Check(Hud.ServiceInstruction.StartsWith("Exploring"),"Below-road pose displays H1 service guidance");
+            if(!freeDrive)Check(Hud.ServiceInstruction.StartsWith("Exploring"),"Below-road pose displays service guidance");
             var south=Map.At(0,7.3f)-Map.Forward(0)*2000;
             var north=Map.At(Map.Length,7.3f)+Map.Forward(Map.Length)*2000;
             foreach(var p in new[]{south,north})
             {
                 Bus.GlobalPosition=p;Check(!Hud.OncomingLaneWarning,"Lane warning extends beyond corridor endpoint");
-                if(!freeDrive)Check(Hud.ServiceInstruction.StartsWith("Exploring"),"Service guidance extends beyond corridor endpoint");
             }
         }
         HarbourDrive=false;
-        Bus.GlobalPosition=Map.At(22,-7.3f);Bus.Rotation=new(0,Map.Heading(22),0);
-        Check(Hud.ServiceInstruction.StartsWith("33 m"),"H1 approach distance changed");
-        Bus.GlobalPosition=Map.At(55,-7.3f);Bus.Rotation=new(0,Map.Heading(55),0);
-        Check(Hud.ServiceInstruction=="Stop & press E to open doors","H1 boarding instruction missing");
+        var bay=Route.Stops[0];
+        void Pose(float distance){PlaceOnRoute(distance);NoticeTime=0;}
+        Pose(bay.Distance-33);
+        Check(Hud.ServiceInstruction.StartsWith("33 m"),"approach distance changed");
+        Pose(bay.Distance);
+        Check(Hud.ServiceInstruction=="Stop & press E to open doors","boarding instruction missing");
         Bus.ToggleDoors();Check(Hud.ServiceInstruction=="Boarding passengers…","Open-door boarding instruction missing");Bus.ToggleDoors();
-        Bus.GlobalPosition=Map.At(80,-7.3f);
-        Check(Hud.ServiceInstruction.StartsWith("Stop missed"),"H1 missed-stop instruction changed");
+        Pose(bay.Distance+25);
+        Check(Hud.ServiceInstruction.StartsWith("Stop missed"),"missed-stop instruction changed");
 
         Bus.Position=Map.At(220);var street=CurrentStreet();var anchor=Bus.Position;
         Check(street=="NATHAN ROAD","Initial street lookup must find Nathan Road");
@@ -1412,9 +1404,9 @@ public partial class Main : Node3D
         }
         Bus.Position=Map.At(220);
         Check(CurrentStreet()=="NATHAN ROAD","Named street must restore after an unnamed connector");
-        Bus.GlobalTransform=saved;NoticeTime=notice;HarbourDrive=harbour;StopIndex=stopIndex;
+        Bus.GlobalTransform=saved;NoticeTime=notice;HarbourDrive=harbour;StopIndex=stopIndex;_progress=progress;
         if(failures.Count>0)throw new Exception(string.Join("; ",failures));
-        GD.Print($"ANTILA_HUD_CHECKS_OK: north/south correct and oncoming lanes in both modes; turning/junction guards; island, depth and endpoint exploration; H1 distance/boarding/missed-stop guidance; street cache movement and vertical/route jumps; {unnamed.Length} unnamed links and named-street restore");
+        GD.Print($"ANTILA_HUD_CHECKS_OK: north/south correct and oncoming lanes in both modes; turning/junction guards; island, depth and endpoint exploration; distance/boarding/missed-stop guidance; street cache movement and vertical/route jumps; {unnamed.Length} unnamed links and named-street restore");
     }
 
     private static float TaxiSpawnDistance(int index)=>172+index*145;

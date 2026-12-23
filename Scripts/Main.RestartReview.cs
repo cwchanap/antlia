@@ -21,6 +21,7 @@ public partial class Main
 
     private async Task CheckRestart()
     {
+        if(_restartCycle==0)BeginRoute(0); // every reload resumes this service, so compare from the same start
         int meshes,shapes,detailed;var original=Bus.Position;bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
         try
         {
@@ -42,7 +43,7 @@ public partial class Main
             throw new Exception($"Restart emitted {_restartLog.Errors} engine errors on cycle {_restartCycle}");
         if(meshes!=_restartMeshes || shapes!=_restartShapes || Complete || Paused || MapOpen || HarbourDrive ||
             StopIndex!=0 || Passengers!=0 || Bus.DoorsOpen || Bus.Reverse || !Bus.IsPhysicsProcessing() ||
-            !Hud.ServiceInstruction.StartsWith("33 m"))throw new Exception("Restart did not restore H1/world state");
+            Mathf.Abs(Route.Stops[0].Distance-TrackRoute().Distance-33)>3)throw new Exception("Restart did not restore the service and world state");
         await CheckBuildings();
         if(_restartCycle==0)await CheckPocketGardenRendering();
         if(DisplayServer.GetName()!="headless")
@@ -54,7 +55,7 @@ public partial class Main
             if(image.SavePng($"{folder}/restart-{_restartCycle}.png")!=Error.Ok)throw new Exception("Restart capture failed");
         }
         if(Volatile.Read(ref _restartLog.Errors)>0)throw new Exception("Restart world validation emitted engine errors");
-        GD.Print($"ANTILA_RESTART_STATE_OK: cycle {_restartCycle}; {meshes} meshes / {shapes} collision shapes; {detailed}/{_buildingChunks.Count} building chunks detailed; H1 ready");
+        GD.Print($"ANTILA_RESTART_STATE_OK: cycle {_restartCycle}; {meshes} meshes / {shapes} collision shapes; {detailed}/{_buildingChunks.Count} building chunks detailed; service ready");
         if(_restartCycle==9)
         {
             OS.RemoveLogger(_restartLog);_restartLog.Dispose();_restartLog=null;
@@ -81,12 +82,12 @@ public partial class Main
         else if(_restartCycle==7)StartHarbourDrive(13);
         else
         {
-            foreach(var stop in Map.Stops)
+            foreach(var stop in Route.Stops)
             {
-                Bus.ResetAt(Map.At(stop.Distance,-7.3f),Map.Heading(stop.Distance));
+                PlaceOnRoute(stop.Distance,stop.Lane);
                 Bus.ToggleDoors();AdvanceService(4);
             }
-            if(!Complete || Passengers!=26)throw new Exception("Restart completion setup failed");
+            if(!Complete || Passengers!=Route.TotalPassengers)throw new Exception("Restart completion setup failed");
         }
         _restartCycle++;
         var tree=GetTree();

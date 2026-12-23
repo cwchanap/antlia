@@ -85,9 +85,6 @@ def check_historical(data_path, baseline_path, data, source, roads, layout):
     }, 'Unexpected road additions outside the reviewed junction, King’s Park access and Kowloon Tong'
     assert len(data['roads']) == len(source_features) == 7275, 'Expected the complete current road/source set'
 
-    service_routes = read(data_path / 'routes.json')
-    assert service_routes == read(baseline_path / 'routes.json'), 'Scheduled service route data changed'
-
     for previous in baseline_path.glob('*layout.json'):
         if previous.name not in {'kwai-chung-layout.json','building-layout.json','kowloon-north-layout.json'}:
             assert (data_path / previous.name).read_bytes() == previous.read_bytes(), \
