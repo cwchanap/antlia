@@ -292,6 +292,13 @@ public partial class Main
         float stopped = _traffic[0].Distance;
         Check(stopped < 375 && stopped > 368, "taxi must approach and stop before red line");
         Check(Mathf.Abs(_signals[1].DistanceFrom(taxi.Transform, 2.25f) - 1.2f) < .03f, "taxi front clearance at stop line");
+        var behind = _traffic[1].Body;
+        behind.Transform = new(new Basis(Vector3.Up, Map.Heading(395) + Mathf.Pi), Map.At(395, 7.35f));
+        _traffic[1] = (behind, 395);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        _signalClock = 30; UpdateSignals();
+        for (int i = 0; i < 600; i++) _PhysicsProcess(1.0 / 60);
+        Check(Mathf.Abs(_traffic[1].Distance - stopped - 6) < .2f, "queued taxi must keep its gap to the one ahead");
         for (int i = 0; i < 60; i++) _PhysicsProcess(1.0 / 60);
         Check(Mathf.Abs(_traffic[0].Distance - stopped) < .001f, "red taxi must remain stopped");
         _signalClock = 52; UpdateSignals();
