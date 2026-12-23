@@ -79,6 +79,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--tseung-kwan-o-check") || args.Contains("--tseung-kwan-o-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
+        SelfTest |= args.Contains("--vehicle-check");
         Map = new RoadMap();
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
         // Route selection needs the road network and stops, but no playable scene.
@@ -133,6 +134,7 @@ public partial class Main : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--audio-review")) CallDeferred(MethodName.ReviewAudio);
         if (OS.GetCmdlineUserArgs().Contains("--signal-capture")) CallDeferred(MethodName.CaptureSignals);
         if (OS.GetCmdlineUserArgs().Contains("--route-capture")) CallDeferred(MethodName.CaptureRoutes);
+        if (args.Contains("--vehicle-capture")) CallDeferred(MethodName.CaptureVehicles);
         if (OS.GetCmdlineUserArgs().Contains("--building-review") || OS.GetCmdlineUserArgs().Contains("--footpath-review") || OS.GetCmdlineUserArgs().Contains("--road-review")) CallDeferred(MethodName.ReviewScenery);
         // A restart replays the chosen route; a fresh launch opens route select unless a check or capture drives it.
         if(_pendingRoute>=0)BeginRoute(_pendingRoute);
@@ -1122,6 +1124,7 @@ public partial class Main : Node3D
             if(OS.GetCmdlineUserArgs().Contains("--restart-check")){await CheckRestart();return;}
             if(OS.GetCmdlineUserArgs().Contains("--stop-survey")){await SurveyStops();return;}
             if(OS.GetCmdlineUserArgs().Contains("--route-check")){await CheckRoutes();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--vehicle-check")){await CheckVehicles();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--hud-check")){CheckHud();await CheckReviewRegressions();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--map-check")){await CheckGovernmentMap();QuitGame();return;}
             await CheckStreetClearance();
@@ -1178,17 +1181,12 @@ public partial class Main : Node3D
             Check(Map.RoadPoints[0].Z>0 && Map.RoadPoints[^1].Z<-Map.Length,"Nathan Road must reach the surrounding junctions");
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(Routes[0].Waiting.Count==3 && Routes[0].Waiting.All(group=>group.GetChildCount()==4),"passenger models at every stop");
-            float v=0;
-            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,1,0,false,false,1f/60);
-            Check(v>14 && v<14.4f,"acceleration must match the legacy curve below the old ~52 km/h ceiling");
-            for(int i=0;i<200;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,1,0,false,false,1f/60);
-            Check(v>14.4f && v<VehicleProfile.Bus.TopSpeed-1,"acceleration must taper above the old ceiling");
-            for(int i=0;i<500;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,1,0,false,false,1f/60);
-            Check(Mathf.Abs(v-VehicleProfile.Bus.TopSpeed)<.01f,"bus must taper up to and never exceed the 70 km/h legal cap");
-            for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(VehicleProfile.Bus,v,0,1,false,false,1f/60);
+            await CheckVehicles();
+            var coach=VehicleProfile.Bus;float v=coach.TopSpeed;
+            for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(coach,v,0,1,false,false,1f/60);
             Check(v==0,"brakes must stop without reversing");
-            Check(BusController.IntegrateSpeed(VehicleProfile.Bus,0,1,0,false,true,1)==0,"door interlock");
-            Check(BusController.IntegrateSpeed(VehicleProfile.Bus,0,1,0,true,false,1)<0,"reverse");
+            Check(BusController.IntegrateSpeed(coach,0,1,0,false,true,1)==0,"door interlock");
+            Check(BusController.IntegrateSpeed(coach,0,1,0,true,false,1)<0,"reverse");
             var ov=new OverspeedState();
             bool speedingStarted;
             (ov,_)=Overspeed.Step(ov,53,50,1); // exactly 3 km/h over must not itself start an excursion
