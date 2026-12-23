@@ -272,13 +272,21 @@ public partial class Main
         int reservationCount=root.GetProperty("gardens").EnumerateArray().Sum(g=>g.GetProperty("rings").GetArrayLength()+g.GetProperty("access").GetArrayLength());
         Check(_eastParkReservations.Count==reservationCount,"Every sourced park interior and access corridor must reserve roadside scenery");
         Vector2[] Points(JsonElement ring)=>ring.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
-        bool Inside(Vector2 p,JsonElement polygon)=>Geometry2D.IsPointInPolygon(p,Points(polygon[0])) &&
-            !polygon.EnumerateArray().Skip(1).Any(h=>Geometry2D.IsPointInPolygon(p,Points(h)));
-        float EdgeDistance(Vector2 p,JsonElement polygon)=>polygon.EnumerateArray().SelectMany(r=>
+        Vector2[][] Rings(JsonElement polygon)=>polygon.EnumerateArray().Select(Points).ToArray();
+        Rect2 Around(Vector2[][] polygon)=>polygon.SelectMany(r=>r).Aggregate(new Rect2(polygon[0][0],Vector2.Zero),(box,at)=>box.Expand(at));
+        bool Inside(Vector2 p,Vector2[][] polygon)=>Geometry2D.IsPointInPolygon(p,polygon[0]) &&
+            !polygon.Skip(1).Any(h=>Geometry2D.IsPointInPolygon(p,h));
+        float EdgeDistance(Vector2 p,Vector2[][] polygon)=>polygon.SelectMany(points=>
+            points.Select((a,i)=>p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,a,points[(i+1)%points.Length])))).Min();
+        // Parsed once, with bounding boxes: thousands of fixtures are tested against these.
+        var playing=root.GetProperty("surfaces").EnumerateArray().Select(s=>
         {
-            var points=Points(r);
-            return points.Select((a,i)=>p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,a,points[(i+1)%points.Length])));
-        }).Min();
+            var rings=Rings(s.GetProperty("rings"));
+            return (Track:s.GetProperty("kind").GetString()=="track",Rings:rings,Bounds:Around(rings));
+        }).ToArray();
+        var carriageways=HarbourRoads.SelectMany(r=>Enumerable.Range(1,r.Points.Count-1).Where(j=>r.Points[j].Y>-6)
+            .Select(j=>(A:new Vector2(r.Points[j-1].X,r.Points[j-1].Z),B:new Vector2(r.Points[j].X,r.Points[j].Z),Half:Mathf.Max(12,r.Width)/2))).ToArray();
+        float widest=_eastRecreationProps.Max(prop=>prop.Radius);
         using var paving=HarbourSurveyImage();
         using var recreation=RecreationMaskForChecks();
         long recreationBytes=(long)recreation.GetWidth()*recreation.GetHeight()*3;
@@ -291,12 +299,13 @@ public partial class Main
             string id=garden.GetProperty("site").GetString()!;
             bool pavedSittingOut=sittingOutAreas.Contains(id);
             var fixtures=_eastRecreationProps.Where(p=>p.Site==id).ToArray();
+            var within=garden.GetProperty("rings").EnumerateArray().Select(Rings).ToArray();
             if(id==WonderlandSite)
             {
                 Check(fixtures.Length==0 && garden.GetProperty("paths").GetArrayLength()==0
                     && garden.GetProperty("access").GetArrayLength()==0,"Wonderland must retain its open event ground");
                 var center=new Vector2(-1698,-824);var uv=(center-HarbourBounds.Position)/HarbourBounds.Size;
-                Check(garden.GetProperty("rings").EnumerateArray().Any(poly=>Inside(center,poly))
+                Check(within.Any(poly=>Inside(center,poly))
                     && paving.GetPixel((int)(uv.X*paving.GetWidth()),(int)(uv.Y*paving.GetHeight())).G<.1f,
                     "Wonderland's surveyed event centre must stay clear of paving");
                 using var ray=PhysicsRayQueryParameters3D.Create(new(center.X,.2f,center.Y),new(center.X,-.2f,center.Y),1);
@@ -317,7 +326,7 @@ public partial class Main
                     && exclusions.Count(e=>e.GetProperty("kind").GetString()=="pavilion")==expectedPavilions,
                     $"{name} must retain all surveyed ponds and pavilions");
                 foreach(var sample in Points(garden.GetProperty("samples")))
-                    Check(!exclusions.Any(e=>Inside(sample,e.GetProperty("rings"))),$"{name} path enters surveyed landscape features");
+                    Check(!exclusions.Any(e=>Inside(sample,Rings(e.GetProperty("rings")))),$"{name} path enters surveyed landscape features");
                 // Classify texel centres against the survey without the geometry API's boundary tolerance.
                 bool InRing(double x,double z,(double X,double Z)[] ring)
                 {
@@ -357,15 +366,20 @@ public partial class Main
             else if(pavedSittingOut)Check(fixtures.Length>=1,"A compact sitting-out area needs seating: "+id);
             else if(id!="1503005184" && id!="1503005688")Check(id=="1910062401" || fixtures.Length>=3,"Open space needs usable furniture and planting: "+id);
             Check(garden.GetProperty("access").GetArrayLength()>0,"Eastern park must retain pedestrian entrances: "+id);
+            // Fixtures must lie inside the site, so only road segments near it can reach one. The spare metre covers float rounding.
+            var near=within.Select(Around).Aggregate((a,b)=>a.Merge(b)).Grow(widest+1);
+            var roads=carriageways.Where(r=>new Rect2(r.A,Vector2.Zero).Expand(r.B).Grow(r.Half).Intersects(near)).ToArray();
+            // A compact plaza can seat people on its paving; its path check routes around the benches.
+            var walkways=(pavedSittingOut?new[]{"access"}:new[]{"paths","access"})
+                .SelectMany(zone=>garden.GetProperty(zone).EnumerateArray().Select(Rings)).ToArray();
             foreach(var prop in fixtures)
             {
                 var p=new Vector2(prop.Position.X,prop.Position.Z);
-                Check(garden.GetProperty("rings").EnumerateArray().Any(poly=>Inside(p,poly)) && LotClear(p,prop.Radius) && ClearOfServiceStops(prop.Position,prop.Radius),"Eastern park fixture leaves its source site or obstructs a building/stop: "+id);
-                // A compact plaza can seat people on its paving; its path check routes around the benches.
-                foreach(string zone in pavedSittingOut?new[]{"access"}:new[]{"paths","access"})
-                    Check(!garden.GetProperty(zone).EnumerateArray().Any(poly=>Inside(p,poly) || EdgeDistance(p,poly)<prop.Radius-.01f),"Eastern park furniture obstructs a path or entrance: "+id);
-                Check(Map.ClearOfRoads(prop.Position,prop.Radius) && !HarbourRoads.Any(r=>Enumerable.Range(1,r.Points.Count-1).Any(j=>r.Points[j].Y>-6 && p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,new(r.Points[j-1].X,r.Points[j-1].Z),new(r.Points[j].X,r.Points[j].Z)))<Mathf.Max(12,r.Width)/2+prop.Radius)),"Eastern park fixture enters a carriageway: "+id);
-                Check(!root.GetProperty("surfaces").EnumerateArray().Any(s=>(s.GetProperty("kind").GetString()=="track"?Geometry2D.IsPointInPolygon(p,Points(s.GetProperty("rings")[0])):Inside(p,s.GetProperty("rings"))) || EdgeDistance(p,s.GetProperty("rings"))<prop.Radius-.01f),"Eastern park fixture enters a playing surface or athletics infield: "+id);
+                Check(within.Any(poly=>Inside(p,poly)) && LotClear(p,prop.Radius) && ClearOfServiceStops(prop.Position,prop.Radius),"Eastern park fixture leaves its source site or obstructs a building/stop: "+id);
+                Check(!walkways.Any(poly=>Inside(p,poly) || EdgeDistance(p,poly)<prop.Radius-.01f),"Eastern park furniture obstructs a path or entrance: "+id);
+                Check(Map.ClearOfRoads(prop.Position,prop.Radius) && !roads.Any(r=>p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,r.A,r.B))<r.Half+prop.Radius),"Eastern park fixture enters a carriageway: "+id);
+                Check(!playing.Any(s=>s.Bounds.Grow(prop.Radius+1).HasPoint(p) &&
+                    ((s.Track?Geometry2D.IsPointInPolygon(p,s.Rings[0]):Inside(p,s.Rings)) || EdgeDistance(p,s.Rings)<prop.Radius-.01f)),"Eastern park fixture enters a playing surface or athletics infield: "+id);
             }
             Check(garden.GetProperty("samples").GetArrayLength()>0,"Eastern open space has no usable pedestrian path: "+id);
             foreach(var sample in garden.GetProperty("samples").EnumerateArray())
