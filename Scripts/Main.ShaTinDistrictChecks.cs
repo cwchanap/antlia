@@ -225,7 +225,7 @@ public partial class Main
             if(east!=(route>=TseungKwanOIndex))continue;
             var shortcut=FreeDriveShortcuts.Single(s=>s.Drive==route);
             if(filter!=null && filter!=$"--circuit={shortcut.Key}")continue;
-            ShowRouteSelect();
+            ShowFreeDriveCard();
             using var key=new InputEventKey {Keycode=shortcut.Key,PhysicalKeycode=shortcut.Key,Pressed=true};
             _UnhandledInput(key);
             if(Menu || !HarbourDrive || ActiveFreeDriveGuide is not {Return.Length:>1} guide || guide.Shortcut!=shortcut.Key.ToString())

@@ -1,6 +1,6 @@
 # Bus routes and trip results
 
-The game opens on the drive selection screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. The card below the services starts Free drive. Pick Tsim Sha Tsui, Mong Kok, Hung Hom, Wan Chai, Kai Tak, Tsuen Wan, Sham Tseng, Tai Wai, Sha Tin Centre, Fo Tan, University Station, Ma On Shan, Tseung Kwan O, Hang Hau, Tiu Keng Leng or Po Lam. The last four starts have guided circuits on **F1–F4**. The Sha Tin circuits use **F5–F9**. **Shift+1** through **Shift+9** work on keyboards where the function keys control other features. The starting positions use Nathan Road and the existing directed drive approaches. A route-free bus has no scheduled stops, passengers or scoring. The guided drives are still available through their shortcuts.
+The game opens on the drive selection screen. Pick a service, read its briefing, drive it stop by stop and finish at its terminus. A results screen then reports the trip. The card below the services starts Free drive. Pick Tsim Sha Tsui, Mong Kok, Hung Hom, Wan Chai, Kai Tak, Tsuen Wan, Sham Tseng, Tai Wai, Sha Tin Centre, Fo Tan, University Station, Ma On Shan, Tseung Kwan O, Hang Hau, Tiu Keng Leng or Po Lam. The last four starts have guided circuits on **F1–F4**. The Sha Tin circuits use **F5–F9**. **Shift+1** through **Shift+9** work on keyboards where the function keys control other features. The starting positions use Nathan Road and the existing directed drive approaches. A route-free bus has no scheduled stops, passengers or scoring. The guided drives are still available through their shortcuts, from the Free drive card or while stopped in a drive.
 
 On a fresh launch the selector displays map data. Browsing a briefing, changing the camera or switching starting points leaves the 3D world unloaded. Confirm a service or starting point, or use a guided shortcut, to [load the first drive](STARTUP_PERFORMANCE.md#first-drive-loading). Input during the transition cannot change the selected drive. The same scene serves subsequent selections.
 
@@ -54,7 +54,7 @@ The tool matches each listed route to the game's own road sections, following on
 | --- | --- |
 | Route select | Up / Down moves through the listed routes and the Free drive card; Left / Right or the Prev / Next buttons turn the page; 1–5 or a click picks a card. Enter, or a second click, opens the briefing. Esc clears a search. |
 | Search box | Click it or press Ctrl+F (Cmd+F). Every key goes to the box. Up / Down move through the results, Enter opens the briefing, Esc clears and leaves. |
-| Free drive | Space on the menu or click the card. Left / Right or a click selects a start, `[` / `]` or a click selects a [vehicle](VEHICLES.md). Enter or the start button launches. R resets to that start. Tab returns to the previously selected route. |
+| Free drive | Space on the menu or click the card. Left / Right or a click selects a start, `[` / `]` or a click selects a [vehicle](VEHICLES.md). Enter, the start button or a guided drive key launches. R resets to that start. Tab returns to the previously selected route. |
 | Briefing | Enter starts, C picks chase or cab view, Left / Right turns the stop page, Escape returns. |
 | Driving | Tab ends the route early. R restarts the same route. Escape pauses. |
 | Results | Left / Right turns the stop table. R drives the route again, Enter or Tab returns to route select. |
@@ -65,7 +65,7 @@ Everything on these screens also works with the mouse.
 
 Stop lists show ten stops per page. The preview map numbers the listed stops that have room for a number and shows the rest as dots. The M map during a trip keeps the next stop in view.
 
-The [guided drive shortcuts](../README.md#play) still start from the menu and are listed on the Free drive panel. **4** and **5** are card keys while a route is selected, so select the Free drive card first for those two drives. Menu code is in `Scripts/Main.RouteMenu.cs` and `Scripts/Hud.RouteSelect.cs`.
+The [guided drive shortcuts](../README.md#play) are listed on the Free drive panel. On route select they work only while the Free drive card is selected, so letters typed with the search box unfocused do not start a load from a route card. **[** and **]** change the vehicle on that card, so the Beacon Hill drives start only from a stopped drive. Menu code is in `Scripts/Main.RouteMenu.cs` and `Scripts/Hud.RouteSelect.cs`.
 
 Pull into the green bay, stop with the bus aligned to the road and press E. After four seconds of boarding, press E again. The parking brake releases when the sliding doors finish closing. A stop left more than 30 m behind counts as missed so the trip can go on; the terminus can never be missed. Serving the terminus ends the trip. A banner warns of each junction turn on the route from 220 m ahead.
 

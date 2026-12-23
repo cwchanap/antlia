@@ -26,24 +26,24 @@ public partial class Main
         GD.Print($"ANTILA_DIAMOND_HILL_READY_OK: {ids.Length} directed sections, {points.Count} itinerary points and {support} lane-support probes");
 
         int selected=RouteIndex,pending=_pendingRoute;
-        ShowRouteSelect();
+        ShowFreeDriveCard();
         Check(Menu && !Briefing && !Bus.IsPhysicsProcessing(),"Diamond Hill shortcut check must start at route select");
         PressDiamondHillShortcut();
         Check(!Menu && !Briefing && HarbourDrive && CabView && Bus.IsPhysicsProcessing() &&
             Bus.Position.DistanceTo(points[0])<3 && _frontBlind!.Text=="NOT IN SERVICE" && !Hud.MapShowsService && Notice.Contains(name,StringComparison.Ordinal),
-            "G from route select must start the unscored Diamond Hill drive");
+            "G from the free drive card must start the unscored Diamond Hill drive");
         _UnhandledInput(new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true});
         Check(Menu && !HarbourDrive && RouteIndex==selected && !Bus.IsPhysicsProcessing() && Hud.MapShowsService,
             "Tab from Diamond Hill must return to the selected service");
         _harbourRoutes.RemoveAt(DiamondHillDriveIndex);
         try
         {
-            PressDiamondHillShortcut();
+            ChoosingFreeDrive=true;PressDiamondHillShortcut();
             Check(Menu && !HarbourDrive && !Bus.IsPhysicsProcessing(),"G must leave route select open when the Diamond Hill itinerary is unavailable");
         }
         finally{_harbourRoutes.Insert(DiamondHillDriveIndex,(name,points));}
         BeginRoute(selected);_pendingRoute=pending;
-        GD.Print("ANTILA_DIAMOND_HILL_MENU_OK: G starts from route select, Tab restores the selected service, missing itinerary leaves the menu open");
+        GD.Print("ANTILA_DIAMOND_HILL_MENU_OK: G starts from the free drive card, Tab restores the selected service, missing itinerary leaves the menu open");
 
         var initial=Bus.Position;float heading=Bus.Rotation.Y;
         foreach(int state in new[]{0,1,2})
@@ -120,7 +120,7 @@ public partial class Main
             }
 
             ShowRouteSelect();await Save("diamond-hill-menu");
-            PressDiamondHillShortcut();
+            ChoosingFreeDrive=true;PressDiamondHillShortcut();
             if(Menu || !HarbourDrive)throw new Exception("Diamond Hill review must launch through the G key");
             var points=_harbourRoutes[DiamondHillDriveIndex].Points;
             int approach=Math.Max(0,points.Count-25);

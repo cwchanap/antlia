@@ -65,7 +65,7 @@ public partial class Main
                 new[]{(Key.F5,"sha-tin-centre"),(Key.F6,"fo-tan"),(Key.F7,"university"),(Key.F8,"ma-on-shan"),(Key.F9,"tai-wai")};
             foreach(var (key,name) in starts)
             {
-                ShowRouteSelect();Press(key);Bus.SetPaused(true);
+                ShowFreeDriveCard();Press(key);Bus.SetPaused(true);
                 if(key==Key.F2)
                 {
                     SetCab(true);UpdateCamera(1,true);await Save("hang-hau-cab");

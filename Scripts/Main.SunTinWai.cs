@@ -70,7 +70,7 @@ public partial class Main
     private async Task CheckSunTinWai()
     {
         CheckShaTinTauJoins();
-        ShowRouteSelect();
+        ShowFreeDriveCard();
         using var key=new InputEventKey {Keycode=Key.Comma,PhysicalKeycode=Key.Comma,Pressed=true};
         _UnhandledInput(key);
         if(Menu || !HarbourDrive || ActiveFreeDriveGuide is not {Shortcut:","} guide ||

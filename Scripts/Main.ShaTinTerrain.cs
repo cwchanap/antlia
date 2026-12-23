@@ -440,7 +440,7 @@ public partial class Main
                 throw new Exception($"Sha Tin terrain must leave the retained Lung Cheung Road lanes clear at {at}");
         }
         using var shortcut=new InputEventKey {Keycode=Key.Equal,PhysicalKeycode=Key.Equal,Pressed=true};
-        ShowRouteSelect();_UnhandledInput(shortcut);
+        ShowFreeDriveCard();_UnhandledInput(shortcut);
         if(Menu || !HarbourDrive || ActiveFreeDriveGuide is not {Shortcut:"=",Outward.Length:>1,Return.Length:>1} guide)
             throw new Exception("Physical '=' must start the signed Lion Rock Tunnel drive and guide");
         Hud.CheckFreeDriveGuideMap(guide);

@@ -585,7 +585,7 @@ public partial class Main
             if(index==6 && _kowloonAreaReprofiledIndexes.Contains(_harbourRoadIndex["TD_260907"]))
             {
                 int selected=RouteIndex;
-                ShowRouteSelect();
+                ShowFreeDriveCard();
                 using var shortcut=new InputEventKey {PhysicalKeycode=Key.L,Pressed=true};
                 _UnhandledInput(shortcut);
                 for(int frame=0;frame<12;frame++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);

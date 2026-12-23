@@ -53,6 +53,9 @@ public partial class Main
         ShowNotice($"Free drive   •   {FreeDrivePlaces[FreeDrivePlace]}   •   M for local map");
     }
 
+    // Route select with the free drive card selected, where the guided drive keys work. For checks and captures.
+    private void ShowFreeDriveCard(){ShowRouteSelect();ChoosingFreeDrive=true;}
+
     private bool FreeDriveMenuInput(InputEvent e)
     {
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)

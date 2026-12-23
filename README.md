@@ -10,7 +10,7 @@ A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour
 
 If your checkout contains asset pointers such as `Art/bus-stop-details.blend.dvc`, [restore the assets with DVC](docs/DVC.md) before opening Godot. The game runs offline after setup.
 
-**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of 16 starting points with a click or **Left / Right**, pick a [vehicle](docs/VEHICLES.md) (bus, minibus, taxi or private car) with a click or **`[` / `]`**, then press **Enter**. Guided drives use the same pick; services are always driven in the bus. **R** resets to that starting point and **Tab** returns to the menu. The 39 guided drives have their own shortcuts. Try **F1** for the [Tseung Kwan O to Hang Hau circuit](docs/TSEUNG_KWAN_O.md) or **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back. **Shift+1** through **Shift+9** also work for the nine circuits.
+**Free drive** lets you explore without an assigned route, timetable or score. Click the Free drive card or press **Space** on the selection screen. Choose one of 16 starting points with a click or **Left / Right**, pick a [vehicle](docs/VEHICLES.md) (bus, minibus, taxi or private car) with a click or **`[` / `]`**, then press **Enter**. Guided drives use the same pick; services are always driven in the bus. **R** resets to that starting point and **Tab** returns to the menu. The 39 guided drives have their own shortcuts, which work on the Free drive card or while stopped in a drive. Try **F1** for the [Tseung Kwan O to Hang Hau circuit](docs/TSEUNG_KWAN_O.md) or **F9** for the [23.27 km district loop](docs/SHA_TIN_DISTRICT.md) from Tai Wai to Wu Kai Sha and back. **Shift+1** through **Shift+9** also work for the nine circuits.
 
 The corner GPS follows the bus with the road ahead at the top. **M** opens a north-up street map centered on your position. Drag or press the arrow keys to pan. Zoom with the wheel or **+ / −** and press **Home** to recenter. On a service or guided drive, press **Enter** on the map for the complete itinerary. **Shift+M** opens the Hong Kong overview. [Map updates, driving limits and tests](docs/MAP_REVIEW_FIXES.md)
 
@@ -60,31 +60,31 @@ To find a route, type its number, operator, a stop name (English or Chinese) or 
 | O | Start the coastal drive from Sham Tseng via Ting Kau to Tsuen Wan while stopped |
 | P | Start Kowloon City → To Kwa Wan → Whampoa → Hung Hom drive while stopped |
 | Y | Start Wong Tai Sin → Kowloon City drive while stopped |
-| G | Start the Diamond Hill → Wong Tai Sin drive from route select or while stopped |
-| X | Start the Hammer Hill → Choi Hung drive from route select or while stopped |
-| Z | Start the Stonecutters Island drive from route select or while stopped |
-| Shift+Z | Start the westbound Lin Cheung Road waterfront drive from route select or while stopped |
-| `[` / `]` | Start Beacon Hill eastbound / westbound from route select (other than the Free drive card) or while stopped |
-| `\` | Start the Lai Po Road to Hing Wah Street West link from route select or while stopped |
-| `/` | Start the westbound Ching Cheung Road drive from route select or while stopped |
+| G | Start the Diamond Hill → Wong Tai Sin drive from the Free drive card or while stopped |
+| X | Start the Hammer Hill → Choi Hung drive from the Free drive card or while stopped |
+| Z | Start the Stonecutters Island drive from the Free drive card or while stopped |
+| Shift+Z | Start the westbound Lin Cheung Road waterfront drive from the Free drive card or while stopped |
+| `[` / `]` | Start Beacon Hill eastbound / westbound while stopped in a drive (on the Free drive card they change vehicle) |
+| `\` | Start the Lai Po Road to Hing Wah Street West link from the Free drive card or while stopped |
+| `/` | Start the westbound Ching Cheung Road drive from the Free drive card or while stopped |
 | 4 | Start the Diamond Hill Station interchange drive from the Free drive card or while stopped |
 | 5 | Start the Prince Edward Road East → Choi Hung drive from the Free drive card or while stopped |
-| 6 | Start the Choi Hung → Kowloon Bay → Ngau Tau Kok drive from route select or while stopped |
-| 7 | Start the Kwun Tong Town Centre loop via Hoi Yuen Road from route select or while stopped |
-| 8 | Start the West Kowloon Station drive from Jordan Road to Canton Road from route select or while stopped |
-| 9 | Start the Tsz Wan Shan North → Wong Tai Sin drive from route select or while stopped |
-| = | Start the Lung Cheung Road → Tai Wai drive through Lion Rock Tunnel from route select or while stopped |
+| 6 | Start the Choi Hung → Kowloon Bay → Ngau Tau Kok drive from the Free drive card or while stopped |
+| 7 | Start the Kwun Tong Town Centre loop via Hoi Yuen Road from the Free drive card or while stopped |
+| 8 | Start the West Kowloon Station drive from Jordan Road to Canton Road from the Free drive card or while stopped |
+| 9 | Start the Tsz Wan Shan North → Wong Tai Sin drive from the Free drive card or while stopped |
+| = | Start the Lung Cheung Road → Tai Wai drive through Lion Rock Tunnel from the Free drive card or while stopped |
 | Shift+1 or F1 / Shift+2 or F2 | Tseung Kwan O → Hang Hau / Hang Hau → Po Lam |
 | Shift+3 or F3 | Tiu Keng Leng → LOHAS Park via Cross Bay Link |
 | Shift+4 or F4 | Po Lam → Sau Mau Ping via Tsui Lam, back via Po Lam Road |
 | Shift+5 or F5 / Shift+6 or F6 | Sha Tin Centre → Tai Wai / Fo Tan → Sha Tin Wai |
 | Shift+7 or F7 / Shift+8 or F8 | University Station → Science Park / Ma On Shan → Shek Mun via Wu Kai Sha |
 | Shift+9 or F9 | Drive the full Sha Tin District loop from Tai Wai to Wu Kai Sha and back |
-| Comma (`,`) | Start the Tai Wai Station → Che Kung Temple → Chun Shek → Sun Tin Wai loop from route select or while stopped |
-| 0 | Start the Kowloon Bay → Kai Tak commercial drive from route select or while stopped |
-| Minus (-) | Start the Choi Wan → Choi Hung drive via New Clear Water Bay Road from route select or while stopped |
-| F | Start the Kai Tak Cruise Terminal → Kai Tak drive from route select or while stopped |
-| T | Start the Cross-Harbour drive from the menu or while stopped |
+| Comma (`,`) | Start the Tai Wai Station → Che Kung Temple → Chun Shek → Sun Tin Wai loop from the Free drive card or while stopped |
+| 0 | Start the Kowloon Bay → Kai Tak commercial drive from the Free drive card or while stopped |
+| Minus (-) | Start the Choi Wan → Choi Hung drive via New Clear Water Bay Road from the Free drive card or while stopped |
+| F | Start the Kai Tak Cruise Terminal → Kai Tak drive from the Free drive card or while stopped |
+| T | Start the Cross-Harbour drive from the Free drive card or while stopped |
 | H | Horn |
 | V | Mute / unmute all game audio |
 | Escape | Pause / resume |
@@ -107,20 +107,20 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - Six real bus routes from 4.0 to 11.3 km with 9 to 24 stops, with route search, area and length filters, paged route and stop lists, briefing and results screens. Each route follows the legal direction of travel. Stops use shelters, or flag poles where the pavement is narrow; a banner warns of junction turns. See [routes, stops and checks](docs/ROUTES.md).
 - A **19.63 km east–west × 13.43 km north–south** harbour base map with 7,852 government road sections across Kowloon, the Cross-Harbour approaches and island streets, two driveable tubes, an island return loop, ceramic walls, lamps and portal signs. The original detailed Kowloon corridor covers **2.06 km east–west × 1.24 km north–south**. A connected network of 58 named side streets reaches Canton Road and Kowloon Park Drive to the west, and Chatham Road, Granville Road and Science Museum Road to the east.
 - A connected 2.122 km Wong Tai Sin → Kowloon City drive, with 552 added government road sections and a northern building asset containing 1,666 parts. Press **Y while stopped**; [sources, authored grades and checks](docs/WONG_TAI_SIN_EXPANSION.md).
-- A connected 3.140 km Diamond Hill → Wong Tai Sin drive through Tsz Wan Shan and Po Kong Village Road, with government-sourced streets, building massing and public spaces. Press **G** from route select or while stopped. [District coverage and government sources](docs/DIAMOND_HILL_EXPANSION.md)
-- A 1.600 km Hammer Hill → Choi Hung drive with 35 added road sections, two raised Hammer Hill carriageways and surveyed hillside relief at east Tsz Wan Shan. Press **X** from route select or while stopped. [Full-district sources and coverage](docs/WONG_TAI_SIN_DISTRICT.md)
+- A connected 3.140 km Diamond Hill → Wong Tai Sin drive through Tsz Wan Shan and Po Kong Village Road, with government-sourced streets, building massing and public spaces. Press **G** from the Free drive card or while stopped. [District coverage and government sources](docs/DIAMOND_HILL_EXPANSION.md)
+- A 1.600 km Hammer Hill → Choi Hung drive with 35 added road sections, two raised Hammer Hill carriageways and surveyed hillside relief at east Tsz Wan Shan. Press **X** from the Free drive card or while stopped. [Full-district sources and coverage](docs/WONG_TAI_SIN_DISTRICT.md)
 - The northern countryside extends across Lion Rock and Tate’s Cairn into Sha Tin District. The 8.08 km return drive uses both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** to start and **M** then **Enter** for the guide. [Sha Tin countryside sources and verification](docs/SHA_TIN_COUNTRYSIDE.md)
 - Press **comma** to enter the Tai Wai Station interchange under The Wai, pass Che Kung Temple and Chun Shek, and climb to Sun Tin Wai. Press **M** then **Enter** to see the return along Sha Tin Tau Road and complete the 3.98 km loop. [Sun Tin Wai drive and sources](docs/SHA_TIN_COUNTRYSIDE.md#tai-wai-station-to-sun-tin-wai)
 - [Tseung Kwan O and Hang Hau](docs/TSEUNG_KWAN_O.md) add 86.9 km of connected streets, four starting points and four circuits. Follow Po Yap Road past the covered walkways, cross Junk Bay on Cross Bay Link or climb through Tsui Lam to the Shun On Road junction in Kowloon.
 - [Sha Tin District](docs/SHA_TIN_DISTRICT.md) adds 215.17 km of connected streets, four new starting points and five guided circuits. Follow both banks of the Shing Mun River, pass Sha Tin Racecourse, take Tolo Highway towards the university or head east through Ma On Shan to Wu Kai Sha.
 - A 426 m drive through Diamond Hill Station Public Transport Interchange and a 930 m drive from Prince Edward Road East to Choi Hung. Press **4** or **5** from the Free drive card or while stopped. [Surveyed alignments and rebuild instructions](docs/WONG_TAI_SIN_DISTRICT.md#diamond-hill-interchange-and-choi-hung-connections)
 - A connected 6.111 km Kowloon City → To Kwa Wan → Whampoa → Hung Hom drive, adding 1,507 government road sections and 6,840 building parts. Press **P while stopped**; [sources, terrain limits and checks](docs/EAST_KOWLOON_EXPANSION.md).
-- A 3.017 km Kai Tak drive from the Cruise Terminal approach to the Shing Kai Road junction, with government-sourced roads, shoreline and building massing. Press **F** from route select or while stopped. The same update restores surveyed recreation areas in Ho Man Tin. [District coverage and government sources](docs/KOWLOON_CITY_DISTRICT_REVIEW.md)
+- A 3.017 km Kai Tak drive from the Cruise Terminal approach to the Shing Kai Road junction, with government-sourced roads, shoreline and building massing. Press **F** from the Free drive card or while stopped. The same update restores surveyed recreation areas in Ho Man Tin. [District coverage and government sources](docs/KOWLOON_CITY_DISTRICT_REVIEW.md)
 - A connected 8.386 km Sham Tseng → Ting Kau → Tsuen Wan drive. The coastal expansion added 114 government road sections and 2,134 building parts. Press **O while stopped**. [Sources, terrain limits and checks](docs/WEST_COAST_EXPANSION.md)
 - A connected 3.644 km Tsuen Wan → Kwai Chung drive. The Tsuen Wan expansion added 424 government road sections and 4,996 building parts. Press **U while stopped**. [Sources, terrain limits and checks](docs/TSUEN_WAN_EXPANSION.md)
 - A connected 5.573 km Kwai Chung → Lai King → Mei Foo drive. The Kwai Chung expansion added 1,191 government road sections and 3,422 building parts. Press **B while stopped**. [Sources, terrain limits and checks](docs/KWAI_CHUNG_EXPANSION.md)
 - A connected 3.495 km Sham Shui Po → Cheung Sha Wan → Lai Chi Kok exploration drive, with 445 added government road sections and three new building GLBs. See [sources, boundaries and checks](docs/LAI_CHI_KOK_EXPANSION.md).
-- Drive both carriageways of Lung Cheung Road at Beacon Hill. Press **[** for the eastbound fork or **]** for the westbound drive past the public lookout. Press **M** then **Enter** to see the route and its alternate. Eleven additional government road sections cover 1.302 km. [Beacon Hill directions and sources](docs/SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
+- Drive both carriageways of Lung Cheung Road at Beacon Hill. While stopped in a drive, press **[** for the eastbound fork or **]** for the westbound drive past the public lookout. Press **M** then **Enter** to see the route and its alternate. Eleven additional government road sections cover 1.302 km. [Beacon Hill directions and sources](docs/SHAM_SHUI_PO_DISTRICT.md#beacon-hill-and-lung-cheung-road-lookout)
 - Explore the Sham Shui Po waterfront with **Z** for the Stonecutters Island drive and its Lai Po Road and shipyard detours. Press **Shift+Z** to start on westbound Lin Cheung Road. Both launches follow the Transport Department’s one-way directions. [Waterfront driving directions](docs/SHAM_SHUI_PO_DISTRICT.md#hing-wah-street-west-and-lai-po-road)
 - Drive through the So Uk and Mei Foo Sun Chuen bus termini and two new Stonecutters connections. Press **`\`** for the eastbound link from Lai Po Road to Hing Wah Street West. [Sham Shui Po local connections](docs/SHAM_SHUI_PO_DISTRICT.md#western-connections-and-bus-termini)
 - Press **`/`** for the westbound Ching Cheung Road drive from Lung Cheung Road to Butterfly Valley Road. The signed corridor adds 15 Transport Department sections and restores the raised crossings and approaches. [Ching Cheung Road sources and driving guide](docs/SHAM_SHUI_PO_DISTRICT.md#ching-cheung-road-westbound)

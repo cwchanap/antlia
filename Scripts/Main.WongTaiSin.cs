@@ -54,9 +54,9 @@ public partial class Main
         var start=_harbourRoutes[ChoiHungDriveIndex].Points[0];
         int selected=RouteIndex,pending=_pendingRoute;
         using var shortcut=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.X,Pressed=true};
-        ShowRouteSelect();_UnhandledInput(shortcut);
+        ShowFreeDriveCard();_UnhandledInput(shortcut);
         Check(!Menu && HarbourDrive && Bus.Position.DistanceTo(start)<3 && !Hud.MapShowsService,
-            "Physical X must start Choi Hung from route select");
+            "Physical X must start Choi Hung from the free drive card");
         using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
         _UnhandledInput(tab);
         Check(Menu && RouteIndex==selected && Hud.MapShowsService,"Tab from Choi Hung must return to the selected service");
@@ -65,7 +65,7 @@ public partial class Main
             "Physical X must start Choi Hung while stopped");
         BeginRoute(selected);_pendingRoute=pending;
         int support=CheckSourceDriveLanes(ChoiHungDriveIndex);
-        GD.Print($"ANTILA_CHOI_HUNG_READY_OK: physical X from menu and stopped driving; {_harbourRouteSources[ChoiHungDriveIndex].Length} signed sections; {support} lane-support probes");
+        GD.Print($"ANTILA_CHOI_HUNG_READY_OK: physical X from the free drive card and stopped driving; {_harbourRouteSources[ChoiHungDriveIndex].Length} signed sections; {support} lane-support probes");
         return ChoiHungDriveIndex;
     }
 

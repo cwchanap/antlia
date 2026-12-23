@@ -104,6 +104,11 @@ public partial class Main
         bool muted=AudioServer.IsBusMute(0);
         Check(Results()==every && CardPage==0,"every route must be listed, from the first page: "+Results());
 
+        // Keys typed past the unfocused search box must not load a drive: guided keys need the free drive card.
+        foreach(var key in FreeDriveShortcuts.Select(s=>s.Key).Concat(new[]{Key.Z,Key.Bracketleft,Key.Bracketright,Key.Slash,Key.Backslash})
+            .Where(k=>k<Key.Key1 || k>=Key.Key1+cards))Press(key);
+        Check(Idle() && !ChoosingFreeDrive && RouteIndex==0,"a guided drive key on a route card must do nothing");
+
         // Card pages: arrows, pager buttons, number keys and clicks.
         Check(pages>1,"the pager checks need a second page of routes");
         for(int page=1;page<pages;page++)
@@ -432,13 +437,13 @@ public partial class Main
         Press("routes");
         Check(Complete && Abandoned && !Bus.IsPhysicsProcessing() && !AudioClip("music").Playing,"tab must end the route and show its results");
         Press("confirm");Check(Menu && !Complete && Route==Routes[driven],"enter on the results must return to route select");
-        // A free drive shows no service on the blinds or the map, whether started from route select or mid-route.
+        // A free drive shows no service on the blinds or the map, whether started from the free drive card or mid-route.
         bool NoService()=>HarbourDrive && _frontBlind!.Text=="NOT IN SERVICE" && _rearBlind!.Text=="" && !Hud.MapShowsService;
         bool Restored()=>_frontBlind!.Text==$"{Route.Number}  {Route.Destination.ToUpper()}" && _rearBlind!.Text==Route.Number && Hud.MapShowsService;
         foreach(var (key,drive) in new[]{(Key.T,0),(Key.P,12),(Key.Y,13)})
         {
-            PreviewRoute(driven);_UnhandledInput(new InputEventKey {Keycode=key,Pressed=true});
-            Check(!Menu && NoService(),$"{key} on route select must start a free drive without a service on the blinds or map");
+            PreviewRoute(driven);ChoosingFreeDrive=true;_UnhandledInput(new InputEventKey {Keycode=key,Pressed=true});
+            Check(!Menu && NoService(),$"{key} on the free drive card must start a free drive without a service on the blinds or map");
             Check(Bus.Position.DistanceTo(_harbourRoutes[drive].Points[0])<3,$"{key} menu free drive must use itinerary {drive}");
             Press("routes");Check(Menu && Route==Routes[driven] && Restored(),$"tab from a free drive must restore the service: {_frontBlind!.Text}");
         }
@@ -447,12 +452,12 @@ public partial class Main
             // Dvorak translates the physical G position to logical I.
             using var physicalG=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.G,Pressed=true};
             var start=_harbourRoutes[DiamondHillDriveIndex].Points[0];
-            _UnhandledInput(physicalG);
-            Check(!Menu && NoService() && Bus.Position.DistanceTo(start)<3,"Physical G with logical I must start Diamond Hill from route select");
+            ChoosingFreeDrive=true;_UnhandledInput(physicalG);
+            Check(!Menu && NoService() && Bus.Position.DistanceTo(start)<3,"Physical G with logical I must start Diamond Hill from the free drive card");
             Press("routes");Check(Menu && Route==Routes[driven] && Hud.MapShowsService,"Tab from Diamond Hill must restore the selected service");
             BeginRoute(driven);_UnhandledInput(physicalG);
             Check(NoService() && Bus.Position.DistanceTo(start)<3,"Physical G with logical I must start Diamond Hill while stopped");
-            GD.Print("ANTILA_FREE_DRIVE_KEY_MAPPING_OK: physical G with logical I starts Diamond Hill from route select and stopped driving");
+            GD.Print("ANTILA_FREE_DRIVE_KEY_MAPPING_OK: physical G with logical I starts Diamond Hill from the free drive card and stopped driving");
         }
         BeginRoute(driven);Press("kowloon");Check(NoService(),"the in-game K shortcut must clear the service from the blinds and map");
         BeginRoute(driven);Check(!Menu && Route==Routes[driven] && !Complete && StopLog.Count==0 && Restored(),"each route starts fresh");
