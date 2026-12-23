@@ -305,15 +305,18 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         _signalClock = 30; UpdateSignals();
         for (int i = 0; i < 600; i++) _PhysicsProcess(1.0 / 60);
-        Check(Mathf.Abs(_traffic[1].Distance - stopped - 6) < .2f, "queued taxi must keep its gap to the one ahead");
+        float queued = _traffic[1].Distance;
+        Check(Mathf.Abs(queued - stopped - 6) < .2f, "queued taxi must keep its gap to the one ahead");
         for (int i = 0; i < 60; i++) _PhysicsProcess(1.0 / 60);
         Check(Mathf.Abs(_traffic[0].Distance - stopped) < .001f, "red taxi must remain stopped");
         _signalClock = 52; UpdateSignals();
         for (int i = 0; i < 60; i++) _PhysicsProcess(1.0 / 60);
         Check(Mathf.Abs(_traffic[0].Distance - stopped) < .001f, "taxi must wait through red and amber");
         _signalClock = 0; UpdateSignals();
-        for (int i = 0; i < 120; i++) _PhysicsProcess(1.0 / 60);
+        // A frame per tick, so the follower's collision test sees that the taxi ahead has moved off.
+        for (int i = 0; i < 120; i++) { _PhysicsProcess(1.0 / 60); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
         Check(stopped - _traffic[0].Distance > 12, "taxi must resume on green");
+        Check(queued - _traffic[1].Distance > 12, "queued taxi must follow on green");
         foreach (string gate in new[] { "pause", "map", "complete" })
         {
             Paused = gate == "pause"; MapOpen = gate == "map"; Complete = gate == "complete";
