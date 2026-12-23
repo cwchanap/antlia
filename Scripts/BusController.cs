@@ -16,7 +16,7 @@ public partial class BusController : CharacterBody3D
     public bool Reverse { get; private set; }
     public int Collisions { get; private set; }
     // Keep centimetre-scale steps accurate after hundreds of kilometres.
-    public double DistanceDriven { get; private set; }
+    public double DistanceDriven { get; internal set; }
     public float Kmh => Mathf.Abs(Speed) * 3.6f;
     // The vehicle being driven. Coach is the fitted double-decker, which stays built while another
     // vehicle is in use; Model is whichever one is on the road.

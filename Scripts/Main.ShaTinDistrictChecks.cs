@@ -300,6 +300,8 @@ public partial class Main
                 if(gap>maxGap){maxGap=gap;worst=at;}
             }
         }
+        // Start far along the odometer so the return check still catches a float accumulator, whatever ran before.
+        if(east)Bus.DistanceDriven+=1_000_000;
         await CheckHarbourDrives(signedDrives:paths,checkRide:east?CheckWheels:null,eastern:east);
         if(misses>0 || maxGap>.16f)throw new Exception($"Found {misses} unsupported wheels, maximum gap {maxGap:F3} m at {worst}");
         if(east)GD.Print($"ANTILA_TSEUNG_KWAN_O_RIDE_OK: {ticks} physics ticks, {ticks*contacts.Length} wheel probes, maximum gap {maxGap:F3} m at {worst}");

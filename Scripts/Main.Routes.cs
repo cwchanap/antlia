@@ -445,6 +445,7 @@ public partial class Main
         {
             SelfTest=true;
             CheckAustinSurfaceWarning();
+            CheckHarbourRg8Binding();
             await CheckRoaming();
             for(int i=1;i<=DistrictTours.Length;i++)
             {
