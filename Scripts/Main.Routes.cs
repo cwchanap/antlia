@@ -361,10 +361,10 @@ public partial class Main
     {
         if(_frontBlind==null || _rearBlind==null)
         {
-            Box(Bus.Model,new(0,2.59f,-5.415f),new(2.15f,.35f,.01f),"0b0d0c");
-            Box(Bus.Model,new(0,3.7f,5.405f),new(.7f,.3f,.01f),"0b0d0c");
-            _frontBlind=Label(Bus.Model,"",new(0,2.59f,-5.425f),.0045f,48);_frontBlind.Rotation=new(0,Mathf.Pi,0);
-            _rearBlind=Label(Bus.Model,"",new(0,3.7f,5.415f),.0048f,48);
+            Box(Bus.Coach,new(0,2.59f,-5.415f),new(2.15f,.35f,.01f),"0b0d0c");
+            Box(Bus.Coach,new(0,3.7f,5.405f),new(.7f,.3f,.01f),"0b0d0c");
+            _frontBlind=Label(Bus.Coach,"",new(0,2.59f,-5.425f),.0045f,48);_frontBlind.Rotation=new(0,Mathf.Pi,0);
+            _rearBlind=Label(Bus.Coach,"",new(0,3.7f,5.415f),.0048f,48);
             _frontBlind.Modulate=_rearBlind.Modulate=new("f2b53a");
         }
         // A free drive carries no service, so the front blind reads NOT IN SERVICE and the rear one is wound blank.
@@ -379,6 +379,7 @@ public partial class Main
         RouteIndex=index;Route=Routes[index];StopIndex=0;Passengers=0;Boarding=0;_arrivedAt=null;
         Hud.ShowRouteMap(Route);
         if(Bus==null)return;
+        Bus.Apply(VehicleProfile.Bus); // services run with the bus
         SetBlinds();
         foreach(var route in Routes)foreach(var group in route.Waiting)group.Visible=route==Route;
         Bus.ResetAt(Route.Path.At(Route.Start,Route.LaneAt(Route.Start)),Route.Path.Heading(Route.Start));

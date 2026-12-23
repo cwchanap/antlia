@@ -176,13 +176,14 @@ public partial class Main
         }
     }
 
-    public (TrafficSignal? Signal, float Distance) NextSignal(Transform3D vehicle, float nose = 5.275f)
+    // Without a nose length it measures from the vehicle being driven.
+    public (TrafficSignal? Signal, float Distance) NextSignal(Transform3D vehicle, float? nose = null)
     {
         TrafficSignal? next = null;
         float distance = 95;
         foreach (var signal in _signals)
         {
-            float d = signal.DistanceFrom(vehicle, nose);
+            float d = signal.DistanceFrom(vehicle, nose ?? Bus.Nose);
             if (d < -.05f || d >= distance) continue;
             next = signal; distance = Math.Max(0, d);
         }
@@ -193,8 +194,8 @@ public partial class Main
     {
         foreach (var signal in _signals)
             if (signal.Aspect is SignalAspect.Red or SignalAspect.RedAmber &&
-                float.IsFinite(signal.DistanceFrom(before, 5.275f)) && signal.DistanceFrom(before, 5.275f) > 0 &&
-                signal.DistanceFrom(after, 5.275f) <= 0)
+                float.IsFinite(signal.DistanceFrom(before, Bus.Nose)) && signal.DistanceFrom(before, Bus.Nose) > 0 &&
+                signal.DistanceFrom(after, Bus.Nose) <= 0)
             {
                 RedLightCrossings++;
                 ShowNotice("Red light crossed — stop behind the white line next time");
