@@ -4,7 +4,7 @@ The pavement review found edging only on Nathan Road, no tactile crossing landin
 
 ## Streaming raised paving detail
 
-The expanded map now has 416 tactile pavers at 82 crossing landings and the bus stops. The ochre bases remain visible across the district. Each tile's 36 raised studs use 1,584 of its 1,596 triangles. A single batch used to submit every stud for rendering and shadows as soon as any part of the batch came into view.
+The expanded map now has 405 tactile pavers at 81 crossing landings. The ochre bases remain visible across the district. Each tile's 36 raised studs use 1,584 of its 1,596 triangles. A single batch used to submit every stud for rendering and shadows as soon as any part of the batch came into view.
 
 The game now groups the studs by 128 m scenery cell. The camera loads nearby batches ahead of a 384 m visibility range with a 16 m margin. The mesh comes from the imported stud surface, retaining the original vertex data, material and shadow casting. A differently structured model falls back to the complete tile. The base positions, pavement clearance and collision data stay the same.
 
@@ -15,7 +15,7 @@ The `--footpath-check` test visits the placements, moves far enough away to evic
 Pavement fixtures and city walking paths now share a building lot index during [first-drive loading](STARTUP_PERFORMANCE.md#first-drive-loading). The search includes lots within 8 m of each cell so it covers the full footprint of the longest path. The same polygon and obstacle checks still decide placement. The in-engine check in `evidence/ram4/footpaths.log` verified pavement clearance, crossing access, park entrances and 2,920 walking paths.
 
 - Continuous stone borders follow the combined road/pavement mask, including side streets and park paths. The old disconnected Nathan Road kerb boxes are replaced by the shared ground treatment, avoiding overlapping road surfaces at junctions.
-- 73 clear crossing landing areas use five tactile pavers each. Six additional pavers mark unobstructed boarding positions at the three bus stops.
+- 73 clear crossing landing areas use five tactile pavers each.
 - 164 pedestrian railing panels flank crossing approaches. Placement leaves the landings open and avoids building lots, signal poles, tree trunks, shelters and other recorded street furniture.
 - 885 small drainage grates add detail along pavement edges. All three new models use shared MultiMesh groups rather than individual scene nodes.
 - Two 5.2 m openings at route distances 560 m and 735 m connect the roadside pavement to the park's existing paths. Trees and planters are kept clear of the new routes. Building placement is retained at 1,755 instances.

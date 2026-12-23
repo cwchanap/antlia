@@ -304,7 +304,7 @@ public partial class Main : Node3D
         n.Rotation = new(0, heading, 0);
         if (scale.HasValue) n.Scale = scale.Value;
         RegisterFootpathObstacle(name,at,n.Scale.X);
-        AddChild(n);
+        (parent??this).AddChild(n);
         return n;
     }
 

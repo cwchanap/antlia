@@ -213,7 +213,7 @@ The [commuters](docs/PASSENGER_ASSETS.md) in `Art/city-people.blend` include eig
 
 **Vegetation and decoration:** `banyan-leaves.png`, `banyan-bark.png` and `park-ground.png` provide generated foliage, bark and lawn textures. The leaf image has actual transparency; Blender exports it with alpha cutouts. See `docs/DECORATION_ASSETS.md` for saved assets, prompts and simplifications. `evidence/decoration.png` shows the park and street furniture without the HUD.
 
-**Pedestrian areas:** Stone pavement borders, tactile landing/boarding tiles, railings, drainage grates and two connected park entrances are documented in `docs/FOOTPATH_POLISH.md`. The new models were made through Blender MCP (`Art/footpaths.blend`, `Tools/model_footpaths.py`), with an imagegen stone texture at `Assets/Textures/pavement-stone.png`.
+**Pedestrian areas:** Stone pavement borders, tactile crossing landings, railings, drainage grates and two connected park entrances are documented in `docs/FOOTPATH_POLISH.md`. The new models were made through Blender MCP (`Art/footpaths.blend`, `Tools/model_footpaths.py`), with an imagegen stone texture at `Assets/Textures/pavement-stone.png`.
 
 ## Verification
 
@@ -251,7 +251,7 @@ The 19 October Mong Kok follow-up restores 24 dropped building components and de
 
 The 20 October pocket-garden pass adds five more sourced sites, 20 trees, 25 benches, six planters and an authored playground pad. The full game suite reaches `ANTILA_SELF_TEST_OK`; data/clearance checks and eight native views also pass. Earlier recreation geometry and other map data are preserved. [Matched before/after views](evidence/mong-kok-pocket-gardens-2026-10-20/compare.html) and [verification details](docs/MONG_KOK_OPEN_SPACES.md#five-pocket-gardens--20-october-2026).
 
-The 17 October route loop adds route select, H2, H3 and trip results. The full in-engine suite passes, and that includes the new `--route-check`. It drives H1, H2 and H3 from terminus to terminus and serves every stop: 3, 8 and 4 stops, with 26, 60 and 33 passengers. There are no contacts or red-light crossings. Seven reloads pass `--restart-check --fixed-fps 60` with no engine errors. An earlier run under load hit the known intermittent handle error once. Eight route captures were inspected. Build: **0 warnings / 0 errors**. See [verification](docs/ROUTES.md#verification--17-october-2026).
+The 17 October route loop adds route select, H2, H3 and trip results. The full in-engine suite passes, and that includes the new `--route-check`. It drives H1, H2 and H3 from terminus to terminus and serves every stop: 3, 8 and 4 stops, with 26, 60 and 33 passengers. There are no contacts or red-light crossings. Seven reloads pass `--restart-check --fixed-fps 60` with no engine errors. An earlier run under load hit the known intermittent handle error once. Eight route captures were inspected. Build: **0 warnings / 0 errors**.
 
 The 16 October street-label fix displays **UNNAMED CONNECTION** for missing source names, including both Ting Kau connectors, without changing the government data. The in-engine `--hud-check` passes all five unnamed links, named-street restoration and the existing HUD/input/camera/taxi regressions; build: **0 warnings / 0 errors**. Full driving/reload suites and native captures were not repeated for this display-only follow-up. See [fix and evidence](docs/WEST_COAST_EXPANSION.md#street-label-fix--16-october-2026).
 

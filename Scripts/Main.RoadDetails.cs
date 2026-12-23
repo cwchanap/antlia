@@ -101,13 +101,7 @@ public partial class Main
             }
             _junctionBoxes++;
         }
-        foreach(var stop in Map.Stops)
-        {
-            var text=Label(this,"BUS\nSTOP",Map.At(stop.Distance,-7.3f)+Vector3.Up*.078f,.022f,64);
-            text.Rotation=new(-Mathf.Pi/2,Map.Heading(stop.Distance),0);
-            text.Scale=new(1,1.55f,1);text.Modulate=new("e5bd58");
-        }
-        GD.Print($"ANTILA_ROAD_DETAILS: {_roadArrows} lane arrows, {_junctionBoxes} yellow boxes, {Map.Stops.Count} labelled bus bays");
+        GD.Print($"ANTILA_ROAD_DETAILS: {_roadArrows} lane arrows, {_junctionBoxes} yellow boxes");
     }
 
     private void CheckRoadMarkings()

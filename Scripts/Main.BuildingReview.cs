@@ -282,6 +282,7 @@ public partial class Main
         System.IO.Directory.CreateDirectory(ProjectSettings.GlobalizePath("res://evidence/"+folder));
         await ToSignal(GetTree().CreateTimer(1),SceneTreeTimer.SignalName.Timeout);
         float parkStop=Map.Stops[1].Distance;
+        var landing=_crossingLandings.MinBy(l=>l.Origin.DistanceSquaredTo(Map.At(parkStop)));
         var chatham=Map.NearestStreet(new(390,0,-545),"CHATHAM ROAD SOUTH");
         var axis=chatham.Forward.Z<0?chatham.Forward:-chatham.Forward;
         var carriageway=Map.Carriageway(chatham.Point,axis,chatham.Name);
@@ -302,7 +303,7 @@ public partial class Main
             ("park-entrance",Map.At(555,-10.8f)+Vector3.Up*2.5f,Map.At(560,-25)+Vector3.Up*.3f),
             ("crossing-overview",Map.At(330,-6.5f)+Vector3.Up*2.5f,Map.At(338,-11)+Vector3.Up*.3f),
             ("park-connections",Map.At(560,-30)+Vector3.Up*45,Map.At(560,-40)),
-            ("tactile-detail",Map.At(parkStop+7,-11.5f)+Vector3.Up*.9f,Map.At(parkStop+4,-10.7f))
+            ("tactile-detail",landing*new Vector3(0,.9f,3),landing.Origin)
         }:new[] {
             ("nathan-front",Map.At(135,-5)+Vector3.Up*3,Map.At(162,20)+Vector3.Up*12),
             ("haiphong-street",new Vector3(-220,3,-337),new Vector3(-270,12,-345)),
