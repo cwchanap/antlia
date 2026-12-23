@@ -226,6 +226,31 @@ public partial class Main
         Bus.ResetAt(Route.Path.At(distance,lateral??Route.LaneAt(distance)),Route.Path.Heading(distance));
     }
 
+    // Road strips meet at slightly different heights (296M has three such edges): the bus must ride over
+    // a low road edge, while the same step on anything that is not a road still stops it.
+    private async Task CheckRoadLip()
+    {
+        var at=new Vector3(0,300,0); // clear of the world
+        foreach(bool road in new[]{true,false})
+        {
+            var ground=new Node3D {Position=at};AddChild(ground);
+            foreach(var (top,near,far) in new[]{(0f,20f,-2f),(.25f,-2f,-30f)})
+            {
+                Vector3 a=new(-6,top,near),b=new(6,top,near),c=new(-6,top,far),d=new(6,top,far);
+                var slab=new StaticBody3D {CollisionLayer=road?1|BusController.GradeSurface:1};ground.AddChild(slab);
+                slab.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
+            }
+            Bus.ResetAt(at+new Vector3(0,0,12),0);
+            int contacts=Bus.Collisions;Bus.AutomaticTest=true;Bus.TestThrottle=1;
+            for(int i=0;i<600 && Bus.Collisions==contacts && Bus.Position.Z>1;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            float z=Bus.Position.Z;bool stopped=Bus.Collisions>contacts;
+            Bus.TestThrottle=0;ground.QueueFree();
+            if(road?stopped || z>1:!stopped || z<2.5f)
+                throw new Exception($"A 0.25 m {(road?"road edge must be ridden over":"step that is not a road must stop the bus")}: z={z:0.00}, contact={stopped}");
+        }
+        GD.Print("ANTILA_ROAD_LIP_OK: the bus rides over a low road edge and stops at the same step elsewhere (the one test contact above is expected)");
+    }
+
     private async Task CheckRoutes()
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
@@ -351,6 +376,8 @@ public partial class Main
         }
         BeginRoute(driven);Press("kowloon");Check(NoService(),"the in-game K shortcut must clear the service from the blinds and map");
         BeginRoute(driven);Check(!Menu && Route==Routes[driven] && !Complete && StopLog.Count==0 && Restored(),"each route starts fresh");
+        await CheckRoadLip();
+        BeginRoute(driven);
         // Drive through every stop with the player's steering, brakes and door interlock.
         string only=RouteArgument()??DrivenRoute;
         var drives=Routes.Where(r=>only=="all" || r.Number==only).ToList();

@@ -193,6 +193,23 @@ public partial class BusController : CharacterBody3D
             ?Mathf.Atan2(front-rear,span*2):null;
     }
 
+    // Each road is its own thin strip. Where two overlap at a junction or merge, one can sit a little
+    // proud of the other, or of a pitched bus's nose, and its open edge would stop the bus dead.
+    // Road surfaces are not walls: ride over an edge no higher than this above the bus underside.
+    private const float MaxRoadLip=.35f;
+    private float RoadLip()
+    {
+        float lip=0;
+        for(int i=0;i<GetSlideCollisionCount();i++)
+        {
+            var hit=GetSlideCollision(i);
+            if(Mathf.Abs(hit.GetNormal().Y)>.6f || hit.GetCollider() is not CollisionObject3D road || (road.CollisionLayer&GradeSurface)==0)continue;
+            float height=ToLocal(hit.GetPosition()).Y;
+            if(height<=MaxRoadLip)lip=Mathf.Max(lip,Mathf.Max(height,0)+.02f);
+        }
+        return lip;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         BeforePhysics?.Invoke();
@@ -227,7 +244,15 @@ public partial class BusController : CharacterBody3D
         var forward = -GlobalBasis.Z;
         Velocity = (IsOnFloor()?forward:flatForward) * Speed + Vector3.Up * (IsOnFloor() ? -.4f : Velocity.Y - 20 * dt);
         var before = GlobalPosition;
+        var from = GlobalTransform;var velocity = Velocity;
         MoveAndSlide();
+        if(RoadLip() is > 0 and var lip)
+        {
+            // Redo the move from just above the edge; floor snapping settles the bus back onto it.
+            GlobalTransform=from;Velocity=velocity;
+            GlobalPosition+=Vector3.Up*lip;
+            MoveAndSlide();
+        }
         // Uphill velocity can disable automatic snapping even at a gentle crest.
         if(grade.HasValue && !IsOnFloor())ApplyFloorSnap();
         Moved?.Invoke(beforeMove, GlobalTransform);
