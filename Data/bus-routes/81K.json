@@ -1,0 +1,23 @@
+{
+"number":"81K",
+"sections":["TD_164234","TD_164232","TD_58098","TD_59033","TD_64858","TD_57205","TD_58555","TD_56804","TD_59509","TD_58084","TD_58080","TD_59966","-TD_57240","TD_59534","TD_56830","TD_57239","-TD_60400","TD_62564","TD_62560","TD_62561","TD_61186","TD_116817","TD_61095","TD_60434","TD_61902","TD_60861","TD_62922","TD_62566","TD_61170","TD_60519","-TD_62526","TD_61818","TD_62148","TD_62826","TD_61167","TD_62563","TD_61199","TD_60560","TD_61575","TD_61111","TD_61911","TD_61929","TD_62687","TD_61271","TD_164228","TD_279644","TD_269103","TD_63548","TD_61839","TD_116782","TD_116784","TD_62555","TD_116786","TD_60874","TD_62583","TD_62936","TD_273446","TD_61910","TD_61426","-TD_62585","-TD_60875","TD_62937","-TD_62584","TD_61178","TD_61179","TD_62260","-TD_61788","TD_61182","TD_62587","TD_60535","TD_62001","TD_61652","TD_62882","-TD_61936","TD_62938","TD_61869","TD_62948","TD_61202","TD_62947","-TD_60538","TD_62262","TD_62266","TD_61557","TD_61912","TD_62267","TD_62264","TD_63853","TD_63855","TD_63854","TD_62495","TD_62853","TD_62497","TD_60456","-TD_62461","TD_62808","TD_61794","TD_60758"],
+"from":43.41,
+"length":7767.41,
+"stops":[
+{"name":"Sun Tin Wai Bus Terminus","at":41,"passengers":6},
+{"name":"Foo Wai House Sun Tin Wai Estate","at":332.4,"passengers":6},
+{"name":"Shek Ying House Chun Shek Estate","at":1172.9,"passengers":6},
+{"name":"Chun Shek Estate","at":1434.9,"passengers":2},
+{"name":"Jat Min Chuen Street","at":2089.4,"passengers":5},
+{"name":"Sha Kok Estate","at":2511.0,"passengers":7},
+{"name":"Greenfield Court","at":2952.5,"passengers":3},
+{"name":"Shatin Central Bus Terminus","at":4149.0,"passengers":5},
+{"name":"Lucky Plaza","at":4471.7,"passengers":4},
+{"name":"Lek Yuen Estate","at":4921.7,"passengers":6},
+{"name":"Wo Che Estate","at":5351.8,"passengers":3},
+{"name":"Fo Tan Village","at":6207.8,"passengers":3},
+{"name":"Tsung Tau Ha Road","at":6759.8,"passengers":3},
+{"name":"Goldfield Industrial Ctr.","at":7179.9,"passengers":3},
+{"name":"Sui Wo Court Bus Terminus","at":7747.4,"passengers":0}
+]
+}

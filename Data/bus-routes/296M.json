@@ -1,0 +1,30 @@
+{
+"number":"296M",
+"sections":["TD_109461","TD_100704","TD_100719","TD_100718","-TD_101456","TD_101967","TD_101770","TD_101965","TD_101768","TD_101963","TD_101455","-TD_101454","TD_101411","TD_101687","TD_100909","TD_101572","TD_102008","TD_101570","TD_100906","TD_100907","TD_100910","TD_100905","TD_100903","TD_100911","TD_279183","TD_100737","-TD_100722","TD_101851","TD_100726","TD_101580","TD_163779","TD_164218","TD_163782","-TD_100296","-TD_100919","TD_100892","-TD_100917","-TD_100916","TD_101868","TD_100734","TD_100732","TD_100736","TD_100739","TD_100729","TD_101854","TD_100730","-TD_100703","-TD_101515","TD_101912","TD_100660","TD_266571","TD_101979","TD_101759","TD_101978","TD_260029","TD_100696","TD_100693","TD_100695","-TD_101729","-TD_101728","TD_100702","TD_100661","TD_101836","TD_100614","TD_100601","TD_100602","TD_100606","TD_100585","TD_100565","TD_100613","TD_101840","TD_100658","TD_100659","TD_100701","TD_101728","TD_101729","TD_100694","-TD_100693","-TD_100696","TD_100692","TD_101760","TD_101980","TD_100671","-TD_101913","-TD_102043","TD_100716","TD_280085","TD_109504","TD_111960","TD_297377","TD_111959","TD_100682","TD_100681","TD_100680","TD_101871","TD_296802","TD_296803","-TD_296798","TD_100299","TD_100304","TD_109188","TD_109190","TD_276603","TD_100307","TD_100309","TD_101012","TD_101013","TD_100312","TD_100983","TD_100313","TD_100311","TD_273448","TD_100931","TD_296795","TD_100301","TD_272881","TD_100954","TD_100956","TD_101510","TD_116738","TD_101511","TD_100959","TD_271089","TD_101016"],
+"from":68.22,
+"length":11263.37,
+"stops":[
+{"name":"Hong Sing Garden Bus Terminus","at":41,"passengers":3},
+{"name":"Hong Sing Garden","at":329.3,"passengers":5},
+{"name":"Tsui Lam Estate","at":1086.9,"passengers":7},
+{"name":"Po Lam Fire Station","at":1706.4,"passengers":7},
+{"name":"Ying Ming Court","at":2108.3,"passengers":2},
+{"name":"TKO Jockey Club Clinic","at":2583.1,"passengers":2},
+{"name":"Ho Ming Court","at":2976.4,"passengers":4},
+{"name":"Po Lam Bus Terminus","at":3224.0,"passengers":2},
+{"name":"Metro City","at":3545.0,"passengers":5},
+{"name":"Verbena Heights","at":3987.1,"passengers":3},
+{"name":"Tseung Kwan O Swimming Pool","at":4626.8,"passengers":4},
+{"name":"Hong Kong Velodrome","at":5375.7,"passengers":6},
+{"name":"Tong Ming Street Park","at":5958.2,"passengers":4},
+{"name":"Tong Ming Street Park","at":6792.2,"passengers":2},
+{"name":"Kwong Ming Court","at":7386.8,"passengers":3},
+{"name":"Haven Of Hope Hospital","at":8125.9,"passengers":5},
+{"name":"Tseung Kwan O Swimming Pool","at":8679.8,"passengers":5},
+{"name":"Hau Tak Estate","at":9266.3,"passengers":7},
+{"name":"Fu Ning Garden","at":9636.5,"passengers":4},
+{"name":"Hang Hau (North)(Tseung Kwan O Hospital)","at":9832.7,"passengers":2},
+{"name":"Chung Wa Road, East Point City","at":10925.6,"passengers":5},
+{"name":"Hang Hau Station","at":11243.4,"passengers":0}
+]
+}

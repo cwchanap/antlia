@@ -1,0 +1,17 @@
+{
+"number":"281",
+"sections":["TD_164494","TD_268528","TD_164490","-TD_58594","TD_58137","TD_260532","TD_58592","TD_59973","TD_57240","TD_59043","TD_58100","TD_58566","TD_58126","-TD_56804","TD_56950","TD_164230","TD_58560","TD_164232","TD_58098","TD_59033","TD_64858","TD_57205","TD_58555","TD_56804","TD_59509","TD_58084","TD_58080","TD_59966","-TD_57240","-TD_59973","TD_58138","-TD_58137","TD_58594","TD_59920","TD_58561","-TD_57689","-TD_57207","-TD_57663","-TD_59041","-TD_59038","TD_58101","TD_164488","TD_164489","TD_164496","TD_268527","TD_164494"],
+"from":44.76,
+"length":3980.86,
+"stops":[
+{"name":"Tai Wai Station Bus Terminus","at":41,"passengers":5},
+{"name":"Che Kung Temple","at":487.9,"passengers":5},
+{"name":"Shek Ying House Chun Shek Estate","at":762.0,"passengers":3},
+{"name":"Sun Tin Wai Estate","at":1427.7,"passengers":7},
+{"name":"Foo Wai House Sun Tin Wai Estate","at":1765.5,"passengers":6},
+{"name":"Shek Ying House Chun Shek Estate","at":2606.0,"passengers":6},
+{"name":"Che Kung Temple","at":2916.6,"passengers":2},
+{"name":"Tai Wai BBI - Sun Ming House Sun Chu Estate","at":3419.8,"passengers":2},
+{"name":"Tai Wai Station Bus Terminus","at":3960.9,"passengers":0}
+]
+}
