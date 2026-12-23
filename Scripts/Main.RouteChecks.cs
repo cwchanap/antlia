@@ -29,7 +29,7 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         Check(Routes.Count>0 && Routes.Select(r=>r.Number).Distinct().Count()==Routes.Count,"route numbers must be unique");
-        int returns=0;
+        int returns=0,overshoots=0;
         foreach(var route in Routes)
         {
             LoadLine(route);
@@ -69,10 +69,27 @@ public partial class Main
                 float found=Track(route,at,forward,ref stale).Distance;
                 Check(Mathf.Abs(found-d)<3,$"{route.Number} does not rejoin the leg back at {d} m ({path.StreetAt(d)}): {found:0} m");
             }
+            // A bus carrying straight on where the route turns away, its progress window still ending at the bay,
+            // projects back onto it and looks lined up.
+            for(int i=0;i<stops.Count;i++)
+            {
+                var mark=path.At(stops[i].Distance,stops[i].Lane);
+                var ahead=(path.Forward(stops[i].Distance) with {Y=0}).Normalized();
+                for(float past=12;past<=60;past+=4)
+                {
+                    var at=mark+ahead*past;float stale=stops[i].Distance-160;
+                    Track(route,at,ahead,ref stale); // twice: a waiting bus is tracked until its progress settles
+                    var (along,lateral,gap)=Track(route,at,ahead,ref stale);
+                    if(!AtStop(route,i,along,lateral,mark,ahead))continue; // judged from the mark: the line-up alone
+                    Check(!AtStop(route,i,along,lateral,at,ahead),$"{route.Number} can board {past} m past {stops[i].Name}");
+                    if(gap>25)overshoots++;
+                }
+            }
             var (time,worst,bay)=SimulateDrive(route);
             GD.Print($"ANTILA_ROUTE_DATA: {route.Number} {path.Length:0} m, {stops.Count} stops, {route.TotalPassengers} passengers, {path.Turns.Count} turns; simulated {time:0} s, worst lane error {worst:0.00} m, worst bay offset {bay:0.0} m");
         }
         Check(returns>0,"the rejoin check needs a route that drives a road both ways");
+        Check(overshoots>0,"the boarding check needs a lost bus lined up past a bay");
         GD.Print($"ANTILA_ROUTE_DATA_OK: {Routes.Count} routes assembled and drivable");
     }
 
@@ -293,7 +310,7 @@ public partial class Main
             float off=Mathf.Abs(lateral-route.LaneAt(along));worst=Mathf.Max(worst,off);
             if(off>=3.5f || time>path.Length/3+route.Stops.Count*30)
                 throw new Exception($"{route.Number} cannot be driven at {along:0} m ({path.StreetAt(along)}), stop {next+1}: lateral {lateral:0.0}, lane {route.LaneAt(along):0.0}, {time:0} s, {position}");
-            if(speed*3.6f<.5f && AtStop(route,next,along,lateral,forward))
+            if(speed*3.6f<.5f && AtStop(route,next,along,lateral,position,forward))
             {
                 float offset=new Vector2(along-route.Stops[next].Distance,lateral-route.Stops[next].Lane).Length();
                 bay=Mathf.Max(bay,offset);

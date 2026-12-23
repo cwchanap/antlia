@@ -864,7 +864,7 @@ public partial class Main : Node3D
     {
         if(Complete)return false;
         var (distance,lateral,_)=TrackRoute();
-        return AtStop(Route,StopIndex,distance,lateral,-Bus.GlobalBasis.Z);
+        return AtStop(Route,StopIndex,distance,lateral,Bus.GlobalPosition,-Bus.GlobalBasis.Z);
     }
 
     public void AdvanceService(float dt)
