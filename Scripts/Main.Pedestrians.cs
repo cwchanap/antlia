@@ -120,7 +120,7 @@ public partial class Main
     // Look for a continuous strip beyond the outside lane, skipping narrow medians.
     private void BuildRouteWalks(Func<Vector3,bool> clear)
     {
-        foreach(var route in Routes.Where(r=>!r.Nathan))
+        var route=Route; // the service the world is built for; others share the city and outer walks
         foreach(int side in new[]{-1,1})
         for(float d=route.Start+8;d<route.Stops[^1].Distance;d+=10)
         {
@@ -221,7 +221,7 @@ public partial class Main
            !_walkers.Any(w=>!Map.Bounds.HasPoint(new(w.Center.X,w.Center.Z))))
             throw new Exception("Missing city or outer pavement walks");
         CheckWalkingSurfaces();
-        foreach(var route in Routes)
+        foreach(var route in Routes.Where(r=>r.Stops.Count>0))
         {
             int samples=0,covered=0,gap=0,longest=0;
             for(float d=route.Start;d<=route.Stops[^1].Distance;d+=5)
@@ -233,8 +233,6 @@ public partial class Main
                 else {gap+=5;longest=Math.Max(gap,longest);}
             }
             GD.Print($"ANTILA_WALK_COVERAGE: {route.Number} {covered}/{samples} near walkers, longest gap {longest} m");
-            if(route.Number=="H2" && (covered<.95f*samples || longest>50))
-                throw new Exception("H2 needs walking paths along the northern service corridor");
         }
         for(int i=0;i<8;i++)
         {

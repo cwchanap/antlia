@@ -295,6 +295,7 @@ public partial class Hud
         if(Game.HasKaiTakDrive || Game.HasDiamondHillDrive)
             foreach(var route in Game.Routes)
             {
+                Game.LoadLine(route);
                 CheckServiceMarkerSpacing(route);
                 var (districts,stops)=ExpandedMapLabels(route);
                 for(int i=0;i<districts.Length;i++)
@@ -351,6 +352,7 @@ public partial class Hud
         Report("mini",mini);Report("full",full);
         foreach(var route in Game.Routes)
         {
+            Game.LoadLine(route);
             var bounds=RouteMapBounds(route);var geometry=BuildRouteMapGeometry(bounds,_routeMap.Size);
             int before=geometry.Sum(batch=>batch.SourceSegments),visible=geometry.Sum(batch=>batch.VisibleSegments),after=geometry.Sum(batch=>batch.RenderedSegments);
             float error=geometry.Max(batch=>batch.MaxErrorPixels);
@@ -365,7 +367,7 @@ public partial class Hud
             }),$"{route.Number} preview route fell outside its dynamic map bounds");
             GD.Print($"ANTILA_MAP_GEOMETRY_ROUTE: {route.Number} {visible}/{before} visible source segments; {after} drawn; max {error:0.000} px");
         }
-        GD.Print("ANTILA_MAP_GEOMETRY_OK: endpoint, turn, loop, degenerate, negative-bounds clipping and H1/H2/H3 coverage");
+        GD.Print("ANTILA_MAP_GEOMETRY_OK: endpoint, turn, loop, degenerate, negative-bounds clipping and every route's coverage");
 
         void Report(string name,MapGeometryBatch[] batches)
         {

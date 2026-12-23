@@ -42,6 +42,7 @@ public partial class Main
                 throw new Exception("Cached maps must retain their textures and release their drawing commands");
             // Both changes happen before the next draw. Reusing the pending
             // canvas must draw the most recent route and keep all other views.
+            LoadLine(Routes[1]);LoadLine(Routes[2]);
             Hud.ShowRouteMap(Routes[2]);Hud.ShowRouteMap(Routes[1]);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             RenderingServer.ForceDraw(false);
@@ -92,7 +93,7 @@ public partial class Main
         Check(FreeDrivePlaces.Count==16,"expected all sixteen reviewed starts");
         for(int i=0;i<FreeDrivePlaces.Count;i++)
         {
-            if(i==0)Click(Hud.RouteCard(Routes.Count));else KeyPress(Key.Space);
+            if(i==0)Click(Hud.FreeCard);else KeyPress(Key.Space);
             Check(ChoosingFreeDrive && Menu && !Bus.IsPhysicsProcessing(),"location picker must pause driving");
             if(i==1)KeyPress(Key.Right);else Click(Hud.PlaceButton(i));
             Check(FreeDrivePlace==i,"wrong start selected");
@@ -182,14 +183,12 @@ public partial class Main
             Press(Key.Enter);await Save("guide");
             Press(Key.M);BeginRoute(1);
             StopIndex=2;
-            float d=Route.Stops[2].Distance-92;
-            Bus.ResetAt(Route.Path.At(d,Route.LaneAt(d)),Route.Path.Heading(d));
+            PlaceOnRoute(Route.Stops[2].Distance-92);
             SetCab(false);
             await Save("service");
             Press(Key.M);await Save("stops");
             Press(Key.M);
-            d=Route.Stops[2].Distance-22;
-            Bus.ResetAt(Route.Path.At(d,Route.LaneAt(d)),Route.Path.Heading(d));
+            PlaceOnRoute(Route.Stops[2].Distance-22);
             SetCab(false);await Save("approach");
             Press(Key.M);await Save("approach-map");
             Press(Key.M);Press(Key.Tab);Press(Key.M);await Save("ended");
@@ -239,19 +238,18 @@ public partial class Main
         BeginRoute(1);StopIndex=2;
         foreach(int metres in new[]{27,22,0})
         {
-            float d=Route.Stops[StopIndex].Distance-metres;
-            Bus.ResetAt(Route.Path.At(d,Route.LaneAt(d)),Route.Path.Heading(d));
-            await save($"h2-{metres}-corner",Hud.CheckGpsStopPixels);
+            PlaceOnRoute(Route.Stops[StopIndex].Distance-metres);
+            await save($"service-{metres}-corner",Hud.CheckGpsStopPixels);
             press(Key.M);
-            await save($"h2-{metres}-local",Hud.CheckGpsStopPixels);
+            await save($"service-{metres}-local",Hud.CheckGpsStopPixels);
             for(int i=0;i<5;i++)press(Key.Minus);
-            await save($"h2-{metres}-wide",Hud.CheckGpsStopPixels);
+            await save($"service-{metres}-wide",Hud.CheckGpsStopPixels);
             press(Key.M);
         }
         press(Key.M);press(Key.Enter);
-        await save("h2-active",image=>Hud.CheckNextStopPixels(image,true));
+        await save("service-active",image=>Hud.CheckNextStopPixels(image,true));
         press(Key.M);press(Key.Tab);press(Key.M);press(Key.Enter);
-        if(!Complete || !Abandoned || !Hud.GuideOpen)throw new Exception("Expected guide after leaving H2");
-        await save("h2-ended",image=>Hud.CheckNextStopPixels(image,false));
+        if(!Complete || !Abandoned || !Hud.GuideOpen)throw new Exception("Expected guide after leaving a service");
+        await save("service-ended",image=>Hud.CheckNextStopPixels(image,false));
     }
 }

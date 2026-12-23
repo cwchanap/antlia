@@ -943,7 +943,7 @@ public partial class Main
     {
         Menu=Briefing=ChoosingFreeDrive=false;
         ResetPassengers();
-        foreach(var route in Routes)foreach(var group in route.Waiting)group.Visible=false;
+        ShowStops(queues:false);
         Passengers=0;Boarding=0;_arrivedAt=null;
         HarbourDrive=true;Complete=false;SetBlinds();
         Bus.Apply(Vehicle);
@@ -988,7 +988,10 @@ public partial class Main
             ShowNotice(name+(infill?" • M map":$" • M map • R returns to {Route.Number}"));
             return;
         }
-        ShowNotice((route==13?"Kowloon City / Wong Tai Sin • M map • R returns to H1":route==12?"Hung Hom / Whampoa / To Kwa Wan / Kowloon City • M map • R returns to H1":route==11?"Ting Kau / Sham Tseng • M map • R returns to H1":route==10?"Kwai Chung / Tsuen Wan • M map • R returns to H1":route==9?"Mei Foo / Lai King / Kwai Chung • M map • R returns to H1":route==8?"Sham Shui Po / Cheung Sha Wan / Lai Chi Kok • M map • R returns to H1":route==6?"Sham Shui Po / Tai Kok Tsui / West Kowloon • M map • R returns to H1":route==5?"Jordan / Yau Ma Tei / Mong Kok • M map • R returns to H1":route==4?"Admiralty / Central • M map • R returns to H1":route==0?"Follow the tunnel signs. M opens the map; R returns to H1.":"Wan Chai / Causeway Bay • M map • R returns to H1").Replace("H1",Route.Number));
+        string area=route==13?"Kowloon City / Wong Tai Sin":route==12?"Hung Hom / Whampoa / To Kwa Wan / Kowloon City":route==11?"Ting Kau / Sham Tseng":
+            route==10?"Kwai Chung / Tsuen Wan":route==9?"Mei Foo / Lai King / Kwai Chung":route==8?"Sham Shui Po / Cheung Sha Wan / Lai Chi Kok":
+            route==6?"Sham Shui Po / Tai Kok Tsui / West Kowloon":route==5?"Jordan / Yau Ma Tei / Mong Kok":route==4?"Admiralty / Central":"Wan Chai / Causeway Bay";
+        ShowNotice(route==0?$"Follow the tunnel signs. M opens the map; R returns to {Route.Number}.":$"{area} • M map • R returns to {Route.Number}");
     }
 
     private int CheckGovernmentRoads(List<string> failures)

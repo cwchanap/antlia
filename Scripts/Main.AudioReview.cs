@@ -58,7 +58,7 @@ public partial class Main
             Bus.ToggleDoors();await Wait(1.4f);Bus.ToggleDoors();await Wait(1.4f);
             Bus.TestThrottle=1;await Wait(3.5f);
             Bus.TestThrottle=0;Bus.TestBrake=1;await Wait(2);Bus.TestBrake=0;
-            Bus.ResetAt(Map.At(Map.Stops[0].Distance,-7.3f),Map.Heading(Map.Stops[0].Distance));
+            PlaceOnRoute(Route.Stops[0].Distance,Route.Stops[0].Lane);
             Bus.ToggleDoors();await Wait(1.4f);AdvanceService(4.1f);await Wait(1.5f);
             Bus.ToggleDoors();await Wait(1.4f);
             _UnhandledInput(new InputEventAction {Action="map",Pressed=true});await Wait(1.5f);

@@ -218,7 +218,6 @@ public partial class Main
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         Check(HarbourRoads.Count>=7275,"Harbour road inventory lost established sections");
         Check(_harbourRoutes.Count>13 && _harbourRouteSources.Count==_harbourRoutes.Count,"Wong Tai Sin drive and source itinerary missing");
-        Check(Routes.Select(r=>r.Number).SequenceEqual(new[]{"H1","H2","H3"}),"Wong Tai Sin must not add or change scheduled services");
         Check(HarbourBounds.Position==new Vector2(-13880,-11280) && HarbourBounds.End.X>=3230 && HarbourBounds.End.Y==2150,"Wong Tai Sin must remain inside the harbour map and mask bounds");
         Check(KowloonEastLand.Min(p=>p.Y)<=-6399,"Wong Tai Sin northern land extension missing");
 

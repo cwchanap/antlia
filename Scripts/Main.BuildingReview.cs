@@ -225,7 +225,7 @@ public partial class Main
             Check(!InsideTunnel(new(p.X,2,p.Z)),"Surface above tunnel must remain in daylight");
         }
         Bus.Position=original;UpdateVehicleLighting();
-        Check(_vehicleMeshes.All(m=>m.Layers==1),"Vehicle daylight must restore on return to H1");
+        Check(_vehicleMeshes.All(m=>m.Layers==1),"Vehicle daylight must restore on return to the service");
         CheckFittings();
         var body=Bus.Model.FindChildren("bus_Body*","MeshInstance3D",true,false).Cast<MeshInstance3D>().Single();
         var triangles=body.Mesh.GetFaces().Concat(_fittings["Coachwork"].GetFaces())

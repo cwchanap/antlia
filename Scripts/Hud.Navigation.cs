@@ -131,7 +131,7 @@ public partial class Hud
             {
                 string status=Game.Complete?(Game.Abandoned?"Service ended":"Service complete"):
                     "Next stop    "+Game.Route.Stops[Game.StopIndex].Name;
-                Text($"{Game.Route.Number}   /   {status}",108,742,16,_mint);
+                Text(Elide($"{Game.Route.Number}   /   {status}",620,16),108,742,16,_mint);
             }
             else Text("Free drive    /    No assigned route",108,742,16,_mint);
         }
@@ -522,7 +522,7 @@ public partial class Hud
 
     internal void CheckNextStopPixels(Image image,bool active)
     {
-        var label=new Rect2(1238,245+Game.StopIndex*44,66,22);
+        var label=new Rect2(1238,245+(Game.StopIndex-StopWindow(Game.Route.Stops.Count,Game.StopIndex).First)*44,66,22);
         if((InkArea(image,label,new("ffd084"),text:true)>3)!=active)
             throw new Exception("Itinerary NEXT tag disagrees with service state");
     }

@@ -11,7 +11,7 @@ public sealed class RoutePath
     public readonly List<(float Distance, int Direction, string Street)> Turns = new();
     public float Length => Along.Count == 0 ? 0 : Along[^1];
 
-    // Nathan Road keeps RoadMap's 5 m station spacing so H1 distances match the original service exactly.
+    // Service routes pass their plan distance, so stops sit where Tools/import_bus_routes.py measured them.
     public void Add(Vector3 point, float lane, string street, float? along = null)
     {
         if (Points.Count > 0 && point.DistanceTo(Points[^1]) < .01f) return;
@@ -35,7 +35,7 @@ public sealed class RoutePath
         return Points[i].Lerp(Points[i + 1], t);
     }
 
-    // Government centrelines jog a few metres sideways through junctions. Harbour drives run on a
+    // Government centrelines jog a few metres sideways through junctions. Service routes run on a
     // reference line averaged over ±8 m, with its normal from a 20 m chord, so a 15 m lane offset stays smooth.
     private readonly List<(Vector3 Centre, Vector3 Right)> _smooth = new();
     private const float SmoothStep = 2.5f;
@@ -43,11 +43,35 @@ public sealed class RoutePath
     public void Smooth()
     {
         _smooth.Clear();
+        var centres = new List<Vector3>();
         for (float d = 0; d <= Length + SmoothStep; d += SmoothStep)
+            centres.Add((Raw(d - 8) + Raw(d - 4) + Raw(d) + Raw(d + 4) + Raw(d + 8)) / 5);
+        Ease(centres);
+        for (int i = 0; i < centres.Count; i++)
         {
-            var centre = (Raw(d - 8) + Raw(d - 4) + Raw(d) + Raw(d + 4) + Raw(d + 8)) / 5;
-            var chord = Raw(d + 10) - Raw(d - 10);
-            _smooth.Add((centre, new Vector3(chord.X, 0, chord.Z).Normalized().Cross(Vector3.Up)));
+            var chord = centres[Math.Min(i + 4, centres.Count - 1)] - centres[Math.Max(i - 4, 0)];
+            _smooth.Add((centres[i], new Vector3(chord.X, 0, chord.Z).Normalized().Cross(Vector3.Up)));
+        }
+    }
+
+    // Averaging still leaves junction corners tighter than a bus can turn: ease them out to a 12 m radius.
+    private static void Ease(List<Vector3> centres)
+    {
+        const float radius = 12;
+        for (int pass = 0, moved = 1; moved > 0 && pass < 500; pass++)
+        {
+            moved = 0;
+            for (int i = 1; i < centres.Count - 1; i++)
+            {
+                Vector3 before = centres[i] - centres[i - 1], after = centres[i + 1] - centres[i];
+                float turn = Mathf.Abs(new Vector2(before.X, before.Z).AngleTo(new(after.X, after.Z)));
+                if (turn <= (before.Length() + after.Length()) / 2 / radius) continue;
+                var middle = (centres[i - 1] + centres[i + 1]) / 2;
+                middle.Y = centres[i].Y;
+                if (middle.DistanceSquaredTo(centres[i]) < .0001f) continue;
+                centres[i] = middle;
+                moved++;
+            }
         }
     }
 
@@ -77,11 +101,13 @@ public sealed class RoutePath
     public float Heading(float distance) => Mathf.Atan2(-Forward(distance).X, -Forward(distance).Z);
 
     // Height joins plan distance so a deep tunnel never projects onto the street above it.
-    public (float Distance, float Lateral, float Gap) Project(Vector3 position)
+    // A distance window keeps routes that cross or repeat their own roads on the right pass.
+    public (float Distance, float Lateral, float Gap) Project(Vector3 position, float from = 0, float to = float.MaxValue)
     {
         float best = float.MaxValue, along = 0, lateral = 0;
         int count = _smooth.Count > 0 ? _smooth.Count : Points.Count;
-        for (int i = 0; i < count - 1; i++)
+        int Index(float d) => _smooth.Count > 0 ? Math.Clamp((int)(Mathf.Clamp(d, 0, Length) / SmoothStep), 0, count - 2) : Segment(d);
+        for (int i = Index(from), last = Index(to); i <= last; i++)
         {
             var a = _smooth.Count > 0 ? _smooth[i].Centre : Points[i];
             var b = _smooth.Count > 0 ? _smooth[i + 1].Centre : Points[i + 1];
