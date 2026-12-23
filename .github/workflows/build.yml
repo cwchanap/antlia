@@ -101,6 +101,9 @@ jobs:
       - name: Drive all three service routes
         if: github.event_name == 'pull_request'
         run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --route-check'
+      - name: Check the drivable vehicles
+        if: github.event_name == 'pull_request'
+        run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --vehicle-check'
       - name: Build, import and run the full self-test
         if: github.event_name != 'pull_request'
         run: ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test

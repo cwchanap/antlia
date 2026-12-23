@@ -1,6 +1,6 @@
 # Drivable vehicles
 
-Free drive and every guided drive can be driven in a bus, minibus, taxi or private car. The services H1, H2 and H3 are driven in the bus.
+Free drive and every guided drive can be driven in a bus, minibus, taxi or private car. The services H1, H2 and H3 are driven in the bus. A guided drive starts in cab view in the bus and in chase view in the others.
 
 On **Choose a drive**, select Free drive and click a chip in the **Vehicle** row, or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. From the other cards and while driving, `[` / `]` still start the Beacon Hill drives.
 

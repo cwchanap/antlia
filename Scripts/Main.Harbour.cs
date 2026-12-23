@@ -955,7 +955,7 @@ public partial class Main
     private void EnterHarbourCab(IReadOnlyList<Vector3> points,int start,string firstId,float laneSide)
     {
         var pose=HarbourStart(points,start,firstId,laneSide);
-        StartOffDuty(pose.Position,pose.Heading,true);
+        StartOffDuty(pose.Position,pose.Heading,Vehicle.Coach); // only the bus has a cockpit to start in
     }
 
     private void StartHarbourDrive(int route=0,bool linCheung=false)
