@@ -176,8 +176,8 @@ public partial class Main
 
         // From any other card [ and ] keep their guided drives, which use the pick.
         ShowRouteSelect();Press(Key.Bracketleft);
-        Check(!Menu && !Roaming && ActiveFreeDriveGuide!=null && Vehicle==FreeDriveVehicles[^1] && Bus.Profile==Vehicle,
-            "a guided drive must keep [ and use the picked vehicle");
+        Check(!Menu && !Roaming && ActiveFreeDriveGuide!=null && Vehicle==FreeDriveVehicles[^1] && Bus.Profile==Vehicle && !CabView,
+            "a guided drive must keep [ and use the picked vehicle, in chase view without a cockpit");
 
         await CheckTopSpeed();
 
