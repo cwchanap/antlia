@@ -104,7 +104,7 @@ The next review recorded 262 `Handle is not initialized` errors while `PackedSce
 
 Restart now performs `GC.Collect()` and `GC.WaitForPendingFinalizers()` before `ReloadCurrentScene`, matching the existing quit cleanup. This gives temporary C# resource wrappers a cleanup boundary before their native scene is replaced. It is a local workaround for the Godot/.NET lifetime problem, not an engine change.
 
-`--restart-check` exercises the real restart input path from a paused map, island free drive and completed 26-passenger service. Each new scene must restore KMB 1, closed doors, forward gear and active bus physics, preserve building mesh/collision counts, and pass the existing facade, paving and 107 roof-collision checks. A temporary Godot logger makes any engine error fail the run, even when scene creation recovers. Native runs also save four renders in `evidence/restart-check/`.
+`--restart-check` exercises the real restart input path from a paused map, island free drive and completed service. Each new scene must restore KMB 1, closed doors, forward gear and active bus physics, preserve building mesh/collision counts, and pass the existing facade, paving and 107 roof-collision checks. A temporary Godot logger makes any engine error fail the run, even when scene creation recovers. Native runs also save four renders in `evidence/restart-check/`.
 
 ```sh
 ./run.command --headless -- --restart-check

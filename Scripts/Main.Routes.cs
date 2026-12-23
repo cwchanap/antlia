@@ -113,8 +113,11 @@ public partial class Main
         if(near.Gap>25)
         {
             // Lost after a reset or a shortcut: rejoin where the bus is back on the line, heading the right way.
-            var any=route.Path.Project(position);
+            var any=route.Path.Project(position,facing:forward);
             if(any.Gap>=10 || forward.Dot(route.Path.Forward(any.Distance))<.9f)return near;
+            // Facing the wrong way on a leg still to be driven must not skip the bus on to the pass coming back.
+            var against=route.Path.Project(position,progress,facing:-forward);
+            if(against.Gap<10 && against.Distance<any.Distance)return near;
             near=any;
         }
         progress=near.Distance;

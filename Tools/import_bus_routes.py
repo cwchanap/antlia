@@ -105,9 +105,9 @@ def load_roads():
                                 False, False, row["name"], row["source_level"])
     for name in ("sha-tin-district", "tseung-kwan-o"):
         for row in read(name + ".json")["roads"]:
-            key = ("-TD_" if row["id"] < 0 else "TD_") + str(abs(row["id"]))
-            roads[key] = Road([tuple(p) for p in row["points"]], 1 if row["one_way"] else 0, row["deck"], row["tunnel"],
-                              row["name"], 1 if row["deck"] else -1 if row["tunnel"] else 0)
+            roads["TD_" + str(row["id"])] = Road([tuple(p) for p in row["points"]], 1 if row["one_way"] else 0,
+                                                 row["deck"], row["tunnel"], row["name"],
+                                                 1 if row["deck"] else -1 if row["tunnel"] else 0)
     # The separately modelled Nathan Road corridor, northbound, joined to the harbour road that continues it.
     corridor = [(p[0], 0.0, p[1]) for p in read("nathan-road.json")["points"]]
     roads["NATHAN"] = Road(corridor + [(-70.8, 0.0, -1164.2)], 1, False, False, "NATHAN ROAD", 0)
