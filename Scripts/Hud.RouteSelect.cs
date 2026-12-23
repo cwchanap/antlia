@@ -53,7 +53,7 @@ public partial class Hud
             _search.AddThemeColorOverride(name,color);
         // _Draw paints the box, so the field itself is bare.
         foreach(var name in new[]{"normal","focus","read_only"})_search.AddThemeStyleboxOverride(name,new StyleBoxEmpty());
-        _search.TextChanged+=text=>Game.Search(text);
+        _search.TextChanged+=text=>Game.Search(text,typing:true);
         _search.FocusEntered+=()=>Game.BeginSearch();
         _search.FocusExited+=QueueRedraw;
         _search.GuiInput+=SearchInput;

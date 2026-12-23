@@ -44,8 +44,8 @@ public partial class Main
     public static int Pages(int items,int size)=>Math.Max(1,(items+size-1)/size);
     private static int Turned(int page,int delta,int items,int size)=>Math.Clamp(page+delta,0,Pages(items,size)-1);
 
-    // Enter passes the box's text again, so only a change counts as typing.
-    public void Search(string text){bool typed=text!=Filter.Query;Filter.Query=text;ApplyFilter(typed);}
+    // Enter passes the box's text again, so there only a change counts as typing.
+    public void Search(string text,bool typing=false){bool typed=typing || text!=Filter.Query;Filter.Query=text;ApplyFilter(typed);}
     public void BeginSearch(){ChoosingFreeDrive=false;Hud.QueueRedraw();}
 
     // Keeps the selected route while it is still listed, else takes the first result. Newly typed text that
