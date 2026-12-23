@@ -251,7 +251,8 @@ public partial class Hud : Control
         if(Game.Menu){DrawRouteSelect();return;}
         if(Game.Bus==null)return;
         var bus=Game.Bus;
-        var projection=Game.TrackRoute();
+        // Free and guided drives keep no service progress: tracking there would search the whole route every draw.
+        var projection=Game.HarbourDrive?default:Game.TrackRoute();
         string street=Game.CurrentStreet();
         Panel(30,28,382,80);
         DrawRect(new(30,28,76,80),Game.HarbourDrive?new Color("c75236"):Game.Route.Color);

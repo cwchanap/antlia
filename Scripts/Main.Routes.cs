@@ -126,10 +126,12 @@ public partial class Main
 
     public (float Distance,float Lateral,float Gap) TrackRoute()=>Track(Route,Bus.GlobalPosition,-Bus.GlobalBasis.Z,ref _progress);
 
-    private static bool AtStop(ServiceRoute route,int index,float distance,float lateral,Vector3 forward)
+    private static bool AtStop(ServiceRoute route,int index,float distance,float lateral,Vector3 position,Vector3 forward)
     {
         var stop=route.Stops[index];
-        return Mathf.Abs(distance-stop.Distance)<7 && Mathf.Abs(lateral-stop.Lane)<1.6f && forward.Dot(route.Path.Forward(stop.Distance))>.94f;
+        // A bus off the line can project back onto a bay far behind it and look lined up, so it must be near the mark.
+        return position.DistanceTo(route.Path.At(stop.Distance,stop.Lane))<10 &&
+            Mathf.Abs(distance-stop.Distance)<7 && Mathf.Abs(lateral-stop.Lane)<1.6f && forward.Dot(route.Path.Forward(stop.Distance))>.94f;
     }
 
     public bool NearRoute(float distance,float clearance)=>Bus.GlobalPosition.DistanceTo(Route.Path.At(distance,Route.LaneAt(distance)))<clearance;
