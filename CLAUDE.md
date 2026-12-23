@@ -31,7 +31,7 @@ Godot user args (all defined in `Main._Ready`):
 | `--map-buffer-check` | HUD map geometry, native render-buffer budget and 2× resize refresh; requires the native renderer, not headless |
 | `--self-test` | Everything: terrain and HUD map checks, building streaming, markings, footpaths, audio, regressions, signals, harbour drives, routes, then a physically driven 1.08 km route through all three stops |
 | `--route-check` | Route table, menu/briefing/results flow, missed and abandoned trips, then H1, H2 and H3 driven terminus to terminus; add `--route=H2` to drive one route |
-| `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and chips, collision box, a short drive, chase and cab cameras, stop-line distance, and bus doors/seats/blinds after switching back; also part of `--self-test` |
+| `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and chips, collision box, a short drive, chase and cab cameras, stop-line distance, a 180 km/h private car run over a crest on the Ma On Shan Bypass, and bus doors/seats/blinds after switching back; also part of `--self-test` |
 | `--vehicle-capture` | Save the vehicle picker and each vehicle's chase and cab views to `evidence/vehicles/`, then quit |
 | `--stop-survey` | Prints fitted lanes and candidate stop sites (S shelter, P pole) for H2/H3, then quits |
 | `--road-check` / `--footpath-check` / `--building-check` / `--signal-check` | Early-exit subsets of the same `RunChecks` cascade — cheapest first |

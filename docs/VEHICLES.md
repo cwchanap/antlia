@@ -52,3 +52,5 @@ The blinds, seats, lamps and air brake sound belong to the `bus` model.
 ```
 
 The check covers each vehicle's speed, braking and steering curves, the picker keys and chips, the collision box and model (a placeholder must fill its box), a short drive without contact, the chase and cab cameras, stop-line distance, and the bus's doors, seats and blinds after switching back.
+
+It also drives the private car at full throttle down the Ma On Shan Bypass, which climbs 44 m at up to 7.7% to a crest and drops again. On every physics tick the car must be on the floor, free of contact, within 2.5 m of the centreline and no more than 7 m further from the chase camera than at rest. It must get within 4 km/h of its 180 km/h top speed.
