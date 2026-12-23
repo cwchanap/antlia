@@ -4,7 +4,7 @@ The game opens on the drive selection screen. Pick a service, read its briefing,
 
 On a fresh launch the selector displays map data. Browsing a briefing, changing the camera or switching starting points leaves the 3D world unloaded. Confirm a service or starting point, or use a guided shortcut, to [load the first drive](STARTUP_PERFORMANCE.md#first-drive-loading). Input during the transition cannot change the selected drive. The same scene serves subsequent selections.
 
-Press **M** during a service to see the nearby streets, the bus and the next stop. Press **Enter** on that map to see the complete stop list and route. The itinerary marks the next stop with **NEXT** until the service ends or you abandon it with **Tab**. **Shift+M** switches to the Hong Kong overview. The bus stays paused while either map is open. [Map controls and tests](MAP_REVIEW_FIXES.md#route-guides)
+Press **M** during a service to see the nearby streets, the bus and the next stop. Press **Enter** on that map to see the whole route and the stops around the next one. The itinerary marks the next stop with **NEXT** until the service ends or you abandon it with **Tab**. **Shift+M** switches to the Hong Kong overview. The bus stays paused while either map is open. [Map controls and tests](MAP_REVIEW_FIXES.md#route-guides)
 
 ## Services
 
@@ -39,7 +39,14 @@ The tool matches each listed route to the game's own road sections, following on
 - `Data/bus-routes.json` is the catalog the menu reads: number, operator, origin and destination in English and Chinese, whether the route is circular, length, stop names, area, colour and the data file.
 - `Data/bus-routes/<number>.json` holds what a drive needs: the signed road section ids (a leading `-` reverses one; `NATHAN` is the separately modelled Nathan Road corridor), where the trip starts on them, its length, and each stop's distance and waiting passengers.
 
-**Adding a route:** add one line to `ROUTES` in the tool (number, TD route id and sequence, area, colour), rerun it, then run `--route-data-check` and `--route-check --route=<number>`. Heights come from the game's road data at load, so route files carry none.
+**Adding a route:**
+
+1. In `JSON_BUS.json`, find the features whose `routeNameE` is the route number and whose `companyCode` is the operator, and note their `routeId` and `routeSeq`. One number can have several variants and two directions; `locStartNameE` and `locEndNameE` tell them apart.
+2. Add one line to `ROUTES` in the tool (number, `routeId`, `routeSeq`, area, colour and an options dict, usually empty) and rerun it.
+3. Run `--route-data-check`, then `--route-check --route=<number>`.
+4. Update the route table above and the list of routes in the [README](../README.md).
+
+"N line parts do not fit N stops" or "no legal road path" from the tool, or a failed simulated drive in the data check, mean that variant does not work on this map: choose another route or variant. Add routes a few at a time, because the tool and the data check both stop at the first failure. Heights come from the game's road data at load, so route files carry none.
 
 ## Playing a route
 
@@ -54,7 +61,7 @@ The tool matches each listed route to the game's own road sections, following on
 
 Everything on these screens also works with the mouse.
 
-**Search** matches the start of a route number, part of an area name, or part of a stop, origin or destination name in English or Chinese. A card found by a place says which one. Typing a listed route's whole number selects that route, so "1" does not leave 211 selected; a choice made afterwards with the arrows or chips stays. **Filters** are one row of area chips and one row of length chips; they combine with the search. Area chips come from the catalog and length chips show only the bands that have a route, so a new route or area needs no menu code. Five cards show per page. The selected route is always one of the results, and with no results nothing can be started.
+**Search** matches the start of a route number, of an operator name or of both ("KMB 1"), part of an area name, or part of a stop, origin or destination name in English or Chinese. A card found by a place says which one. New search text selects the listed route with that number, otherwise the first result; a choice made afterwards with the arrows or chips stays. **Filters** are one row of area chips and one row of length chips; they combine with the search. Area chips come from the catalog and length chips show only the bands that have a route, so a new route or area needs no menu code. Five cards show per page. The selected route is always one of the results, and with no results nothing can be started.
 
 Stop lists show ten stops per page. The preview map numbers the listed stops that have room for a number and shows the rest as dots. The M map during a trip keeps the next stop in view.
 
@@ -120,52 +127,8 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 
 ## Limits
 
-Lane positions come from authored road widths, not surveyed lane markings. Only one direction of each route exists. There are no other buses, timetables or fares, and no traffic beyond the Nathan Road taxis. Stop clearance does not test the Sha Tin and Tseung Kwan O backdrop buildings, so check a new route's stops there by eye. The scripted test driver proves the routes can be driven cleanly; it is not a player benchmark.
+Lane positions come from authored road widths, not surveyed lane markings. Only one direction of each route exists. There are no other buses, timetables or fares, and no traffic beyond the Nathan Road taxis. There are no walking pedestrians along 281, 81K and 296M, and few along 211 and 22D. Stop clearance does not test the Sha Tin and Tseung Kwan O backdrop buildings, so check a new route's stops there by eye. The scripted test driver proves the routes can be driven cleanly; it is not a player benchmark.
 
-## Verification — 23 December 2026
+## Verification
 
-Runs used Godot 4.6.2 .NET headless on Linux, without the DVC binary assets.
-
-- Build: 0 errors, and no warnings from the changed files.
-- `--route-data-check` passed for all six routes. Worst simulated lane error was 2.33 m (KMB 211) and worst bay offset 2.1 m.
-- A temporary harness, not committed, ran the `--route-check` and `--route=all` code in a stand-in world: the real bus controller and signals, a floor along each route line, building footprints as walls, and stub models and audio. All six were driven to their termini with every stop served, no contact and no red-light crossing. It has no parapets, piers, scenery or street props, so **it does not replace the in-world run**, which has not been done here.
-
-The route menu was checked the same day, again without the binary assets:
-
-- `--route-data-check` passed, including the menu checks. In the stand-in world `--route-check` (driving KMB 281) and the map guide check passed with the menu in place.
-- Route select, search, filters, the briefing, the results table and the M map were driven with real X11 mouse and keyboard events under Xvfb at 1440×900, and the screenshots inspected. Chinese text was pasted into the search box; composing it with an input method was not tried.
-
-### First in-world drive
-
-CI then drove all six routes with the real assets. KMB 1, 211, 281, 81K and 22D completed. KMB 296M stopped at 212 m, where the front corner of the bus met the open edge of the adjoining road strip on Po Lam Road North. The stand-in world above had no district road solids, so it could not show this.
-
-A second temporary harness built the code-generated Sha Tin and Tseung Kwan O world, with stub models, textures and audio, and reproduced that contact at the same position. It found two more on 296M, at 3,865 m on Po Fung Road and 6,381 m on Po Shun Road, with the edges 0.05–0.23 m above the bus underside. With the road-edge rule all 22 stops of 296M are served with no contact, and KMB 281 and 81K drive as before. KMB 1, 211 and 22D meet no road surface that the rule applies to. The in-world run of 296M has not been repeated here.
-
-### After code review
-
-Checked the same day, without the binary assets:
-
-- Build: 0 errors, and no warnings from the changed files.
-- `--route-data-check` passed, also with the catalog padded to 7, 10, 11 and 16 routes.
-- In stand-in worlds with stub models, textures and audio, these passed: `--route-check` driving KMB 281, the HUD check, the six services of the map guide check, the road marking, footpath and review-regression checks, and the end of `--self-test` (both side streets and the 1.08 km Nathan Road drive). Its outer barrier probe was skipped.
-- The footpath check first failed: KMB 1's Kimberley Road shelter stood 3.6 m from the Kowloon Park entrance at 560 m. Stops now keep clear of both entrances and that bay moves 4 m.
-
-CI does not run `--self-test` on pull requests, and the full in-world run has not been done.
-
-### After a second code review
-
-Checked the same day, without the binary assets:
-
-- Build: 0 errors, and no warnings from the changed files. `--route-data-check` passed, including a menu check that types a route number, arrows to another result and presses Enter.
-- In stand-in worlds, `--route-check` drove KMB 281 and KMB 1, and the road marking, footpath and review-regression checks, the end of `--self-test`, the HUD check and the six services of the map guide check passed.
-- The crossing check, now run against real bays, first failed: KMB 1's Middle Road bay lay across the zebra crossing at 110 m and its shelter removed the west tactile landing. The bay now sits 12 m further on and the landing is back.
-- The `--capture` and review cameras were rendered with stand-in models and frame the Kimberley Road bay. The images in `evidence/` have not been regenerated.
-
-### After rebasing onto the drivable vehicles
-
-Checked the same day, without the binary assets:
-
-- Build: 0 errors; the 14 nullable warnings are the ones `main` builds with.
-- `--route-data-check` passed, including new menu checks for the vehicle keys and chips.
-- In stand-in worlds with stub models, textures and audio, `--route-check --route=all` drove all six routes with every stop served, no contact and no red-light crossing, and each of the four vehicles rode over a low road edge and stopped at the same step elsewhere. `--vehicle-check` passed, including the 180 km/h run on the Ma On Shan Bypass road solids. The HUD, map guide, road marking, footpath, signal and review-regression checks and the end of `--self-test` passed; the outer barrier probe was skipped.
-- Not run: the parts of `--self-test` that need the real assets (buildings, open spaces, audio, streaming, harbour and district drives), and `--loading-check` and `--map-buffer-check`.
+`--route-data-check` covers the data and the menu, `--route-check` adds the built world and the driven routes, and `--self-test` includes `--route-check` and `--vehicle-check`; [the commands are above](#reproduce-checks-and-views). On 23 December 2026 CI ran `--self-test --route=all` with the real assets: it drove all six routes to their termini and passed. That run was made before the last review fixes. Pull request CI runs the map guide, route (KMB 281) and vehicle checks; the full self-test runs on `main`.

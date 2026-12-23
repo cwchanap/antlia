@@ -318,7 +318,7 @@ public partial class Hud
         DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.7f));
         Panel(370,92,700,780);
         Text(Game.Abandoned?"ROUTE ENDED EARLY":"END OF THE LINE",405,136,14,_mint);
-        TextFit(Game.Abandoned?$"{route.Number} stopped short of the terminus.":$"Welcome to {route.Stops[^1].Name}.",405,182,640,30);
+        TextFit(Game.Abandoned?$"Route {route.Number} stopped short of the terminus.":$"Welcome to {route.Stops[^1].Name}.",405,182,640,30);
         Text(Elide($"{route.Number}   {route.Name}",630,16),405,214,16,_muted);
         var served=Game.StopLog.Where(s=>!s.Missed).ToList();
         double speed=Game.Elapsed>1?Game.TripDistance/Game.Elapsed*3.6:0;

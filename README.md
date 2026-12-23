@@ -28,7 +28,7 @@ For a [repeatable memory test](docs/STARTUP_PERFORMANCE.md#free-drive-return-tes
 
 The game opens on **Choose a drive**. You can browse the maps, starting points and briefings before the 3D city loads. Confirm your first drive to see a loading screen with your destination and progress. Returning to the menu keeps the shared city ready for quick switches. [Local scenery and terrain](docs/STARTUP_PERFORMANCE.md#gameplay-memory) load around your starting point and follow the camera as you drive.
 
-To find a route, type its number, a stop name (English or Chinese) or an area into the search box, or narrow the list with the area and length chips. Five routes show per page. Choose one, press Enter for the briefing (C picks the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, average speed, stops served and missed, passengers, bay accuracy, contacts and red lights. R drives the route again; Enter returns to the menu. Free drives start from the same screen. See [routes, stops and checks](docs/ROUTES.md).
+To find a route, type its number, operator, a stop name (English or Chinese) or an area into the search box, or narrow the list with the area and length chips. Five routes show per page. Choose one, press Enter for the briefing (C picks the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, average speed, stops served and missed, passengers, bay accuracy, contacts and red lights. R drives the route again; Enter returns to the menu. Free drives start from the same screen. See [routes, stops and checks](docs/ROUTES.md).
 
 | Key | Action |
 | --- | --- |

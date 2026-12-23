@@ -27,7 +27,7 @@ Repeated pieces share meshes through Godot MultiMesh batches in 192 m cells. Run
 ./run.command --headless -- --route-check
 ```
 
-The first check covers the atlas, fitted hubs and doors, clear boarding openings, glazing, occupants, walking poses, gauge meshes, scenery batches, indoor lighting and shelter glass. The second drives all three services and tests departures with the throttle held during door closure. Run `./run.command --headless -- --sha-tin-check` for the Lion Rock tunnel and deck checks. Local logs and comparison PNGs are in `evidence/blender-detail/`. The matching cameras cover the bus, rear, cab, stop, street, approach, tunnel, portal and ramp. The additional `after/boarding.png` view shows the open front entrance.
+The first check covers the atlas, fitted hubs and doors, clear boarding openings, glazing, occupants, walking poses, gauge meshes, scenery batches, indoor lighting and shelter glass. The second drives KMB 281 and tests departures with the throttle held during door closure. Run `./run.command --headless -- --sha-tin-check` for the Lion Rock tunnel and deck checks. Local logs and comparison PNGs are in `evidence/blender-detail/`. The matching cameras cover the bus, rear, cab, stop, street, approach, tunnel, portal and ramp. The additional `after/boarding.png` view shows the open front entrance.
 
 ## Bus and shelter corrections — 20 September 2026
 

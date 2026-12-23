@@ -91,6 +91,7 @@ public partial class Main
         // What the menu should show comes from the catalog, so adding a route needs no change here.
         static string Numbers(IEnumerable<ServiceRoute> routes)=>string.Join(",",routes.Select(r=>r.Number));
         List<ServiceRoute> Found(string query)=>Routes.Where(r=>r.Number.StartsWith(query,StringComparison.OrdinalIgnoreCase) ||
+            $"{r.OperatorName} {r.Number}".StartsWith(query,StringComparison.OrdinalIgnoreCase) ||
             r.StopNames.Concat(r.StopNamesChinese).Concat(new[]{r.Area,r.Origin,r.OriginChinese,r.Destination,r.DestinationChinese})
                 .Any(text=>text.Contains(query,StringComparison.OrdinalIgnoreCase))).ToList();
         int Band(ServiceRoute route)=>Enumerable.Range(1,RouteFilter.Lengths.Length-1).Single(b=>RouteFilter.InBand(route,b));
@@ -169,12 +170,20 @@ public partial class Main
         Press(Key.Escape);Check(Idle() && Filter.Query=="sun tin wai","the search must survive the briefing");
         Press(Key.Escape);Check(Filter.Query=="" && Results()==every,"Esc outside the box must clear the search");
 
-        // Both languages, either case and part of a number.
-        foreach(var query in new[]{"黃大仙","天虹小學","翠竹","tseung kwan","28","KAI TAK"})
+        // Both languages, either case, part of a number, an operator and an operator's number. New text
+        // opens on its own route number, else on the first result, even from another result further down.
+        var queries=new[]{"黃大仙","天虹小學","翠竹","tseung kwan","28","KAI TAK"}
+            .Concat(Routes.Select(r=>r.OperatorName.ToLowerInvariant()).Distinct())
+            .Concat(Routes.Select(r=>$"{r.OperatorName} {r.Number}"));
+        foreach(var query in queries)
         {
-            Press(Key.Escape);Click(Hud.SearchBox);await Type(query);
             var found=Found(query);
+            Press(Key.Escape);
+            if(found.Count>0)PreviewRoute(Routes.IndexOf(found[^1]));
+            Click(Hud.SearchBox);await Type(query);
             Check(found.Count>0 && Results()==Numbers(found),$"search '{query}' listed {Results()}, not {Numbers(found)}");
+            var opened=found.FirstOrDefault(r=>r.Number.Equals(query,StringComparison.OrdinalIgnoreCase))??found[0];
+            Check(Route==opened,$"typing '{query}' selected {Route.Number}, not {opened.Number}");
         }
         // Only new text takes the exact number: after an arrow, Enter and the chips keep the result it reached.
         string number=Routes.Select(r=>r.Number).FirstOrDefault(n=>Found(n).Count>1)??"";
