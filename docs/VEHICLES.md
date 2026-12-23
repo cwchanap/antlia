@@ -2,7 +2,7 @@
 
 Free drive and every guided drive can be driven in a bus, minibus, taxi or private car. The [bus route services](ROUTES.md) are always driven in the bus. A guided drive starts in cab view in the bus and in chase view in the others.
 
-On **Choose a drive**, select Free drive and click a chip in the **Vehicle** row, or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. From a route card, and from a drive while stopped, `[` / `]` still start the Beacon Hill drives. While the route search box has focus they are typed as text.
+On **Choose a drive**, select Free drive and click a chip in the **Vehicle** row, or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. `[` / `]` start the Beacon Hill drives only from a drive while stopped; on a route card they do nothing. While the route search box has focus they are typed as text.
 
 | Vehicle | Length x width | Top speed | 0 to 50 km/h | Modes |
 | --- | --- | --- | --- | --- |

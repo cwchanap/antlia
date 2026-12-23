@@ -11,7 +11,7 @@ public partial class Main
     internal static VehicleProfile Vehicle=VehicleProfile.Bus;
     internal static readonly VehicleProfile[] FreeDriveVehicles=VehicleProfile.All.Where(v=>v.Modes.HasFlag(DriveModes.FreeDrive)).ToArray();
 
-    // The free drive card's vehicle row. From other cards [ and ] keep starting the Beacon Hill drives.
+    // The free drive card's vehicle row. [ and ] start the Beacon Hill drives only from a stopped drive.
     private bool VehicleMenuInput(InputEvent e)
     {
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
@@ -174,8 +174,10 @@ public partial class Main
             GD.Print($"ANTILA_VEHICLE_OK: {name}, {reached*3.6f:0} km/h after 4 s of throttle");
         }
 
-        // From any other card [ and ] keep their guided drives, which use the pick.
+        // On any other card [ and ] do nothing. From a stopped drive they start their guided drives, which use the pick.
         ShowRouteSelect();Press(Key.Bracketleft);
+        Check(Menu && !HarbourDrive && !ChoosingFreeDrive && Vehicle==FreeDriveVehicles[^1],"[ on a route card must do nothing");
+        BeginRoute(0);Press(Key.Bracketleft);
         Check(!Menu && !Roaming && ActiveFreeDriveGuide!=null && Vehicle==FreeDriveVehicles[^1] && Bus.Profile==Vehicle && !CabView,
             "a guided drive must keep [ and use the picked vehicle, in chase view without a cockpit");
 

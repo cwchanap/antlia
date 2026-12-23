@@ -46,7 +46,7 @@ public partial class Main
         foreach(bool eastbound in new[]{true,false})
         {
             using var key=new InputEventKey {PhysicalKeycode=eastbound?Key.Bracketleft:Key.Bracketright,Pressed=true};
-            ShowRouteSelect();_UnhandledInput(key);
+            BeginRoute(selected);_UnhandledInput(key); // [ and ] are vehicle keys on the free drive card
             var guide=ActiveFreeDriveGuide??throw new Exception("Beacon Hill needs its signed local drive guide");
             var heading=(guide.Outward[1]-guide.Outward[0]).Normalized();
             if(Menu || !HarbourDrive || !CabView || CurrentStreet()!="LUNG CHEUNG ROAD" ||

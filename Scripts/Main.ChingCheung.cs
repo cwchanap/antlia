@@ -60,7 +60,7 @@ public partial class Main
             (-Bus.GlobalBasis.Z).Dot(forward)>.99f && CurrentStreet()==road.Name && _frontBlind!.Text=="NOT IN SERVICE";
         try
         {
-            ShowRouteSelect();
+            ShowFreeDriveCard();
             var preview=Bus.Position;
             foreach(var modified in new[]
             {
@@ -76,7 +76,7 @@ public partial class Main
             }
             _UnhandledInput(key);
             var guide=ActiveFreeDriveGuide;
-            Check(Launched() && guide is {Shortcut:"/",IsInfill:true},"start from route select facing west in the signed left lane on Lung Cheung Road");
+            Check(Launched() && guide is {Shortcut:"/",IsInfill:true},"start from the free drive card facing west in the signed left lane on Lung Cheung Road");
             Check(guide!.Outward.SequenceEqual(path) && guide.Return.Length==0 &&
                 guide.Outward[0]==SourcePath(sections[0])[0] && guide.Outward[^1]==SourcePath(sections[^1])[^1],
                 "show the full signed path with its two surveyed anchors");

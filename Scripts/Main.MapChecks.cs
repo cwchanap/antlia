@@ -24,7 +24,7 @@ public partial class Main
         if(!MapOpen || MapOverview || Views()!=1)throw new Exception("The local map prepared an unused overview");
         Press(Key.M,true);
         if(!MapOverview || Views()!=2)throw new Exception("Shift+M did not prepare just the regional overview");
-        Press(Key.M);ShowRouteSelect();Press(Key.T);Press(Key.M);Press(Key.Enter);
+        Press(Key.M);ShowFreeDriveCard();Press(Key.T);Press(Key.M);Press(Key.Enter);
         if(!Hud.GuideOpen || ActiveFreeDriveGuide==null || Views()!=4)
             throw new Exception("The itinerary needs a route map and a regional inset");
         await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -178,7 +178,7 @@ public partial class Main
             Press(Key.Enter);await Save("roaming");
             Press(Key.M);await Save("local");
             Press(Key.Equal);Press(Key.Up);await Save("zoom");
-            Press(Key.M);Press(Key.Tab);Press(Key.Comma);await Save("guided");
+            Press(Key.M);Press(Key.Tab);Press(Key.Space);Press(Key.Comma);await Save("guided");
             Press(Key.M);await Save("tai-wai");
             Press(Key.Enter);await Save("guide");
             Press(Key.M);BeginRoute(1);
@@ -202,7 +202,7 @@ public partial class Main
     {
         foreach(var key in new[]{Key.Bracketleft,Key.Bracketright,Key.Z,Key.Comma})
         {
-            ShowRouteSelect();press(key);press(Key.M);
+            BeginRoute(0);press(key);press(Key.M); // from a stopped drive, where [ and ] still start their drives
             await save(key+"-map",Hud.CheckGpsLegendPixels);
             press(Key.M);
         }

@@ -6,7 +6,7 @@ The expansion uses the Home Affairs Department’s Wong Tai Sin District boundar
 
 The ground extension adds 1.58569 km² within the district and 0.37950 km² of adjoining terrain. The Civil Engineering and Development Department’s mainland polygon covers the entire district and the 50 m margin. The new terrain extends the eastern map cut to local bounds `(550, −7110, 5380, −100)`, preserves the previous ground and surveyed coastline, and moves the artificial outer wall to the new edge. Surveyed contours in three upland samples range from 360 to 542 m above Hong Kong Principal Datum. This edition used flat terrain in the uplands. [CEDD mainland geometry](https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=cedd_rcd_1636520962284_7237&format=geojson&layer_name=Coastline) · [CEDD contours](https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/393)
 
-Press **G** from route select or while stopped to start the Wong Tai Sin → Diamond Hill free drive. The **Y** drive still runs from Kowloon City to Wong Tai Sin. [Earlier Wong Tai Sin expansion](WONG_TAI_SIN_EXPANSION.md)
+Press **G** from the Free drive card or while stopped to start the Wong Tai Sin → Diamond Hill free drive. The **Y** drive still runs from Kowloon City to Wong Tai Sin. [Earlier Wong Tai Sin expansion](WONG_TAI_SIN_EXPANSION.md)
 
 ## Roads and building sources
 
@@ -67,7 +67,7 @@ python3 Tools/split_building_chunks.py --check
 ./run.command --headless --disable-render-loop --fixed-fps 60 -- --terrain-mask-check
 ```
 
-The focused Godot check verifies G from route select, Tab back to route select, the moving and paused shortcut guards, 82 lane-support probes and collision at the new outer wall. The bus drove 3,084 m on the Diamond Hill itinerary and 1,809 m on the Fung Tak Road, Hammer Hill and Po Kong Village detour without contact. The route check verifies the physical G key from route select and while stopped using a non-QWERTY key event. [Focused Godot check](../evidence/diamond-hill-review-fixes-2026-11-25/engine-diamond-hill.log) · [Route check](../evidence/diamond-hill-review-fixes-2026-11-25/engine-routes.log)
+The focused Godot check verifies G from the Free drive card, Tab back to route select, the moving and paused shortcut guards, 82 lane-support probes and collision at the new outer wall. The bus drove 3,084 m on the Diamond Hill itinerary and 1,809 m on the Fung Tak Road, Hammer Hill and Po Kong Village detour without contact. The route check verifies the physical G key from the Free drive card and while stopped using a non-QWERTY key event. [Focused Godot check](../evidence/diamond-hill-review-fixes-2026-11-25/engine-diamond-hill.log) · [Route check](../evidence/diamond-hill-review-fixes-2026-11-25/engine-routes.log)
 
 The recreation check covers access paving, all six surveyed ponds, 115 court colliders and 4,296 fixtures across 68 sites. The terrain check compares all three baked masks with the regenerated pixels and mip levels. [Recreation check](../evidence/diamond-hill-review-fixes-2026-11-25/engine-open-spaces.log) · [Nan Lian pavement comparison](../evidence/diamond-hill-review-fixes-2026-11-25/nan-lian-paving-comparison.png) · [Terrain check](../evidence/diamond-hill-review-fixes-2026-11-25/terrain-check.log)
 

@@ -129,8 +129,8 @@ public partial class Main
         else if(e.IsActionPressed("confirm"))OpenBriefing();
         else if(e.IsActionPressed("pause") && Filter.Query!="")Hud.ClearSearch();
         else if(turn!=0)TurnCards(turn);
-        else if(slot>=0 && !ChoosingFreeDrive)PickCard(slot);
-        else if(TryFreeDriveShortcut(e))return;
+        // Guided drive keys work only on the free drive card, so typing with the box unfocused cannot start a load.
+        else if(ChoosingFreeDrive && TryFreeDriveShortcut(e))return;
         else if(slot>=0)PickCard(slot); // in free drive, 4 and 5 are guided drives and 1–3 still pick
     }
 

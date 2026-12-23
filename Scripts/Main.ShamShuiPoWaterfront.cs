@@ -70,7 +70,7 @@ public partial class Main
         using var map=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true};
         using var overview=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true,ShiftPressed=true};
         using var leave=new InputEventKey {PhysicalKeycode=Key.Tab,Pressed=true};
-        ShowRouteSelect();_UnhandledInput(shortcut);
+        ShowFreeDriveCard();_UnhandledInput(shortcut);
         var guide=ActiveFreeDriveGuide??throw new InvalidOperationException("The Hing Wah link shortcut must open its signed drive");
         var points=WaterfrontLaunchPath(_hingWahLink!,50);
         var forward=(points[1]-points[0]).Normalized();
@@ -275,9 +275,9 @@ public partial class Main
         using var linCheung=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.Z,Pressed=true,ShiftPressed=true};
         using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
 
-        ShowRouteSelect();_UnhandledInput(shortcut);
+        ShowFreeDriveCard();_UnhandledInput(shortcut);
         Check(!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(start)<3 && !Hud.MapShowsService,
-            "Physical Z must start Stonecutters from route select");
+            "Physical Z must start Stonecutters from the free drive card");
         Check(CurrentStreet()==(_hasNativeWaterfrontDirections?"LIN CHEUNG ROAD":"LAI PO ROAD"),
             "The Stonecutters cab must start on its signed approach");
         if(HasShamShuiPoWaterfrontStreets)
@@ -316,7 +316,7 @@ public partial class Main
         _UnhandledInput(tab);
         Check(Menu && RouteIndex==selected && Hud.MapShowsService,"Tab must return to the selected service");
         var menuPreview=Bus.Position;
-        _UnhandledInput(linCheung);
+        ChoosingFreeDrive=true;_UnhandledInput(linCheung);
         if(HasLinCheungWaterfrontDrive)
         {
             var path=_hasNativeWaterfrontDirections?WaterfrontLaunchPath(LinCheungWaterfrontPath!).ToArray():
@@ -339,7 +339,7 @@ public partial class Main
         _harbourRoutes.RemoveAt(StonecuttersDriveIndex);
         try
         {
-            var preview=Bus.Position;_UnhandledInput(shortcut);
+            ChoosingFreeDrive=true;var preview=Bus.Position;_UnhandledInput(shortcut);
             Check(!HasStonecuttersDrive && Menu && !HarbourDrive && Bus.Position==preview,
                 "Z must leave route select open when the Stonecutters itinerary is missing");
         }
@@ -371,6 +371,6 @@ public partial class Main
         BeginRoute(selected);_pendingRoute=pending;
 
         int support=CheckSourceDriveLanes(StonecuttersDriveIndex);
-        GD.Print($"ANTILA_STONECUTTERS_READY_OK: physical Z from route select and stopped driving, street label, four guards, {sections.Length} signed sections and {support} lane-support probes");
+        GD.Print($"ANTILA_STONECUTTERS_READY_OK: physical Z from the free drive card and stopped driving, street label, four guards, {sections.Length} signed sections and {support} lane-support probes");
     }
 }

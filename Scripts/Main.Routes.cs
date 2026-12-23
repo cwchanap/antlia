@@ -252,7 +252,7 @@ public partial class Main
             await CheckRoaming();
             for(int i=1;i<=DistrictTours.Length;i++)
             {
-                ShowRouteSelect();
+                ShowFreeDriveCard();
                 Press(Key.Key0+i,true);
                 if(ActiveFreeDriveGuide?.Shortcut!=$"F{i}")throw new Exception($"Shift+{i} lost its district circuit");
             }
@@ -261,8 +261,8 @@ public partial class Main
             int count=0;
             foreach(var (key,shift) in shortcuts)
             {
-                ShowRouteSelect();
-                if(key is Key.Key4 or Key.Key5)Press(Key.Space); // card keys while a route is selected
+                // [ and ] are vehicle keys on the free drive card, so those drives start from a stopped drive.
+                if(key is Key.Bracketleft or Key.Bracketright)BeginRoute(0);else ShowFreeDriveCard();
                 Press(key,shift);
                 if(!HarbourDrive || ActiveFreeDriveGuide is not {Outward.Length:>1} guide)
                     throw new Exception($"Missing guide for {key}, shift={shift}");
