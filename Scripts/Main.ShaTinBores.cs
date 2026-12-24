@@ -235,8 +235,9 @@ public partial class Main
         return (_everyRoadSpan=(spans,road,ShaTinTerrainIndex(spans,0))).Value;
     }
 
-    // A side wall runs on its own carriageway's edge. It is left out where it stands further than this inside another.
-    private const float WallInset=.2f;
+    // A side wall runs on its own carriageway's edge. It is left out where it stands further than this inside
+    // another. Larger values leave the two walls of a fork open at the nose, where they begin again.
+    private const float WallInset=.02f;
 
     // True where the asphalt of a road at about this height covers a point. A wall passes its own road:
     // then only other carriageways count, further than WallInset inside their edges.
