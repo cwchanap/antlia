@@ -266,7 +266,17 @@ public partial class Main
         {
             float low=Mathf.Min(at.Y,also),high=Mathf.Max(at.Y,also);
             ray.From=new(at.X,high+.35f,at.Z);ray.To=new(at.X,low-.35f,at.Z);
-            using var hit=space.IntersectRay(ray);
+            var hit=space.IntersectRay(ray);
+            // A road level with the flat city's ground shares its height, and either can answer first.
+            if(hit.Count>0 && hit["collider"].AsGodotObject() is CollisionObject3D ground &&
+                (ground.CollisionLayer&BusController.GroundSurface)!=0 && Mathf.Abs(hit["position"].AsVector3().Y-at.Y)<.005f)
+            {
+                hit.Dispose();
+                ray.Exclude=new Godot.Collections.Array<Rid>{ground.GetRid()};
+                hit=space.IntersectRay(ray);
+                ray.Exclude=new();
+            }
+            using var found=hit;
             body=hit.Count==0?null:hit["collider"].AsGodotObject() as Node;
             y=hit.Count==0?-999:hit["position"].AsVector3().Y;
             return body!=null && body.GetParent()!=_kowloonAreaGround && (y>=low-.16f && y<=high+.16f || OnRetained(new(at.X,at.Z),y)) &&
