@@ -430,8 +430,8 @@ public partial class Main
             await OpenAtStop();AdvanceService(4);
             if(from=="pause")Press("pause");
             if(from=="results"){Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));Press("routes");} // Nathan Road is far enough that the start has to stream back in
-            Check(StopIndex>0 && OnBoard>0 && !Route.Waiting[0].Visible && Elapsed>0 && Paused==(from=="pause") && Complete==(from=="results"),
-                $"the {from} restart needs a served trip");
+            Check(Paused==(from=="pause") && Complete==(from=="results"),$"the {from} restart started from the wrong screen: paused {Paused}, results {Complete}");
+            Check(StopIndex>0 && OnBoard>0 && !Route.Waiting[0].Visible && Elapsed>0,$"the {from} restart needs a served trip");
             var (city,bus)=(_city,Bus);
             long memory=System.Environment.WorkingSet;
             var watch=System.Diagnostics.Stopwatch.StartNew();
