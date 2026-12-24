@@ -187,7 +187,6 @@ public partial class Main : Node3D
             yield return (35+step,step<10?"Placing street lights and scenery":"Preparing the waterfront");
         StartupMemory("harbour-scenery");
         yield return (48,"Setting up street signs");
-        BuildKowloonAreaWayfinding();
         BuildStreet();
         BuildNeighborhoods();
         yield return (53,"Preparing bus stops and passengers");

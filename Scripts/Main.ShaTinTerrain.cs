@@ -117,6 +117,7 @@ public partial class Main
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
         BuildShaTinTerrain();
+        BuildKowloonAreaWayfinding(); // before the street lights and trees, which keep out of the view of a sign
         BuildDistrictRoads();
         BuildShaTinLandscape();
         BuildShaTinVegetation();

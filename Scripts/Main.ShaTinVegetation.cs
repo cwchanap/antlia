@@ -29,6 +29,7 @@ public partial class Main
         foreach(var (from,to,width) in DistrictShellSpans())ExcludeRoad(from,to,width);
         foreach(var (from,to,width) in _shaTinSurfaceSpans)ExcludeRoad(from,to,width);
         foreach(var (from,to,width) in _shaTinPortalSpans)ExcludeRoad(from,to,width);
+        foreach(var (from,to,width) in _signSights)ExcludeRoad(from,to,width);
         foreach(var path in _shaTinTrails)
             for(int i=1;i<path.Length;i++)Exclude(path[i-1],path[i],ShaTinTrailHalfWidth);
 
