@@ -194,17 +194,21 @@ public partial class BusController : CharacterBody3D
             using var hit=space.IntersectRay(_gradeRay);
             return hit.Count==0?null:hit["position"].AsVector3().Y;
         }
-        // One end can be off the raised roads. At the foot of a ramp it is on the flat ground. Elsewhere it hangs
-        // over a kerb, and the slope from the other end to the middle carries on.
-        float? End(Vector3 at,float other)
-        {
-            float? onward=Height(GlobalPosition) is float middle?2*middle-other:null;
-            return Height(at,GroundSurface) is float ground && (onward==null || Mathf.Abs(ground-onward.Value)<span*.1f)?ground:onward;
-        }
         Vector3 nose=GlobalPosition+forward*span,tail=GlobalPosition-forward*span;
         float? front=Height(nose),rear=Height(tail);
-        if(front==null && rear is float behind)front=End(nose,behind);
-        else if(rear==null && front is float ahead)rear=End(tail,ahead);
+        if(front==null || rear==null)
+        {
+            // An end off the raised roads stands on the flat ground, as at the foot of a ramp, or hangs over a kerb,
+            // where the slope from the other end to the middle carries on. The contact normal would not do for a
+            // vehicle on flat ground either: where it meets the edge of a road, that normal can lean by 45 degrees.
+            float? middle=Height(GlobalPosition);
+            float? End(Vector3 at,float? other)
+            {
+                float? onward=2*middle-other;
+                return Height(at,GroundSurface) is float ground && (onward==null || Mathf.Abs(ground-onward.Value)<span*.1f)?ground:onward;
+            }
+            (front,rear)=(front??End(nose,rear),rear??End(tail,front));
+        }
         return front is float high && rear is float low?Mathf.Atan2(high-low,span*2):null;
     }
 

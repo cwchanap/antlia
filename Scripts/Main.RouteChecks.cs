@@ -440,13 +440,18 @@ public partial class Main
                     slab.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
                 }
                 Bus.ResetAt(at+new Vector3(0,0,12),0);
-                float past=-2.5f-vehicle.Nose; // the whole vehicle is beyond the edge at z=-2
+                float past=-2.5f-vehicle.Nose,tilt=0; // the whole vehicle is beyond the edge at z=-2
                 int contacts=Bus.Collisions;Bus.AutomaticTest=true;Bus.TestThrottle=1;
-                for(int i=0;i<600 && Bus.Collisions==contacts && Bus.Position.Z>past;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                for(int i=0;i<600 && Bus.Collisions==contacts && Bus.Position.Z>past;i++)
+                {
+                    await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                    tilt=Mathf.Max(tilt,Mathf.Abs(Bus.Rotation.X));
+                }
                 float z=Bus.Position.Z,rise=Bus.Position.Y-at.Y;bool stopped=Bus.Collisions>contacts;
                 Bus.TestThrottle=0;ground.QueueFree();
-                if(surface!=0?stopped || z>past || rise<.15f:!stopped || z<vehicle.Nose-2.5f)
-                    throw new Exception($"A 0.25 m {(surface!=0?"road or ground edge must be ridden over":"step on anything else must stop the vehicle")} ({vehicle.Name}): z={z:0.00}, rise={rise:0.00}, contact={stopped}");
+                // The step tilts the vehicle by its height over the distance between the two ends, and no further.
+                if(surface!=0?stopped || z>past || rise<.15f || tilt>.13f/vehicle.PitchSpan+.01f:!stopped || z<vehicle.Nose-2.5f)
+                    throw new Exception($"A 0.25 m {(surface!=0?"road or ground edge must be ridden over":"step on anything else must stop the vehicle")} ({vehicle.Name}): z={z:0.00}, rise={rise:0.00}, tilt={tilt:0.000}, contact={stopped}");
             }
         }
         Bus.Apply(VehicleProfile.Bus);
