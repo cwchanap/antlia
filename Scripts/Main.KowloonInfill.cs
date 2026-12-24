@@ -86,10 +86,10 @@ public partial class Main
         using var overview=new InputEventKey {Keycode=Key.M,PhysicalKeycode=Key.M,ShiftPressed=true,Pressed=true};
         int selected=RouteIndex;
 
-        ShowFreeDriveCard();
+        ShowScreen(AppScreen.FreeDrive);
         int? serviceLimit=Hud.SpeedLimitBadge;
         _UnhandledInput(shortcut);
-        Check(Started(),$"physical {key} must start the declared free drive from the free drive card");
+        Check(Started(),$"physical {key} must start the declared free drive from the free drive screen");
         var guide=ActiveFreeDriveGuide;
         Check(guide!=null && guide.Title==name && guide.Outward.SequenceEqual(points),"the guide must use the launched signed route");
         _UnhandledInput(map);

@@ -35,11 +35,12 @@ public partial class Main
                 count++;
             }
             SelfTest=true;
+            ShowScreen(AppScreen.Routes);
             if(east)await Save("drive-select");
-            Press(Key.Space);
+            ShowScreen(AppScreen.FreeDrive);
             string first=east?"Tseung Kwan O":"Sha Tin Centre";
             for(int i=0;i<FreeDrivePlaces.Count && FreeDrivePlaces[FreeDrivePlace]!=first;i++)Press(Key.Left);
-            if(!ChoosingFreeDrive || FreeDrivePlaces[FreeDrivePlace]!=first || Bus!=null)
+            if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces[FreeDrivePlace]!=first || Bus!=null)
                 throw new Exception("Expected a cold start at "+first);
             await Save("picker-game");
             if(east)
@@ -65,7 +66,7 @@ public partial class Main
                 new[]{(Key.F5,"sha-tin-centre"),(Key.F6,"fo-tan"),(Key.F7,"university"),(Key.F8,"ma-on-shan"),(Key.F9,"tai-wai")};
             foreach(var (key,name) in starts)
             {
-                ShowFreeDriveCard();Press(key);Bus.SetPaused(true);
+                ShowScreen(AppScreen.FreeDrive);Press(key);Bus.SetPaused(true);
                 if(key==Key.F2)
                 {
                     SetCab(true);UpdateCamera(1,true);await Save("hang-hau-cab");

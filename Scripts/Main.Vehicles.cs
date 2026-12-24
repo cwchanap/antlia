@@ -10,7 +10,7 @@ public partial class Main
     internal static VehicleProfile Vehicle=VehicleProfile.Bus;
     internal static readonly VehicleProfile[] FreeDriveVehicles=VehicleProfile.All.Where(v=>v.Modes.HasFlag(DriveModes.FreeDrive)).ToArray();
 
-    // The free drive card's vehicle row. [ and ] start the Beacon Hill drives only from a stopped drive.
+    // The free drive screen's vehicle tiles. [ and ] start the Beacon Hill drives only from a stopped drive.
     private bool VehicleMenuInput(InputEvent e)
     {
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
@@ -97,10 +97,10 @@ public partial class Main
             Mathf.IsEqualApprox(box.Position.Y,vehicle.Body.Y/2+.02f) &&
             Bus.GetChildren().OfType<Node3D>().Count(node=>node!=box && node.Visible)==1;
 
-        ShowRouteSelect();Press(Key.Space);
+        ShowScreen(AppScreen.FreeDrive);
         Vehicle=VehicleProfile.Bus;
         Press(Key.Bracketright);
-        Check(Menu && ChoosingFreeDrive && Vehicle==FreeDriveVehicles[1],"] must select the next vehicle");
+        Check(Screen==AppScreen.FreeDrive && Vehicle==FreeDriveVehicles[1],"] must select the next vehicle");
         Press(Key.Bracketleft);Press(Key.Bracketleft);
         Check(Vehicle==FreeDriveVehicles[^1],"[ must wrap to the last vehicle");
 
@@ -108,8 +108,8 @@ public partial class Main
         for(int i=0;i<FreeDriveVehicles.Length;i++)
         {
             var vehicle=FreeDriveVehicles[i];string name=vehicle.Name;
-            ShowRouteSelect();Press(Key.Space);Click(Hud.VehicleChip(i));
-            Check(Vehicle==vehicle && ChoosingFreeDrive,$"the {name} chip must select it");
+            ShowScreen(AppScreen.FreeDrive);Click(Hud.VehicleChip(i));
+            Check(Vehicle==vehicle && Screen==AppScreen.FreeDrive,$"the {name} tile must select it");
             FreeDrivePlace=0;Press(Key.Enter);
             Check(!Menu && Roaming && Bus.Profile==vehicle && Bus.IsPhysicsProcessing(),$"free drive did not start in the {name}");
             Check(Fitted(vehicle) && Bus.Model.Visible && Bus.Coach.Visible==vehicle.Coach,$"{name} collision box or model");
@@ -173,9 +173,9 @@ public partial class Main
             GD.Print($"ANTILA_VEHICLE_OK: {name}, {reached*3.6f:0} km/h after 4 s of throttle");
         }
 
-        // On any other card [ and ] do nothing. From a stopped drive they start their guided drives, which use the pick.
-        ShowRouteSelect();Press(Key.Bracketleft);
-        Check(Menu && !HarbourDrive && !ChoosingFreeDrive && Vehicle==FreeDriveVehicles[^1],"[ on a route card must do nothing");
+        // On the route list [ and ] do nothing. From a stopped drive they start their guided drives, which use the pick.
+        ShowScreen(AppScreen.Routes);Press(Key.Bracketleft);
+        Check(Screen==AppScreen.Routes && !HarbourDrive && Vehicle==FreeDriveVehicles[^1],"[ on the route list must do nothing");
         BeginRoute(0);Press(Key.Bracketleft);
         Check(!Menu && !Roaming && ActiveFreeDriveGuide!=null && Vehicle==FreeDriveVehicles[^1] && Bus.Profile==Vehicle && !CabView,
             "a guided drive must keep [ and use the picked vehicle, in chase view without a cockpit");
@@ -260,7 +260,7 @@ public partial class Main
                 if(image.SavePng($"{folder}/{name}.png")!=Error.Ok)throw new Exception($"capture {name} failed");
                 GD.Print($"ANTILA_VEHICLE_CAPTURE: {name}.png");
             }
-            ShowRouteSelect();ChoosingFreeDrive=true;FreeDrivePlace=0;
+            ShowScreen(AppScreen.FreeDrive);FreeDrivePlace=0;
             Vehicle=VehicleProfile.Taxi;Hud.QueueRedraw();
             await ToSignal(GetTree().CreateTimer(3),SceneTreeTimer.SignalName.Timeout);
             await Save("picker");

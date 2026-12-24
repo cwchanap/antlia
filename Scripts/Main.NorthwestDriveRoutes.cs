@@ -107,7 +107,7 @@ public partial class Main
             foreach(var (index,key,_,_,_) in NorthwestDriveRoutes)
             {
                 int selected=RouteIndex;
-                ShowFreeDriveCard();
+                ShowScreen(AppScreen.FreeDrive);
                 using var launch=new InputEventKey {PhysicalKeycode=key,Pressed=true};
                 _UnhandledInput(launch);
                 var route=_harbourRoutes[index];

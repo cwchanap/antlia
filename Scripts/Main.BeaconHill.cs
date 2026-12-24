@@ -34,7 +34,7 @@ public partial class Main
             eastbound?"Local lanes rejoin":"Lung Cheung Road Lookout",IsInfill:true,
             SecondaryLegend:eastbound?"Local carriageway":"Lookout detour",SecondaryLandmark:landmark);
         EnterHarbourCab(points,0,through[0],-1);
-        ShowNotice($"{title} • M route guide");
+        ShowNotice(title,"route");
     }
 
     private void CheckBeaconHillDrives()

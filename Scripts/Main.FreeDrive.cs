@@ -16,7 +16,6 @@ public partial class Main
     };
     internal readonly List<string> FreeDrivePlaces=new();
     private readonly List<(Vector3 Position,float Heading)> _roamPoses=new();
-    internal bool ChoosingFreeDrive {get;private set;}
     internal int FreeDrivePlace {get;private set;}
     internal Key? FreeDriveCircuitKey
     {
@@ -46,41 +45,26 @@ public partial class Main
     private void BeginRoaming()
     {
         var pose=FreeDrivePose;
-        bool cab=!Menu && CabView;
-        ChoosingFreeDrive=Menu=Briefing=Paused=Complete=MapOpen=Abandoned=false;
+        bool cab=Menu?StartInCab:CabView; // a reset keeps the view in use
+        Screen=AppScreen.Driving;Paused=MapOpen=Abandoned=false;
         _freeDriveGuide=null;
         StartOffDuty(pose.Position,pose.Heading,cab);
-        ShowNotice($"Free drive   •   {FreeDrivePlaces[FreeDrivePlace]}   •   M for local map");
+        ShowNotice(FreeDrivePlaces[FreeDrivePlace],"map-pin");
     }
 
-    // Route select with the free drive card selected, where the guided drive keys work. For checks and captures.
-    private void ShowFreeDriveCard(){ShowRouteSelect();ChoosingFreeDrive=true;}
-
-    private bool FreeDriveMenuInput(InputEvent e)
+    // Vehicle tiles, starting points and Drive. The guided drive keys work here too.
+    private void FreeDriveInput(InputEvent e,Vector2? at)
     {
-        if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
+        if(at is {} point)
         {
-            var at=Hud.Virtual(click.Position);
-            if(Hud.FreeCard.HasPoint(at)){ChoosingFreeDrive=true;return true;}
-            if(!ChoosingFreeDrive)return false;
-            if(Hud.FreeStartButton.HasPoint(at)){LaunchRoaming();return true;}
+            if(Hud.FreeStartButton.HasPoint(point)){LaunchRoaming();return;}
             for(int i=0;i<FreeDrivePlaces.Count;i++)
-                if(Hud.PlaceButton(i).HasPoint(at)){FreeDrivePlace=i;return true;}
+                if(Hud.PlaceButton(i).HasPoint(point)){FreeDrivePlace=i;return;}
         }
-        if(e is InputEventKey {Pressed:true,Echo:false,Keycode:Key.Space})
-        {
-            ChoosingFreeDrive=true;return true;
-        }
-        if(!ChoosingFreeDrive)return false;
-        if(VehicleMenuInput(e))return true;
-        if(e.IsActionPressed("confirm")){LaunchRoaming();return true;}
-        if(e.IsActionPressed("pause")){ChoosingFreeDrive=false;return true;}
-        if(e is InputEventKey {Pressed:true,Keycode:Key.Left or Key.Right} arrow)
-        {
-            int count=FreeDrivePlaces.Count;
-            FreeDrivePlace=(FreeDrivePlace+(arrow.Keycode==Key.Right?1:-1)+count)%count;
-            return true;
-        }
-        return false;
+        if(VehicleMenuInput(e))return;
+        if(e.IsActionPressed("confirm"))LaunchRoaming();
+        else if(e.IsActionPressed("pause"))Back();
+        else if(Arrow(e) is var turn && turn!=0)FreeDrivePlace=Mathf.PosMod(FreeDrivePlace+turn,FreeDrivePlaces.Count);
+        else TryFreeDriveShortcut(e);
     }
 }

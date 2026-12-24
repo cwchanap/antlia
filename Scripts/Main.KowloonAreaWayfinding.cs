@@ -8,11 +8,11 @@ public partial class Main
     {
         var p=Bus.GlobalPosition;
         if(OnAustinSurfaceApproach(p,-Bus.GlobalBasis.Z))
-            return "Austin Road West has no through crossing east from Nga Cheung Rd.";
+            return "No crossing east from Nga Cheung Road";
         if(p.DistanceSquaredTo(new(5474,0,-3999))<105*105)
-            return "No westbound K50 exit. Follow Shun Ching Street.";
+            return "No K50 exit: follow Shun Ching Street";
         if(p.DistanceSquaredTo(new(2237,0,-6121))<110*110)
-            return "Shatin Pass has no bus connection. The exit is limited to 5.5 t.";
+            return "No bus link at Shatin Pass (5.5 t limit)";
         return null;
     }
 

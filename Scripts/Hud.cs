@@ -7,9 +7,9 @@ public partial class Hud : Control
 {
     private const string DataCredit="© HKSAR Govt · CSDI · HAD/TD/LandsD/HyD/CEDD/LCSD · 23 Dec 2026";
     public Main Game = null!;
-    private readonly SystemFont _font = new() { FontNames = new[] { "Avenir Next", "Noto Sans", "sans-serif" } };
-    private readonly Color _paper = new("f4edda"), _muted = new("afc0b8"), _mint = new("95dbc0");
-    private readonly Color _panel = new(.047f,.095f,.102f,.94f);
+    public readonly UiKit Kit=new();
+    private SystemFont _font=>Kit.Font;
+    private static readonly Color _paper=UiKit.Paper,_muted=UiKit.Muted,_mint=UiKit.Mint,_panel=UiKit.Card,_edge=UiKit.Edge;
     private SubViewport? _guideInset, _regionalMap;
 
     public override void _Ready()
@@ -51,22 +51,6 @@ public partial class Hud : Control
     // Lateral projection alone extends the Nathan Road strip beyond its endpoints.
     private bool NearServiceCorridor(float distance,float clearance)
         => Game.Bus.GlobalPosition.DistanceTo(Game.Map.At(distance))<clearance;
-
-    public string ServiceInstruction
-    {
-        get
-        {
-            if(Game.Complete)return "";
-            var bus=Game.Bus;var route=Game.Route;var projection=Game.TrackRoute();
-            var stop=route.Stops[Game.StopIndex];
-            float metres=Mathf.Max(0,stop.Distance-projection.Distance);
-            string street=TitleCase(route.Path.StreetAt(projection.Distance));
-            return !Game.NearRoute(projection.Distance,20) ? $"Exploring • M map • R returns to Route {route.Number}" :
-                Game.IsAtStop() ? bus.DoorsOpen ? "Boarding passengers…" : "Stop & press E to open doors" :
-                projection.Distance>stop.Distance+7 ? "Stop missed — reverse carefully or press R" :
-                $"{metres:0} m   •   "+(street==""?"Follow the route line":$"Keep left on {street}");
-        }
-    }
 
     private static Rect2 MapArea(bool expanded)=>expanded?new(135,190,1170,540):new(1106,607,288,218);
     public static Rect2 ExpandedMapArea=>MapArea(true);
@@ -230,145 +214,27 @@ public partial class Hud : Control
     private void Text(string value,float x,float y,int size,Color? color=null)
         => DrawString(_font,new(x,y),value,HorizontalAlignment.Left,-1,size,color??_paper);
 
-    private void Panel(float x,float y,float w,float h)
-    {
-        var style=new StyleBoxFlat {BgColor=_panel,CornerRadiusTopLeft=5,CornerRadiusTopRight=5,CornerRadiusBottomLeft=5,CornerRadiusBottomRight=5};
-        DrawStyleBox(style,new(x,y,w,h));
-    }
+    private void Panel(float x,float y,float w,float h)=>DrawStyleBox(UiKit.Box(_panel),new(x,y,w,h));
 
-    private void Chip(string key,string caption,float x,float y)
-    {
-        DrawRect(new(x,y-19,30,26),new Color(.84f,.90f,.83f,.13f));
-        Text(key,x+(key.Length>1?2:8),y,key.Length>1?11:14);
-        Text(caption,x+38,y,14,_muted);
-    }
+    // A Lucide icon tinted to the colour asked for.
+    private void Symbol(string icon,float x,float y,int size,Color color)=>
+        DrawTextureRect(Kit.Icon(icon,size),new(x,y,size,size),false,color);
 
     public override void _Draw()
     {
         var viewport=GetViewportRect().Size;
         DrawSetTransform(Vector2.Zero,0,new(viewport.X/1440,viewport.Y/900));
         if(Game.IsLoading){DrawLoading();return;}
-        if(Game.Menu){DrawRouteSelect();return;}
-        if(Game.Bus==null)return;
-        var bus=Game.Bus;
-        // Free and guided drives keep no service progress: tracking there would search the whole route every draw.
-        var projection=Game.HarbourDrive?default:Game.TrackRoute();
-        string street=Game.CurrentStreet();
-        Panel(30,28,382,80);
-        DrawRect(new(30,28,76,80),Game.HarbourDrive?new Color("c75236"):Game.Route.Color);
-        string number=Game.HarbourDrive?"HK":Game.Route.Number;
-        int numberSize=Game.HarbourDrive?26:37;
-        while(TextWidth(number,numberSize)>66)numberSize--; // "296M" and "81K" do not fit at full size
-        TextCentered(number,68,81,numberSize);
-        Text(Game.HarbourDrive?(Game.Roaming?"FREE DRIVE":"GUIDED DRIVE"):Game.Route.Area,123,61,22);
-        Text(Game.HarbourDrive?"EXPLORE HONG KONG":Elide(Game.Route.Heading,280,13),124,87,13,_muted);
-        Panel(1118,28,292,60);
-        Text("ANTILA  /  BUS DRIVING",1135,51,16);
-        Text("10:24 AM     •     HONG KONG",1135,73,12,_muted);
-        if(Game.HarbourDrive)
+        switch(Game.Screen)
         {
-            var guide=Game.ActiveFreeDriveGuide;
-            Panel(30,121,382,95);
-            Text(guide==null?"CURRENT STREET":FreeDriveCabLabel(guide),48,149,12,_mint);
-            Text(street,48,178,15);
-            Text(guide==null?"M  Local map    •    R  Reset    •    Tab  Routes":"M  Local map    •    Then Enter for guide",48,200,14,_muted);
+            case AppScreen.Main:DrawMainBackdrop();break;
+            case AppScreen.Lobby:case AppScreen.Config:DrawBackdrop();break;
+            case AppScreen.Routes:DrawRouteList();break;
+            case AppScreen.Briefing:DrawBriefing(Game.Route);break;
+            case AppScreen.FreeDrive:DrawFreeDrive();break;
+            default:DrawDrive();return;
         }
-        else if(!Game.Complete)
-        {
-            var stop=Game.Route.Stops[Game.StopIndex];
-            Panel(30,121,382,113);
-            Text($"NEXT STOP   {Game.StopIndex+1} / {Game.Route.Stops.Count}",48,149,12,_mint);
-            TextFit(stop.Name,48,180,350,25);
-            Text(Elide(ServiceInstruction,354,14),48,208,14,_muted);
-            if(Game.Boarding>0)
-            {
-                DrawRect(new(48,221,346,3),new Color("354b48"));
-                DrawRect(new(48,221,346*Game.Boarding/4,3),_mint);
-            }
-        }
-        Panel(30,733,278,134);
-        var (signal,signalDistance)=Game.NextSignal(bus.GlobalTransform);
-        if(signal!=null && !Game.Complete)
-        {
-            Panel(30,247,382,78);
-            for(int i=0;i<3;i++)
-            {
-                bool on=i==0?signal.Aspect is SignalAspect.Red or SignalAspect.RedAmber:
-                    i==1?signal.Aspect is SignalAspect.Amber or SignalAspect.RedAmber:signal.Aspect==SignalAspect.Green;
-                DrawCircle(new(53,264+i*22),7,on?new Color(new[]{"ff6551","ffc453","71edac"}[i]):new Color("34423e"));
-            }
-            string action=signal.Aspect switch {SignalAspect.Green=>"PROCEED IF CLEAR",SignalAspect.Amber=>"STOP IF SAFE",
-                SignalAspect.RedAmber=>"WAIT • PREPARE TO GO",_=>"STOP AT THE WHITE LINE"};
-            Text(action,76,274,13,_paper);
-            Text($"{signalDistance:0} m  •  {signal.Name}",76,304,13,_muted);
-        }
-        string speed=$"{bus.Kmh:00}";
-        Text(speed,48,800,57,Game.Overspeeding?new Color("ff6551"):null);
-        // Three digits push the unit along.
-        Text("km/h",Mathf.Max(140,56+_font.GetStringSize(speed,HorizontalAlignment.Left,-1,57).X),798,17,_muted);
-        int? badge=SpeedLimitBadge;
-        if(badge is int speedLimit)
-        {
-            bool over=Game.Overspeeding;
-            DrawCircle(new(262,770),23,over?new Color("ffd084"):_paper);
-            DrawArc(new(262,770),23,0,Mathf.Tau,48,over?new Color("ff6551"):new Color("c75236"),over?6:4,true);
-            string limit=speedLimit.ToString();
-            float width=_font.GetStringSize(limit,HorizontalAlignment.Left,-1,20).X;
-            Text(limit,262-width/2,778,20,new Color("253735"));
-        }
-        Text(bus.Reverse?"R":"D",51,837,23,_mint);
-        bool doors=bus.Profile.Doors;
-        // A vehicle without doors is only ever off duty, so its name and mode take the door status line.
-        Text(doors?bus.DoorStatus:$"{bus.Profile.Name.ToUpperInvariant()}  •  {(Game.Roaming?"FREE DRIVE":"GUIDED DRIVE")}",87,834,12,bus.DoorInterlock?_mint:_muted);
-        Text(Game.Roaming?$"{Game.TripDistance/1000:0.00} km driven":Game.HarbourDrive?"Not in service":$"{Game.OnBoard} aboard  /  {Game.Passengers} carried",87,852,12,_muted);
-        if(!Game.MapOpen)DrawNavigation(street,false);
-        Panel(330,823,722,44);
-        Chip("W","Throttle",346,851);Chip("S","Brake",464,851);Chip("A/D","Steer",568,851);
-        if(doors)Chip("E","Doors",684,851);
-        Chip("C","Camera",doors?788:684,851);Chip("Q","Gear",doors?912:808,851);
-        Text("SPACE Handbrake    H Horn    V "+(AudioServer.IsBusMute(0)?"Unmute":"Sound")+"    M Map & free drives    "+(Game.HarbourDrive?"TAB Routes":"TAB End route")+"    R Restart    ESC Pause",382,889,11,_paper);
-        if(!Game.HarbourDrive && !Game.Complete && !Game.MapOpen)DrawTurnBanner(projection.Distance);
-        if(Game.NoticeTime>0 && !Game.Complete)
-        {
-            float x=Game.CabView?438:350;
-            // The route-free cab has no turn banner. Use that top row so
-            // the launch notice leaves overhead directions in view.
-            float y=Game.CabView?(Game.HarbourDrive?28:130):753;
-            float width=Game.CabView?654:702;
-            Panel(x,y,width,50);
-            TextFit(Game.Notice,x+20,y+31,width-40,16); // a long terminus name shrinks to stay in the panel
-        }
-        else if(OncomingLaneWarning)
-        {
-            Panel(420,757,565,46);
-            Text("ONCOMING LANE  —  Drive on the left",459,786,17,new Color("f2b16c"));
-        }
-        else if(Game.HarbourDrive && Game.NearbyMapLimit() is {} limit)
-        {
-            Panel(372,757,670,46);
-            Text("MAP LIMIT    "+limit,392,786,16,new Color("ffd084"));
-        }
-        else if(Game.Overspeeding && badge is int overLimit)
-        {
-            float x=Game.CabView?438:350,y=Game.CabView?130:753;
-            Panel(x,y,Game.CabView?654:702,50);
-            Text($"OVER THE LIMIT  —  {overLimit} km/h on {TitleCase(street)}",x+20,y+31,16,new Color("f2b16c"));
-        }
-        Text(DataCredit,31,889,9,_muted);
-        if(Game.Complete)DrawResults();
-        else if(Game.Paused)
-        {
-            DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.65f));
-            Panel(460,282,520,302);
-            Text("TAKE A BREATHER",495,330,14,_mint);
-            Text(Game.HarbourDrive?"Drive paused.":"Service paused.",495,377,32);
-            Text($"Your {bus.Profile.Name.ToLowerInvariant()} is safely paused.",495,417,17,_muted);
-            Text("ESC   Resume     R   Restart",495,462,19,_paper);
-            Text(Game.HarbourDrive?"TAB   Back to route select":$"TAB   End Route {Game.Route.Number} and see your stats",495,496,15,_paper);
-            Text("W / S  Throttle / brake     A / D  Steer",495,530,14,_muted);
-            Text((doors?"E  Doors    ":"")+"C  Camera    Q  Gear    H  Horn",495,557,14,_muted);
-        }
-        if(Game.MapOpen)DrawExpandedMap(projection.Distance,street);
+        Text(DataCredit,28,890,10,_muted); // on every screen before the drive
     }
 
     // Free drives have no stops or scoring, so the map leaves the last previewed service off.
@@ -448,12 +314,13 @@ public partial class Hud : Control
                 throw new InvalidOperationException("The Sha Tin shortcuts must fit the regional map");
             if(Game.HasTseungKwanO && font.GetStringSize(EasternShortcutRow,HorizontalAlignment.Left,-1,14).X>630-MapShortcutLeft)
                 throw new InvalidOperationException("The Tseung Kwan O shortcuts must fit the regional map");
-            float longest=Game.FreeDrivePlaces.Max(place=>font.GetStringSize(place,HorizontalAlignment.Left,-1,15).X);
-            if(longest>PlaceButton(0).Size.X-35 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
-                Main.FreeDriveVehicles.Any(v=>font.GetStringSize(v.Name,HorizontalAlignment.Left,-1,15).X>VehicleChip(0).Size.X-82 ||
-                    font.GetStringSize($"ENTER    Start free drive in a {v.Name.ToLowerInvariant()}",HorizontalAlignment.Left,-1,19).X>FreeStartButton.Size.X-30) ||
-                VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>1380 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
-                FreeStartButton.Position.Y<GuidedHintY+28)
+            float longest=Game.FreeDrivePlaces.Max(place=>font.GetStringSize(place,HorizontalAlignment.Left,-1,14).X);
+            if(longest>PlaceButton(0).Size.X-44 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
+                Main.FreeDriveVehicles.Any(v=>font.GetStringSize(VehicleLabel(v),HorizontalAlignment.Left,-1,15).X+
+                    font.GetStringSize($" {v.TopKmh:0}",HorizontalAlignment.Left,-1,12).X>VehicleChip(0).Size.X-16) ||
+                font.GetStringSize(GuidedHint,HorizontalAlignment.Left,-1,13).X>FreeStartButton.Position.X-92 ||
+                VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>FreeCardArea.Position.X-10 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
+                PlaceButton(3).End.X>FreeCardArea.Position.X-10 || FreeCardArea.End.Y>FreeStartButton.Position.Y)
                 throw new InvalidOperationException($"Free drive picker does not fit in {font.GetFontName()}");
             if(infill.Length>0)
             {

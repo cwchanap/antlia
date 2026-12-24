@@ -9,12 +9,12 @@ public partial class Main : Node3D
     public BusController Bus = null!;
     public Hud Hud = null!;
     public Camera3D Camera = null!;
-    public bool CabView, Paused, Complete, MapOpen;
+    public bool CabView;
     public int StopIndex, Passengers;
     public float Boarding, Elapsed;
     private float? _arrivedAt;
-    public string Notice = "Welcome aboard. Pull into Middle Road, stop and press E.";
-    public float NoticeTime = 9;
+    public string Notice="", NoticeIcon="info"; // a short prompt that names what just happened
+    public float NoticeTime;
     public bool SelfTest;
     private OverspeedState _overspeed;
     private int _speedingEvents, _tripSpeedingEvents;
@@ -49,6 +49,8 @@ public partial class Main : Node3D
     private void BuildScene()
     {
         var args=OS.GetCmdlineUserArgs();
+        // Flags mark a check, a capture or a replay, which must not depend on what a player saved.
+        Settings.Load(args.Length==0);
         var shards=args.Where(a=>a.StartsWith("--shard")).ToArray();
         if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko")))
             throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko, not "+string.Join(" ",shards));
@@ -93,16 +95,17 @@ public partial class Main : Node3D
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
-        if(args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review" or "--tseung-kwan-o-review"))
+        if(args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review" or "--tseung-kwan-o-review" or "--ui-capture"))
         {
             _kerbGrid=null; // Rebuild the placement lookup only when a drive starts.
             CreateHud();
-            ShowRouteSelect();
+            ShowScreen(AppScreen.Main);
             ReleaseStartupBuffers();
             GD.Print($"ANTILA_MENU_READY: {Routes.Count} routes, {FreeDrivePlaces.Count} free drive starts");
             if(args.Contains("--sha-tin-district-review") || args.Contains("--tseung-kwan-o-review"))CallDeferred(MethodName.CaptureDistrict);
             else if(loadingCheck)CallDeferred(MethodName.RunLoadingCheck);
             else if(driveMemory)CallDeferred(MethodName.MeasureDriveMemory);
+            else if(args.Contains("--ui-capture"))CallDeferred(MethodName.CaptureUi);
             else if(_profileStartup)MeasureMenuMemory();
             return;
         }
@@ -133,8 +136,8 @@ public partial class Main : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--route-capture")) CallDeferred(MethodName.CaptureRoutes);
         if (args.Contains("--vehicle-capture")) CallDeferred(MethodName.CaptureVehicles);
         if (OS.GetCmdlineUserArgs().Contains("--building-review") || OS.GetCmdlineUserArgs().Contains("--footpath-review") || OS.GetCmdlineUserArgs().Contains("--road-review")) CallDeferred(MethodName.ReviewScenery);
-        // A fresh launch opens route select unless a check or capture drives it.
-        if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--sha-tin-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
+        // A fresh launch opens the main page unless a check or capture drives it.
+        if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--sha-tin-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowScreen(AppScreen.Main);
         ReleaseStartupBuffers();
         if(_profileStartup)MeasureMenuMemory();
     }
@@ -154,6 +157,7 @@ public partial class Main : Node3D
         AddChild(layer);
         Hud = new Hud { Game = this };
         layer.AddChild(Hud);
+        CreateScreens(layer);
     }
 
     private IEnumerable<(int Percent,string Stage)> BuildWorld()
@@ -632,16 +636,16 @@ public partial class Main : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if(IsLoading)return;
-        if(Menu)
+        if(Screen is not (AppScreen.Driving or AppScreen.Results))
         {
             if(e is InputEventKey or InputEventMouseButton or InputEventAction){MenuInput(e);Hud.QueueRedraw();}
             return;
         }
         if(e.IsActionPressed("pause"))
         {
-            if(MapOpen){CloseMap();return;}
-            Paused=!Paused;
-            Bus.SetPaused(Paused || Complete);
+            if(MapOpen)CloseMap();
+            else if(Complete)Back();
+            else TogglePause();
             return;
         }
         if(e.IsActionPressed("map"))
@@ -666,23 +670,24 @@ public partial class Main : Node3D
             if(!MapOverview && Hud.HandleMapInput(e))return;
             if(!e.IsActionPressed("mute") && e is not InputEventKey {Keycode:Key.F12})return;
         }
+        // Pause reads its own keys first: O is also the west coast drive.
+        if(PauseShown && KeyOf(e)==Key.O){OpenConfig();return;}
+        if((PauseShown || Complete) && KeyOf(e)==Key.Q){ShowScreen(AppScreen.Main);return;}
         if(TryFreeDriveShortcut(e))return;
         if(e.IsActionPressed("routes") && !MapOpen)
         {
-            if(HarbourDrive || Complete)ShowRouteSelect(); else FinishRoute(true);
+            if(Complete)ShowScreen(AppScreen.Routes); else EndDrive();
             return;
         }
-        if(Complete && e.IsActionPressed("confirm")){ShowRouteSelect();return;}
+        if(Complete && e.IsActionPressed("confirm")){ShowScreen(AppScreen.Routes);return;}
         if(Complete && !MapOpen && ResultsInput(e))return;
-        if(e.IsActionPressed("restart"))
-        {
-            if(Roaming)BeginRoaming();else BeginRoute(RouteIndex);
-            return;
-        }
+        if(e.IsActionPressed("restart")){Restart();return;}
         if(e.IsActionPressed("camera")) { SetCab(!CabView); return; }
         if(e.IsActionPressed("mute")) { AudioServer.SetBusMute(0,!AudioServer.IsBusMute(0)); return; }
         if(e is InputEventKey { Pressed:true, Keycode:Key.F12 }) { Capture(); return; }
         if(Paused || Complete || MapOpen)return;
+        if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click && Hud.PauseButton.HasPoint(Hud.Virtual(click.Position)))
+        { TogglePause(); return; }
         if(e.IsActionPressed("doors"))Bus.ToggleDoors();
         if(e.IsActionPressed("reverse"))Bus.ToggleReverse();
         if(e.IsActionPressed("horn"))Bus.Horn();
@@ -700,9 +705,9 @@ public partial class Main : Node3D
         UpdateCabInstruments();
     }
 
-    public void ShowNotice(string text) { Notice=text; NoticeTime=4; }
+    public void ShowNotice(string text,string icon) { Notice=text; NoticeIcon=icon; NoticeTime=4; }
 
-    private void QuitGame(int code=0)
+    internal void QuitGame(int code=0)
     {
         // Release temporary C# resource wrappers before Godot 4.6 tears down its instance bindings.
         GC.Collect();
@@ -873,7 +878,6 @@ public partial class Main : Node3D
                 StopIndex++;
                 Boarding=0;
                 if(StopIndex==Route.Stops.Count)FinishRoute(false);
-                else ShowNotice($"Passengers aboard. Close doors with E, then continue to {Route.Stops[StopIndex].Name}.");
                 Bus.Sound("stop-bell");
             }
             return;
@@ -888,7 +892,7 @@ public partial class Main : Node3D
             {
                 StopLog.Add((stop.Name,Elapsed,0,0,true));_arrivedAt=null;
                 StopIndex++;
-                ShowNotice($"{stop.Name} missed. Next stop: {Route.Stops[StopIndex].Name}.");
+                ShowNotice($"Missed {stop.Name}","x");
             }
         }
     }
@@ -1315,7 +1319,7 @@ public partial class Main : Node3D
                 var points=_harbourRoutes[3].Points;var p=points[node];var f=(points[node+1]-p).Normalized();
                 Bus.GlobalPosition=p-f.Cross(Vector3.Up)*1.8f;
                 Check(!Hud.OncomingLaneWarning,$"False island lane warning at node {node}, free drive {freeDrive}");
-                if(!freeDrive)Check(Hud.ServiceInstruction.StartsWith("Exploring"),$"Island node {node} displays a stop distance");
+                if(!freeDrive)Check(Hud.CurrentPrompt?.Label=="Find the route",$"Island node {node} must ask to find the route");
             }
             foreach(bool southbound in new[]{false,true})
                 foreach(float lane in new[]{-7.3f,7.3f})
@@ -1331,7 +1335,7 @@ public partial class Main : Node3D
             Check(!Hud.OncomingLaneWarning,"Haiphong junction must allow turning across Nathan Road");
             Bus.GlobalPosition=Map.At(120,7.3f)+Vector3.Down*32;
             Check(!Hud.OncomingLaneWarning,"Below-road tunnel pose must not warn about Nathan Road");
-            if(!freeDrive)Check(Hud.ServiceInstruction.StartsWith("Exploring"),"Below-road pose displays service guidance");
+            if(!freeDrive)Check(Hud.CurrentPrompt?.Label=="Find the route","Below-road pose displays service guidance");
             var south=Map.At(0,7.3f)-Map.Forward(0)*2000;
             var north=Map.At(Map.Length,7.3f)+Map.Forward(Map.Length)*2000;
             foreach(var p in new[]{south,north})
@@ -1343,12 +1347,12 @@ public partial class Main : Node3D
         var bay=Route.Stops[0];
         void Pose(float distance){PlaceOnRoute(distance);NoticeTime=0;}
         Pose(bay.Distance-33);
-        Check(Hud.ServiceInstruction.StartsWith("33 m"),"approach distance changed");
+        Check(Hud.StopDistance=="33 m" && Hud.CurrentPrompt==null,"approach distance changed");
         Pose(bay.Distance);
-        Check(Hud.ServiceInstruction=="Stop & press E to open doors","boarding instruction missing");
-        Bus.ToggleDoors();Check(Hud.ServiceInstruction=="Boarding passengers…","Open-door boarding instruction missing");Bus.ToggleDoors();
+        Check(Hud.CurrentPrompt is {Key:"E",Label:"Open doors"},"boarding instruction missing");
+        Bus.ToggleDoors();Check(Hud.CurrentPrompt is {Icon:"users",Key:""},"Open-door boarding instruction missing");Bus.ToggleDoors();
         Pose(bay.Distance+25);
-        Check(Hud.ServiceInstruction.StartsWith("Stop missed"),"missed-stop instruction changed");
+        Check(Hud.CurrentPrompt is {Key:"R",Label:"Reverse or reset"},"missed-stop instruction changed");
 
         Bus.Position=Map.At(220);var street=CurrentStreet();var anchor=Bus.Position;
         Check(street=="NATHAN ROAD","Initial street lookup must find Nathan Road");
@@ -1391,7 +1395,7 @@ public partial class Main : Node3D
         Check(CurrentStreet()=="NATHAN ROAD","Named street must restore after an unnamed connector");
         Bus.GlobalTransform=saved;NoticeTime=notice;HarbourDrive=harbour;StopIndex=stopIndex;_progress=progress;
         if(failures.Count>0)throw new Exception(string.Join("; ",failures));
-        GD.Print($"ANTILA_HUD_CHECKS_OK: north/south correct and oncoming lanes in both modes; turning/junction guards; island, depth and endpoint exploration; distance/boarding/missed-stop guidance; street cache movement and vertical/route jumps; {unnamed.Length} unnamed links and named-street restore");
+        GD.Print($"ANTILA_HUD_CHECKS_OK: north/south correct and oncoming lanes in both modes; turning/junction guards; island, depth and endpoint exploration; distance, boarding and missed-stop prompts; street cache movement and vertical/route jumps; {unnamed.Length} unnamed links and named-street restore");
     }
 
     private static float TaxiSpawnDistance(int index)=>172+index*145;

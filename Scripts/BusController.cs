@@ -6,6 +6,7 @@ using System.Linq;
 public partial class BusController : CharacterBody3D
 {
     public float Speed { get; private set; }
+    internal void StageSpeed(float kmh) => Speed = kmh / 3.6f; // for captures of the dial
     public float Steering { get; private set; }
     public bool DoorsOpen { get; private set; }
     // The service request ends on close, but the plug doors still have to slide and seat.
@@ -24,7 +25,7 @@ public partial class BusController : CharacterBody3D
     public float Nose => Profile.Nose;
     public Node3D Coach = null!;
     public Node3D Model = null!;
-    public Action<string>? Notify;
+    public Action<string,string>? Notify; // label and icon
     public Action<Transform3D, Transform3D>? Moved;
     public Action<Vector3>? BeforeReset;
     public Action? BeforePhysics;
@@ -267,7 +268,7 @@ public partial class BusController : CharacterBody3D
                 if(AutomaticTest)GD.Print($"ANTILA_TEST_CONTACT: at={GlobalPosition}, point={hit.GetPosition()}, normal={hit.GetNormal()}, collider={(hit.GetCollider() as Node)?.GetPath()}");
                 _collisionCooldown = 2;
                 Sound("contact");
-                Notify?.Invoke("Contact — brake and give yourself more room");
+                Notify?.Invoke("Contact","zap");
             }
             Speed = 0;
             break;
@@ -277,11 +278,9 @@ public partial class BusController : CharacterBody3D
         _wheelAngle=(_wheelAngle-Speed/Profile.WheelRadius*dt)%Mathf.Tau;
         var roll=new Basis(Vector3.Right,_wheelAngle);
         foreach(var (wheel,rest) in _wheels)wheel.Basis=roll*rest;
-        bool wasClosing = !DoorsOpen && DoorInterlock;
         _doorAmount = Mathf.MoveToward(_doorAmount, DoorsOpen?1:0, dt*1.6f);
         foreach (var (node,closed) in _doors)
             node.Position=closed+DoorOffset(node,_doorAmount);
-        if(wasClosing && !DoorInterlock)Notify?.Invoke("Doors closed — ready to depart");
         float blend=1-Mathf.Exp(-4*dt);
         var engine=_audio["engine"];
         // ponytail: one pitched engine loop; add RPM layers with a simulated gearbox.
@@ -321,23 +320,21 @@ public partial class BusController : CharacterBody3D
         if (!Profile.Doors) return false;
         if (Mathf.Abs(Speed) > .15f)
         {
-            Notify?.Invoke("Stop completely before opening the doors");
+            Notify?.Invoke("Stop first","door-open");
             return false;
         }
         DoorsOpen = !DoorsOpen;
         Speed = 0;
         _audio["door-open"].Stop();_audio["door-close"].Stop();
         Sound(DoorsOpen?"door-open":"door-close");
-        Notify?.Invoke(DoorsOpen ? "Doors open — parking brake engaged" :
-            DoorInterlock ? "Doors closing — parking brake engaged" : "Doors closed — ready to depart");
         return true;
     }
 
     public void ToggleReverse()
     {
-        if (Kmh > .5f) { Notify?.Invoke("Stop before changing gear"); return; }
+        if (Kmh > .5f) { Notify?.Invoke("Stop first","arrow-up-down"); return; }
         Reverse = !Reverse;
-        Notify?.Invoke(Reverse ? "Reverse selected — check behind you" : "Drive selected");
+        if(Reverse)Notify?.Invoke("Check behind you","arrow-up-down");
     }
 
     public void Sound(string name) => _audio[name].Play();

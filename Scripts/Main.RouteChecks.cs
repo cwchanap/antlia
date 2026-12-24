@@ -93,39 +93,94 @@ public partial class Main
         GD.Print($"ANTILA_ROUTE_DATA_OK: {Routes.Count} routes assembled and drivable");
     }
 
+    // Clicks and keys through the real input path, as a player gives them. A button acts on release, and
+    // only once the pointer has moved over it.
+    private void PushClick(Vector2 at)
+    {
+        using(var move=new InputEventMouseMotion {Position=at,GlobalPosition=at})GetViewport().PushInput(move,true);
+        foreach(bool pressed in new[]{true,false})
+        {
+            using var e=new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=pressed,Position=at,GlobalPosition=at};
+            GetViewport().PushInput(e,true);
+        }
+    }
+
+    private void PushClick(Control control)=>PushClick(control.GetGlobalRect().GetCenter());
+
+    private void PushKey(Key key,bool ctrl=false,long unicode=0)
+    {
+        foreach(bool pressed in new[]{true,false})
+        {
+            using var e=new InputEventKey {Keycode=key,PhysicalKeycode=key,CtrlPressed=ctrl && pressed,Unicode=pressed?unicode:0,Pressed=pressed};
+            GetViewport().PushInput(e,true);
+        }
+    }
+
+    // Main page, lobby and config: keys and clicks reach their buttons, and Esc goes back one level.
+    private async Task CheckMenuScreens()
+    {
+        void Check(bool ok,string message){if(!ok)throw new Exception("Menu screens: "+message);}
+        async Task Frame()=>await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        var main=Ui<MainScreen>();var lobby=Ui<LobbyScreen>();var config=Ui<ConfigScreen>();
+        ShowScreen(AppScreen.Main);await Frame();
+        Check(Menu && main.Visible && !lobby.Visible && !config.Visible,"the main page must be the only screen up");
+        PushKey(Key.Escape);Check(Screen==AppScreen.Main,"Esc must stay on the main page");
+        PushKey(Key.Enter);Check(Screen==AppScreen.Lobby && lobby.Visible && !main.Visible,"Enter must start the game");
+        await Frame();
+        PushKey(Key.Enter);Check(Screen==AppScreen.Routes && !lobby.Visible,"the lobby's first card must open the routes");
+        PushKey(Key.Escape);Check(Screen==AppScreen.Lobby,"Esc must leave the routes");
+        await Frame();
+        PushKey(Key.Right);PushKey(Key.Enter);Check(Screen==AppScreen.FreeDrive,"the lobby's second card must open free drive");
+        PushClick(UiKit.BackButton.GetCenter());Check(Screen==AppScreen.Lobby,"the back button must leave free drive");
+        await Frame();
+        PushClick(lobby.GetNode<Button>("Route"));Check(Screen==AppScreen.Routes,"a click must open the routes");
+        PushClick(UiKit.BackButton.GetCenter());Check(Screen==AppScreen.Lobby,"the back button must leave the routes");
+        await Frame();
+        PushClick(lobby.GetNode<Button>("Back"));Check(Screen==AppScreen.Main,"the lobby's back button must return");
+        await Frame();
+        PushClick(main.GetNode<Button>("Start"));Check(Screen==AppScreen.Lobby,"a click must start the game");
+        PushKey(Key.Escape);Check(Screen==AppScreen.Main,"Esc must leave the lobby");
+        await Frame();
+        PushClick(main.GetNode<Button>("Config"));Check(Screen==AppScreen.Config && config.Visible,"Config must open");
+        await Frame();
+        float volume=Settings.Volume;
+        bool Heard()=>Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(0),Mathf.LinearToDb(Mathf.Max(Settings.Volume,.0001f)));
+        PushKey(Key.Left);Check(Settings.Volume<volume && Heard(),"left must turn the sound down");
+        PushKey(Key.Right);Check(Mathf.IsEqualApprox(Settings.Volume,volume) && Heard(),"right must turn it back up");
+        bool full=Settings.Fullscreen;
+        PushClick(config.GetNode<Button>("Fullscreen"));Check(Settings.Fullscreen!=full,"the fullscreen switch must toggle");
+        PushClick(config.GetNode<Button>("Fullscreen"));Check(Settings.Fullscreen==full,"the fullscreen switch must toggle back");
+        bool cab=StartInCab;
+        PushClick(config.GetNode<Button>(cab?"Chase":"Cab"));Check(StartInCab!=cab,"the starting camera must change");
+        PushClick(config.GetNode<Button>(cab?"Cab":"Chase"));Check(StartInCab==cab,"the starting camera must change back");
+        PushKey(Key.Escape);Check(Screen==AppScreen.Main && !config.Visible,"Esc must close config");
+    }
+
     private async void RunRouteMenuCheck()
     {
         try{await CheckRouteMenu();QuitGame();}
         catch(Exception error){GD.PushError("ANTILA_ROUTE_MENU_FAILED: "+error);QuitGame(1);}
     }
 
-    // Route select, briefing and results paging through the real input path: the GUI first, then the game.
-    // It needs the HUD but no world, so it runs without the binary assets.
+    // The menus, the route list, the briefing, the free drive screen and the results through the real input
+    // path: the GUI first, then the game. It needs the HUD but no world, so it runs without the binary assets.
     private async Task CheckRouteMenu()
     {
         void Check(bool ok,string message){if(!ok)throw new Exception("Route menu: "+message);}
         async Task Frame()=>await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-        void Push(InputEvent e){using(e)GetViewport().PushInput(e,true);}
-        void Press(Key key,bool ctrl=false,long unicode=0)
-        {
-            Push(new InputEventKey {Keycode=key,PhysicalKeycode=key,CtrlPressed=ctrl,Unicode=unicode,Pressed=true});
-            Push(new InputEventKey {Keycode=key,PhysicalKeycode=key});
-        }
+        void Press(Key key,bool ctrl=false,long unicode=0)=>PushKey(key,ctrl,unicode);
         // Each character arrives with the key that a shortcut would see.
         async Task Type(string text)
         {
             foreach(char c in text)Press(c==' '?Key.Space:char.IsAsciiLetterOrDigit(c)?(Key)char.ToUpperInvariant(c):Key.None,unicode:c);
             await Frame();
         }
-        void Click(Rect2 button)
-        {
-            var at=button.GetCenter()*Hud.GetViewportRect().Size/new Vector2(1440,900);
-            foreach(bool pressed in new[]{true,false})Push(new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=pressed,Position=at,GlobalPosition=at});
-        }
+        void Click(Rect2 button)=>PushClick(button.GetCenter()*Hud.GetViewportRect().Size/new Vector2(1440,900));
         void AreaChip(string area)=>Click(Hud.FilterChips().Areas.Single(c=>c.Area==area).Rect);
         void LengthChip(int band)=>Click(Hud.FilterChips().Lengths.Single(c=>c.Length==band).Rect);
         string Results()=>string.Join(",",Listed.Select(i=>Routes[i].Number));
-        bool Idle()=>Menu && !Briefing && !IsLoading && !HarbourDrive;
+        bool Idle()=>Screen==AppScreen.Routes && !IsLoading && !HarbourDrive;
+        bool Briefed()=>Screen==AppScreen.Briefing && !IsLoading && !HarbourDrive;
         // What the menu should show comes from the catalog, so adding a route needs no change here.
         static string Numbers(IEnumerable<ServiceRoute> routes)=>string.Join(",",routes.Select(r=>r.Number));
         List<ServiceRoute> Found(string query)=>Routes.Where(r=>r.Number.StartsWith(query,StringComparison.OrdinalIgnoreCase) ||
@@ -138,14 +193,15 @@ public partial class Main
         const int cards=Hud.CardsPerPage;
         int pages=Pages(Routes.Count,cards),last=(pages-1)*cards;
 
-        ShowRouteSelect();Hud.ClearSearch();PreviewRoute(0);await Frame();
+        await CheckMenuScreens();
+        ShowScreen(AppScreen.Routes);Hud.ClearSearch();PreviewRoute(0);await Frame();
         bool muted=AudioServer.IsBusMute(0);
         Check(Results()==every && CardPage==0,"every route must be listed, from the first page: "+Results());
 
-        // Keys typed past the unfocused search box must not load a drive: guided keys need the free drive card.
+        // Keys typed past the unfocused search box must not load a drive: guided keys need the free drive screen.
         foreach(var key in FreeDriveShortcuts.Select(s=>s.Key).Concat(new[]{Key.Z,Key.Bracketleft,Key.Bracketright,Key.Slash,Key.Backslash})
             .Where(k=>k<Key.Key1 || k>=Key.Key1+cards))Press(key);
-        Check(Idle() && !ChoosingFreeDrive && RouteIndex==0,"a guided drive key on a route card must do nothing");
+        Check(Idle() && RouteIndex==0,"a guided drive key on the route list must do nothing");
 
         // Card pages: arrows, pager buttons, number keys and clicks.
         Check(pages>1,"the pager checks need a second page of routes");
@@ -165,14 +221,16 @@ public partial class Main
         Click(Hud.NextCards);Check(RouteIndex==cards,"the next button must page");
         Click(Hud.PreviousCards);Check(RouteIndex==0,"the previous button must page");
         Click(Hud.RouteCard(2));Check(Idle() && RouteIndex==2,"a click must select a card");
-        Click(Hud.RouteCard(2));Check(Briefing && RouteIndex==2,"a second click must open the briefing");
-        Click(Hud.BackButton);Check(Idle(),"the back button must leave the briefing");
+        Click(Hud.RouteCard(2));Check(Briefed() && RouteIndex==2,"a second click must open the briefing");
+        Click(UiKit.BackButton);Check(Idle(),"the back button must leave the briefing");
+        Click(Hud.ContinueButton);Check(Briefed() && RouteIndex==2,"Continue must open the briefing");
+        Press(Key.Escape);Check(Idle(),"Esc must leave the briefing");
 
         // Chips come from the catalog and fit their column.
         var (areas,lengths)=Hud.FilterChips();
         Check(areas.Select(c=>c.Area).SequenceEqual(Routes.Select(r=>r.Area).Distinct().Prepend("")),"one chip per area");
         Check(areas.Select(c=>c.Rect).Concat(lengths.Select(c=>c.Rect)).All(r=>r.Position.X>=60 && r.End.X<=580) &&
-            Hud.RouteCard(cards-1).End.Y<=Hud.PreviousCards.Position.Y,"chips and cards must fit above the pager");
+            Hud.RouteCard(0).Size.Y>=70 && Hud.RouteCard(cards-1).End.Y<=Hud.PreviousCards.Position.Y,"chips and cards must fit above the pager");
         // The area with the most length bands, so that adding a length chip can narrow it.
         var area=Routes.GroupBy(r=>r.Area).MaxBy(g=>g.Select(Band).Distinct().Count())!.ToList();
         int kept=area.Contains(Route)?RouteIndex:Routes.IndexOf(area[0]);
@@ -183,19 +241,23 @@ public partial class Main
         Filter.Area="nowhere";ApplyFilter();await Frame();
         Check(Listed.Count==0,"an empty combination must list nothing: "+Results());
         int held=RouteIndex;
-        Press(Key.Enter);Press(Key.Key1);Press(Key.Right);Click(Hud.RouteCard(0));
-        Check(Idle() && !ChoosingFreeDrive && RouteIndex==held,"an empty list must not open or start anything");
-        Press(Key.Down);Press(Key.Up);Check(Idle() && ChoosingFreeDrive,"free drive must stay selectable with no routes");
-        Press(Key.Escape);LengthChip(0);AreaChip("");
-        Check(!ChoosingFreeDrive && Results()==every && RouteIndex==held,"clearing the chips must restore the list and selection");
+        Press(Key.Enter);Press(Key.Key1);Press(Key.Right);Click(Hud.RouteCard(0));Click(Hud.ContinueButton);
+        Press(Key.Down);Press(Key.Up);
+        Check(Idle() && RouteIndex==held,"an empty list must not open or start anything");
+        Press(Key.Escape);Check(Screen==AppScreen.Lobby,"Esc must go back with no routes listed");
+        await Frame();
+        ShowScreen(AppScreen.FreeDrive);Press(Key.Escape);Check(Screen==AppScreen.Lobby,"free drive must stay reachable with no routes listed");
+        ShowScreen(AppScreen.Routes);await Frame();
+        LengthChip(band);AreaChip(""); // a second click on the chosen length lifts it
+        Check(Idle() && Filter.Length==0 && Results()==every && RouteIndex==held,"clearing the chips must restore the list and selection");
 
         // The search box takes every key while it has focus.
         Press(Key.F,ctrl:true);Check(Idle() && Hud.Searching,"Ctrl+F must focus the search box, not start the F drive");
         await Type("tv 4");
         Press(Key.Tab);Press(Key.Left);Press(Key.Right);
-        Check(Idle() && !ChoosingFreeDrive && Filter.Query=="tv 4" && AudioServer.IsBusMute(0)==muted,
-            $"typing must not reach shortcuts, free drive or mute: '{Filter.Query}'");
-        Press(Key.Escape);Check(!Hud.Searching && Filter.Query=="" && Results()==every,"Esc must clear and leave the search");
+        Check(Idle() && Filter.Query=="tv 4" && AudioServer.IsBusMute(0)==muted,
+            $"typing must not reach shortcuts or mute: '{Filter.Query}'");
+        Press(Key.Escape);Check(Idle() && !Hud.Searching && Filter.Query=="" && Results()==every,"Esc must clear and leave the search");
 
         PreviewRoute(0);Click(Hud.SearchBox);Check(Hud.Searching,"a click must focus the search box");
         await Type("sun tin wai");
@@ -209,9 +271,11 @@ public partial class Main
         }
         int above=shown[(start+shown.Count-1)%shown.Count];
         Press(Key.Up);Press(Key.Enter);
-        Check(Briefing && !Hud.Searching && !IsLoading && RouteIndex==above,"Enter must brief the selected result");
+        Check(Briefed() && !Hud.Searching && RouteIndex==above,"Enter must brief the selected result");
         Press(Key.Escape);Check(Idle() && Filter.Query=="sun tin wai","the search must survive the briefing");
-        Press(Key.Escape);Check(Filter.Query=="" && Results()==every,"Esc outside the box must clear the search");
+        Press(Key.Escape);Check(Idle() && Filter.Query=="" && Results()==every,"Esc outside the box must clear the search");
+        Press(Key.Escape);Check(Screen==AppScreen.Lobby,"Esc with nothing to clear must go back to the lobby");
+        ShowScreen(AppScreen.Routes);await Frame();
 
         // Both languages, either case, part of a number, an operator and an operator's number. New text
         // opens on its own route number, else on the first result, even from another result further down.
@@ -221,7 +285,7 @@ public partial class Main
         foreach(var query in queries)
         {
             var found=Found(query);
-            Press(Key.Escape);
+            Hud.ClearSearch();
             if(found.Count>0)PreviewRoute(Routes.IndexOf(found[^1]));
             Click(Hud.SearchBox);await Type(query);
             Check(found.Count>0 && Results()==Numbers(found),$"search '{query}' listed {Results()}, not {Numbers(found)}");
@@ -231,17 +295,17 @@ public partial class Main
         // Only new text takes the exact number: after an arrow, Enter and the chips keep the result it reached.
         string number=Routes.Select(r=>r.Number).FirstOrDefault(n=>Found(n).Count>1)??"";
         Check(number!="","the arrow checks need a number that also lists another route");
-        Press(Key.Escape);Click(Hud.SearchBox);await Type(number);
+        Hud.ClearSearch();Click(Hud.SearchBox);await Type(number);
         Press(Key.Down);
         int arrowed=RouteIndex;
         Press(Key.Enter);
-        Check(Briefing && RouteIndex==arrowed && Route.Number!=number,$"{number}, Down, Enter briefed {Route.Number}");
+        Check(Briefed() && RouteIndex==arrowed && Route.Number!=number,$"{number}, Down, Enter briefed {Route.Number}");
         Press(Key.Escape);AreaChip("");
-        Check(RouteIndex==arrowed,$"a chip that keeps the arrowed route selected {Route.Number}");
+        Check(Idle() && RouteIndex==arrowed,$"a chip that keeps the arrowed route selected {Route.Number}");
         // A route's number selects that route, even from another route that the number also lists.
         foreach(var route in Routes)
         {
-            Press(Key.Escape);PreviewRoute(Routes.IndexOf(Found(route.Number).LastOrDefault(r=>r!=route)??route));
+            Hud.ClearSearch();PreviewRoute(Routes.IndexOf(Found(route.Number).LastOrDefault(r=>r!=route)??route));
             Click(Hud.SearchBox);await Type(route.Number);
             Check(Route==route,$"typing {route.Number} selected {Route.Number}");
         }
@@ -250,34 +314,36 @@ public partial class Main
         Check(Idle() && Hud.Searching && Listed.Count==0,"no match must not open or start anything");
         Click(Hud.ClearSearchButton);Check(!Hud.Searching && Filter.Query=="" && Results()==every,"the clear button must reset the search");
         Click(Hud.SearchBox);Click(Hud.ClearSearchButton);Check(!Hud.Searching,"the clear button must leave an empty search box");
-        Click(Hud.SearchBox);await Type("281");Click(Hud.FreeCard);
-        Check(ChoosingFreeDrive && !Hud.Searching && Filter.Query=="281","a click elsewhere must leave the search box");
-        Press(Key.F,ctrl:true);Check(Hud.Searching && !ChoosingFreeDrive,"searching leaves free drive");
+        Click(Hud.SearchBox);await Type("281");Click(new Rect2(990,440,20,20));
+        Check(Idle() && !Hud.Searching && Filter.Query=="281","a click elsewhere must leave the search box");
+        Press(Key.F,ctrl:true);Check(Idle() && Hud.Searching,"Ctrl+F must return to the search box");
         Press(Key.Escape);
 
-        // The vehicle picker is on the free drive card, and the search box keeps its keys.
+        // The vehicle picker and the starting points are on the free drive screen; the search box keeps its keys.
         var picked=Vehicle;Vehicle=FreeDriveVehicles[0];
         Click(Hud.SearchBox);Press(Key.Bracketright,unicode:']');Press(Key.Bracketleft,unicode:'[');await Frame();
         Check(Idle() && Hud.Searching && Vehicle==FreeDriveVehicles[0] && Filter.Query=="][",
             $"brackets must type in the search box: '{Filter.Query}', {Vehicle.Name}");
-        Press(Key.Escape);Click(Hud.FreeCard);
-        Press(Key.Bracketright);Check(Idle() && ChoosingFreeDrive && Vehicle==FreeDriveVehicles[1],"] on the free drive card must take the next vehicle");
-        Press(Key.Bracketleft);Check(Idle() && Vehicle==FreeDriveVehicles[0],"[ must go back");
-        Click(Hud.VehicleChip(2));Check(Idle() && Vehicle==FreeDriveVehicles[2],"a chip must pick its vehicle");
+        Press(Key.Escape);ShowScreen(AppScreen.FreeDrive);await Frame();
+        Press(Key.Bracketright);Check(Screen==AppScreen.FreeDrive && Vehicle==FreeDriveVehicles[1],"] on the free drive screen must take the next vehicle");
+        Press(Key.Bracketleft);Check(Screen==AppScreen.FreeDrive && Vehicle==FreeDriveVehicles[0],"[ must go back");
+        Click(Hud.VehicleChip(2));Check(Screen==AppScreen.FreeDrive && Vehicle==FreeDriveVehicles[2],"a vehicle tile must pick its vehicle");
         Vehicle=picked;
+        int place=FreeDrivePlace;
+        Click(Hud.PlaceButton(3));Check(Screen==AppScreen.FreeDrive && FreeDrivePlace==3,"a starting point must be clickable");
+        Press(Key.Right);Check(FreeDrivePlace==4,"right must take the next starting point");
+        Press(Key.Left);Check(FreeDrivePlace==3,"left must take the previous starting point");
+        FreeDrivePlace=place;
 
-        // Stop pages: the preview's buttons, then the briefing's buttons and arrows.
-        PreviewRoute(Index("1"));
-        Click(Hud.NextStops);Check(StopPage==1,"preview next stops");
-        Click(Hud.NextStops);Click(Hud.NextStops);Check(StopPage==2,"the last stop page must not wrap");
-        Click(Hud.PreviousStops);Check(StopPage==1,"preview previous stops");
-        Press(Key.Enter);Check(Briefing && StopPage==0,"the briefing starts at the first stops");
-        Press(Key.Right);Press(Key.Right);Press(Key.Right);Check(StopPage==2,"briefing arrows");
+        // Stop pages: the briefing's buttons and arrows.
+        ShowScreen(AppScreen.Routes);PreviewRoute(Index("1"));await Frame();
+        Press(Key.Enter);Check(Briefed() && StopPage==0,"the briefing starts at the first stops");
+        Press(Key.Right);Press(Key.Right);Press(Key.Right);Check(StopPage==2,"briefing arrows, and the last stop page must not wrap");
         Press(Key.Left);Click(Hud.PreviousBriefingStops);Check(StopPage==0,"briefing previous button");
         Click(Hud.NextBriefingStops);Check(StopPage==1 && RouteIndex==Index("1"),"briefing next button");
-        bool cab=BriefingCab;
-        Click(Hud.CameraButton);Check(BriefingCab!=cab,"the camera line must be clickable");
-        Press(Key.C);Check(BriefingCab==cab,"C must switch the camera back");
+        bool cab=StartInCab;
+        Click(cab?Hud.ChaseButton:Hud.CabButton);Check(StartInCab!=cab,"the camera toggle must be clickable");
+        Press(Key.C);Check(StartInCab==cab,"C must switch the camera back");
         Press(Key.Escape);Check(Idle() && StopPage==0,"Esc must return from the briefing");
         for(int next=0;next<Route.StopCount;next++)
         {
@@ -285,16 +351,24 @@ public partial class Main
             Check(next>=first && next<first+count,$"the M map must keep stop {next+1} in view");
         }
 
-        // The results table pages too.
-        Menu=false;Complete=true;ResultPage=0;
+        // The results: one dot per stop, arrows and clicks pick one, and the tiles and keys lead on.
         StopLog.Clear();StopLog.AddRange(Route.Stops.Select(stop=>(stop.Name,0f,0f,0,false)));
-        Press(Key.Right);Press(Key.Right);Press(Key.Right);Check(ResultPage==2,"results arrows");
-        Press(Key.Left);Check(ResultPage==1,"results back");
-        Click(Hud.PreviousResults);Check(ResultPage==0,"results previous button");
-        Click(Hud.NextResults);Check(ResultPage==1 && Complete,"results next button");
-        StopLog.Clear();Complete=false;ResultPage=0;
-        ShowRouteSelect();PreviewRoute(0);
-        GD.Print($"ANTILA_ROUTE_MENU_OK: {Routes.Count} routes; card and stop pages, chips, search, empty results, key capture and the vehicle picker");
+        var results=Ui<ResultsScreen>();
+        async Task Finish(){ResultStop=0;Complete=true;await Frame();}
+        await Finish();
+        Check(results.Visible && results.GetNode("Stops").GetChildCount()==Route.StopCount,"one result dot per stop");
+        Press(Key.Right);Press(Key.Right);Check(ResultStop==2,"results arrows");
+        Press(Key.Left);Check(ResultStop==1,"results back");
+        for(int i=0;i<Route.StopCount;i++)Press(Key.Right);
+        Check(ResultStop==Route.StopCount-1,"the last stop must not wrap");
+        PushClick(results.GetNode<Button>("Stops/Stop3"));Check(ResultStop==3 && Complete,"a dot must pick its stop");
+        Press(Key.Enter);Check(Screen==AppScreen.Routes && !results.Visible,"Enter must leave the results for the routes");
+        await Finish();Press(Key.Q);Check(Screen==AppScreen.Main,"Q must leave the results for the main page");
+        await Finish();PushClick(results.GetNode<Button>("Other"));Check(Screen==AppScreen.Routes,"the other route tile must open the routes");
+        await Finish();PushClick(results.GetNode<Button>("MainPage"));Check(Screen==AppScreen.Main,"the main page tile must open the main page");
+        StopLog.Clear();
+        ShowScreen(AppScreen.Routes);PreviewRoute(0);
+        GD.Print($"ANTILA_ROUTE_MENU_OK: {Routes.Count} routes; main page, lobby and config, card and briefing stop pages, chips, search, empty results, key capture, free drive picks and results");
     }
 
     // The bus model's steering and pedals without physics, so a bend it cannot take shows up before a world drive.
@@ -478,21 +552,30 @@ public partial class Main
         await OpenAtStop();AdvanceService(3.95f);
         Check(_departed.Count==1 && OnBoard==Passengers-alighting && _seats.Count(s=>s.Visible)==_riding.Count,"second stop must keep total carried separate from the live load");
         GD.Print("ANTILA_BOARDING_OK: staggered entry, interrupted entry and exit, matching seats and live load");
-        BeginRoute(0);ShowRouteSelect();
+        BeginRoute(0);ShowScreen(AppScreen.Routes);
         await CheckRouteMenu();
-        // Route select, briefing, abandonment and the results screen run through the same input actions as play.
-        BeginRoute(0);ShowRouteSelect();
+        // Route select, briefing, pause, abandonment and the results screen run through the same input actions as play.
+        BeginRoute(0);ShowScreen(AppScreen.Routes);
         Check(OnBoard==0 && _seats.All(s=>!s.Visible) && _departed.Count==0,"route change retained riders");
-        Check(Menu && !Briefing && !Bus.IsPhysicsProcessing() && Route.Waiting.All(w=>w.Visible),"route select must pause the bus on the chosen route");
+        Check(Screen==AppScreen.Routes && Menu && !Bus.IsPhysicsProcessing() && Route.Waiting.All(w=>w.Visible),"route select must pause the bus on the chosen route");
         Press("menu_down");Check(Route==Routes[1] && Routes[0].Waiting.All(w=>!w.Visible) && Routes[1].Waiting.All(w=>w.Visible),"menu down must preview the next route");
-        Press("menu_up");Press("menu_up");Check(ChoosingFreeDrive,"menu up must wrap to free drive");
-        Press("menu_up");Check(Route==Routes[^1] && !ChoosingFreeDrive,"menu up from free drive must select the last route");
-        Press("menu_down");Check(ChoosingFreeDrive,"menu down from the last route must select free drive");
-        Press("menu_down");Press("confirm");Check(Briefing && Route==Routes[0],"enter must open the briefing");
-        Press("pause");Check(Menu && !Briefing,"escape must return from the briefing");
+        Press("menu_up");Press("menu_up");Check(Route==Routes[^1],"menu up from the first route must wrap to the last");
+        Press("menu_down");Check(Route==Routes[0],"menu down from the last route must wrap to the first");
+        Press("confirm");Check(Screen==AppScreen.Briefing && Route==Routes[0],"enter must open the briefing");
+        Press("pause");Check(Screen==AppScreen.Routes,"escape must return from the briefing");
         Press("menu_down");Press("confirm");Press("confirm");
-        Check(!Menu && !Briefing && Route==Routes[1] && Bus.IsPhysicsProcessing() && StopIndex==0 && StopLog.Count==0,"enter on the briefing must start the route");
+        Check(Screen==AppScreen.Driving && !Paused && Route==Routes[1] && Bus.IsPhysicsProcessing() && StopIndex==0 && StopLog.Count==0,"enter on the briefing must start the route");
         Check(Bus.Position.DistanceTo(Route.Path.At(Route.Start,Route.LaneAt(Route.Start)))<.5f,"a route must start at its first lane position");
+        // Pause: Esc and the HUD's button open it; its tiles and keys resume, configure, end or leave.
+        var pause=Ui<PauseScreen>();
+        Press("pause");Check(PauseShown && pause.Visible && !Menu && !Bus.IsPhysicsProcessing(),"Esc must pause the drive");
+        PushKey(Key.O);Check(Screen==AppScreen.Config && !pause.Visible && !Bus.IsPhysicsProcessing(),"O on the pause must open config, not a drive");
+        PushKey(Key.Escape);Check(PauseShown && pause.Visible && !Bus.IsPhysicsProcessing() && Route==Routes[1],"Esc in config must return to the pause");
+        PushClick(pause.GetNode<Button>("Config"));Check(Screen==AppScreen.Config,"the config tile must open config");
+        PushKey(Key.Escape);PushClick(pause.GetNode<Button>("Resume"));
+        Check(!Paused && !pause.Visible && Bus.IsPhysicsProcessing(),"Resume must continue the drive");
+        PushClick(Hud.PauseButton.GetCenter());Check(PauseShown && !Bus.IsPhysicsProcessing(),"the pause button must pause");
+        PushKey(Key.Escape);Check(!Paused && Bus.IsPhysicsProcessing(),"Esc must resume");
         var first=Route.Stops[0];
         PlaceOnRoute(first.Distance+35);
         AdvanceService(.1f);
@@ -507,28 +590,35 @@ public partial class Main
         AdvanceService(.1f);Check(StopIndex==Route.Stops.Count-1 && !Complete,"the terminus is never skipped");
         Press("routes");
         Check(Complete && Abandoned && !Bus.IsPhysicsProcessing() && !AudioClip("music").Playing,"tab must end the route and show its results");
-        Press("confirm");Check(Menu && !Complete && Route==Routes[driven],"enter on the results must return to route select");
-        // A free drive shows no service on the blinds or the map, whether started from the free drive card or mid-route.
+        Press("confirm");Check(Screen==AppScreen.Routes && Route==Routes[driven],"enter on the results must return to route select");
+        BeginRoute(driven);Press("pause");
+        Check(pause.GetNode<Label>("End/Caption").Text=="End route","the pause must offer to end the route");
+        PushClick(pause.GetNode<Button>("End"));
+        Check(Complete && Abandoned && !pause.Visible && !Bus.IsPhysicsProcessing(),"the end route tile must show the results");
+        PushKey(Key.Q);Check(Screen==AppScreen.Main && !Bus.IsPhysicsProcessing(),"Q on the results must return to the main page");
+        BeginRoute(driven);Press("pause");PushKey(Key.Q);
+        Check(Screen==AppScreen.Main && !Paused && !Abandoned && !Bus.IsPhysicsProcessing() && Route==Routes[driven],"Q on the pause must return to the main page");
+        // A free drive shows no service on the blinds or the map, whether started from the free drive screen or mid-route.
         bool NoService()=>HarbourDrive && _frontBlind!.Text=="NOT IN SERVICE" && _rearBlind!.Text=="" && !Hud.MapShowsService;
         bool Restored()=>_frontBlind!.Text==$"{Route.Number}  {Route.Destination.ToUpper()}" && _rearBlind!.Text==Route.Number && Hud.MapShowsService;
         foreach(var (key,drive) in new[]{(Key.T,0),(Key.P,12),(Key.Y,13)})
         {
-            PreviewRoute(driven);ChoosingFreeDrive=true;_UnhandledInput(new InputEventKey {Keycode=key,Pressed=true});
-            Check(!Menu && NoService(),$"{key} on the free drive card must start a free drive without a service on the blinds or map");
+            PreviewRoute(driven);ShowScreen(AppScreen.FreeDrive);_UnhandledInput(new InputEventKey {Keycode=key,Pressed=true});
+            Check(!Menu && NoService(),$"{key} on the free drive screen must start a free drive without a service on the blinds or map");
             Check(Bus.Position.DistanceTo(_harbourRoutes[drive].Points[0])<3,$"{key} menu free drive must use itinerary {drive}");
-            Press("routes");Check(Menu && Route==Routes[driven] && Restored(),$"tab from a free drive must restore the service: {_frontBlind!.Text}");
+            Press("routes");Check(Screen==AppScreen.FreeDrive && Route==Routes[driven] && Restored(),$"tab from a free drive must restore the service: {_frontBlind!.Text}");
         }
         if(HasDiamondHillDrive)
         {
             // Dvorak translates the physical G position to logical I.
             using var physicalG=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.G,Pressed=true};
             var start=_harbourRoutes[DiamondHillDriveIndex].Points[0];
-            ChoosingFreeDrive=true;_UnhandledInput(physicalG);
-            Check(!Menu && NoService() && Bus.Position.DistanceTo(start)<3,"Physical G with logical I must start Diamond Hill from the free drive card");
-            Press("routes");Check(Menu && Route==Routes[driven] && Hud.MapShowsService,"Tab from Diamond Hill must restore the selected service");
+            ShowScreen(AppScreen.FreeDrive);_UnhandledInput(physicalG);
+            Check(!Menu && NoService() && Bus.Position.DistanceTo(start)<3,"Physical G with logical I must start Diamond Hill from the free drive screen");
+            Press("routes");Check(Screen==AppScreen.FreeDrive && Route==Routes[driven] && Hud.MapShowsService,"Tab from Diamond Hill must restore the selected service");
             BeginRoute(driven);_UnhandledInput(physicalG);
             Check(NoService() && Bus.Position.DistanceTo(start)<3,"Physical G with logical I must start Diamond Hill while stopped");
-            GD.Print("ANTILA_FREE_DRIVE_KEY_MAPPING_OK: physical G with logical I starts Diamond Hill from the free drive card and stopped driving");
+            GD.Print("ANTILA_FREE_DRIVE_KEY_MAPPING_OK: physical G with logical I starts Diamond Hill from the free drive screen and stopped driving");
         }
         var pick=Vehicle;Vehicle=VehicleProfile.Taxi;
         BeginRoute(driven);Press("kowloon");Check(NoService() && Bus.Profile==VehicleProfile.Taxi,"the in-game K shortcut must clear the service from the blinds and map and use the picked vehicle");
@@ -557,7 +647,7 @@ public partial class Main
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;Engine.TimeScale=1;
         Press("restart");Check(!Complete && StopIndex==0 && StopLog.Count==0 && Passengers==0 && OnBoard==0 && _departed.Count==0,"R after a completed service must start it fresh");
         BeginRoute(0);
-        GD.Print($"ANTILA_ROUTE_CHECKS_OK: route select, briefing, missed stop, abandoned trip, results; drove {string.Join(", ",drives.Select(r=>r.Number))} terminus to terminus");
+        GD.Print($"ANTILA_ROUTE_CHECKS_OK: route select, briefing, pause, missed stop, abandoned trip, results; drove {string.Join(", ",drives.Select(r=>r.Number))} terminus to terminus");
     }
 
     // Test driver: the autopilot on the real bus, signals obeyed, doors at every bay.
@@ -616,17 +706,17 @@ public partial class Main
                 PlaceOnRoute(Route.Stops[stop].Distance-before);
                 SetCab(cab);NoticeTime=0;Bus.SetPaused(true);UpdateCamera(1,true);
             }
-            ShowRouteSelect();PreviewRoute(Index(DrivenRoute));
+            ShowScreen(AppScreen.Routes);PreviewRoute(Index(DrivenRoute));
             await ToSignal(GetTree().CreateTimer(3),SceneTreeTimer.SignalName.Timeout);
             await Save("route-select");
-            Briefing=true;await Save("briefing");Briefing=false;
+            OpenBriefing();await Save("briefing");ShowScreen(AppScreen.Routes);
             Staged("1",2,28,false);await Save("1-nathan-road");
             Staged("211",3,30,false);await Save("211-wong-tai-sin");
             Staged("281",3,40,true);await Save("281-cab");
             Staged("22D",4,30,false);await Save("22d-kai-tak");
             Staged("296M",8,30,false);await Save("296m-stop");
             MapOpen=true;Hud.QueueRedraw();await Save("296m-map");MapOpen=false;
-            ShowRouteSelect();StartFreeDrive(0);MapOpen=true;Hud.QueueRedraw();await Save("free-drive-map");MapOpen=false;
+            ShowScreen(AppScreen.Routes);StartFreeDrive(0);MapOpen=true;Hud.QueueRedraw();await Save("free-drive-map");MapOpen=false;
             // The drive itself needs no frames drawn; software renderers would otherwise take most of an hour.
             RenderingServer.RenderLoopEnabled=false;Engine.TimeScale=4;
             await DriveRoute(Routes[Index(DrivenRoute)]);

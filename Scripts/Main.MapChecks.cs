@@ -24,7 +24,7 @@ public partial class Main
         if(!MapOpen || MapOverview || Views()!=1)throw new Exception("The local map prepared an unused overview");
         Press(Key.M,true);
         if(!MapOverview || Views()!=2)throw new Exception("Shift+M did not prepare just the regional overview");
-        Press(Key.M);ShowFreeDriveCard();Press(Key.T);Press(Key.M);Press(Key.Enter);
+        Press(Key.M);ShowScreen(AppScreen.FreeDrive);Press(Key.T);Press(Key.M);Press(Key.Enter);
         if(!Hud.GuideOpen || ActiveFreeDriveGuide==null || Views()!=4)
             throw new Exception("The itinerary needs a route map and a regional inset");
         await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -88,13 +88,14 @@ public partial class Main
                 Position=button.GetCenter()*GetViewport().GetVisibleRect().Size/new Vector2(1440,900)};
             _UnhandledInput(e);
         }
-        ShowRouteSelect();PreviewRoute(1);
+        ShowScreen(AppScreen.Routes);PreviewRoute(1);
         Hud.CheckExpandedMapFooter();
         Check(FreeDrivePlaces.Count==16,"expected all sixteen reviewed starts");
         for(int i=0;i<FreeDrivePlaces.Count;i++)
         {
-            if(i==0)Click(Hud.FreeCard);else KeyPress(Key.Space);
-            Check(ChoosingFreeDrive && Menu && !Bus.IsPhysicsProcessing(),"location picker must pause driving");
+            // In from the lobby's card once; every return after that lands here.
+            if(i==0){ShowScreen(AppScreen.Lobby);PushClick(Ui<LobbyScreen>().GetNode<Button>("Free"));}
+            Check(Screen==AppScreen.FreeDrive && Menu && !Bus.IsPhysicsProcessing(),"location picker must pause driving");
             if(i==1)KeyPress(Key.Right);else Click(Hud.PlaceButton(i));
             Check(FreeDrivePlace==i,"wrong start selected");
             if(i%2==0)KeyPress(Key.Enter);else Click(Hud.FreeStartButton);
@@ -129,10 +130,10 @@ public partial class Main
             KeyPress(Key.R);
             Check(Roaming && start==Bus.GlobalPosition && TripDistance==0,"restart must reuse this start");
             KeyPress(Key.Tab);
-            Check(Menu && RouteIndex==1 && Hud.MapShowsService && !ChoosingFreeDrive,"lost previous route selection");
+            Check(Screen==AppScreen.FreeDrive && RouteIndex==1 && Hud.MapShowsService,"lost previous route selection");
         }
-        KeyPress(Key.Space);KeyPress(Key.T);
-        Check(!Menu && !ChoosingFreeDrive && !Roaming && ActiveFreeDriveGuide!=null,"guided shortcut from picker");
+        KeyPress(Key.T);
+        Check(Screen==AppScreen.Driving && !Roaming && ActiveFreeDriveGuide!=null,"guided shortcut from picker");
         KeyPress(Key.Tab);
         GD.Print($"ANTILA_ROAMING_OK: {FreeDrivePlaces.Count} starts, keyboard, clicks, service isolation, local GPS, restart and return");
     }
@@ -173,12 +174,12 @@ public partial class Main
                 GD.Print("ANTILA_GPS_RENDER_OK: stop approaches, bridge decks, route legends and service status");
                 QuitGame();return;
             }
-            ShowRouteSelect();await Save("menu");
-            Press(Key.Space);await Save("locations");
+            ShowScreen(AppScreen.Routes);await Save("menu");
+            ShowScreen(AppScreen.FreeDrive);await Save("locations");
             Press(Key.Enter);await Save("roaming");
             Press(Key.M);await Save("local");
             Press(Key.Equal);Press(Key.Up);await Save("zoom");
-            Press(Key.M);Press(Key.Tab);Press(Key.Space);Press(Key.Comma);await Save("guided");
+            Press(Key.M);Press(Key.Tab);Press(Key.Comma);await Save("guided");
             Press(Key.M);await Save("tai-wai");
             Press(Key.Enter);await Save("guide");
             Press(Key.M);BeginRoute(1);
@@ -206,7 +207,7 @@ public partial class Main
             await save(key+"-map",Hud.CheckGpsLegendPixels);
             press(Key.M);
         }
-        ShowRouteSelect();press(Key.Space);press(Key.Enter);
+        ShowScreen(AppScreen.FreeDrive);press(Key.Enter);
         int crossings=0;
         foreach(var (id,lower) in new[]{("TD_106855","TD_107130"),("TD_107198","TD_107141")})
         {

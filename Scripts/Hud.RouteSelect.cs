@@ -3,64 +3,62 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// Route select: search box, filter chips, route cards with their pager and the free drive picker.
+// The route list: search box, filter chips, route cards with their pager, and the preview with Continue.
 public partial class Hud
 {
     public const int CardsPerPage=5;
-    public static readonly Rect2 SearchBox=new(60,164,520,40),ClearSearchButton=new(496,170,80,28);
-    public static readonly Rect2 PreviousCards=new(60,708,110,28),NextCards=new(470,708,110,28);
-    public static readonly Rect2 FreeCard=new(60,746,520,70),FreeStartButton=new(640,758,720,50);
-    private const float GuidedHintY=718;
-    private static readonly Rect2 SearchField=new(102,166,388,36);
+    public static readonly Rect2 SearchBox=new(60,112,520,46),ClearSearchButton=new(490,121,80,28);
+    public static readonly Rect2 PreviousCards=new(236,746,42,42),NextCards=new(363,746,42,42);
+    public static readonly Rect2 ContinueButton=new(640,766,720,70);
+    private static readonly Rect2 SearchField=new(102,118,376,34),PreviewCard=new(620,112,760,744);
     private LineEdit _search=null!;
     internal bool Searching=>_search.HasFocus();
-    internal Rect2 PlaceButton(int i)=>new(640+i%4*182,498+i/4*52,174,44);
 
     // Chips come from the catalog and wrap, so a new area or route needs no layout code.
     internal (List<(string Area,string Label,Rect2 Rect)> Areas,List<(int Length,string Label,Rect2 Rect)> Lengths) FilterChips()
     {
-        float x=60,y=214;
-        Rect2 Place(string label)
+        float x=60,y=170;
+        Rect2 Place(string label,bool icon)
         {
-            float width=TextWidth(label,13)+28;
-            if(x>60 && x+width>580){x=60;y+=34;}
-            var chip=new Rect2(x,y,width,28);
+            float width=TextWidth(label,13)+28+(icon?20:0);
+            if(x>60 && x+width>580){x=60;y+=38;}
+            var chip=new Rect2(x,y,width,30);
             x+=width+8;
             return chip;
         }
         var areas=Game.Routes.Select(r=>r.Area).Distinct().Prepend("")
-            .Select(area=>{string label=area==""?"All areas":area;return (area,label,Place(label));}).ToList();
-        x=60;y+=34;
-        var lengths=Enumerable.Range(0,RouteFilter.Lengths.Length).Where(band=>Game.Routes.Any(r=>RouteFilter.InBand(r,band)))
-            .Select(band=>(band,RouteFilter.Lengths[band].Label,Place(RouteFilter.Lengths[band].Label))).ToList();
+            .Select(area=>{string label=area switch {""=>"All","Tseung Kwan O"=>"TKO",_=>area};return (area,label,Place(label,area==""));}).ToList();
+        x+=10;
+        var bands=Enumerable.Range(1,RouteFilter.Lengths.Length-1).Where(band=>Game.Routes.Any(r=>RouteFilter.InBand(r,band))).ToList();
+        var lengths=bands.Select(band=>(band,RouteFilter.Lengths[band].Label,Place(RouteFilter.Lengths[band].Label,band==bands[0]))).ToList();
         return (areas,lengths);
     }
 
     // Five cards share the space between the chips and the pager.
     public Rect2 RouteCard(int slot)
     {
-        float top=FilterChips().Lengths[^1].Rect.End.Y+10,pitch=(706-top)/CardsPerPage;
-        return new(60,top+slot*pitch,520,pitch-4);
+        float top=FilterChips().Lengths[^1].Rect.End.Y+22,pitch=(732-top)/CardsPerPage;
+        return new(60,top+slot*pitch,520,pitch-10);
     }
 
     private void CreateSearchBox()
     {
-        _search=new LineEdit {PlaceholderText="Search route number, stop or area",Position=SearchField.Position,Size=SearchField.Size,
+        _search=new LineEdit {PlaceholderText="Number or stop",Position=SearchField.Position,Size=SearchField.Size,
             MaxLength=40,SelectAllOnFocus=true,ContextMenuEnabled=false,Visible=false};
         _search.AddThemeFontOverride("font",_font);
-        _search.AddThemeFontSizeOverride("font_size",15);
+        _search.AddThemeFontSizeOverride("font_size",16);
         foreach(var (name,color) in new[]{("font_color",_paper),("font_placeholder_color",_muted),("caret_color",_paper)})
             _search.AddThemeColorOverride(name,color);
         // _Draw paints the box, so the field itself is bare.
         foreach(var name in new[]{"normal","focus","read_only"})_search.AddThemeStyleboxOverride(name,new StyleBoxEmpty());
         _search.TextChanged+=text=>Game.Search(text,typing:true);
-        _search.FocusEntered+=()=>Game.BeginSearch();
+        _search.FocusEntered+=QueueRedraw;
         _search.FocusExited+=QueueRedraw;
         _search.GuiInput+=SearchInput;
         AddChild(_search);
     }
 
-    public override void _Process(double delta)=>_search.Visible=Game.Menu && !Game.Briefing && !Game.IsLoading;
+    public override void _Process(double delta)=>_search.Visible=Game.Screen==AppScreen.Routes && !Game.IsLoading;
 
     // Runs before the field's own handling, which would otherwise keep these keys.
     private void SearchInput(InputEvent e)
@@ -79,97 +77,107 @@ public partial class Hud
     internal void LeaveSearch()=>_search.ReleaseFocus();
     internal void ClearSearch(){_search.Clear();LeaveSearch();Game.Search("");}
 
-    private void DrawRouteSelect()
-    {
-        if(Game.Bus==null)DrawMapBackdrop();
-        else DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.5f));
-        Text("ANTILA  /  BUS DRIVING",60,62,14,_mint);
-        Text(Game.Briefing?"Route briefing":"Choose a drive",60,110,36);
-        Text(Game.Briefing?"Check the stops, pick a camera, then start.":"Real Hong Kong bus routes from Transport Department open data.",60,144,16,_muted);
-        if(Game.Briefing)DrawBriefing(Game.Route);
-        else DrawRouteList();
-        Panel(620,64,760,756);
-        if(Game.ChoosingFreeDrive)DrawPlacePicker();
-        else if(Game.Briefing || Game.Listed.Count>0)DrawServicePreview(Game.Route);
-        else TextCentered("No route to preview.",1000,430,18,_muted);
-        Panel(60,836,1320,40);
-        string sound="V  "+(AudioServer.IsBusMute(0)?"Unmute":"Sound");
-        Text(Game.Briefing?$"ENTER  Start driving        ← / →  Stop page        C  Camera        ESC  Back to routes        {sound}":
-            Searching?"Type to search        ↑ / ↓  Choose        ENTER  Briefing        ESC  Clear search":
-            Game.ChoosingFreeDrive?"← / →  Starting point        [ / ]  Vehicle        ENTER  Start free drive        ↑ / ↓  Change mode        ESC  Back":
-            $"↑ / ↓  Choose        ← / →  Page        1–{CardsPerPage}  Pick card        Ctrl+F  Search        SPACE  Free drive        ENTER  Briefing        {sound}",80,862,13,_paper);
-        Text(DataCredit,31,889,9,_muted);
-    }
-
     private void DrawRouteList()
     {
-        RoundBox(SearchBox,_panel,Searching?_mint:_edge,Searching?2:1);
-        DrawArc(new(82,183),7,0,Mathf.Tau,24,_muted,2,true);
-        DrawLine(new(87,188),new(93,194),_muted,2,true);
-        TextRight(Searching || Game.Filter.Query!=""?"ESC  Clear":"Ctrl+F",566,189,12,_mint);
+        DrawBackdrop();
+        DrawHeader("Pick a route");
+        RoundBox(SearchBox,_panel,Searching?_mint:_edge,Searching?2:1,12);
+        Symbol("search",76,126,18,_muted);
+        if(Searching || Game.Filter.Query!="")
+        {
+            Symbol("x",500,127,16,_muted);
+            KeyCap("Esc",new(524,123,44,24));
+        }
+        else KeyCap("Ctrl F",new(516,123,52,24));
 
         var (areas,lengths)=FilterChips();
-        foreach(var (area,label,rect) in areas)FilterChip(rect,label,area==Game.Filter.Area);
-        foreach(var (length,label,rect) in lengths)FilterChip(rect,label,length==Game.Filter.Length);
-        int listed=Game.Listed.Count,total=Game.Routes.Count;
-        TextRight(listed==total?$"{total} routes":$"{listed} of {total} routes",580,lengths[^1].Rect.Position.Y+19,12,_muted);
+        foreach(var (area,label,rect) in areas)FilterChip(rect,label,area==Game.Filter.Area,area==""?"map":"");
+        foreach(var (length,label,rect) in lengths)FilterChip(rect,label,length==Game.Filter.Length,length==lengths[0].Length?"ruler":"");
 
         var page=Game.PageRoutes;
         for(int slot=0;slot<page.Count;slot++)DrawRouteCard(slot,page[slot]);
-        int pages=Main.Pages(listed,CardsPerPage);
-        if(pages>1)Pager(PreviousCards,NextCards,Game.CardPage,pages,$"Page {Game.CardPage+1} of {pages}");
-        else if(listed<total && listed<CardsPerPage)
+        int listed=Game.Listed.Count,pages=Main.Pages(listed,CardsPerPage);
+        if(pages>1)Pager(PreviousCards,NextCards,Game.CardPage,pages);
+        DrawStyleBox(UiKit.Box(_panel),PreviewCard);
+        if(listed==0)
         {
-            float below=RouteCard(listed).Position.Y;
-            if(listed==0)TextCentered("No routes match.",320,below+30,18,_paper);
-            TextCentered("Clear the search or choose other filters to see more routes.",320,below+56,13,_muted);
+            Symbol("search",976,380,48,_muted);
+            TextCentered("No routes match",1000,470,20,_muted);
+            return;
         }
-
-        Card(FreeCard,Game.ChoosingFreeDrive);
-        DrawRect(new(FreeCard.Position,new(76,FreeCard.Size.Y)),new Color("29695e"));
-        DrawCompass(FreeCard.Position+new Vector2(38,35),-.53f,18);
-        Text("Free drive",154,776,18);
-        Text("Any vehicle, any starting point. No timetable or scoring.",154,798,13,_muted);
-        TextRight("SPACE",566,770,12,_mint);
+        DrawRoutePreview(Game.Route);
     }
 
     private void DrawRouteCard(int slot,int index)
     {
         var route=Game.Routes[index];var r=RouteCard(slot);
-        float Baseline(float on80)=>r.Position.Y+r.Size.Y*on80/80; // the card is 80 high unless chips wrap
-        Card(r,!Game.ChoosingFreeDrive && index==Game.RouteIndex);
-        DrawRect(new(r.Position,new(76,r.Size.Y)),route.Color);
-        TextCentered(route.Number,98,Baseline(50),route.Number.Length>3?24:30);
-        TextFit(route.Title,154,Baseline(27),390,17);
-        TextRight($"{slot+1}",566,Baseline(24),12,_muted);
-        Text(Elide(route.Chinese,400,13),154,Baseline(48),13,_muted);
-        // A search that hit a place says which; otherwise the area and operator.
-        string detail=Game.Filter.Match(route) is {Length:>0} found?found:$"{route.Area}   •   {route.OperatorName}";
-        Text(Elide($"{route.Length/1000:0.0} km   •   {route.StopCount} stops   •   {detail}",412,12),154,Baseline(69),12,_mint);
+        float Baseline(float on92)=>r.Position.Y+r.Size.Y*on92/92; // the card is 92 high unless chips wrap
+        bool selected=index==Game.RouteIndex;
+        Card(r,selected);
+        NumberBlock(new(r.Position,new(88,r.Size.Y)),route.Color,route.Number,34);
+        TextFit(route.Circular?route.Destination+" ↻":route.Destination,166,Baseline(32),398,19);
+        Text(Elide(route.Chinese,398,13),166,Baseline(53),13,_muted);
+        // A search that hit a place says which; otherwise the area.
+        string detail=Game.Filter.Match(route) is {Length:>0} found?found:route.Area;
+        float x=166,middle=Baseline(72);
+        void Stat(string icon,string text)
+        {
+            Symbol(icon,x,middle-8,16,_mint);
+            Text(text,x+22,middle+5,14);
+            x+=44+TextWidth(text,14);
+        }
+        Stat("ruler",$"{route.Length/1000:0.0}");
+        Stat("signpost",$"{route.StopCount}");
+        Stat("map-pin",Elide(detail,556-x,14));
     }
 
-    private void DrawPlacePicker()
+    // A rough timetable for the preview: 30 km/h between stops and 20 s at each, to the nearest five minutes.
+    private static int Minutes(ServiceRoute route)=>Math.Max(1,Mathf.RoundToInt((route.Length/500+route.StopCount/3f)/5))*5;
+
+    private void DrawRoutePreview(ServiceRoute route)
     {
-        var (position,heading)=Game.FreeDrivePose;
-        Text("STARTING POINT",640,96,14,_mint);
-        Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],640,136,29);
-        if(Game.FreeDriveCircuitKey is {} key)
-            Text($"{key} or Shift+{1+(key-Key.F1)}   Guided circuit",1120,132,15,_mint);
-        var area=new Rect2(640,150,720,264);
-        DrawGpsSurface(new(area,Flat(position),.72f,0,area.GetCenter()),position,heading,true);
-        DrawVehiclePicker();
-        for(int i=0;i<Game.FreeDrivePlaces.Count;i++)
+        float end=1360;
+        foreach(var (icon,text) in new[]{("clock",$"~{Minutes(route)} min"),("signpost",$"{route.StopCount}"),("ruler",$"{route.Length/1000:0.0} km")})
         {
-            var r=PlaceButton(i);
-            bool selected=i==Game.FreeDrivePlace;
-            Card(r,selected);
-            DrawCircle(r.Position+new Vector2(15,22),5,selected?_mint:new Color("516c67"));
-            Text(Game.FreeDrivePlaces[i],r.Position.X+29,r.Position.Y+28,15,selected?_mint:_paper);
+            end-=TextWidth(text,15);
+            Text(text,end,148,15);
+            end-=24;
+            Symbol(icon,end,134,18,_mint);
+            end-=20;
         }
-        Text("GUIDED DRIVES",640,GuidedHintY,12,_mint);
-        Text("T  Cross-Harbour     F  Kai Tak     ,  Sun Tin Wai     4 / 5  Diamond Hill / Prince Edward Rd East",760,GuidedHintY,13,_muted);
-        Text("Shift+1–4  Tseung Kwan O     Shift+5–9  Sha Tin     Shift+M while driving lists all",760,GuidedHintY+22,13,_muted);
-        DrawRect(FreeStartButton,_mint);
-        Text($"ENTER    Start free drive in a {Main.Vehicle.Name.ToLowerInvariant()}",FreeStartButton.Position.X+20,FreeStartButton.Position.Y+32,19,new Color("12201f"));
+        TextFit(route.Name+(route.Circular?" ↻":""),640,148,end-640,20);
+        int first=Game.StopPage*Main.StopsPerPage;
+        DrawRouteMapBox(route,RouteMapArea,first,Math.Min(Main.StopsPerPage,route.Stops.Count-first));
+        DrawStyleBox(UiKit.Box(_mint,14),ContinueButton);
+        ActionLabel(ContinueButton,"arrow-right","Continue","Enter");
+    }
+
+    // Icon, words and the key on a mint button, centred together.
+    private void ActionLabel(Rect2 button,string icon,string text,string key="")
+    {
+        float words=Kit.Bold.GetStringSize(text,HorizontalAlignment.Left,-1,22).X;
+        float cap=key==""?0:TextWidth(key,12)+20;
+        float x=button.GetCenter().X-(36+words+(key==""?0:16+cap))/2,middle=button.GetCenter().Y;
+        Symbol(icon,x,middle-12,24,UiKit.Ink);
+        Bold(text,x+36,middle+8,22,UiKit.Ink);
+        if(key!="")KeyCap(key,new(x+36+words+16,middle-12,cap,24),dark:true);
+    }
+
+    private void KeyCap(string key,Rect2 area,bool dark=false)
+    {
+        DrawStyleBox(Kit.Theme.GetStylebox("normal",dark?"DarkKeycap":"Keycap"),area);
+        TextCentered(key,area.GetCenter().X,area.GetCenter().Y+4,12,dark?UiKit.Ink:_paper);
+    }
+
+    // The back button, title and Esc hint; the control screens build the same ones.
+    private void DrawHeader(string title)
+    {
+        var back=UiKit.BackButton;
+        DrawCircle(back.GetCenter(),21,_panel,true,-1,true);
+        DrawArc(back.GetCenter(),21,0,Mathf.Tau,40,_edge,1,true);
+        Symbol("arrow-left",back.GetCenter().X-11,back.GetCenter().Y-11,22,_paper);
+        Bold(title,120,77,34,_paper);
+        KeyCap("Esc",new(1310,53,32,24));
+        Text("Back",1351,70,13,_muted);
     }
 }

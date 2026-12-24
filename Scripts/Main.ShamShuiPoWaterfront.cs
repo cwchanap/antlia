@@ -60,7 +60,7 @@ public partial class Main
         _freeDriveGuide=new("\\","Lai Po Road to Hing Wah Street West",points,Array.Empty<Vector3>(),
             "Lai Po Road approach","Hing Wah Street West eastbound",IsInfill:true);
         EnterHarbourCab(points,0,sections[0],-1);
-        ShowNotice(_freeDriveGuide.Title+" • M map");
+        ShowNotice(_freeDriveGuide.Title,"route");
     }
 
     private void CheckHingWahLinkDrive()
@@ -70,7 +70,7 @@ public partial class Main
         using var map=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true};
         using var overview=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true,ShiftPressed=true};
         using var leave=new InputEventKey {PhysicalKeycode=Key.Tab,Pressed=true};
-        ShowFreeDriveCard();_UnhandledInput(shortcut);
+        ShowScreen(AppScreen.FreeDrive);_UnhandledInput(shortcut);
         var guide=ActiveFreeDriveGuide??throw new InvalidOperationException("The Hing Wah link shortcut must open its signed drive");
         var points=WaterfrontLaunchPath(_hingWahLink!,50);
         var forward=(points[1]-points[0]).Normalized();
@@ -115,7 +115,7 @@ public partial class Main
                 Branch:new("Via the shipyards","Hing Wah shipyard fork",shipyard));
             EnterHarbourCab(main,0,StonecuttersApproach,-1);
         }
-        ShowNotice(_freeDriveGuide.Title+" • M map");
+        ShowNotice(_freeDriveGuide.Title,"route");
     }
 
     private async Task CheckWaterfrontDrives()
@@ -275,7 +275,7 @@ public partial class Main
         using var linCheung=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.Z,Pressed=true,ShiftPressed=true};
         using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
 
-        ShowFreeDriveCard();_UnhandledInput(shortcut);
+        ShowScreen(AppScreen.FreeDrive);_UnhandledInput(shortcut);
         Check(!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(start)<3 && !Hud.MapShowsService,
             "Physical Z must start Stonecutters from the free drive card");
         Check(CurrentStreet()==(_hasNativeWaterfrontDirections?"LIN CHEUNG ROAD":"LAI PO ROAD"),
@@ -316,7 +316,7 @@ public partial class Main
         _UnhandledInput(tab);
         Check(Menu && RouteIndex==selected && Hud.MapShowsService,"Tab must return to the selected service");
         var menuPreview=Bus.Position;
-        ChoosingFreeDrive=true;_UnhandledInput(linCheung);
+        ShowScreen(AppScreen.FreeDrive);_UnhandledInput(linCheung);
         if(HasLinCheungWaterfrontDrive)
         {
             var path=_hasNativeWaterfrontDirections?WaterfrontLaunchPath(LinCheungWaterfrontPath!).ToArray():
@@ -335,13 +335,13 @@ public partial class Main
             Check(Menu && RouteIndex==selected && Hud.MapShowsService,"Tab must leave the alternate waterfront drive");
             GD.Print($"ANTILA_LIN_CHEUNG_WATERFRONT_READY_OK: Shift+Z, {(_hasNativeWaterfrontDirections?"westbound":"legacy eastbound")} left lane, 80 km/h and through route");
         }
-        else Check(Menu && Bus.Position==menuPreview,"An unavailable Shift+Z shortcut must leave route select open");
+        else Check(Menu && Bus.Position==menuPreview,"An unavailable Shift+Z shortcut must leave the free drive screen open");
         _harbourRoutes.RemoveAt(StonecuttersDriveIndex);
         try
         {
-            ChoosingFreeDrive=true;var preview=Bus.Position;_UnhandledInput(shortcut);
+            ShowScreen(AppScreen.FreeDrive);var preview=Bus.Position;_UnhandledInput(shortcut);
             Check(!HasStonecuttersDrive && Menu && !HarbourDrive && Bus.Position==preview,
-                "Z must leave route select open when the Stonecutters itinerary is missing");
+                "Z must leave the free drive screen open when the Stonecutters itinerary is missing");
         }
         finally{_harbourRoutes.Insert(StonecuttersDriveIndex,drive);}
 
