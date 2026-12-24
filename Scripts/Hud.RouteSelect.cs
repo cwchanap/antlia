@@ -11,6 +11,7 @@ public partial class Hud
     public static readonly Rect2 PreviousCards=new(60,708,110,28),NextCards=new(470,708,110,28);
     public static readonly Rect2 FreeCard=new(60,746,520,70),FreeStartButton=new(640,758,720,50);
     private const float GuidedHintY=718;
+    private static string GuidedShortcutHint=>$"Shift+1–4  Tseung Kwan O     Shift+5–9  Sha Tin     {Main.KeyName(Key.Alt)}+1–4  Sai Kung     Shift+M lists all";
     private static readonly Rect2 SearchField=new(102,166,388,36);
     private LineEdit _search=null!;
     internal bool Searching=>_search.HasFocus();
@@ -168,7 +169,7 @@ public partial class Hud
         }
         Text("GUIDED DRIVES",640,GuidedHintY,12,_mint);
         Text("T  Cross-Harbour     F  Kai Tak     ,  Sun Tin Wai     4 / 5  Diamond Hill / Prince Edward Rd East",760,GuidedHintY,13,_muted);
-        Text($"Shift+1–4  Tseung Kwan O     Shift+5–9  Sha Tin     {Main.KeyName(Key.Alt)}+1–4  Sai Kung     Shift+M while driving lists all",760,GuidedHintY+22,13,_muted);
+        Text(GuidedShortcutHint,760,GuidedHintY+22,13,_muted);
         DrawRect(FreeStartButton,_mint);
         Text($"ENTER    Start free drive in a {Main.Vehicle.Name.ToLowerInvariant()}",FreeStartButton.Position.X+20,FreeStartButton.Position.Y+32,19,new Color("12201f"));
     }

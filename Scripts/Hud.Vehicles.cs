@@ -8,7 +8,7 @@ public partial class Hud
     private void DrawVehiclePicker()
     {
         Text("VEHICLE",640,412,13,_mint);
-        Text("[  /  ]  Change",1240,432,13,_muted);
+        Text("[  /  ]  Change",1240,412,13,_muted);
         for(int i=0;i<Main.FreeDriveVehicles.Length;i++)
         {
             var vehicle=Main.FreeDriveVehicles[i];var r=VehicleChip(i);

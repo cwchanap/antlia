@@ -475,6 +475,7 @@ public partial class Hud : Control
                 Main.FreeDriveVehicles.Any(v=>font.GetStringSize(v.Name,HorizontalAlignment.Left,-1,15).X>VehicleChip(0).Size.X-82 ||
                     font.GetStringSize($"ENTER    Start free drive in a {v.Name.ToLowerInvariant()}",HorizontalAlignment.Left,-1,19).X>FreeStartButton.Size.X-30) ||
                 VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>1380 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
+                760+font.GetStringSize(GuidedShortcutHint,HorizontalAlignment.Left,-1,13).X>1360 ||
                 FreeStartButton.Position.Y<GuidedHintY+28)
                 throw new InvalidOperationException($"Free drive picker does not fit in {font.GetFontName()}");
             if(infill.Length>0)
