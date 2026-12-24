@@ -11,7 +11,7 @@ On the Free drive screen, press **F1** or **Shift+1** to leave Po Yap Road under
 
 Distances follow the horizontal road centrelines. Lane offset and steering affect the odometer. Press **M** for streets, then **Enter** for the outward and return legs. **Shift+M** opens the regional map. Close the map and stop the bus before changing circuits.
 
-To explore without a guide, press **Space**, choose any of the four places on the bottom row and press **Enter**. In this mode, **R** resets the bus to its starting lane. On a guided circuit, **R** returns to the selected scheduled service. **Tab** returns to selection in either mode.
+To explore without a guide, choose any of the four places on the bottom row of the Free drive screen and press **Enter**. In this mode, **R** resets the bus to its starting lane. On a guided circuit, **R** returns to the selected scheduled service. **Tab** returns to selection in either mode.
 
 ## Driving in from Kowloon
 

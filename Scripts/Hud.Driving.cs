@@ -216,7 +216,7 @@ public partial class Hud
         bool danger=prompt.Icon=="octagon-alert",warning=prompt.Icon is "triangle-alert" or "zap" or "x" or "map";
         var ink=danger?Colors.White:UiKit.Ink;
         string label=key && prompt.Icon is "door-open" or "door-closed"?"":prompt.Label;
-        int size=FitSize(label,640,30);
+        int size=FitSize(label,470,30); // clear of the kilometres beside it
         float words=label==""?0:18+Kit.Bold.Width(label,size);
         float width=words+(key?278:138),left=720-width/2,top=Game.CabView?150:764,middle=top+56;
         this.Plate(new(left,top,width,112),56,danger?UiKit.Red:warning?UiKit.Yellow:null);
