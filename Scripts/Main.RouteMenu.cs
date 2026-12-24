@@ -94,8 +94,7 @@ public partial class Main
     // The card slot an unmodified number key names, or -1.
     private static int CardKey(InputEvent e)
     {
-        if(e is not InputEventKey {Pressed:true,Echo:false,ShiftPressed:false,CtrlPressed:false,AltPressed:false,MetaPressed:false} key)return -1;
-        var code=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;
+        var code=KeyOf(e);
         return code>=Key.Key1 && code<Key.Key1+Hud.CardsPerPage?(int)(code-Key.Key1):-1;
     }
 

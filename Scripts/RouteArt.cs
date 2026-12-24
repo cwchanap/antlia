@@ -73,6 +73,12 @@ public static class RouteArt
     }
 
     public static float Width(this Font font,string text,int size)=>font.GetStringSize(text,HorizontalAlignment.Left,-1,size).X;
+    // The largest size, down to a least one, at which the words fit.
+    public static int FitSize(this Font font,string text,float width,int size,int least=14)
+    {
+        while(size>least && font.Width(text,size)>width)size--;
+        return size;
+    }
     public static void Print(this CanvasItem canvas,Font font,string text,float x,float baseline,int size,Color colour)=>
         canvas.DrawString(font,new(x,baseline),text,HorizontalAlignment.Left,-1,size,colour);
     public static void PrintCentred(this CanvasItem canvas,Font font,string text,float middle,float baseline,int size,Color colour)=>

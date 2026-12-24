@@ -80,7 +80,8 @@ public partial class Main
     // A free or guided drive returns to the free drive screen; a service ends early with its results.
     public void EndDrive(){if(HarbourDrive)ShowScreen(AppScreen.FreeDrive);else FinishRoute(true);}
 
-    private static Key KeyOf(InputEvent e)=>e is InputEventKey {Pressed:true,Echo:false} key?
+    // The key pressed on its own; a chord such as Ctrl+Q is none.
+    private static Key KeyOf(InputEvent e)=>e is InputEventKey {Pressed:true,Echo:false,ShiftPressed:false,CtrlPressed:false,AltPressed:false,MetaPressed:false} key?
         key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode:Key.None;
 
     // Keys and clicks on every screen before the drive. Buttons made of controls take their own.

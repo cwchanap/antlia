@@ -36,9 +36,7 @@ public partial class ResultsScreen : UiScreen
     {
         var route=Game.Route;
         _title.Text=Game.Abandoned?"Ended early":route.Stops[^1].Name;
-        int size=54;
-        while(size>30 && Kit.Bold.Width(_title.Text,size)>1080)size--;
-        _title.AddThemeFontSizeOverride("font_size",size);
+        _title.AddThemeFontSizeOverride("font_size",Kit.Bold.FitSize(_title.Text,1080,54,30));
 
         var served=Game.StopLog.Where(s=>!s.Missed).ToList();
         _stats[0]=(Hud.Clock(Game.Elapsed),"Time",false);
@@ -97,8 +95,9 @@ public partial class ResultsScreen : UiScreen
         art.Line(route.Color,20,new(150,236),new(1290,236));
         int stop=Mathf.Clamp(Game.ResultStop,0,route.Stops.Count-1);
         bool missed=stop<Game.StopLog.Count && Game.StopLog[stop].Missed;
-        float width=Kit.Bold.Width(_detail,22);
-        art.Print(Kit.Bold,_detail,Mathf.Clamp(StopX(stop)-width/2,60,Mathf.Max(60,1380-width)),312,22,missed?UiKit.Red:UiKit.Ink);
+        int size=Kit.Bold.FitSize(_detail,1320,22);
+        float width=Kit.Bold.Width(_detail,size);
+        art.Print(Kit.Bold,_detail,Mathf.Clamp(StopX(stop)-width/2,60,Mathf.Max(60,1380-width)),312,size,missed?UiKit.Red:UiKit.Ink);
         for(int i=0;i<_stats.Length;i++)
         {
             var (value,caption,bad)=_stats[i];
