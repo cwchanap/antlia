@@ -352,7 +352,7 @@ public partial class Hud
         Text(metres+" m",start.X,start.Y-9,13);
     }
 
-    // Paint the deck over the lower roads, with a dark gap and a crossbar at each end.
+    // Paint the deck over the lower roads, with a white gap and a crossbar at each end.
     private void DrawGpsBridges(GpsView view,List<Rect2> occupied,float weight)
     {
         float width=view.Mini?8:Mathf.Max(3.5f,5*weight);

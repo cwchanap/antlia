@@ -215,8 +215,9 @@ public partial class Hud
         bool boarding=prompt.Icon=="users",key=prompt.Key!="";
         bool danger=prompt.Icon=="octagon-alert",warning=prompt.Icon is "triangle-alert" or "zap" or "x" or "map";
         var ink=danger?Colors.White:UiKit.Ink;
-        string label=key && prompt.Icon is "door-open" or "door-closed"?"":Elide(prompt.Label,640,30,Kit.Bold);
-        float words=label==""?0:18+Kit.Bold.Width(label,30);
+        string label=key && prompt.Icon is "door-open" or "door-closed"?"":prompt.Label;
+        int size=FitSize(label,640,30);
+        float words=label==""?0:18+Kit.Bold.Width(label,size);
         float width=words+(key?278:138),left=720-width/2,top=Game.CabView?150:764,middle=top+56;
         this.Plate(new(left,top,width,112),56,danger?UiKit.Red:warning?UiKit.Yellow:null);
         var icon=new Vector2(left+66,middle);
@@ -226,7 +227,7 @@ public partial class Hud
             if(Game.Boarding>0)DrawArc(icon,36,-Mathf.Pi/2,-Mathf.Pi/2+Mathf.Tau*Mathf.Min(1,Game.Boarding/4),64,UiKit.Green,7,true);
         }
         this.Symbol(Kit,prompt.Icon,icon,boarding?38:64,ink,2.2f);
-        if(label!="")Bold(label,left+116,middle+10,30,ink);
+        if(label!="")Bold(label,left+116,middle+size*.34f,size,ink);
         if(!key)return;
         var station=new Vector2(left+width-72,middle);
         this.Line(danger?Colors.White:warning?UiKit.Ink:Game.HarbourDrive?UiKit.Blue:Game.Route.Color,16,

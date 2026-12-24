@@ -639,6 +639,7 @@ public partial class Main : Node3D
         if(Screen is not (AppScreen.Driving or AppScreen.Results))
         {
             if(e is InputEventKey or InputEventMouseButton or InputEventAction){MenuInput(e);Hud.QueueRedraw();}
+            else if(e is InputEventMouseMotion)Hud.QueueRedraw(); // the drawn menus light up under the pointer
             return;
         }
         if(e.IsActionPressed("pause"))
