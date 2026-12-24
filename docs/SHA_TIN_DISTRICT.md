@@ -92,7 +92,7 @@ Government centrelines have no heights. TD's elevation value only says which roa
 
 - Each road starts from the terrain. Game height is 80% of the surveyed height above 8 m HKPD, eased down to street level near the flat city.
 - The fit keeps junctions level, shares cuttings and embankments, and aims for grades of 7.7%. Five sections at Hung Mui Kuk and the Lion Rock Tunnel interchange are steeper, because the older roads they meet are. No span in the table exceeds 8.5%.
-- Crests and dips are rounded so that a bus with 7.3 m between its axles has at most 10 cm of air under a wheel. Carriageways that overlap lie within 3 cm of each other, and those that only share a shoulder within 10 cm.
+- Crests and dips are rounded so that a bus has at most 10 cm of air under a wheel. This is measured over 7.3 m, a little more than the 6.85 m between its first and last axle. Carriageways that overlap lie within 3 cm of each other, and those that only share a shoulder within 10 cm.
 - At crossings the fit aims for 6.25 m between road surfaces. The lowest of the 296 crossings in the table has 6.07 m.
 - A road over water stays at least 2.4 m above it.
 - Road heights run from -7.3 m to 314.8 m in the game.

@@ -29,7 +29,7 @@ HEADROOM = 6.25  # between the surfaces of crossing roads
 FLUSH = .05  # above or below a retained street that a new road overlaps
 LANES = 6.75  # between the centrelines of roads whose lanes overlap
 EASING = .18  # what the final fit can take from the headroom at a crossing
-BEND = .05  # change of grade at one vertex. From .09 on, a tyre of a 12 m bus hangs 16 cm over the road
+BEND = .05  # change of grade at one vertex. From .09 on, a tyre of the game's bus hangs 15 cm over the road
 LEVEL = .01  # between the surfaces of overlapping lanes
 SHOULDER = .1  # between carriageways that share a shoulder, and across the inside of a sharp bend
 CUT = (8, 60), (.8, .5)  # share of a climb that is too steep taken as a cutting, by height; the rest is an embankment
@@ -540,7 +540,7 @@ class Network:
         return (v, 1-share), (n, share)
 
     def settle(self, first, links, sideways, over):
-        """The heights near the first fit that bend the least within all limits at once. Where they cannot all be met, the limits
+        """Heights near the first fit that bend about as little as they can within all limits. Where these cannot all be met, the limits
         on bends and between overlapping lanes give way, by as little as possible. A convex problem, solved by ADMM."""
         steps, count = both_ways(links), len(first)
         # Each limit keeps a weighted sum of heights between two bounds, with a stiffness of 1 where it holds exactly.
@@ -570,7 +570,8 @@ class Network:
 
         terms, low, high, stiffness = zip(*limits)
         low, high, stiffness, terms, bends = *map(np.array, (low, high, stiffness)), matrix(terms), matrix(bends)
-        # 1000 weighs a bend against a move from the first fit. After 400 rounds the strict limits hold to within a millimetre.
+        # 1000 weighs a bend against a move from the first fit. After 400 rounds the strict limits hold to within a millimetre,
+        # but some heights would still move by up to 14 cm in the next thousands. The number of rounds is part of the bake.
         solve = splu((identity(count) + 1000*(bends.T@bends) + 300*(terms.T@terms)).tocsc()).solve
         within, excess = np.clip(terms@first, low, high), 0
         for _ in range(400):

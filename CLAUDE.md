@@ -91,7 +91,7 @@ The main page, lobby, config, pause and results are Godot controls built in code
 
 **Coordinates:** +X east, **−Z north**, 1 world unit = 1 metre, ground plane at Y = 0. Route positions are expressed as a distance along the Nathan Road corridor (or a `RoutePath`) plus a signed lane offset, negative to the left (the corridor's northbound driving lane is −7.3).
 
-**Physics layers:** layer 1 = world/static, layer 2 = bus. The bus is a kinematic `CharacterBody3D` with a bicycle steering model — no suspension or drivetrain sim.
+**Physics layers:** layer 1 = world/static, layer 2 = bus. Layers 3 (`BusController.GradeSurface`: every road strip with a surface of its own) and 4 (`GroundSurface`: the flat city ground and the hills) mark, on top of layer 1, what sets a vehicle's tilt and whose low edges it rides over. The bus is a kinematic `CharacterBody3D` with a bicycle steering model — no suspension or drivetrain sim.
 
 `BusController` reports to `Main` through the `Notify` and `Moved` callbacks rather than signals, and exposes `AutomaticTest` / `TestThrottle` / `TestBrake` / `TestSteer` so checks can drive it physically. Input actions are registered programmatically in `Main.RegisterInput()`, not in `project.godot`.
 

@@ -176,7 +176,7 @@ public partial class BusController : CharacterBody3D
     // This extra query layer marks every road with a surface of its own: raised roads, hill roads and tunnels.
     // Ordinary collision still uses layer 1, so a wall or podium cannot set the road pitch.
     internal const uint GradeSurface=1u<<2;
-    // The flat city ground, which ends in open edges where a ramp comes up through it.
+    // The ground: the hills, and the flat city, which ends in open edges where a ramp comes up through it.
     internal const uint GroundSurface=1u<<3;
     private readonly PhysicsRayQueryParameters3D _gradeRay=new() {CollisionMask=GradeSurface};
 
@@ -198,7 +198,7 @@ public partial class BusController : CharacterBody3D
         float? front=Height(nose),rear=Height(tail);
         if(front==null || rear==null)
         {
-            // An end off the raised roads stands on the flat ground, as at the foot of a ramp, or hangs over a kerb,
+            // An end off the raised roads stands on the ground, as at the foot of a ramp, or hangs over a kerb,
             // where the slope from the other end to the middle carries on. The contact normal would not do for a
             // vehicle on flat ground either: where it meets the edge of a road, that normal can lean by 45 degrees.
             float? middle=Height(GlobalPosition);

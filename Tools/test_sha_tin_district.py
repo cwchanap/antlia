@@ -190,7 +190,7 @@ class RoadTest(unittest.TestCase):
         self.assertEqual(steep, [], "sections over 8.5%")
 
     def test_no_sharp_crests_or_dips(self):
-        """The first and the last axle of a bus are 7.3 m apart, and the game lets no tyre hang more than 16 cm over the road."""
+        """The game lets no tyre hang more than 16 cm over the road. Its bus has 6.85 m between the first and the last axle, so 7.3 m leaves a margin."""
         arms = defaultdict(list)
         for r in district_roads():
             for line in (r["points"], r["points"][::-1]):
