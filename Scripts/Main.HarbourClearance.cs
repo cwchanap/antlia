@@ -35,7 +35,7 @@ public partial class Main
         var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         for(int i=0;i<vertices.Length;i++)vertices[i]=fit(vertices[i]);
         arrays[(int)Mesh.ArrayType.Vertex]=vertices;
-        // Never edit a cached scene resource. A restart must apply each fit just once.
+        // Never edit a cached scene resource: every instance of the scene shares it.
         var mesh=new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
         mesh.SurfaceSetMaterial(0,source.SurfaceGetMaterial(0));

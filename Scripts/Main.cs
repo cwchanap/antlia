@@ -229,16 +229,12 @@ public partial class Main : Node3D
             ("hing_wah_link", Key.Backslash), ("ching_cheung_westbound", Key.Slash) }
             .Concat(FreeDriveShortcuts.Select(s=>(s.Action,s.Key))))
         {
-            if (InputMap.HasAction(name)) continue;
             InputMap.AddAction(name);
             InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = key });
         }
-        InputMap.ActionAddEvent("accelerate", new InputEventKey { PhysicalKeycode = Key.Up });
-        InputMap.ActionAddEvent("brake", new InputEventKey { PhysicalKeycode = Key.Down });
-        InputMap.ActionAddEvent("steer_left", new InputEventKey { PhysicalKeycode = Key.Left });
-        InputMap.ActionAddEvent("steer_right", new InputEventKey { PhysicalKeycode = Key.Right });
-        foreach (var (name, key) in new[] { ("confirm", Key.KpEnter), ("menu_up", Key.W), ("menu_down", Key.S) })
-            if (InputMap.ActionGetEvents(name).Count < 2) InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = key });
+        foreach (var (name, key) in new[] { ("accelerate", Key.Up), ("brake", Key.Down), ("steer_left", Key.Left), ("steer_right", Key.Right),
+            ("confirm", Key.KpEnter), ("menu_up", Key.W), ("menu_down", Key.S) })
+            InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = key });
     }
 
     private StandardMaterial3D Material(string hex, float roughness = .85f)
