@@ -58,10 +58,10 @@ The tool matches each listed route to the game's own road sections, following on
 | Search box | Click it or press Ctrl+F (Cmd+F). Every key goes to the box. Up / Down move through the results, Enter opens the briefing, Esc clears and leaves. |
 | Briefing | Enter or Drive starts, C or the Chase / Cab toggle picks the view, Left / Right turns the stop page, Esc returns to the route list. |
 | Free drive | A click or Left / Right selects a start, `[` / `]` or a click selects a [vehicle](VEHICLES.md). Enter, Drive or a guided drive key launches. R resets to that start and Tab returns here. |
-| Driving | Esc or the pause button pauses. Tab ends the route early. R restarts the same route in place. |
+| Driving | Esc or the pause button pauses. Tab ends the route early. R restarts the same route in place and keeps the view in use. |
 | Pause | Resume (Esc), Restart (R), End route (Tab), Config (O), Main page (Q). On a guided drive R starts the selected service, and its station is labelled with that route. |
 | Results | Left / Right or a click on a station picks a stop. R drives the route again, Enter or Tab goes to the route list, Q to the main page, Esc goes back to the route list. |
-| Config | Sound volume, fullscreen and the starting camera (Chase or Cab), with a read-only list of keys. Moving the volume slider also lifts a V-key mute. Esc goes back. |
+| Config | Sound volume, fullscreen and the starting camera (Chase or Cab), with a read-only list of keys. A V-key mute greys the slider and crosses out the speaker; moving the slider lifts it. Guided drives in the bus always open in the cab. Esc goes back. |
 
 Everything on these screens also works with the mouse. Config choices are saved in `user://settings.cfg`; checks and captures, which run with flags, neither read nor write it.
 

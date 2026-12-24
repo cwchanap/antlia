@@ -35,12 +35,12 @@ public partial class LobbyScreen : UiScreen
 
     private void PaintRoute(Button half,bool chosen)
     {
-        half.Line(UiKit.Red,chosen?46:34,new(300,920),new(300,640),new(220,560),new(220,470),new(300,390),new(300,150));
+        half.Line(Game.Route.Color,chosen?46:34,new(300,920),new(300,640),new(220,560),new(220,470),new(300,390),new(300,150));
         foreach(var at in new Vector2[]{new(300,650),new(220,515),new(300,268)})half.Station(at,chosen?23:20,UiKit.Ink,9);
         half.StationButton(new(300,150),34,UiKit.Ink,11,false,chosen);
         half.VehicleArt(Kit,VehicleProfile.Bus,new(346,200,236,364),Game.Route.Number);
         float tag=Kit.Bold.Width(Game.Route.Number,44)+36;
-        half.Tag(Kit,new(364,118,tag,62),UiKit.Red,Game.Route.Number,44);
+        half.Tag(Kit,new(364,118,tag,62),Game.Route.Color,Game.Route.Number,44);
         Title(half,"Bus route",70,chosen);
     }
 

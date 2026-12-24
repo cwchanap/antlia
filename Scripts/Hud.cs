@@ -339,7 +339,7 @@ public partial class Hud : Control
             float longest=Game.FreeDrivePlaces.Max(place=>bold.Width(place,19));
             if(longest>PlaceButton(0).Size.X-6 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
                 Main.FreeDriveVehicles.Any(v=>bold.Width($"{VehicleLabel(v)} {v.TopKmh:0}",19)>VehicleChip(0).Size.X-16) ||
-                font.GetStringSize(GuidedHint,HorizontalAlignment.Left,-1,13).X>FreeStartButton.Position.X-92 ||
+                font.GetStringSize(GuidedHint,HorizontalAlignment.Left,-1,15).X>FreeStartButton.Position.X-92 ||
                 VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>FreeCardArea.Position.X-10 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
                 PlaceButton(3).End.X>FreeCardArea.Position.X-10 || FreeCardArea.End.Y>FreeStartButton.Position.Y)
                 throw new InvalidOperationException($"Free drive picker does not fit in {font.GetFontName()}");

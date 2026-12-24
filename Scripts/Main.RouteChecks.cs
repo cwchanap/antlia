@@ -588,6 +588,7 @@ public partial class Main
         Check(!Paused && !pause.Visible && Bus.IsPhysicsProcessing(),"Resume must continue the drive");
         PushClick(Hud.PauseButton.GetCenter());Check(PauseShown && !Bus.IsPhysicsProcessing(),"the pause button must pause");
         PushKey(Key.Escape);Check(!Paused && Bus.IsPhysicsProcessing(),"Esc must resume");
+        SetCab(!StartInCab);Press("restart");Check(CabView!=StartInCab,"a restart must keep the view in use");SetCab(StartInCab);
         var first=Route.Stops[0];
         PlaceOnRoute(first.Distance+35);
         AdvanceService(.1f);

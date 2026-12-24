@@ -33,18 +33,12 @@ public abstract partial class UiScreen : Control
         return node;
     }
 
-    protected static Button Push(Node parent,string name,float x,float y,float w,float h,Action pressed)
-    {
-        var button=Place(parent,new Button {Name=name},x,y,w,h);
-        button.Pressed+=pressed;
-        return button;
-    }
-
     // A button that draws itself, in the screen's coordinates: paint learns whether the pointer is over it
     // and whether the keyboard is on it. The parent sits at the screen's origin.
     protected static Button Painted(Node parent,string name,Rect2 area,Action pressed,Action<Button,bool,bool> paint)
     {
-        var button=Push(parent,name,area.Position.X,area.Position.Y,area.Size.X,area.Size.Y,pressed);
+        var button=Place(parent,new Button {Name=name},area.Position.X,area.Position.Y,area.Size.X,area.Size.Y);
+        button.Pressed+=pressed;
         button.Draw+=()=>
         {
             button.DrawSetTransform(-button.Position);
