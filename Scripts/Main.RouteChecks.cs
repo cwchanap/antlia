@@ -424,26 +424,34 @@ public partial class Main
             Check(Bus.DoorsFullyOpen,"doors did not fully open");
         }
         // R restarts the service in place: part way through a trip, paused and from the results.
-        string cost="";
+        string cost="";var origin=Route.Path.At(Route.Start,Route.LaneAt(Route.Start));
+        int Unloaded()=>_buildingChunks.Count(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,origin)<=BuildingLoadRadius*BuildingLoadRadius);
         foreach(var from in new[]{"mid-trip","pause","results"})
         {
             await OpenAtStop();AdvanceService(4);
             if(from=="pause")Press("pause");
-            if(from=="results"){Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));Press("routes");} // Nathan Road is far enough that the start has to stream back in
+            if(from=="results")
+            {
+                // Nathan Road is far enough that the start has to stream back in.
+                Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));Bus.ToggleReverse();Press("routes");
+                Check(Bus.Reverse && Unloaded()>0,"the results restart must begin in reverse with the start's buildings unloaded");
+            }
             Check(Paused==(from=="pause") && Complete==(from=="results"),$"the {from} restart started from the wrong screen: paused {Paused}, results {Complete}");
             Check(StopIndex>0 && OnBoard>0 && !Route.Waiting[0].Visible && Elapsed>0,$"the {from} restart needs a served trip");
             var (city,bus)=(_city,Bus);
+            float away=Bus.Position.DistanceTo(origin);
             long memory=System.Environment.WorkingSet;
             var watch=System.Diagnostics.Stopwatch.StartNew();
             Press("restart");
-            if(from=="results")cost=$"{watch.Elapsed.TotalMilliseconds:0} ms, process memory {(System.Environment.WorkingSet-memory)/1048576.0:+0;-0;0} MiB";
+            if(from=="results")cost=$"{away/1000:0.0} km from the start, it took {watch.Elapsed.TotalMilliseconds:0} ms, process memory {(System.Environment.WorkingSet-memory)/1048576.0:+0;-0;0} MiB";
             Check(GetTree().CurrentScene==this && _city==city && Bus==bus,$"the {from} restart rebuilt the scene, world or bus");
-            Check(!Menu && !Paused && !Complete && !Abandoned && !MapOpen && !HarbourDrive && Route==Routes[driven] && Bus.IsPhysicsProcessing() && !Bus.DoorInterlock &&
-                Bus.Position.DistanceTo(Route.Path.At(Route.Start,Route.LaneAt(Route.Start)))<.5f,$"the {from} restart must put the bus back at the start, ready to drive");
+            Check(!Menu && !Paused && !Complete && !Abandoned && !MapOpen && !HarbourDrive && Route==Routes[driven] && Bus.IsPhysicsProcessing() && !Bus.DoorInterlock && !Bus.Reverse &&
+                Bus.Position.DistanceTo(origin)<.5f,$"the {from} restart must put the bus back at the start, ready to drive");
+            Check(Unloaded()==0,$"the {from} restart left {Unloaded()} building chunks unloaded around the start");
             Check(StopIndex==0 && Passengers==0 && OnBoard==0 && _riding.Count==0 && _departed.Count==0 && _seats.All(s=>!s.Visible) && StopLog.Count==0 && Elapsed==0 &&
                 Route.Waiting.All(w=>w.Visible && _queues[w].All(p=>p.Figure.Visible && p.Figure.Transform==p.Rest)),$"the {from} restart kept trip state");
         }
-        GD.Print("ANTILA_RESTART_OK: in place mid-trip, paused and from the results; from Nathan Road, kilometres from the start, it took "+cost);
+        GD.Print("ANTILA_RESTART_OK: in place mid-trip, paused and from the results; from Nathan Road, "+cost);
         // Exercise an interruption after the first seat fills, then retry and exchange parties.
         int waiting=Route.Stops[0].Passengers,parties=Math.Min(4,waiting);
         await OpenAtStop();
@@ -519,8 +527,10 @@ public partial class Main
             Check(NoService() && Bus.Position.DistanceTo(start)<3,"Physical G with logical I must start Diamond Hill while stopped");
             GD.Print("ANTILA_FREE_DRIVE_KEY_MAPPING_OK: physical G with logical I starts Diamond Hill from the free drive card and stopped driving");
         }
-        BeginRoute(driven);Press("kowloon");Check(NoService(),"the in-game K shortcut must clear the service from the blinds and map");
-        Press("restart");Check(!Menu && Route==Routes[driven] && !Complete && StopLog.Count==0 && Restored(),"R from a guided drive must start the selected service fresh");
+        var pick=Vehicle;Vehicle=VehicleProfile.Taxi;
+        BeginRoute(driven);Press("kowloon");Check(NoService() && Bus.Profile==VehicleProfile.Taxi,"the in-game K shortcut must clear the service from the blinds and map and use the picked vehicle");
+        Press("restart");Vehicle=pick;Check(Bus.Profile==VehicleProfile.Bus,"R from a guided drive in a taxi must bring back the bus");
+        Check(!Menu && Route==Routes[driven] && !Complete && StopLog.Count==0 && Restored(),"R from a guided drive must start the selected service fresh");
         await CheckRoadLip();
         BeginRoute(driven);
         // Drive through every stop with the player's steering, brakes and door interlock.
@@ -542,6 +552,7 @@ public partial class Main
             GD.Print($"ANTILA_ROUTE_DRIVE_OK: {route.Number} {TripDistance:0} m in {Elapsed:0} s; {StopsServed} stops, {Passengers} passengers, bay offsets {string.Join("/",StopLog.Select(s=>$"{s.Offset:0.0}"))}; no contacts or red lights");
         }
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;Engine.TimeScale=1;
+        Press("restart");Check(!Complete && StopIndex==0 && StopLog.Count==0 && Passengers==0 && OnBoard==0 && _departed.Count==0,"R after a completed service must start it fresh");
         BeginRoute(0);
         GD.Print($"ANTILA_ROUTE_CHECKS_OK: route select, briefing, missed stop, abandoned trip, results; drove {string.Join(", ",drives.Select(r=>r.Number))} terminus to terminus");
     }
