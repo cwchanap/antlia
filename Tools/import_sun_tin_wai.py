@@ -129,7 +129,7 @@ def building_footprints(survey):
 
 def compile_buildings(survey, estate, district, adjacent):
     # Reserve the new roads near the station before cutting the ground floor.
-    vicinity = shapely.box(300, -9390, 1980, -7880)
+    vicinity = shapely.box(50, -9390, 1980, -7880)
     roads = [(LineString([(x, z) for x, _, z in road['points']]), road['width']) for road in district['roads']]
     clearance = shapely.union_all([estate, *(line.buffer(width/2 + 2.8) for line, width in roads if vicinity.intersects(line))])
     river = json.loads((DATA / 'sha-tin-landscape.json').read_bytes())['hydrography']
