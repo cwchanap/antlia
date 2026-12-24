@@ -8,8 +8,9 @@ from typing import Callable
 
 import numpy as np
 from scipy.cluster.hierarchy import DisjointSet
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_matrix, identity
 from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
 from shapely.geometry import LineString
@@ -27,7 +28,10 @@ JOIN_TOLERANCE = .02
 HEADROOM = 6.25  # between the surfaces of crossing roads
 FLUSH = .05  # above or below a retained street that a new road overlaps
 LANES = 6.75  # between the centrelines of roads whose lanes overlap
-EASING = .18  # what smoothing can take from the headroom on either side of a crossing
+EASING = .18  # what the final fit can take from the headroom at a crossing
+BEND = .05  # change of grade at one vertex. From .09 on, a tyre of a 12 m bus hangs 16 cm over the road
+LEVEL = .01  # between the surfaces of overlapping lanes
+SHOULDER = .1  # between carriageways that share a shoulder, and across the inside of a sharp bend
 CUT = (8, 60), (.8, .5)  # share of a climb that is too steep taken as a cutting, by height; the rest is an embankment
 SINK = .5  # share of the headroom at a crossing dug out below, the rest as a higher bridge
 STACKED = 5.9  # between carriageways that run above each other
@@ -37,7 +41,6 @@ LINING = 5.6  # from the road up to the ceiling of a bore, as in the game (ShaTi
 BORE = 5.8  # from the ground down to the road where the lining begins
 RIM = .3  # opening in the flat city beside the edge of a road below it
 SHORTEST = 40  # metres of lining that make a tunnel. A shorter one stays an open cut
-FORK = 12  # from the mouth of a tunnel to a road that turns off, so that no pier stands in its lane
 
 
 @dataclass
@@ -360,11 +363,7 @@ class Network:
     def lining(self, i, heights):
         """The first and the last point of the part of a bore that lies below the ground."""
         path, station = self.paths[i], self.station[i]
-        deep = np.maximum(0, self.ground[path])-heights >= BORE
-        for end, away in ((path[0], station), (path[-1], station[-1]-station)):
-            if len(self.junctions[end]) > 2 and any(self.level[j] >= 0 for j in self.junctions[end]):
-                deep &= away > FORK
-        deep = np.flatnonzero(deep)
+        deep = np.flatnonzero(np.maximum(0, self.ground[path])-heights >= BORE)
         if len(deep) and np.ptp(station[deep]) >= SHORTEST:
             return [int(deep[0]), int(deep[-1])]
         return None
@@ -445,7 +444,7 @@ class Network:
                     (u, v) in fork or gap*gap - along*along < (7.15 if shoulder else LANES)**2 and
                     (apart < SHARED or (i, j) in self.area.merged or self.names[i] == self.names[j] in self.area.twins)):
                 cost = (along+.13)*GRADE
-                sideways.append((u, v, min(.10, cost) if shoulder else cost))
+                sideways.append((u, v, min(SHOULDER, cost) if shoulder else cost))
         # Ramps part before one crosses the other, and stay free to come together at their shared end.
         beside, parted = both_ways(sideways), set()
         for top, base in {(top, base) for top, base, _ in over}:
@@ -501,7 +500,8 @@ class Network:
             worst = abs(eased-y).argmax()
             raise ValueError(f"{self.owner[v[worst]]} cannot follow the retained street at {self.xy[v[worst]].round()}")
         slack = np.where(np.isin(v, list(self.anchors)), 0, np.maximum(0, FLUSH-abs(eased-y)))
-        self.desired[v], self.low[v], self.high[v] = eased, eased-slack, eased+slack
+        # Not below the flat city ground, which would have to be cut open there.
+        self.desired[v], self.low[v], self.high[v] = eased, np.maximum(eased-slack, np.minimum(eased, 0)), eased+slack
 
     def climbs(self, shared):
         """The most that each segment can climb. Junctions are level, except where a retained street slopes through them."""
@@ -531,39 +531,54 @@ class Network:
         sideways, stacked = self.neighbours(h, links, over)
         stacked += reviewed
         h = Slopes(len(self.xy), links+sideways, over+stacked).fit(self.desired, self.low, self.high, self.shallow, self.cut)
-        return self.smooth(h, links, sideways, over, stacked), spans
+        return self.settle(h, links, sideways, over+stacked), spans
 
-    def toward(self, edges, v, point):
-        """The next vertex from this one toward a point beside the road, and how far along it is."""
-        steps = [(n, (point-self.xy[v]) @ (self.xy[n]-self.xy[v]) / ((self.xy[n]-self.xy[v])**2).sum()) for n, _ in edges]
-        n, share = max(steps, key=lambda step: step[1])
-        return n, min(1, max(0, share))
+    def beside(self, v, point, edges):
+        """The height of a road beside this point, as shares of the heights of this vertex and of the next one toward the point."""
+        share, n = max(((point-self.xy[v]) @ (self.xy[n]-self.xy[v]) / ((self.xy[n]-self.xy[v])**2).sum(), n) for n, _ in edges)
+        share = min(1, max(0, share))
+        return (v, 1-share), (n, share)
 
-    def smooth(self, h, links, sideways, over, stacked):
-        """Ease the grades of the ramps, and leave a vertical reserve at every crossing."""
-        floor, ceiling = np.maximum(self.low, -np.inf), np.minimum(self.high, np.inf)
-        for pairs, reserve in ((over, EASING), (stacked, .12)):
-            for top, base, _ in pairs:
-                floor[top], ceiling[base] = max(floor[top], h[top]-reserve), min(ceiling[base], h[base]+reserve)
-        steps = both_ways(links)
-        free = np.array([v for v, edges in steps.items() if v not in self.anchors and len(edges) == 2 and all(c > 0 for _, c in edges)])
-        a, b = np.array([[n for n, _ in steps[v]] for v in free]).T
-        da, db = np.array([[c for _, c in steps[v]] for v in free]).T
-        # The surface beside each vertex lies between two vertices of the other road.
-        side, mate, cost, after, share = (np.array(column) for column in zip(*(
-            (u, v, c, *self.toward(steps[v], v, self.xy[u])) for a, b, c in sideways for u, v in ((a, b), (b, a)))))
-        count = np.maximum(1, np.bincount(side, minlength=len(h)))
-        for _ in range(64):
-            eased = h.copy()
-            eased[free] = h[free]*.6 + (h[a]*db + h[b]*da) / (da+db)*.4
-            beside = h[mate] + (h[after]-h[mate])*share
-            eased += .5*np.bincount(side, np.clip(eased[side], beside-.03, beside+.03)-eased[side], len(h))/count
-            bottom, top = floor.copy(), ceiling.copy()
-            np.maximum.at(bottom, side, h[mate]-cost)
-            np.minimum.at(top, side, h[mate]+cost)
-            h[free] = np.clip(eased[free], np.maximum.reduce((bottom[free], h[a]-da, h[b]-db)),
-                              np.minimum.reduce((top[free], h[a]+da, h[b]+db)))
-        return h
+    def settle(self, first, links, sideways, over):
+        """The heights near the first fit that bend the least within all limits at once. Where they cannot all be met, the limits
+        on bends and between overlapping lanes give way, by as little as possible. A convex problem, solved by ADMM."""
+        steps, count = both_ways(links), len(first)
+        # Each limit keeps a weighted sum of heights between two bounds, with a stiffness of 1 where it holds exactly.
+        limits = [(((u, 1), (v, -1)), -climb, climb, 1) for u, v, climb in links]
+        limits += [(((v, 1),), low, high, 1) for v, (low, high) in enumerate(zip(self.low, self.high)) if low > -np.inf or high < np.inf]
+        limits += [(((top, 1), (base, -1)), gap-EASING, np.inf, 1) for top, base, gap in over]
+        bends = []
+        for v, edges in steps.items():
+            if len(edges) == 2:
+                (a, p), (b, q) = ((n, 1/np.linalg.norm(self.xy[n]-self.xy[v])) for n, _ in edges)
+                bends.append(((a, p), (b, q), (v, -p-q)))
+                # On the inside of a sharp bend, the lane before it runs into the lane after it.
+                straight = (self.xy[v]-self.xy[a]) @ (self.xy[b]-self.xy[v]) * p*q
+                reach = min(3*math.sqrt(max(0, 1-straight)/max(1e-9, 1+straight)), 1/p, 1/q)
+                if reach > .3:
+                    limits.append((((a, -reach*p), (b, reach*q), (v, reach*(p-q))), -SHOULDER, SHOULDER, .995))
+        limits += [(bend, -BEND, BEND, .995) for bend in bends]
+        for u, v, _ in sideways:
+            middle, pair = (self.xy[u]+self.xy[v])/2, tuple(sorted((self.owner[u], self.owner[v])))
+            gap = [*self.beside(u, middle, steps[u]), *((n, -share) for n, share in self.beside(v, middle, steps[v]))]
+            apart = SHOULDER if pair in self.area.shoulders else LEVEL
+            limits.append((gap, -apart, apart, .995))
+
+        def matrix(rows):
+            column, share = np.array([term for row in rows for term in row]).T
+            return csr_matrix((share, (np.repeat(np.arange(len(rows)), [len(row) for row in rows]), column.astype(int))), shape=(len(rows), count))
+
+        terms, low, high, stiffness = zip(*limits)
+        low, high, stiffness, terms, bends = *map(np.array, (low, high, stiffness)), matrix(terms), matrix(bends)
+        # 1000 weighs a bend against a move from the first fit. After 400 rounds the strict limits hold to within a millimetre.
+        solve = splu((identity(count) + 1000*(bends.T@bends) + 300*(terms.T@terms)).tocsc()).solve
+        within, excess = np.clip(terms@first, low, high), 0
+        for _ in range(400):
+            h = solve(first + 300*(terms.T@(within-excess)))
+            value = terms@h + excess
+            within = value - stiffness*(value - np.clip(value, low, high))
+            excess = value - within
+        return np.clip(h, self.low, self.high)
 
 
 def verge_masks(roads, kept):
@@ -735,7 +750,7 @@ def compile_network(area):
     except Conflict as conflict:
         places = (f"{network.owner[v]} at {network.xy[v].round().tolist()}, {conflict.short[v]:.2f} m short" for v in conflict.vertices[:6])
         raise ValueError(f"{conflict}: {'; '.join(places)}") from conflict
-    vertices = np.round(np.column_stack((network.xy[:, 0], heights, network.xy[:, 1])), 4)
+    vertices = np.round(np.column_stack((network.xy[:, 0], heights, network.xy[:, 1])), 4) + 0.0  # +0.0 turns -0.0 into 0.0
     roads = []
     for i, name, chinese, way, level, _ in area.survey["roads"]:
         path = network.paths[i]
