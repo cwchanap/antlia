@@ -56,7 +56,7 @@ The tool matches each listed route to the game's own road sections, following on
 | Search box | Click it or press Ctrl+F (Cmd+F). Every key goes to the box. Up / Down move through the results, Enter opens the briefing, Esc clears and leaves. |
 | Free drive | Space on the menu or click the card. Left / Right or a click selects a start, `[` / `]` or a click selects a [vehicle](VEHICLES.md). Enter, the start button or a guided drive key launches. R resets to that start. Tab returns to the previously selected route. |
 | Briefing | Enter starts, C picks chase or cab view, Left / Right turns the stop page, Escape returns. |
-| Driving | Tab ends the route early. R restarts the same route. Escape pauses. |
+| Driving | Tab ends the route early. R restarts the same route in place. Escape pauses. |
 | Results | Left / Right turns the stop table. R drives the route again, Enter or Tab returns to route select. |
 
 Everything on these screens also works with the mouse.
@@ -123,7 +123,7 @@ The native `--map-buffer-check` exercises the local map, regional overview and g
 
 `--route-data-check` reads only JSON, so it runs without the DVC binary assets. It asserts that each route matches its catalog length within 1%, that stops are in order and at least 59 m apart, that the lane stays on the kerb side, that progress follows the line every 5 m, that a lost bus rejoins the leg back without skipping ahead and cannot board a bay it has driven past, and that a simulation of the bus steering and pedals reaches every stop within 3.5 m of the lane and 3 m of each mark. It then drives route select, the briefing and a stand-in results table through real input events: paging, filter chips, search in both languages, an empty result, that typing reaches no shortcut and that the vehicle keys and chips work only outside the search box.
 
-`--route-check` also builds every route's stops and checks that highlighting a card builds none, that shelters stand under their own route's node, queues, map labels and walker clearance, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, checks that every drivable vehicle rides over a low road edge but not the same step elsewhere, then drives with the player's controller. It repeats the menu checks in the running game. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
+`--route-check` also builds every route's stops and checks that highlighting a card builds none, that shelters stand under their own route's node, queues, map labels and walker clearance, restarts with R part way through a trip, paused and from the results without rebuilding the world, exercises boarding, the menu, free drive, a missed stop and an abandoned trip, checks that every drivable vehicle rides over a low road edge but not the same step elsewhere, then drives with the player's controller. It repeats the menu checks in the running game. Each drive must serve every stop with no contact, no red-light crossing and no lane departure over 3.5 m.
 
 ## Limits
 

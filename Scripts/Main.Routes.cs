@@ -61,7 +61,6 @@ public partial class Main
     private double _tripDistance;
     private float _menuOrbit;
     private float _progress; // how far along Route the bus was last seen
-    private static int _pendingRoute=-1;
     private readonly Dictionary<string,int> _harbourRoadIndex=new();
     private readonly List<string[]> _harbourRouteSources=new();
     public int TripContacts=>Bus.Collisions-_tripContacts;
@@ -100,7 +99,6 @@ public partial class Main
                 StopNames=stops.Select(s=>s[0].GetString()!).ToArray(),StopNamesChinese=stops.Select(s=>s[1].GetString()!).ToArray()});
         }
         Listed=Enumerable.Range(0,Routes.Count).ToList();
-        RouteIndex=Math.Clamp(_pendingRoute,0,Routes.Count-1);
         Route=Routes[RouteIndex];
         LoadLine(Route);
     }
@@ -204,7 +202,7 @@ public partial class Main
         // Stops are built for a drive, not while browsing: placing them is slow. Fitting can move a
         // stop, so it comes before the bus is put at the start.
         LoadLine(Routes[index]);BuildStops(Routes[index]);
-        PreviewRoute(index);_pendingRoute=index;
+        PreviewRoute(index);
         ResetTrip();
         Bus.SetPhysicsProcess(true);Bus.SetPaused(false);Bus.RestartAudio();
         SetCab(BriefingCab);

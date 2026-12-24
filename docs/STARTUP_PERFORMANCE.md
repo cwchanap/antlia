@@ -329,7 +329,7 @@ Local measurements and launcher checks are in `evidence/startup-refresh/`. See `
 
 The building loader indexes the top-level fields of each UTF-8 layout and parses one building or pavement patch at a time. Each row uses the original bytes and releases its JSON metadata before the next row. The eastern park loader uses the same approach for gardens. During play the terrain comes from the baked masks, so the park loaders skip constructing the paving triangles and pond cutouts used only by the generator. Baking and checking still use the complete source geometry.
 
-The kerb lookup stores each road segment once. Nearby grid cells hold integer indices in the original traversal order, preserving the order of distance comparisons. After the world is built, a single blocking .NET collection compacts the heap before the first frame. This can add work to scene loading, including a scene reload. Driving and building streaming do not trigger this explicit collection.
+The kerb lookup stores each road segment once. Nearby grid cells hold integer indices in the original traversal order, preserving the order of distance comparisons. After the world is built, a single blocking .NET collection compacts the heap before the first frame. This can add work to scene loading. Driving and building streaming do not trigger this explicit collection.
 
 The following readings use the Linux setup above with the tunnel light fix already applied. Memory is process RSS in MiB. The menu reading precedes the profiler's separate diagnostic collection.
 

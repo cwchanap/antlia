@@ -52,7 +52,7 @@ public partial class Main
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         Check(HasChoiHungDrive,"The district needs a Choi Hung to Hammer Hill drive");
         var start=_harbourRoutes[ChoiHungDriveIndex].Points[0];
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         using var shortcut=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.X,Pressed=true};
         ShowFreeDriveCard();_UnhandledInput(shortcut);
         Check(!Menu && HarbourDrive && Bus.Position.DistanceTo(start)<3 && !Hud.MapShowsService,
@@ -63,7 +63,7 @@ public partial class Main
         BeginRoute(selected);_UnhandledInput(shortcut);
         Check(HarbourDrive && Bus.Position.DistanceTo(start)<3 && _frontBlind!.Text=="NOT IN SERVICE",
             "Physical X must start Choi Hung while stopped");
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
         int support=CheckSourceDriveLanes(ChoiHungDriveIndex);
         GD.Print($"ANTILA_CHOI_HUNG_READY_OK: physical X from the free drive card and stopped driving; {_harbourRouteSources[ChoiHungDriveIndex].Length} signed sections; {support} lane-support probes");
         return ChoiHungDriveIndex;
@@ -75,7 +75,7 @@ public partial class Main
         if(!HasDiamondHillInterchangeDrive || !HasPrinceEdwardRoadEastDrive)
             throw new Exception("Wong Tai Sin connections require the Diamond Hill interchange and Prince Edward Road East drives");
 
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         foreach(var (index,key) in new[]{(DiamondHillInterchangeDriveIndex,Key.Key4),(PrinceEdwardRoadEastDriveIndex,Key.Key5)})
         {
             var (name,points)=_harbourRoutes[index];
@@ -93,7 +93,7 @@ public partial class Main
                 throw new Exception($"Tab from {name} must return to the selected service");
             BeginRoute(selected);_UnhandledInput(shortcut);
             if(!Started())throw new Exception($"Physical {key} must start {name} while stopped");
-            BeginRoute(selected);_pendingRoute=pending;
+            BeginRoute(selected);
             GD.Print($"ANTILA_WONG_TAI_SIN_CONNECTION_READY_OK: {name}; physical {key} from the free drive screen and stopped driving; {_harbourRouteSources[index].Length} signed sections; {support} lane-support probes");
         }
     }

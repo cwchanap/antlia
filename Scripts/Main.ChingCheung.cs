@@ -40,7 +40,7 @@ public partial class Main
         var forward=(path[ChingCheungLaunchSample+1]-path[ChingCheungLaunchSample]).Normalized();
         var road=HarbourRoads[_harbourRoadIndex[sections[0][1..]]];
         var launch=path[ChingCheungLaunchSample]-forward.Cross(Vector3.Up)*BusLaneCenterOffset(road.Width,road.Elevated)+Vector3.Up*.1f;
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         bool automatic=Bus.AutomaticTest;
         using var key=new InputEventKey {PhysicalKeycode=Key.Slash,Pressed=true};
         using var logicalKey=new InputEventKey {Keycode=Key.Slash,Pressed=true};
@@ -155,7 +155,7 @@ public partial class Main
         {
             Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;
             Bus.AutomaticTest=automatic;
-            BeginRoute(selected);_pendingRoute=pending;
+            BeginRoute(selected);
         }
         GD.Print("ANTILA_CHING_CHEUNG_GUIDE_OK: physical slash, surveyed endpoints, westbound left lane, street and speed matching and paused local map");
     }

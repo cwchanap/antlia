@@ -56,7 +56,6 @@ Facades, vegetation, street furniture, flat terrain and seawalls are stylized. T
 # Repeat the building model with NORTH=True, then without flags for original seam clearances.
 ./run.command --headless -- --west-check
 ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
-./run.command --headless -- --restart-check
 ```
 
 Omit `--download` to regenerate from bundled data. Preserve `cross-harbour-source.geojson` when regenerating; it pins earlier geometry. Before-state files are in `Art/before-west-kowloon-expansion-2026-10-07/`. Logs, the data validator and native matching-camera captures are in `evidence/west-kowloon-expansion-2026-10-07/`.

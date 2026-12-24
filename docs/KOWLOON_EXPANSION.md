@@ -33,7 +33,6 @@ Road widths, lane markings, flat terrain, boundary walls, facades, foliage and s
 # Through Blender MCP: Tools/model_government_buildings.py with NORTH=True
 ./run.command --headless -- --kowloon-check
 ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
-./run.command --headless -- --restart-check
 ```
 
 Retain the committed `Data/cross-harbour-source.geojson` when regenerating: it pins prior geometry and the stable-ID mapping. Use `--north` without `--download` to rebuild the layout from the bundled building extract.

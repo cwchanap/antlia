@@ -102,7 +102,7 @@ public partial class Main
         void Check(bool valid,string message){if(!valid)throw new Exception(message);}
         var itinerary=_harbourRoutes[driveIndex];
         var (name,points)=itinerary;
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         using var shortcut=new InputEventKey {Keycode=Key.Key1,PhysicalKeycode=key,Pressed=true};
         using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
         using var tunnel=new InputEventKey {Keycode=Key.T,PhysicalKeycode=Key.T,Pressed=true};
@@ -179,7 +179,7 @@ public partial class Main
         Check(Started(),$"Physical {key} must start {name} while stopped");
         Check(Passengers==0,$"Physical {key} must clear the onboard service passengers when starting {name}");
         GD.Print($"ANTILA_FREE_DRIVE_PASSENGERS_OK: physical {key} after boarding at {first.Name} starts with zero passengers");
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
     }
 
     private void CheckKwunTongTownStreetScenery()

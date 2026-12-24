@@ -170,6 +170,6 @@ public partial class Hud
         Text("T  Cross-Harbour     F  Kai Tak     ,  Sun Tin Wai     4 / 5  Diamond Hill / Prince Edward Rd East",760,GuidedHintY,13,_muted);
         Text("Shift+1–4  Tseung Kwan O     Shift+5–9  Sha Tin     Shift+M while driving lists all",760,GuidedHintY+22,13,_muted);
         DrawRect(FreeStartButton,_mint);
-        Text($"ENTER    Start free drive in a {Main.Vehicle.Name.ToLowerInvariant()}",FreeStartButton.Position.X+20,FreeStartButton.Position.Y+32,19,new Color("12201f"));
+        Text($"ENTER    Start free drive in a {Game.Vehicle.Name.ToLowerInvariant()}",FreeStartButton.Position.X+20,FreeStartButton.Position.Y+32,19,new Color("12201f"));
     }
 }

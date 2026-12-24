@@ -36,7 +36,6 @@ public partial class Main : Node3D
     private readonly Dictionary<string, StandardMaterial3D> _materials = new();
     private readonly Dictionary<Vector3,BoxMesh> _boxMeshes = new();
     private readonly Dictionary<string, PackedScene?> _assetScenes = new();
-    private static bool _harbourLaunchConsumed;
     private readonly SystemFont _font = new() { FontNames = new[] { "PingFang HK", "Noto Sans CJK TC", "sans-serif" } };
     private Node3D _steeringWheel = null!;
     private Label3D _cabSpeed = null!, _cabState = null!;
@@ -63,7 +62,7 @@ public partial class Main : Node3D
         if(args.Contains("--harbour-rg8-bake")){BakeHarbourRg8();QuitGame();return;}
         if(OS.GetCmdlineUserArgs().Contains("--harbour-data-check")){SelfTest=true;CheckHarbourRuntimeData();QuitGame();return;}
         if(OS.GetCmdlineUserArgs().Contains("--streaming-loader-check")){CallDeferred(nameof(RunBuildingLoaderCheck));return;}
-        SelfTest = OS.GetCmdlineUserArgs().Contains("--map-check") || OS.GetCmdlineUserArgs().Contains("--self-test") || OS.GetCmdlineUserArgs().Contains("--signal-check") || OS.GetCmdlineUserArgs().Contains("--building-check") || OS.GetCmdlineUserArgs().Contains("--footpath-check") || OS.GetCmdlineUserArgs().Contains("--road-check") || OS.GetCmdlineUserArgs().Contains("--harbour-check") || OS.GetCmdlineUserArgs().Contains("--island-check") || OS.GetCmdlineUserArgs().Contains("--central-check") || OS.GetCmdlineUserArgs().Contains("--kowloon-check") || OS.GetCmdlineUserArgs().Contains("--west-check") || OS.GetCmdlineUserArgs().Contains("--northwest-check") || OS.GetCmdlineUserArgs().Contains("--kwai-chung-check") || OS.GetCmdlineUserArgs().Contains("--east-kowloon-check") || OS.GetCmdlineUserArgs().Contains("--wong-tai-sin-check") || OS.GetCmdlineUserArgs().Contains("--west-coast-check") || OS.GetCmdlineUserArgs().Contains("--tsuen-wan-check") || OS.GetCmdlineUserArgs().Contains("--hud-check") || OS.GetCmdlineUserArgs().Contains("--restart-check") || OS.GetCmdlineUserArgs().Contains("--route-check");
+        SelfTest = OS.GetCmdlineUserArgs().Contains("--map-check") || OS.GetCmdlineUserArgs().Contains("--self-test") || OS.GetCmdlineUserArgs().Contains("--signal-check") || OS.GetCmdlineUserArgs().Contains("--building-check") || OS.GetCmdlineUserArgs().Contains("--footpath-check") || OS.GetCmdlineUserArgs().Contains("--road-check") || OS.GetCmdlineUserArgs().Contains("--harbour-check") || OS.GetCmdlineUserArgs().Contains("--island-check") || OS.GetCmdlineUserArgs().Contains("--central-check") || OS.GetCmdlineUserArgs().Contains("--kowloon-check") || OS.GetCmdlineUserArgs().Contains("--west-check") || OS.GetCmdlineUserArgs().Contains("--northwest-check") || OS.GetCmdlineUserArgs().Contains("--kwai-chung-check") || OS.GetCmdlineUserArgs().Contains("--east-kowloon-check") || OS.GetCmdlineUserArgs().Contains("--wong-tai-sin-check") || OS.GetCmdlineUserArgs().Contains("--west-coast-check") || OS.GetCmdlineUserArgs().Contains("--tsuen-wan-check") || OS.GetCmdlineUserArgs().Contains("--hud-check") || OS.GetCmdlineUserArgs().Contains("--route-check");
         RegisterInput();
         SelfTest |= OS.GetCmdlineUserArgs().Contains("--streaming-check");
         SelfTest |= OS.GetCmdlineUserArgs().Contains("--map-buffer-check");
@@ -94,7 +93,7 @@ public partial class Main : Node3D
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
-        if(_pendingRoute<0 && args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review" or "--tseung-kwan-o-review"))
+        if(args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review" or "--tseung-kwan-o-review"))
         {
             _kerbGrid=null; // Rebuild the placement lookup only when a drive starts.
             CreateHud();
@@ -108,21 +107,14 @@ public partial class Main : Node3D
             return;
         }
 
-        // Direct launches, replays and developer checks need the world synchronously.
+        // Direct launches and developer checks need the world synchronously.
         foreach(var _ in BuildWorld()){}
         if(Bus==null)return; // Terrain mask baking and verification stop before the vehicle.
-        // Load the replayed service directly; a detour to another start would evict chunks during construction.
-        if(_pendingRoute>=0)
-        {
-            var start=Routes[_pendingRoute];
-            Bus.ResetAt(start.Path.At(start.Start,start.LaneAt(start.Start)),start.Path.Heading(start.Start));
-        }
-        else Bus.ResetAt(Map.At(22, -7.3f), Map.Heading(22));
+        Bus.ResetAt(Map.At(22, -7.3f), Map.Heading(22));
         CreateHud();
         UpdateCamera(1, true);
         UpdateWalkers(0);
-        if(!_harbourLaunchConsumed && OS.GetCmdlineUserArgs().Contains("--harbour"))
-        { _harbourLaunchConsumed=true;StartHarbourDrive(); }
+        if(OS.GetCmdlineUserArgs().Contains("--harbour"))StartHarbourDrive();
         if(OS.GetCmdlineUserArgs().Contains("--east-kowloon-review"))CallDeferred(MethodName.CaptureEastKowloon);
         if(OS.GetCmdlineUserArgs().Contains("--harbour-review"))CallDeferred(MethodName.CaptureHarbour);
         if(args.Contains("--kai-tak-review"))CallDeferred(MethodName.CaptureKaiTak);
@@ -141,9 +133,8 @@ public partial class Main : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--route-capture")) CallDeferred(MethodName.CaptureRoutes);
         if (args.Contains("--vehicle-capture")) CallDeferred(MethodName.CaptureVehicles);
         if (OS.GetCmdlineUserArgs().Contains("--building-review") || OS.GetCmdlineUserArgs().Contains("--footpath-review") || OS.GetCmdlineUserArgs().Contains("--road-review")) CallDeferred(MethodName.ReviewScenery);
-        // A restart replays the chosen route; a fresh launch opens route select unless a check or capture drives it.
-        if(_pendingRoute>=0)BeginRoute(_pendingRoute);
-        else if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--sha-tin-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
+        // A fresh launch opens route select unless a check or capture drives it.
+        if(!SelfTest && !args.Any(a=>a is "--kai-tak-review" or "--diamond-hill-review" or "--kowloon-grade-review" or "--sha-tin-review" or "--harbour" or "--harbour-review" or "--east-kowloon-review" or "--capture" or "--audio-review" or "--signal-capture" or "--building-review" or "--footpath-review" or "--road-review"))ShowRouteSelect();
         ReleaseStartupBuffers();
         if(_profileStartup)MeasureMenuMemory();
     }
@@ -688,11 +679,8 @@ public partial class Main : Node3D
         if(Complete && !MapOpen && ResultsInput(e))return;
         if(e.IsActionPressed("restart"))
         {
-            if(Roaming){BeginRoaming();return;}
-            _pendingRoute=RouteIndex;
-            // As on quit, finish temporary C# wrappers before replacing their native scene/resources.
-            GC.Collect();GC.WaitForPendingFinalizers();
-            GetTree().ReloadCurrentScene();return;
+            if(Roaming)BeginRoaming();else BeginRoute(RouteIndex);
+            return;
         }
         if(e.IsActionPressed("camera")) { SetCab(!CabView); return; }
         if(e.IsActionPressed("mute")) { AudioServer.SetBusMute(0,!AudioServer.IsBusMute(0)); return; }
@@ -1151,7 +1139,6 @@ public partial class Main : Node3D
             CheckHarbourSceneryFiltering();
             if(OS.GetCmdlineUserArgs().Contains("--self-test"))await CheckBuildingStreaming();
             if(OS.GetCmdlineUserArgs().Contains("--streaming-check")){await CheckBuildingStreaming();QuitGame();return;}
-            if(OS.GetCmdlineUserArgs().Contains("--restart-check")){await CheckRestart();return;}
             if(OS.GetCmdlineUserArgs().Contains("--route-check")){await CheckRoutes();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--vehicle-check")){await CheckVehicles();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--hud-check")){CheckHud();await CheckReviewRegressions();QuitGame();return;}

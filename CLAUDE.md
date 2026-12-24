@@ -33,7 +33,7 @@ Godot user args (all defined in `Main._Ready`):
 | `--map-buffer-check` | HUD map geometry, native render-buffer budget and 2× resize refresh; requires the native renderer, not headless |
 | `--self-test` | Everything: terrain and HUD map checks, building streaming, markings, footpaths, audio, regressions, signals, harbour drives, the route checks, the vehicle checks, then a physically driven 1.08 km of the Nathan Road corridor. `--shard=harbour`, `shatin` or `tko` runs only those drives and their checks; `--shard=core` runs the rest |
 | `--route-data-check` | Assemble and dry-drive every bus route from JSON alone (no binary assets), then quit |
-| `--route-check` | Route data, every route's stops, menu/briefing/results flow, missed and abandoned trips, each vehicle over a low road edge, then KMB 281 driven terminus to terminus; `--route=<number>` or `--route=all` drives others |
+| `--route-check` | Route data, every route's stops, menu/briefing/results flow, in-place restart, missed and abandoned trips, each vehicle over a low road edge, then KMB 281 driven terminus to terminus; `--route=<number>` or `--route=all` drives others |
 | `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and chips, collision box, a short drive, chase and cab cameras, stop-line distance, a 180 km/h private car run over a crest on the Ma On Shan Bypass, and bus doors/seats/blinds after switching back; also part of `--self-test` |
 | `--vehicle-capture` | Save the vehicle picker and each vehicle's chase and cab views to `evidence/vehicles/`, then quit |
 | `--road-check` / `--footpath-check` / `--building-check` / `--signal-check` | Early-exit subsets of the same `RunChecks` cascade — cheapest first |
@@ -46,7 +46,7 @@ There is no unit-test framework. `RunChecks` in `Scripts/Main.cs` **is** the tes
 
 ## Architecture
 
-**The scene is built entirely in code.** `Main.tscn` is a bare `Node3D` with one script attached; there are no other `.tscn` files, no editor-authored nodes, and no `[Export]` inspector wiring. `Main._Ready()` prepares the selector on a fresh launch. `Main.Loading.cs` advances `BuildWorld()` between rendered frames after confirmation. Replays, direct launches and world checks consume the same steps synchronously.
+**The scene is built entirely in code.** `Main.tscn` is a bare `Node3D` with one script attached; there are no other `.tscn` files, no editor-authored nodes, and no `[Export]` inspector wiring. `Main._Ready()` prepares the selector on a fresh launch. `Main.Loading.cs` advances `BuildWorld()` between rendered frames after confirmation. Direct launches and world checks consume the same steps synchronously.
 
 ```
 RoadMap → LoadHarbourMap → LoadShaTinMap → LoadRoutes → LoadFreeDriveStarts

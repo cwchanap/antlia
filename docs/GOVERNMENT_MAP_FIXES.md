@@ -58,7 +58,7 @@ Bridge support/guardrail detailing, terrain elevation, surveyed deck dimensions,
 
 ## Self-review fixes — 11 October
 
-The street-name HUD lookup now caches its result until the bus moves 3 m from its last lookup position. This avoids scanning 56,493 harbour road segments on every redraw. The cache uses three-dimensional displacement, refreshes immediately across the below-ground cutoff, and belongs to the scene instance so a restart starts empty. Route jumps refresh on their first lookup. The label can lag a junction by up to 3 m; road geometry and driving behavior are unchanged.
+The street-name HUD lookup now caches its result until the bus moves 3 m from its last lookup position. This avoids scanning 56,493 harbour road segments on every redraw. The cache uses three-dimensional displacement, refreshes immediately across the below-ground cutoff, and belongs to the scene instance. Route jumps refresh on their first lookup. The label can lag a junction by up to 3 m; road geometry and driving behavior are unchanged.
 
 `Tools/import_shoreline.py --download` now refreshes every requested tile before recording the server's revision metadata, even when a ZIP already exists. Replacement happens after ZIP and GML validation; download, invalid-ZIP and malformed-XML failures preserve the previous archive and raw source output. Running without `--download` remains an offline rebuild from the shipped GeoJSON. No government data or assets were regenerated for these fixes.
 

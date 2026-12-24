@@ -12,7 +12,7 @@ public partial class Hud
         for(int i=0;i<Main.FreeDriveVehicles.Length;i++)
         {
             var vehicle=Main.FreeDriveVehicles[i];var r=VehicleChip(i);
-            bool selected=vehicle==Main.Vehicle;
+            bool selected=vehicle==Game.Vehicle;
             Card(r,selected,selected?null:new Color(.07f,.15f,.15f,.9f));
             DrawVehicleIcon(vehicle,r.Position+new Vector2(10,9));
             Text(vehicle.Name,r.Position.X+78,r.Position.Y+21,15,selected?_mint:_paper);
