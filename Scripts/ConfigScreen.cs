@@ -30,7 +30,7 @@ public partial class ConfigScreen : UiScreen
         Plate(this,300,434,840,340);
         Glyph(this,"keyboard",330,462,22,UiKit.Mint);
         Write(this,"Controls",362,460,300,26,19);
-        Controls(512,true);
+        Controls(512);
     }
 
     private void Row(float y,string icon,string text)
@@ -70,4 +70,27 @@ public partial class ConfigScreen : UiScreen
     // window does, so it holds still while a fullscreen animation catches up with a click.
     public override void _Process(double delta){if(Visible && _windowFull!=Settings.WindowFullscreen)ShowWindowMode();}
     private void ShowWindowMode()=>_fullscreen.SetPressedNoSignal(_windowFull=Settings.WindowFullscreen);
+
+    // The read-only keys.
+    private void Controls(float y)
+    {
+        var rows=new (string Icon,string Text,string[] Keys)[] {
+            ("gauge","Drive / brake",new[]{"W","S"}),("move-horizontal","Steer",new[]{"A","D"}),("circle-parking","Handbrake",new[]{"Space"}),
+            ("door-open","Doors",new[]{"E"}),("arrow-up-down","Gear",new[]{"Q"}),("video","Camera",new[]{"C"}),
+            ("map","Map",new[]{"M"}),("megaphone","Horn",new[]{"H"}),("rotate-ccw","Restart",new[]{"R"})};
+        for(int i=0;i<rows.Length;i++)
+        {
+            var (icon,text,keys)=rows[i];
+            float left=330+i%3*272,top=y+i/3*42,end=left+237;
+            Glyph(this,icon,left,top+2,20,UiKit.Mint);
+            Write(this,text,left+30,top,150,24,15);
+            for(int k=keys.Length-1;k>=0;k--)
+            {
+                float width=Mathf.Max(26,Kit.Font.GetStringSize(keys[k],HorizontalAlignment.Left,-1,12).X+16);
+                end-=width;
+                Keycap(this,keys[k],end,top,width);
+                end-=10;
+            }
+        }
+    }
 }
