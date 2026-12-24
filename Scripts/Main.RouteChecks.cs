@@ -425,7 +425,9 @@ public partial class Main
         }
         // R restarts the service in place: part way through a trip, paused and from the results.
         string cost="";var origin=Route.Path.At(Route.Start,Route.LaneAt(Route.Start));
-        int Unloaded()=>_buildingChunks.Count(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,origin)<=BuildingLoadRadius*BuildingLoadRadius);
+        // Sha Tin's buildings stream with the scenery cells; Kowloon and the island use building chunks.
+        int Unloaded()=>_visuals.Cells.Concat(_roads.Cells).Count(c=>c.Live==null && BuildingDistanceSquared(c.Bounds,origin)<=(float)c.Range*c.Range)+
+            _buildingChunks.Count(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,origin)<=BuildingLoadRadius*BuildingLoadRadius);
         foreach(var from in new[]{"mid-trip","pause","results"})
         {
             await OpenAtStop();AdvanceService(4);
@@ -434,7 +436,8 @@ public partial class Main
             {
                 // Nathan Road is far enough that the start has to stream back in.
                 Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));Bus.ToggleReverse();Press("routes");
-                Check(Bus.Reverse && Unloaded()>0,"the results restart must begin in reverse with the start's buildings unloaded");
+                Check(Bus.Reverse,"the results restart must begin in reverse");
+                Check(Unloaded()>0,"the results restart must begin with the start's surroundings unloaded");
             }
             Check(Paused==(from=="pause") && Complete==(from=="results"),$"the {from} restart started from the wrong screen: paused {Paused}, results {Complete}");
             Check(StopIndex>0 && OnBoard>0 && !Route.Waiting[0].Visible && Elapsed>0,$"the {from} restart needs a served trip");
@@ -447,7 +450,7 @@ public partial class Main
             Check(GetTree().CurrentScene==this && _city==city && Bus==bus,$"the {from} restart rebuilt the scene, world or bus");
             Check(!Menu && !Paused && !Complete && !Abandoned && !MapOpen && !HarbourDrive && Route==Routes[driven] && Bus.IsPhysicsProcessing() && !Bus.DoorInterlock && !Bus.Reverse &&
                 Bus.Position.DistanceTo(origin)<.5f,$"the {from} restart must put the bus back at the start, ready to drive");
-            Check(Unloaded()==0,$"the {from} restart left {Unloaded()} building chunks unloaded around the start");
+            Check(Unloaded()==0,$"the {from} restart left {Unloaded()} building, scenery or road cells unloaded around the start");
             Check(StopIndex==0 && Passengers==0 && OnBoard==0 && _riding.Count==0 && _departed.Count==0 && _seats.All(s=>!s.Visible) && StopLog.Count==0 && Elapsed==0 &&
                 Route.Waiting.All(w=>w.Visible && _queues[w].All(p=>p.Figure.Visible && p.Figure.Transform==p.Rest)),$"the {from} restart kept trip state");
         }
