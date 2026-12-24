@@ -505,9 +505,9 @@ public partial class Main
         var uphill=new Vector2(Height(new(1,0))-Height(new(-1,0)),Height(new(0,1))-Height(new(0,-1))).Normalized();
         var reach=uphill*VehicleProfile.Bus.PitchSpan;
         float slope=Mathf.Atan2(Height(reach)-Height(-reach),reach.Length()*2);
-        Bus.ResetAt(new(at.X,Height(default),at.Y),Mathf.Atan2(-uphill.X,-uphill.Y));Bus.AutomaticTest=true;
+        Bus.ResetAt(new(at.X,Height(default),at.Y),Mathf.Atan2(-uphill.X,-uphill.Y));Bus.SetPaused(false);Bus.AutomaticTest=true;
         for(int i=0;i<40;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-        float pitch=Bus.Rotation.X;Bus.AutomaticTest=false;
+        float pitch=Bus.Rotation.X;Bus.AutomaticTest=false;Bus.SetPaused(true);
         if(slope<.08f || !Bus.IsOnFloor() || Mathf.Abs(pitch-slope)>.02f)
             throw new Exception($"Wrong tilt at the foot of a hill at {Bus.Position}: {pitch:0.000}, expected {slope:0.000}");
     }
