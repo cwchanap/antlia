@@ -7,7 +7,7 @@ import shapely as sh
 
 import district_ground as ground
 
-NETWORKS = ("sha-tin-district", "tseung-kwan-o")
+NETWORKS = ("sha-tin-district", "sai-kung")
 BLOCK = 40*ground.STEP  # largest piece of water, in whole cells
 VERGE = 5  # metres beside a road that the game keeps below its surface
 BEDDING = .14
