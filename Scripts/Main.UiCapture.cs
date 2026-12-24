@@ -26,12 +26,23 @@ public partial class Main
                 if(image.SavePng($"{folder}/{name}.png")!=Error.Ok)throw new Exception($"capture {name} failed");
                 GD.Print($"ANTILA_UI_CAPTURE: {name}.png");
             }
+            // The loading line otherwise only shows while the world builds.
+            async System.Threading.Tasks.Task Loading(string name,string title,int percent,string stage)
+            {
+                IsLoading=true;LoadingTitle=title;LoadingStep=(percent,stage);SyncScreens();
+                await Save(name);
+                IsLoading=false;SyncScreens();
+            }
             int driven=Routes.FindIndex(r=>r.Number==DrivenRoute);
             ShowScreen(AppScreen.Main);await Save("main");
             ShowScreen(AppScreen.Lobby);await Save("lobby");
             ShowScreen(AppScreen.Routes);PreviewRoute(driven);ApplyFilter();await Save("routes");
             OpenBriefing();await Save("briefing");
+            await Loading("loading",Route.Destination,60,"Painting road markings");
             ShowScreen(AppScreen.FreeDrive);await Save("free-drive");
+            Vehicle=VehicleProfile.Taxi;
+            await Loading("loading-free-drive",FreeDrivePlaces[FreeDrivePlace],35,"Placing street lights and scenery");
+            Vehicle=VehicleProfile.Bus;
             ShowScreen(AppScreen.Main);OpenConfig();await Save("config");
 
             foreach(var _ in BuildWorld()){}
@@ -68,7 +79,12 @@ public partial class Main
             Staged(3,-60,40);await Save("prompt-off-route");
             Staged(3,-60);ShowNotice($"Missed {route.Stops[2].Name}","x");await Save("prompt-notice");
 
-            MapOpen=true;await Save("map");MapOpen=false;
+            // The local map, the route guide behind Enter and the overview behind Shift+M.
+            using var confirm=new InputEventAction {Action="confirm",Pressed=true};
+            MapOpen=true;await Save("map");
+            Hud.HandleMapInput(confirm);await Save("map-guide");
+            _showMapOverview=true;Hud.Overview(true);await Save("map-overview");
+            CloseMap();
 
             // Pause over a service, then its config.
             Staged(3,-60);TogglePause();await Save("pause");
@@ -101,6 +117,11 @@ public partial class Main
             if(HasHarbourDrive(0))
             {
                 StartFreeDrive(0);NoticeTime=0;Bus.SetPaused(true);UpdateCamera(1,true);await Save("guided-drive");
+            }
+            if(HasKwunTongDrive)
+            {
+                StartFreeDrive(KwunTongDriveIndex);NoticeTime=0;Bus.SetPaused(true);UpdateCamera(1,true);
+                MapOpen=true;Hud.HandleMapInput(confirm);await Save("guided-drive-map");CloseMap();
             }
             QuitGame();
         }

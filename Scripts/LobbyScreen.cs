@@ -1,57 +1,67 @@
 using Godot;
 
-// Choose a mode: a bus route service or free drive.
+// Choose a mode: the left half is the bus route service, the right half is free drive.
 public partial class LobbyScreen : UiScreen
 {
     private Button _route=null!,_free=null!;
-    private Control _routeArt=null!;
-    private Label _routes=null!,_places=null!;
-    private bool _freeChosen; // which card gets the focus on the way back
+    private Font _titles=null!;
+    private bool _freeChosen; // which half gets the focus on the way back
     protected override bool Shown=>Game.Screen==AppScreen.Lobby;
 
     protected override void Build()
     {
-        Header("Choose a mode");
-        _route=Mode("Route",130,"route","Bus route",()=>{_freeChosen=false;Game.ShowScreen(AppScreen.Routes);});
-        _free=Mode("Free",750,"compass","Free drive",()=>{_freeChosen=true;Game.ShowScreen(AppScreen.FreeDrive);});
-        // Stand-ins drawn in code until the lobby has key art.
-        _routeArt=Picture(_route,canvas=>Game.Hud.DrawRouteArt(canvas,new(Vector2.Zero,canvas.Size)));
-        Picture(_free,canvas=>Game.Hud.DrawVehicleArt(canvas,canvas.Size));
-        _routes=Stat(_route,"signpost",150,"");
-        Stat(_route,"bus-front",290,"Double-decker");
-        Stat(_free,"car",150,$"{Main.FreeDriveVehicles.Length} vehicles");
-        _places=Stat(_free,"map-pin",290,"");
+        _titles=Kit.Spaced(-2);
+        _route=Half("Route",new(0,0,620,900),()=>{_freeChosen=false;Game.ShowScreen(AppScreen.Routes);},PaintRoute);
+        _free=Half("Free",new(740,0,700,900),()=>{_freeChosen=true;Game.ShowScreen(AppScreen.FreeDrive);},PaintFree);
+        Header("");
     }
 
-    private Button Mode(string name,float x,string icon,string title,System.Action pressed)
+    private Button Half(string name,Rect2 area,System.Action pressed,System.Action<Button,bool> paint)
     {
-        var card=Push(this,name,x,210,560,560,pressed,"ModeCard");
-        card.MouseEntered+=card.GrabFocus;
-        Plate(card,32,436,80,80,UiKit.Box(UiKit.Mint,40));
-        Glyph(card,icon,50,454,44,UiKit.Ink);
-        Write(card,title,134,436,400,46,34,bold:true);
-        return card;
+        // The pointer moves the keyboard's choice with it, so one half answers at a time.
+        var half=Painted(this,name,area,pressed,(button,_,focused)=>paint(button,focused));
+        half.MouseEntered+=half.GrabFocus;
+        return half;
     }
 
-    private Control Picture(Button card,System.Action<Control> draw)
+    // The chosen half draws heavier lines and underlines its name.
+    private void Title(Button half,string text,float x,bool chosen)
     {
-        var art=Place(card,new Control {ClipContents=true,MouseFilter=MouseFilterEnum.Ignore},2,2,556,378);
-        art.Draw+=()=>draw(art);
-        return art;
+        float width=_titles.Width(text,92);
+        half.DrawRect(new(x,756,width+28,112),UiKit.Paper); // a line runs into the words and out below them
+        half.Print(_titles,text,x+14,838,92,UiKit.Ink);
+        if(chosen)half.Line(UiKit.Blue,12,new(x+20,862),new(x+width+8,862));
     }
 
-    private Label Stat(Button card,string icon,float x,string text)
+    private void PaintRoute(Button half,bool chosen)
     {
-        Glyph(card,icon,x-16,494,19,UiKit.Mint);
-        return Write(card,text,x+9,491,160,24,15);
+        half.Line(UiKit.Red,chosen?46:34,new(300,920),new(300,640),new(220,560),new(220,470),new(300,390),new(300,150));
+        foreach(var at in new Vector2[]{new(300,650),new(220,515),new(300,268)})half.Station(at,chosen?23:20,UiKit.Ink,9);
+        half.StationButton(new(300,150),34,UiKit.Ink,11,false,chosen);
+        half.VehicleArt(Kit,VehicleProfile.Bus,new(346,200,236,364),Game.Route.Number);
+        float tag=Kit.Bold.Width(Game.Route.Number,44)+36;
+        half.Tag(Kit,new(364,118,tag,62),UiKit.Red,Game.Route.Number,44);
+        Title(half,"Bus route",70,chosen);
+    }
+
+    private void PaintFree(Button half,bool chosen)
+    {
+        float width=chosen?32:22;
+        half.Line(UiKit.Green,width,new(800,160),new(980,160),new(1090,270),new(1090,520),new(1200,630),new(1460,630));
+        half.Line(UiKit.Blue,width,new(860,-20),new(860,330),new(1010,480),new(1460,480));
+        half.Line(UiKit.Purple,width,new(1330,-20),new(1330,210),new(1230,310),new(1000,310),new(820,490),new(820,560));
+        half.Line(UiKit.Yellow,width,new(800,640),new(930,640),new(1180,390),new(1180,-20));
+        foreach(var at in new Vector2[]{new(800,160),new(980,160),new(1180,150),new(860,200),new(820,560),new(800,640),new(1090,420)})
+            half.Station(at,chosen?23:20,UiKit.Ink,9);
+        half.StationButton(new(1010,480),30,UiKit.Ink,10,false,chosen);
+        half.VehicleArt(Kit,VehicleProfile.Taxi,new(1196,527,236,100));
+        half.VehicleArt(Kit,VehicleProfile.Minibus,new(1206,363,226,106));
+        Title(half,"Free drive",836,chosen);
     }
 
     protected override void Refresh()
     {
-        _routes.Text=$"{Game.Routes.Count} routes";
-        _places.Text=$"{Game.FreeDrivePlaces.Count} places";
-        Game.Hud.ShowRouteMap(Game.Route);
-        _routeArt.QueueRedraw();
+        _route.QueueRedraw();
         (_freeChosen?_free:_route).GrabFocus();
     }
 }

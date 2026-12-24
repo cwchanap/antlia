@@ -7,8 +7,9 @@ public partial class Hud
 {
     private static readonly Rect2 FreeDriveGuideArea=new(112,190,920,545);
     private static readonly Rect2 FreeDriveOverviewArea=new(1044,478,288,218);
-    private static readonly Color FreeDriveReturnColor=new("a4caff");
-    private static readonly Color FreeDriveBranchColor=new("ffad98");
+    // Both read on white: the way back is purple, a side approach dark orange.
+    private static readonly Color FreeDriveReturnColor=UiKit.Purple;
+    private static readonly Color FreeDriveBranchColor=new("a85400");
     private SubViewport _freeDriveGuideMap=null!;
     private Main.FreeDriveGuide? _plottedFreeDriveGuide;
     private Rect2 _freeDriveGuideBounds;
@@ -19,17 +20,15 @@ public partial class Hud
     private void RefreshFreeDriveGuideMap()=>RenderMapOnce(_freeDriveGuideMap,canvas=>
         {
             var map=_freeDriveGuideMap;
-            var colors=new[]{new Color("527371"),new Color("485e55"),new Color("8e7957"),new Color("527b85")};
-            var widths=new[]{1.8f,2.2f,1.6f,2.6f};
             if(_plottedFreeDriveGuide==null)return;
             var scale=(Vector2)map.Size/_freeDriveGuideBounds.Size;
             canvas.DrawSetTransform(-_freeDriveGuideBounds.Position*scale,0,scale);
             var batches=BuildRouteMapGeometry(_freeDriveGuideBounds,map.Size,FreeDriveGuideArea.Size);
             for(int i=0;i<batches.Length;i++)if(batches[i].Points.Length>1)
-                canvas.DrawMultiline(batches[i].Points,colors[i],widths[i]*_freeDriveGuideBounds.Size.X/FreeDriveGuideArea.Size.X,true);
+                canvas.DrawMultiline(batches[i].Points,MapInks[i],RouteRoadWidths[i]*_freeDriveGuideBounds.Size.X/FreeDriveGuideArea.Size.X,true);
             var pixels=(Vector2)map.Size/FreeDriveGuideArea.Size;
             DrawMapBridgeMarks(canvas,-_freeDriveGuideBounds.Position*scale,scale,map.Size,
-                Mathf.Min(pixels.X,pixels.Y),colors[2]);
+                Mathf.Min(pixels.X,pixels.Y),MapInks[2]);
         });
 
     private Vector2 FreeDriveGuidePoint(Vector3 at)=>FreeDriveGuideArea.Position+(Flat(at)-_freeDriveGuideBounds.Position)*
@@ -100,17 +99,17 @@ public partial class Hud
     private void DrawFreeDriveGuide(Main.FreeDriveGuide guide)
     {
         PrepareFreeDriveGuide(guide);
-        DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
-        Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y);
-        Text($"{guide.KeyLabel}   {guide.Title}",112,147,24);
-        Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
-        Text("Enter  Local map     Shift+M  Overview",995,169,13,_mint);
-        DrawRect(FreeDriveGuideArea,new Color("0b181a"));
+        DrawSheet(ExpandedMapPanel);
+        Bold($"{guide.KeyLabel}   {guide.Title}",112,147,24);
+        Text("M / ESC  Close map • Driving paused",995,146,15,UiKit.Muted);
+        Text("Enter  Local map     Shift+M  Overview",995,169,13,UiKit.Blue);
         DrawTextureRect(_freeDriveGuideMap.GetTexture(),FreeDriveGuideArea,false);
-        Text("N ↑",FreeDriveGuideArea.End.X-38,214,13,_mint);
+        DrawStyleBox(UiKit.Box(Colors.Transparent,4,UiKit.Hairline),FreeDriveGuideArea);
+        Bold("N ↑",FreeDriveGuideArea.End.X-38,214,13);
 
-        DrawPolyline(_freeDriveOutward.Points,_mint,3.8f,true);
-        if(_freeDriveOutward.Arrows.Length>0)DrawMultiline(_freeDriveOutward.Arrows,_mint,2.1f,true);
+        this.Trace(Colors.White,8,_freeDriveOutward.Points);
+        this.Trace(UiKit.Blue,4,_freeDriveOutward.Points);
+        if(_freeDriveOutward.Arrows.Length>0)DrawMultiline(_freeDriveOutward.Arrows,UiKit.Blue,2.1f,true);
         DrawGuideDashes(_freeDriveReturn,FreeDriveReturnColor);
         if(guide.Branch!=null)DrawGuideDashes(_freeDriveBranch,FreeDriveBranchColor);
         var vehicle=FreeDriveGuidePoint(Game.Bus.GlobalPosition);
@@ -180,24 +179,24 @@ public partial class Hud
         {
             var at=FreeDriveGuidePoint(site);
             var label=at+offset;
-            var box=new Rect2(label-new Vector2(5,15),new(_font.GetStringSize(name,HorizontalAlignment.Left,-1,14).X+10,21));
+            var box=new Rect2(label-new Vector2(5,15),new(TextWidth(name,14)+10,21));
             if(box.Grow(12).HasPoint(vehicle) || at.DistanceTo(vehicle)<14)return;
-            DrawLine(at,box.GetCenter(),_muted,1.2f,true);
-            DrawCircle(at,3,_paper);
-            DrawRect(box,_panel);
-            Text(name,label.X,label.Y,14,_paper);
+            DrawLine(at,box.GetCenter(),UiKit.Muted,1.2f,true);
+            this.Disc(at,3,UiKit.Ink);
+            DrawStyleBox(UiKit.Box(Colors.White,6,UiKit.Hairline,1),box);
+            Text(name,label.X,label.Y,14);
         }
         foreach(var (at,label,number) in GuidePins(guide,vehicle))
         {
-            if(at!=label)DrawLine(at,label,_paper,1.5f,true);
+            if(at!=label)DrawLine(at,label,UiKit.Ink,1.5f,true);
             DrawGuidePin(label,number);
         }
         if(FreeDriveGuideArea.HasPoint(vehicle))DrawMapBus(vehicle);
-        else Text($"{Game.Bus.Profile.Name} is outside the route map",1053,421,13,_paper);
+        else Text($"{Game.Bus.Profile.Name} is outside the route map",1053,421,13);
 
-        Text("DIRECTIONS",1053,222,13,_muted);
-        DrawLine(new(1053,251),new(1082,251),_mint,3.8f,true);
-        Text(guide.IsInfill?"Route":"Outward",1094,256,15,_mint);
+        Bold("DIRECTIONS",1053,222,13,UiKit.Muted);
+        DrawLine(new(1053,251),new(1082,251),UiKit.Blue,4,true);
+        Text(guide.IsInfill?"Route":"Outward",1094,256,15);
         if(guide.Return.Length>1)
         {
             DrawDashedLine(new(1053,277),new(1082,277),FreeDriveReturnColor,2.7f,6,true,true);
@@ -214,12 +213,12 @@ public partial class Hud
         if(guide.Return.Length>1)Text($"3  {guide.ReturnLabel}",1053,labelTop+48,15);
         if(guide.Branch!=null)Text($"4  {guide.Branch.ForkLabel}",1053,labelTop+72,15);
 
-        Text("HONG KONG OVERVIEW",1053,466,12,_muted);
-        DrawRect(FreeDriveOverviewArea,new Color("0b181a"));
+        Bold("HONG KONG OVERVIEW",1053,466,13,UiKit.Muted);
         DrawTextureRect(Overview(false).GetTexture(),FreeDriveOverviewArea,false);
+        DrawStyleBox(UiKit.Box(Colors.Transparent,4,UiKit.Hairline),FreeDriveOverviewArea);
         var (origin,scale)=MapTransform(false);
         var locator=FreeDriveOverviewArea.Position-MapArea(false).Position+origin+Flat(Game.Bus.GlobalPosition)*scale;
-        if(FreeDriveOverviewArea.HasPoint(locator))DrawCircle(locator,4,new Color("ffd084"));
+        if(FreeDriveOverviewArea.HasPoint(locator))this.Station(locator,4,UiKit.Ink,2,UiKit.Yellow);
     }
 
     private void DrawGuideDashes(GuideTrace trace,Color color)
@@ -261,9 +260,8 @@ public partial class Hud
     private void DrawGuidePin(Vector2 at,string number)
     {
         float radius=number.Length==1?9:13;
-        DrawCircle(at,radius,_panel);
-        DrawArc(at,radius,0,Mathf.Tau,24,_paper,1.5f,true);
-        Text(number,at.X-(number.Length==1?3.6f:9),at.Y+4,11,_paper);
+        this.Station(at,radius,UiKit.Ink,2);
+        BoldCentered(number,at.X,at.Y+4.5f,13);
     }
 
     private static string FreeDriveCabLabel(Main.FreeDriveGuide guide)
@@ -293,7 +291,9 @@ public partial class Hud
         void CheckFont(Font font)
         {
             float Width(string label,int size)=>font.GetStringSize(label,HorizontalAlignment.Left,-1,size).X;
-            if(Width(FreeDriveCabLabel(guide),12)>346 || Width($"{guide.KeyLabel}   {guide.Title}",24)>867 ||
+            var bold=font==_font?Kit.Bold:font; // the map's title is bold
+            // 414 is the label's room on the widest corner card.
+            if(Width(FreeDriveCabLabel(guide),15)>414 || bold.Width($"{guide.KeyLabel}   {guide.Title}",24)>867 ||
                 Width($"1  {guide.StartLabel}",15)>295 || Width($"2  {guide.FinishLabel}",15)>295 ||
                 Width($"3  {guide.ReturnLabel}",15)>295 || Width(guide.SecondaryLegend,15)>250 ||
                 guide.Branch is {} branch && (Width(branch.Legend,15)>250 || Width($"4  {branch.ForkLabel}",15)>295))

@@ -1,6 +1,6 @@
 using Godot;
 
-// Over a paused drive: resume, restart, end the route, config or the main page.
+// Over a paused drive: resume, restart, end the route, config or the main page, as stations on one line.
 public partial class PauseScreen : UiScreen
 {
     private Label _restart=null!,_end=null!;
@@ -8,19 +8,31 @@ public partial class PauseScreen : UiScreen
 
     protected override void Build()
     {
-        var title=Place(this,new HBoxContainer {Alignment=BoxContainer.AlignmentMode.Center,MouseFilter=MouseFilterEnum.Ignore},0,322,1440,48);
-        title.AddThemeConstantOverride("separation",18);
-        title.AddChild(new TextureRect {Texture=Kit.Icon("pause",36),CustomMinimumSize=new(36,48),SelfModulate=UiKit.Mint,
-            ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered});
-        var paused=new Label {Text="Paused"};
-        paused.AddThemeFontOverride("font",Kit.Bold);paused.AddThemeFontSizeOverride("font_size",38);
-        title.AddChild(paused);
+        Canvas(art=>art.Line(UiKit.Ink,26,new(-20,430),new(1220,430)));
+        Stop("Resume",new(118,278,304,390),270,140,UiKit.Green,"play","","Resume",Game.TogglePause);
+        _restart=Stop("Restart",new(456,336,208,296),560,82,UiKit.Blue,"rotate-ccw","R","Restart",Game.Restart);
+        _end=Stop("End",new(676,336,208,296),780,82,UiKit.Red,"flag","Tab","End route",Game.EndDrive);
+        Stop("Config",new(896,336,208,296),1000,82,UiKit.Yellow,"settings","O","Config",Game.OpenConfig);
+        Stop("MainPage",new(1116,336,208,296),1220,82,UiKit.Purple,"house","Q","Main page",()=>Game.ShowScreen(AppScreen.Main));
+    }
 
-        Tile(this,"Resume","play","Resume","Esc",309,428,Game.TogglePause,primary:true);
-        _restart=Tile(this,"Restart","rotate-ccw","Restart","R",477,428,Game.Restart).GetNode<Label>("Caption");
-        _end=Tile(this,"End","flag","End route","Tab",645,428,Game.EndDrive).GetNode<Label>("Caption");
-        Tile(this,"Config","settings","Config","O",813,428,Game.OpenConfig);
-        Tile(this,"MainPage","house","Main page","Q",981,428,()=>Game.ShowScreen(AppScreen.Main));
+    // The words under Resume always show. The others show theirs while the pointer is on them.
+    private Label Stop(string name,Rect2 area,float x,float radius,Color ring,string icon,string key,string text,System.Action pressed)
+    {
+        var stop=Painted(this,name,area,pressed,(button,hot,_)=>
+        {
+            var at=new Vector2(x,430);
+            button.StationButton(at,radius,ring,Mathf.Floor(radius*.17f),hot);
+            button.Symbol(Kit,icon,at+new Vector2(icon=="play"?6:0,0),(int)(radius*.95f),UiKit.Ink,icon=="play"?2.6f:2.4f);
+            if(key!="")button.KeyCap(Kit,key,new Vector2(x,430+radius+52),26);
+        });
+        stop.FocusMode=FocusModeEnum.None; // the keys are Main's, so Tab and Space never move a focus here
+        bool always=key=="";
+        var caption=Write(stop,text,0,always?314:area.Size.Y-40,area.Size.X,always?80:40,
+            always?64:28,bold:true,align:HorizontalAlignment.Center);
+        caption.Name="Caption";caption.Visible=always;
+        if(!always){stop.MouseEntered+=()=>caption.Visible=true;stop.MouseExited+=()=>caption.Visible=false;}
+        return caption;
     }
 
     protected override void Refresh()

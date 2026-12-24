@@ -40,7 +40,7 @@ public partial class Main
         }
     }
 
-    private void LaunchRoaming()=>LaunchDrive($"Free drive    {FreeDrivePlaces[FreeDrivePlace]}",BeginRoaming);
+    private void LaunchRoaming()=>LaunchDrive(FreeDrivePlaces[FreeDrivePlace],BeginRoaming);
 
     private void BeginRoaming()
     {
