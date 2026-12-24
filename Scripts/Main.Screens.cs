@@ -52,15 +52,13 @@ public partial class Main
 
     public void OpenConfig(){_configReturn=Screen;Screen=AppScreen.Config;}
 
-    // One level up, for Esc and the back buttons.
+    // One level up, for Esc and the back buttons. Esc on the route list clears a search before it gets here.
     public void Back()
     {
         switch(Screen)
         {
             case AppScreen.Lobby:ShowScreen(AppScreen.Main);break;
-            case AppScreen.Routes:
-                if(Filter.Query!="")Hud.ClearSearch();else ShowScreen(AppScreen.Lobby);
-                break;
+            case AppScreen.Routes:ShowScreen(AppScreen.Lobby);break;
             case AppScreen.Briefing:StopPage=0;Screen=AppScreen.Routes;break;
             case AppScreen.FreeDrive:ShowScreen(AppScreen.Lobby);break;
             case AppScreen.Config:Screen=_configReturn;break;

@@ -1353,6 +1353,9 @@ public partial class Main : Node3D
         Bus.ToggleDoors();Check(Hud.CurrentPrompt is {Icon:"users",Key:""},"Open-door boarding instruction missing");Bus.ToggleDoors();
         Pose(bay.Distance+25);
         Check(Hud.CurrentPrompt is {Key:"R",Label:"Reverse or reset"},"missed-stop instruction changed");
+        Bus.ToggleDoors();Check(Hud.CurrentPrompt is {Key:"E",Label:"Close doors"},"open doors past a stop must be named first");
+        PlaceOnRoute(bay.Distance-33,40);NoticeTime=0;Check(Hud.CurrentPrompt is {Label:"Find the route"},"off-route instruction missing");
+        Bus.ToggleDoors();Check(Hud.CurrentPrompt is {Label:"Close doors"},"open doors off the route must be named first");Bus.ToggleDoors();
 
         Bus.Position=Map.At(220);var street=CurrentStreet();var anchor=Bus.Position;
         Check(street=="NATHAN ROAD","Initial street lookup must find Nathan Road");

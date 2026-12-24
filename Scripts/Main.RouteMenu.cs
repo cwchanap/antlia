@@ -109,7 +109,7 @@ public partial class Main
         if(e.IsActionPressed("menu_up"))StepResult(-1);
         else if(e.IsActionPressed("menu_down"))StepResult(1);
         else if(e.IsActionPressed("confirm"))OpenBriefing();
-        else if(e.IsActionPressed("pause"))Back();
+        else if(e.IsActionPressed("pause")){if(Filter.Query!="")Hud.ClearSearch();else Back();}
         else if(turn!=0)TurnCards(turn);
         else if(slot>=0)PickCard(slot);
     }

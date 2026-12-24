@@ -3,7 +3,7 @@ using Godot;
 // Over a paused drive: resume, restart, end the route, config or the main page.
 public partial class PauseScreen : UiScreen
 {
-    private Label _end=null!;
+    private Label _restart=null!,_end=null!;
     protected override bool Shown=>Game.PauseShown;
 
     protected override void Build()
@@ -17,7 +17,7 @@ public partial class PauseScreen : UiScreen
         title.AddChild(paused);
 
         Tile(this,"Resume","play","Resume","Esc",309,300,Game.TogglePause,primary:true);
-        Tile(this,"Restart","rotate-ccw","Restart","R",477,300,Game.Restart);
+        _restart=Tile(this,"Restart","rotate-ccw","Restart","R",477,300,Game.Restart).GetNode<Label>("Caption");
         _end=Tile(this,"End","flag","End route","Tab",645,300,Game.EndDrive).GetNode<Label>("Caption");
         Tile(this,"Config","settings","Config","O",813,300,Game.OpenConfig);
         Tile(this,"MainPage","house","Main page","Q",981,300,()=>Game.ShowScreen(AppScreen.Main));
@@ -26,5 +26,10 @@ public partial class PauseScreen : UiScreen
         Controls(542,false);
     }
 
-    protected override void Refresh()=>_end.Text=Game.HarbourDrive?"End drive":"End route";
+    protected override void Refresh()
+    {
+        // A guided drive has no start of its own to go back to: R starts the selected bus service.
+        _restart.Text=Game.HarbourDrive && !Game.Roaming?$"Route {Game.Route.Number}":"Restart";
+        _end.Text=Game.HarbourDrive?"End drive":"End route";
+    }
 }

@@ -5,9 +5,10 @@ using Godot;
 internal static class Settings
 {
     private const string FilePath="user://settings.cfg";
-    private static bool _stored;
+    private static bool _stored,_launched;
     public static float Volume=1; // 0–1 of the recorded mix
     public static bool Fullscreen,Cab; // Cab is the camera a drive starts in
+    public static bool WindowFullscreen=>DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
 
     public static void Load(bool stored)
     {
@@ -19,12 +20,22 @@ internal static class Settings
             Fullscreen=file.GetValue("display","fullscreen",false).AsBool();
             Cab=file.GetValue("drive","cab",false).AsBool();
         }
-        Apply();
+        ApplyVolume();
+        // Only at launch: a restart comes through here again and must leave the window as the player has it.
+        if(!_launched && Fullscreen)DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+        _launched=true;
+    }
+
+    public static void SetFullscreen(bool on)
+    {
+        Fullscreen=on;
+        DisplayServer.WindowSetMode(on?DisplayServer.WindowMode.Fullscreen:DisplayServer.WindowMode.Windowed);
+        Save();
     }
 
     public static void Save()
     {
-        Apply();
+        ApplyVolume();
         if(!_stored)return;
         using var file=new ConfigFile();
         file.SetValue("audio","volume",Volume);
@@ -34,11 +45,5 @@ internal static class Settings
         if(error!=Error.Ok)GD.PushWarning($"Settings were not saved: {error}");
     }
 
-    private static void Apply()
-    {
-        AudioServer.SetBusVolumeDb(0,Mathf.LinearToDb(Mathf.Max(Volume,.0001f)));
-        // Leave a window the player sized or maximized alone unless fullscreen itself changes.
-        bool full=DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
-        if(full!=Fullscreen)DisplayServer.WindowSetMode(Fullscreen?DisplayServer.WindowMode.Fullscreen:DisplayServer.WindowMode.Windowed);
-    }
+    private static void ApplyVolume()=>AudioServer.SetBusVolumeDb(0,Mathf.LinearToDb(Mathf.Max(Volume,.0001f)));
 }

@@ -145,8 +145,18 @@ public partial class Main
         await Frame();
         float volume=Settings.Volume;
         bool Heard()=>Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(0),Mathf.LinearToDb(Mathf.Max(Settings.Volume,.0001f)));
+        // A window made fullscreen through the OS keeps that mode across a volume step and a reload of the
+        // settings, and the switch shows it. Headless has no window to change, so only a display proves this.
+        var mode=DisplayServer.WindowGetMode();
+        DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+        var changed=DisplayServer.WindowGetMode();
         PushKey(Key.Left);Check(Settings.Volume<volume && Heard(),"left must turn the sound down");
         PushKey(Key.Right);Check(Mathf.IsEqualApprox(Settings.Volume,volume) && Heard(),"right must turn it back up");
+        Settings.Load(false);
+        Check(DisplayServer.WindowGetMode()==changed,"only the fullscreen switch may set the window mode");
+        await Frame();
+        Check(config.GetNode<CheckButton>("Fullscreen").ButtonPressed==Settings.WindowFullscreen,"the switch must show the window mode");
+        DisplayServer.WindowSetMode(mode);await Frame();
         bool full=Settings.Fullscreen;
         PushClick(config.GetNode<Button>("Fullscreen"));Check(Settings.Fullscreen!=full,"the fullscreen switch must toggle");
         PushClick(config.GetNode<Button>("Fullscreen"));Check(Settings.Fullscreen==full,"the fullscreen switch must toggle back");
@@ -273,6 +283,8 @@ public partial class Main
         Press(Key.Up);Press(Key.Enter);
         Check(Briefed() && !Hud.Searching && RouteIndex==above,"Enter must brief the selected result");
         Press(Key.Escape);Check(Idle() && Filter.Query=="sun tin wai","the search must survive the briefing");
+        Click(UiKit.BackButton);Check(Screen==AppScreen.Lobby,"the back arrow must go back with search text present");
+        ShowScreen(AppScreen.Routes);await Frame();
         Press(Key.Escape);Check(Idle() && Filter.Query=="" && Results()==every,"Esc outside the box must clear the search");
         Press(Key.Escape);Check(Screen==AppScreen.Lobby,"Esc with nothing to clear must go back to the lobby");
         ShowScreen(AppScreen.Routes);await Frame();
