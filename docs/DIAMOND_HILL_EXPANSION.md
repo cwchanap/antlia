@@ -6,7 +6,7 @@ The expansion uses the Home Affairs Department’s Wong Tai Sin District boundar
 
 The ground extension adds 1.58569 km² within the district and 0.37950 km² of adjoining terrain. The Civil Engineering and Development Department’s mainland polygon covers the entire district and the 50 m margin. The new terrain extends the eastern map cut to local bounds `(550, −7110, 5380, −100)`, preserves the previous ground and surveyed coastline, and moves the artificial outer wall to the new edge. Surveyed contours in three upland samples range from 360 to 542 m above Hong Kong Principal Datum. This edition used flat terrain in the uplands. [CEDD mainland geometry](https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=cedd_rcd_1636520962284_7237&format=geojson&layer_name=Coastline) · [CEDD contours](https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/393)
 
-Press **G** from the Free drive card or while stopped to start the Wong Tai Sin → Diamond Hill free drive. The **Y** drive still runs from Kowloon City to Wong Tai Sin. [Earlier Wong Tai Sin expansion](WONG_TAI_SIN_EXPANSION.md)
+Press **G** from the Free drive screen or while stopped to start the Wong Tai Sin → Diamond Hill free drive. The **Y** drive still runs from Kowloon City to Wong Tai Sin. [Earlier Wong Tai Sin expansion](WONG_TAI_SIN_EXPANSION.md)
 
 ## Roads and building sources
 

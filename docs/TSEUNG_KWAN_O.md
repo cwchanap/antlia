@@ -1,6 +1,6 @@
 # Tseung Kwan O and Hang Hau
 
-At **Choose a drive**, select the Free drive card and press **F1** or **Shift+1** to leave Po Yap Road under the turquoise 將軍澳 footbridge. Follow the coast to Chiu Shun Road, turn onto Ngan O Road and return from Hang Hau via Po Ning Road and Po Shun Road. For a shorter loop, press **F2** to start under the orange 坑口 sign on Sheung Ning Road.
+On the Free drive screen, press **F1** or **Shift+1** to leave Po Yap Road under the turquoise 將軍澳 footbridge. Follow the coast to Chiu Shun Road, turn onto Ngan O Road and return from Hang Hau via Po Ning Road and Po Shun Road. For a shorter loop, press **F2** to start under the orange 坑口 sign on Sheung Ning Road.
 
 | Shortcut | Start | Destination and return | Round trip |
 | --- | --- | --- | ---: |

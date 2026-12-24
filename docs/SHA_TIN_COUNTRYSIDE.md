@@ -1,16 +1,16 @@
 # Wong Tai Sin countryside to Sha Tin
 
-The [Sha Tin District expansion](SHA_TIN_DISTRICT.md) continues from Tai Wai along both banks of the Shing Mun River to Science Park and Wu Kai Sha. Press **Shift+9** or **F9** on the Free drive card or while stopped with the map closed to start the complete district circuit.
+The [Sha Tin District expansion](SHA_TIN_DISTRICT.md) continues from Tai Wai along both banks of the Shing Mun River to Science Park and Wu Kai Sha. Press **Shift+9** or **F9** on the Free drive screen or while stopped with the map closed to start the complete district circuit.
 
 **Lion Rock Tunnel drive.** The [native direction check](MAP_REVIEW_FIXES.md#free-drive-directions) assigns the outward drive to `-TD_107937` and the return to `-TD_107936`. The approach boards, entry arrows, spawn and route guide use that same order. At Hung Mui Kuk Road the road profile eases into the climb over the first 12 m past the level apron. The 8.5% maximum grade and the deck and tunnel clearance checks still apply.
 
-The countryside layer covers the ridge from the Wong Tai Sin foothills across Lion Rock and Tate’s Cairn to the Sha Tin valley. The playable bus connection follows Lung Cheung Road, both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** on the Free drive card or while stopped with the map closed. Press **M** then **Enter** to see the outward and return paths.
+The countryside layer covers the ridge from the Wong Tai Sin foothills across Lion Rock and Tate’s Cairn to the Sha Tin valley. The playable bus connection follows Lung Cheung Road, both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** on the Free drive screen or while stopped with the map closed. Press **M** then **Enter** to see the outward and return paths.
 
 Bilingual advance boards and portal signs mark both approaches to Lion Rock Tunnel. A bilingual island marker identifies the Tai Wai roundabout. The surrounding buildings now use Lands Department footprints. [Road signs and limits](MAP_REVIEW_FIXES.md#wayfinding)
 
 ## Tai Wai Station to Sun Tin Wai
 
-Press **comma** (`,`) on the Free drive card or while stopped with the map closed. The drive starts on Che Kung Miu Road just off the Tai Wai roundabout. Take the station turn off Che Kung Miu Road and follow the platform lane beneath The Wai. Continue past Che Kung Temple, turn towards Chun Shek Estate and climb Sha Tin Tau Road to Sun Tin Wai Bus Terminus. The return descends to Che Kung Miu Road and rejoins the Tai Wai roundabout. **M** opens the nearby street map. Press **Enter** there for both directions or **Shift+M** for the regional overview. This is a free drive.
+Press **comma** (`,`) on the Free drive screen or while stopped with the map closed. The drive starts on Che Kung Miu Road just off the Tai Wai roundabout. Take the station turn off Che Kung Miu Road and follow the platform lane beneath The Wai. Continue past Che Kung Temple, turn towards Chun Shek Estate and climb Sha Tin Tau Road to Sun Tin Wai Bus Terminus. The return descends to Che Kung Miu Road and rejoins the Tai Wai roundabout. **M** opens the nearby street map. Press **Enter** there for both directions or **Shift+M** for the regional overview. This is a free drive.
 
 The [road extract](../Data/sun-tin-wai-road-source.geojson) contains 34 ground-level sections of the [Transport Department road network](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2), © HKSAR Government. The surveyed centrelines total 3.499 km. Following the two-way streets in both directions brings the new portion to 3.855 km over 39 traversals. Five existing roundabout sections complete a 3.98 km loop in the game. Horizontal totals in the README use the game's local projection.
 

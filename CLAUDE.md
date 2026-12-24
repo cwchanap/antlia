@@ -34,8 +34,9 @@ Godot user args (all defined in `Main._Ready`):
 | `--self-test` | Everything: terrain and HUD map checks, building streaming, markings, footpaths, audio, regressions, signals, harbour drives, the route checks, the vehicle checks, then a physically driven 1.08 km of the Nathan Road corridor. `--shard=harbour`, `shatin` or `tko` runs only those drives and their checks; `--shard=core` runs the rest |
 | `--route-data-check` | Assemble and dry-drive every bus route from JSON alone (no binary assets), then quit |
 | `--route-check` | Route data, every route's stops, menu/briefing/results flow, in-place restart, missed and abandoned trips, each vehicle over a low road edge, then KMB 281 driven terminus to terminus; `--route=<number>` or `--route=all` drives others |
-| `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and chips, collision box, a short drive, chase and cab cameras, stop-line distance, a 180 km/h private car run over a crest on the Ma On Shan Bypass, and bus doors/seats/blinds after switching back; also part of `--self-test` |
+| `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and tiles, collision box, a short drive, chase and cab cameras, stop-line distance, a 180 km/h private car run over a crest on the Ma On Shan Bypass, and bus doors/seats/blinds after switching back; also part of `--self-test` |
 | `--vehicle-capture` | Save the vehicle picker and each vehicle's chase and cab views to `evidence/vehicles/`, then quit |
+| `--ui-capture` | Save every screen and HUD state (main page to results, prompts, pause) to `evidence/ui/`, then quit. The menu screens are saved before the world is built, so they appear even without the binary assets; drive states are staged, not driven. Requires the native renderer |
 | `--road-check` / `--footpath-check` / `--building-check` / `--signal-check` | Early-exit subsets of the same `RunChecks` cascade — cheapest first |
 | `--capture`, `--signal-capture`, `--audio-review`, `--route-capture` | Save rendered/recorded evidence, then quit |
 | `--building-review`, `--footpath-review`, `--road-review` | Scenery capture sets; add `--before` to write `before-*` filenames |
@@ -46,11 +47,11 @@ There is no unit-test framework. `RunChecks` in `Scripts/Main.cs` **is** the tes
 
 ## Architecture
 
-**The scene is built entirely in code.** `Main.tscn` is a bare `Node3D` with one script attached; there are no other `.tscn` files, no editor-authored nodes, and no `[Export]` inspector wiring. `Main._Ready()` prepares the selector on a fresh launch. `Main.Loading.cs` advances `BuildWorld()` between rendered frames after confirmation. Direct launches and world checks consume the same steps synchronously.
+**The scene is built entirely in code.** `Main.tscn` is a bare `Node3D` with one script attached; there are no other `.tscn` files, no editor-authored nodes, and no `[Export]` inspector wiring. `Main._Ready()` prepares the main page on a fresh launch. `Main.Loading.cs` advances `BuildWorld()` between rendered frames after confirmation. Direct launches and world checks consume the same steps synchronously.
 
 ```
 RoadMap → LoadHarbourMap → LoadShaTinMap → LoadRoutes → LoadFreeDriveStarts
-→ Hud and drive selection on a fresh launch
+→ Hud and menu screens on a fresh launch
 → PrepareParkEntrances → BuildEnvironment → BuildShaTinCountryside → BuildGovernmentBuildings
 → BuildMongKokOpenSpaces → BuildHarbourScenery → BuildStreet
 → BuildNeighborhoods → BuildTrafficLights → BuildStops → BuildRoads → BuildRoadDetails
@@ -65,16 +66,19 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 - `Main.cs` — lifecycle, terrain/street/neighborhood construction, camera, service progression, captures, `RunChecks`
 - `Main.BuildingStreaming.cs` / `Main.BuildingStreamingChecks.cs` — building chunk residency and its loader/streaming regressions
 - `Main.MapChecks.cs` — HUD map geometry and native render-buffer/resize checks
-- `Main.Routes.cs` — `ServiceRoute`, the `Data/bus-routes.json` catalog, progress tracking, route select/briefing/results flow
-- `Main.RouteMenu.cs` — route search, area and length filters, card and stop paging, menu input
+- `Main.Screens.cs` — the one screen state (`AppScreen`, plus `Paused` and `MapOpen` over a drive), moving between screens, pause and results keys
+- `Main.Routes.cs` — `ServiceRoute`, the `Data/bus-routes.json` catalog, progress tracking, starting and finishing a service
+- `Main.RouteMenu.cs` — route search, area and length filters, card and stop paging, route list and briefing input
 - `Main.RouteBuild.cs` — `LoadLine` (road sections to route line, kerbside lane fitting) and stop construction (shelter or pole)
 - `Main.RouteChecks.cs` — `CheckRouteData`, `CheckRoutes`, the scripted `DriveRoute` test driver and route captures
 - `Main.Signals.cs` — `TrafficSignal`, `SignalAspect`, 48 approaches across 14 junctions
-- `Main.Vehicles.cs` — the session's vehicle pick, the picker's keys and clicks, vehicle checks and captures; `Hud.Vehicles.cs` draws the picker row
+- `Main.Vehicles.cs` — the session's vehicle pick, the picker's keys and clicks, vehicle checks and captures; `Hud.Vehicles.cs` draws the vehicle tiles
 - `Main.RoadDetails.cs`, `Main.Footpaths.cs`, `Main.BuildingReview.cs`, `Main.AudioReview.cs`
 - `Main.OpenSpaces.cs` — government-bounded Mong Kok recreation surfaces, furniture and checks
 
-Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `VehicleProfile` (the drivable vehicle table, see `docs/VEHICLES.md`), `BusController : CharacterBody3D` (one body for every vehicle: `Apply` swaps model, wheels, doors, collision box, audio and camera offsets; `VehicleProfile.Doors` and `.Cockpit` gate those features, which only the bus has; `Coach` is the fitted double-decker, which carries the blinds, seats and lamps), `Hud : Control` (partial; `Hud.RouteSelect.cs` draws route select and its search box, `Hud.Routes.cs` the briefing, turn banner and results; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
+Standalone types: `RoadMap` (plain C# class, not a Node), `RoutePath` (a service line: points, lanes, streets, turns, projection), `VehicleProfile` (the drivable vehicle table, see `docs/VEHICLES.md`), `BusController : CharacterBody3D` (one body for every vehicle: `Apply` swaps model, wheels, doors, collision box, audio and camera offsets; `VehicleProfile.Doors` and `.Cockpit` gate those features, which only the bus has; `Coach` is the fitted double-decker, which carries the blinds, seats and lamps), `Hud : Control` (partial, custom drawn on a 1440×900 canvas; `Hud.RouteSelect.cs` draws the route list and its search box, `Hud.Routes.cs` the briefing and loading screen, `Hud.FreeDrive.cs` the free drive picker, `Hud.Driving.cs` the corner cards and prompts of the drive; `Hud.MapGeometry.cs` simplifies and culls HUD map road backgrounds without changing road or physics authority).
+
+The main page, lobby, config, pause and results are Godot controls built in code, one `UiScreen` subclass per file (`MainScreen.cs`, `LobbyScreen.cs`, `ConfigScreen.cs`, `PauseScreen.cs`, `ResultsScreen.cs`), sharing the theme, fonts and icons in `UiKit.cs`. Each shows itself from `Main.Screen`. `Settings.cs` holds volume, fullscreen and starting camera in `user://settings.cfg`; runs with any user flag neither read nor write it. Icons are Lucide SVGs in `Assets/Icons/`, read as text at run time (`.gdignore` keeps Godot from importing them); copy only the ones used.
 
 `LoadRoutes` runs after the harbour and Sha Tin road alignments are ready. It reads the catalog and builds only the selected route's line; `LoadLine` builds others when first selected (the world build also loads the routes on Nathan Road, whose bays break the lane paint), and `BuildStops` puts a route's shelters and queues out when its drive starts. `BuildTrafficLights` runs first so bays can keep off stop lines. Decorative scenery keeps out of the fixed `SceneryStopReservations` sites (stop sites of the earlier fictional services that the seeded scenery and baked terrain masks depend on), so changing routes moves no scenery; `ClearOfServiceStops` covers the live bays for walkers and checks. Trip progress follows the bus from its last position (`Track`), because routes cross their own roads — do not replace it with a whole-line nearest-point lookup. `Route` is the active service; HUD guidance, stop logic and the map read it rather than `Map`. See `docs/ROUTES.md`.
 
