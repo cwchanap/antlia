@@ -28,12 +28,12 @@ DATA = Path(__file__).resolve().parent.parent / "Data"
 # first: the TD stop the game starts at. origin: what to call that start.
 ROUTES = [
     # KMB 1 starts at its second stop: the Salisbury Road approach from Star Ferry is not joined to Nathan Road.
-    ("1", 1001, 2, "Kowloon", "c75236", {"first": 2, "origin": ("Tsim Sha Tsui", "尖沙咀")}),
-    ("211", 1059, 1, "Kowloon", "c75236", {}),
-    ("281", 1000081, 1, "Sha Tin", "d08a2c", {}),
-    ("81K", 1337, 1, "Sha Tin", "d08a2c", {}),
-    ("22D", 1000374, 1, "Kowloon", "c75236", {}),
-    ("296M", 1160, 1, "Tseung Kwan O", "2f7fa8", {}),
+    ("1", 1001, 2, "Kowloon", "e2231a", {"first": 2, "origin": ("Tsim Sha Tsui", "尖沙咀")}),
+    ("211", 1059, 1, "Kowloon", "e2231a", {}),
+    ("281", 1000081, 1, "Sha Tin", "d9730d", {}),
+    ("81K", 1337, 1, "Sha Tin", "d9730d", {}),
+    ("22D", 1000374, 1, "Kowloon", "e2231a", {}),
+    ("296M", 1160, 1, "Tseung Kwan O", "0b6bd3", {}),
 ]
 
 SOURCES = {
