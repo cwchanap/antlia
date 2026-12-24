@@ -176,6 +176,31 @@ public partial class Hud
             Landmark("Ma On Shan",new(5905,0,-14391),new(-107,-25));
             Landmark("Shek Mun",new(3848,0,-11175),new(44,20));
         }
+        // The Alt shortcuts read Option on a Mac, so these four go by their start.
+        if(guide.StartLabel=="Sai Kung Town")
+        {
+            Landmark("Tai Mong Tsai Road",new(10849,0,-11070),new(-146,5));
+            Landmark("Three Fathoms Cove",new(10600,0,-13700),new(10,5));
+            Landmark("Sai Sha Road",new(9970,0,-13302),new(-92,23));
+        }
+        if(guide.StartLabel=="HKUST")
+        {
+            Landmark("Ngan Ying Road",new(9331,0,-4031),new(-125,11));
+            Landmark("Clear Water Bay Road",new(11144,0,-2419),new(-41,-22));
+            Landmark("Tai Au Mun Road",new(12086,0,427),new(10,8));
+        }
+        if(guide.StartLabel=="Pak Tam Chung")
+        {
+            Landmark("Tai Mong Tsai Road",new(15260,0,-11450),new(-146,2));
+            Landmark("Pak Tam Road",new(15995,0,-13023),new(13,5));
+            Landmark("Pak Tam Au",new(16470,0,-14050),new(13,5));
+        }
+        if(guide.StartLabel=="Pak Sha Wan")
+        {
+            Landmark("Hiram's Highway",new(8356,0,-7294),new(-134,-10));
+            Landmark("New Hiram's Highway",new(8336,0,-6253),new(13,-7));
+            Landmark("Clear Water Bay Road",new(6496,0,-4263),new(-65,23));
+        }
         void Landmark(string name,Vector3 site,Vector2 offset)
         {
             var at=FreeDriveGuidePoint(site);
