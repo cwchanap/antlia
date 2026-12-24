@@ -56,7 +56,7 @@ Rebake the shared terrain after any change to the district road tables, then che
 ```sh
 python Tools/import_district_terrain.py
 python Tools/import_district_terrain.py --check
-python Tools/test_sha_tin_district.py
+python Tools/test_districts.py
 ```
 
 ## End-to-end acceptance

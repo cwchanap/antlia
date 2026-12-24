@@ -1,6 +1,6 @@
-"""Rebuild the Sha Tin District tables offline and check what the game relies on in them.
+"""Rebuild the Sha Tin and Sai Kung District tables offline and check what the game relies on in them.
 
-The checks also cover the retained eastern roads and the terrain, water and coast that both
+The checks also cover the retained eastern roads and the terrain, water and coast that all
 areas share. Run from anywhere with the geodata environment. No network or game is needed.
 """
 from collections import defaultdict
@@ -25,16 +25,30 @@ import district_network as network
 from fetch_district_survey import access_record
 from import_map import ORIGIN
 
-# Everything the three importers read from Data. They must not need a previous bake.
+# Everything the four importers read from Data. They must not need a previous bake.
 INPUTS = ("cross-harbour-runtime.json", "district-elevation-source.json", "district-landscape-source.json",
           "drive-directions.json", "east-kowloon-open-spaces.json", "kowloon-area-public-spaces.json",
-          "kowloon-area-roads.json", "kowloon-area-terrain.json", "sai-kung-source.json", "sha-tin-district-building-source.json",
+          "kowloon-area-roads.json", "kowloon-area-terrain.json", "sai-kung-building-source.json", "sai-kung-source.json", "sha-tin-district-building-source.json",
           "sha-tin-district-source.json", "sha-tin-landscape.json", "sha-tin-road-profiles.json", "sha-tin-roads.json",
-          "sha-tin-terrain.json", "sun-tin-wai-building-source.geojson", "sun-tin-wai-road-source.geojson", "tseung-kwan-o.json",
+          "sha-tin-terrain.json", "sun-tin-wai-building-source.geojson", "sun-tin-wai-road-source.geojson",
           *(path.name for path in sorted(ground.DATA.glob("*-layout.json"))))
-IMPORTERS = ("import_sha_tin_district.py", "import_district_terrain.py", "import_sun_tin_wai.py")  # in this order
-OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "district-terrain", "district-landscape", "sun-tin-wai")
+IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_district_terrain.py", "import_sun_tin_wai.py")  # in this order
+OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "district-terrain", "district-landscape", "sun-tin-wai")
 UNDRAWN = -.16  # a cell with four such corners is left out
+
+# What differs between the packages. The game asserts the counts of distinct joins as well.
+DISTRICTS = {
+    "sha-tin-district": dict(
+        drives=5, joins={"sha-tin-road-profiles": 41, "kowloon": 8}, lanes=(), crossings=200, walled=400, buried=.05,
+        uncovered=100, bores={"MA ON SHAN BYPASS", "SHING MUN TUNNEL", "TATE'S CAIRN TUNNEL", "TSING SHA HIGHWAY"}),
+    "sai-kung": dict(
+        drives=8, joins={"kowloon": 6, "sha-tin-district": 4}, walled=0,  # no road dips below the flat city
+        lanes=("FEI NGO SHAN ROAD", "SHATIN PASS ROAD", "JAT'S INCLINE"), crossings=80,
+        # The open cutting of 276991 takes the cover off 277035 beside it, up to 144 m in from the Lam Tin mouth.
+        uncovered=145,
+        # At 8342,-182 the 32 m grid rises .10 m over Tseung Lam Highway, which the game lowers it under.
+        buried=.11, bores={"TSEUNG KWAN O TUNNEL ROAD", "TSEUNG LAM HIGHWAY", "ON YU ROAD"}),
+}
 
 
 @cache
@@ -42,8 +56,8 @@ def table(name):
     return ground.read(name)
 
 
-def district_roads():
-    return table("sha-tin-district")["roads"]
+def district_roads(*names):
+    return [r for name in names or DISTRICTS for r in table(name)["roads"]]
 
 
 @cache
@@ -56,7 +70,7 @@ def kowloon_roads():
 @cache
 def all_roads():
     """Every road in the open air near the new scenery as (id, plan line, half width)."""
-    rows = [*district_roads(), *table("tseung-kwan-o")["roads"], *kowloon_roads(),
+    rows = [*district_roads(), *kowloon_roads(),
             *table("sha-tin-roads")["roads"], *table("sun-tin-wai")["roads"]]
     return [(r["id"], LineString([(p[0], p[-1]) for p in part]), r["width"]/2)
             for r in rows if "covered" in r or not r.get("tunnel") for part in ground.open_parts(r)]
@@ -77,7 +91,7 @@ def flat_city():
 
 @cache
 def openings():
-    return sh.union_all([Polygon(outline, islands) for outline, *islands in table("sha-tin-district")["openings"]]).buffer(.05)
+    return sh.union_all([Polygon(outline, islands) for name in DISTRICTS for outline, *islands in table(name)["openings"]]).buffer(.05)
 
 
 @cache
@@ -130,8 +144,8 @@ class RebuildTest(unittest.TestCase):
 
 class RoadTest(unittest.TestCase):
     def test_circuits_use_legal_turns_and_join(self):
-        source = table("sha-tin-district-source")
         sections, ways = {}, dict(table("drive-directions")["directions"])
+        ways |= {f"TD_{i}": road.way for i, road in network.kowloon_roads().items() if road.way is not None}
         for r in kowloon_roads():
             sections[r["id"]] = r["points"]
         for r in table("sha-tin-roads")["roads"]:
@@ -141,52 +155,61 @@ class RoadTest(unittest.TestCase):
         sections = {int(ident[3:]): points for ident, points in sections.items() if ident.startswith("TD_")}
         ways = {int(ident[3:]): way for ident, way in ways.items() if ident.startswith("TD_")}
         sections |= {r["id"]: r["points"] for r in district_roads()}
-        ways |= {r[0]: {1: 0, 3: 1}[r[3]] for r in source["roads"]}  # TD travel direction
-        banned = [row[1:] for row in source["prohibited_turns"]]
+        for name in DISTRICTS:  # TD travel direction
+            ways |= {r[0]: {1: 0, 3: 1}[r[3]] for r in table(name+"-source")["roads"]}
 
-        drives = table("sha-tin-district")["drives"]
-        self.assertEqual(len(drives), 5)
-        for number, (outward, homeward) in enumerate(drives):
-            lap = outward + homeward
-            for a, b in pairwise(lap + lap[:1]):
-                with self.subTest(drive=number, turn=(a, b)):
-                    end = sections[abs(a)][-1 if a > 0 else 0]
-                    start = sections[abs(b)][0 if b > 0 else -1]
-                    self.assertLess(math.dist((end[0], end[-1]), (start[0], start[-1])), .03, "open joint")
-                    if len(end) == len(start) == 3:
-                        self.assertLess(abs(end[1]-start[1]), .02, "step at a joint")
-                    self.assertNotEqual(a, -b, "U-turn")
-                    self.assertFalse(ways[abs(a)] == (-1 if a > 0 else 1), "against the one-way direction")
-            ids = [abs(a) for a in lap]
-            for turn in banned:
-                with self.subTest(drive=number, prohibited=turn):
-                    doubled = ids + ids[:len(turn)]
-                    self.assertFalse(any(doubled[k:k+len(turn)] == turn for k in range(len(ids))))
+        for name, facts in DISTRICTS.items():
+            drives = table(name)["drives"]
+            banned = [row[1:] for row in table(name+"-source")["prohibited_turns"]]
+            with self.subTest(name):
+                self.assertEqual(len(drives), facts["drives"])
+            for number, (outward, homeward) in enumerate(drives):
+                lap = outward + homeward
+                for a, b in pairwise(lap + lap[:1]):
+                    with self.subTest(name, drive=number, turn=(a, b)):
+                        end = sections[abs(a)][-1 if a > 0 else 0]
+                        start = sections[abs(b)][0 if b > 0 else -1]
+                        self.assertLess(math.dist((end[0], end[-1]), (start[0], start[-1])), .03, "open joint")
+                        if len(end) == len(start) == 3:
+                            self.assertLess(abs(end[1]-start[1]), .02, "step at a joint")
+                        self.assertNotEqual(a, -b, "U-turn")
+                        self.assertFalse(ways[abs(a)] == (-1 if a > 0 else 1), "against the one-way direction")
+                ids = [abs(a) for a in lap]
+                for turn in banned:
+                    with self.subTest(name, drive=number, prohibited=turn):
+                        doubled = ids + ids[:len(turn)]
+                        self.assertFalse(any(doubled[k:k+len(turn)] == turn for k in range(len(ids))))
 
     def test_joints_share_one_height(self):
-        ends = [(p[0], p[2], p[1], r["id"]) for r in district_roads() for p in (r["points"][0], r["points"][-1])]
-        xz, height = np.array([e[:2] for e in ends]), np.array([e[2] for e in ends])
+        def ends_of(roads):
+            points = [p for r in roads for p in (r["points"][0], r["points"][-1])]
+            return np.array([(p[0], p[-1]) for p in points]), np.array([p[1] for p in points])
+
+        xz, height = ends_of(district_roads())
+        ids = [r["id"] for r in district_roads() for _ in range(2)]
         index = cKDTree(xz)
-        split = [(ends[i][3], ends[j][3]) for i, j in index.query_pairs(network.JOIN_TOLERANCE) if abs(height[i]-height[j]) > .001]
+        split = [(ids[i], ids[j]) for i, j in index.query_pairs(network.JOIN_TOLERANCE) if abs(height[i]-height[j]) > .001]
         self.assertEqual(split, [], "sections that meet at different heights")
 
-        # The game asserts both counts of distinct joins with the retained streets.
-        for name, roads, expected in (("Tai Wai", table("sha-tin-road-profiles")["roads"], 41), ("Kowloon", kowloon_roads(), 8)):
-            with self.subTest(name):
-                there = np.array([p for r in roads for p in (r["points"][0], r["points"][-1])])
-                distance, nearest = cKDTree(there[:, [0, 2]]).query(xz, distance_upper_bound=network.JOIN_TOLERANCE)
-                joined = np.isfinite(distance)
-                self.assertEqual(len(np.unique(xz[joined].round(2), axis=0)), expected)
-                self.assertLess(np.abs(height[joined]-there[nearest[joined], 1]).max(), .0011)
+        for name, facts in DISTRICTS.items():
+            xz, height = ends_of(district_roads(name))
+            for other, expected in facts["joins"].items():
+                with self.subTest(name, joins=other):
+                    there, level = ends_of(kowloon_roads() if other == "kowloon" else table(other)["roads"])
+                    distance, nearest = cKDTree(there).query(xz, distance_upper_bound=network.JOIN_TOLERANCE)
+                    joined = np.isfinite(distance)
+                    self.assertEqual(len(np.unique(xz[joined].round(2), axis=0)), expected)
+                    self.assertLess(np.abs(height[joined]-level[nearest[joined]]).max(), .0011)
 
     def test_grades(self):
         steep = []
-        for r in (*district_roads(), *table("tseung-kwan-o")["roads"]):
-            dx, dy, dz = np.diff(np.array(r["points"]), axis=0).T
-            excess = np.abs(dy) - .085*np.hypot(dx, dz)
-            if excess.max() > 2e-4:  # heights are stored to 0.1 mm
-                steep.append((r["id"], round(float(excess.max()), 4)))
-        self.assertEqual(steep, [], "sections over 8.5%")
+        for name, facts in DISTRICTS.items():
+            for r in district_roads(name):
+                dx, dy, dz = np.diff(np.array(r["points"]), axis=0).T
+                excess = np.abs(dy) - (.15 if r["name"] in facts["lanes"] else .085)*np.hypot(dx, dz)
+                if excess.max() > 2e-4:  # heights are stored to 0.1 mm
+                    steep.append((r["id"], round(float(excess.max()), 4)))
+        self.assertEqual(steep, [], "sections over 8.5%, or 15% on the narrow hill lanes")
 
     def test_crossings_have_headroom(self):
         rows = {int(r["id"][3:]): r for r in kowloon_roads() if r["id"].startswith("TD_")}
@@ -196,71 +219,80 @@ class RoadTest(unittest.TestCase):
             line = LineString([(p[0], p[2], p[1]) for p in rows[i]["points"]])
             return line.interpolate(line.project(Point(x, z))).z
 
-        crossings = table("sha-tin-district")["crossings"]
-        self.assertGreater(len(crossings), 200)
-        low = [(upper, lower, x, z) for upper, lower, x, z in crossings if height(upper, x, z)-height(lower, x, z) < 6]
-        self.assertEqual(low, [], "crossings with less than 6 m between the surfaces")
+        for name, facts in DISTRICTS.items():
+            with self.subTest(name):
+                crossings = table(name)["crossings"]
+                self.assertGreater(len(crossings), facts["crossings"])
+                low = [(upper, lower, x, z) for upper, lower, x, z in crossings if height(upper, x, z)-height(lower, x, z) < 6]
+                self.assertEqual(low, [], "crossings with less than 6 m between the surfaces")
 
     def test_surface_roads_are_not_under_the_ground(self):
+        allowed = [(district_roads(name), facts["buried"]) for name, facts in DISTRICTS.items()]
         buried = []
-        for r in (*district_roads(), *table("tseung-kwan-o")["roads"], *kowloon_roads()):
-            for part in ground.open_parts(r) if "covered" in r or not r["tunnel"] else ():
-                xz, y = road_samples(part, r["width"])
-                depth = ground_above(xz)-y
-                worst = int(depth.argmax())
-                if depth[worst] > .05:
-                    buried.append((r["id"], round(float(depth[worst]), 2), *np.round(xz[worst]).tolist()))
+        for roads, limit in (*allowed, (kowloon_roads(), .05)):
+            for r in roads:
+                for part in ground.open_parts(r) if "covered" in r or not r["tunnel"] else ():
+                    xz, y = road_samples(part, r["width"])
+                    depth = ground_above(xz)-y
+                    worst = int(depth.argmax())
+                    if depth[worst] > limit:
+                        buried.append((r["id"], round(float(depth[worst]), 2), *np.round(xz[worst]).tolist()))
         self.assertEqual(buried, [], "(section, metres under the ground, x, z)")
 
     def test_tunnels_are_lined_below_the_ground(self):
         """The hill or the city stands on the lining, which only shows near its mouths. It never crosses the flat ground."""
-        tunnels = [r for r in district_roads() if r["tunnel"]]
-        self.assertEqual({r["name"] for r in tunnels},
-                         {"MA ON SHAN BYPASS", "SHING MUN TUNNEL", "TATE'S CAIRN TUNNEL", "TSING SHA HIGHWAY"})
-        for r in tunnels:
-            with self.subTest(r["id"]):
-                first, last = r["covered"]
-                p = np.array(r["points"][first:last+1])
-                xz, y = p[:, [0, 2]], p[:, 1]
-                self.assertGreaterEqual(LineString(xz).length, network.SHORTEST)
-                in_city = sh.contains_xy(flat_city(), *xz.T)
-                over = ground.height_at(xz, terrain())
-                over = np.where(in_city, np.maximum(over, 0), over)
-                station = np.r_[0, np.cumsum(np.hypot(*np.diff(xz, axis=0).T))]
-                shown = station[over-y < network.LINING]
-                self.assertLess(np.minimum(shown, station[-1]-shown).max(initial=0), 100, "no cover far from the portals")
-                through = in_city & (y > -network.LINING) & (y < .3)
-                self.assertTrue(sh.contains_xy(openings(), *xz[through].T).all(), "flat ground across the bore")
-
+        for name, facts in DISTRICTS.items():
+            tunnels = [r for r in district_roads(name) if r["tunnel"]]
+            with self.subTest(name):
+                self.assertEqual({r["name"] for r in tunnels}, facts["bores"])
+            for r in tunnels:
+                with self.subTest(name, section=r["id"]):
+                    first, last = r["covered"]
+                    p = np.array(r["points"][first:last+1])
+                    xz, y = p[:, [0, 2]], p[:, 1]
+                    self.assertGreaterEqual(LineString(xz).length, network.SHORTEST)
+                    in_city = sh.contains_xy(flat_city(), *xz.T)
+                    over = ground.height_at(xz, terrain())
+                    over = np.where(in_city, np.maximum(over, 0), over)
+                    station = np.r_[0, np.cumsum(np.hypot(*np.diff(xz, axis=0).T))]
+                    shown = station[over-y < network.LINING]
+                    self.assertLess(np.minimum(shown, station[-1]-shown).max(initial=0), facts["uncovered"], "no cover far from the portals")
+                    through = in_city & (y > -network.LINING) & (y < .3)
+                    self.assertTrue(sh.contains_xy(openings(), *xz[through].T).all(), "flat ground across the bore")
 
     def test_cuts_in_the_city_have_walls(self):
         """Beside a road below the flat city stands a wall that reaches down to it, or another cut."""
         inner = sh.buffer(openings(), -.45)
-        walls = [LineString(wall) for wall in table("sha-tin-district")["walls"]]
+        walls = [LineString(wall) for name in DISTRICTS for wall in table(name)["walls"]]
         index = sh.STRtree([sh.force_2d(wall) for wall in walls])
-        checked, missing = 0, []
-        for r in district_roads():
+        checked, missing = dict.fromkeys(DISTRICTS, 0), []
+        for name, r in ((name, r) for name in DISTRICTS for r in district_roads(name)):
             for part in ground.open_parts(r):
                 xz, y = road_samples(part, r["width"]+2*network.RIM)
                 beside = sh.distance(LineString([(p[0], p[2]) for p in part]), sh.points(xz)) > r["width"]/2
                 deep = beside & (y < -.5) & sh.contains_xy(flat_city(), *xz.T) & ~sh.contains_xy(inner, *xz.T)
                 for point, level in zip(sh.points(xz[deep]), y[deep]):
-                    checked += 1
+                    checked[name] += 1
                     near = index.query(point, predicate="dwithin", distance=.4)
                     if not any(walls[k].interpolate(index.geometries[k].project(point)).z < level for k in near):
                         missing.append((r["id"], round(point.x), round(point.y)))
-        self.assertGreater(checked, 400)
+        for name, facts in DISTRICTS.items():
+            with self.subTest(name):
+                self.assertGreaterEqual(checked[name], facts["walled"])
         self.assertEqual(missing, [])
 
     def test_surface_roads_bridge_the_open_roads_below(self):
         rows = {r["id"]: r for r in district_roads()}
+        line = lambda points: LineString([(p[0], p[2]) for p in points])
         plain = 0
-        for upper, lower, x, z in table("sha-tin-district")["crossings"]:
+        for upper, lower, x, z in (c for name in DISTRICTS for c in table(name)["crossings"]):
             if upper in rows and lower in rows and not rows[upper]["deck"]:
-                at = Point(x, z)
-                if min(LineString([(p[0], p[2]) for p in part]).distance(at) for part in ground.open_parts(rows[lower])) < .1:
+                # The crossing is on the source line, which the samples of a bend cut by some decimetres.
+                top = line(rows[upper]["points"])
+                at = top.interpolate(top.project(Point(x, z)))
+                if min(line(part).distance(Point(x, z)) for part in ground.open_parts(rows[lower])) < .1:
                     plain += 1
-                    spans = [LineString([(p[0], p[2]) for p in rows[upper]["points"][a:b+1]]) for a, b in rows[upper].get("bridges", [])]
+                    spans = [line(rows[upper]["points"][a:b+1]) for a, b in rows[upper].get("bridges", [])]
                     self.assertLess(min(span.distance(at) for span in spans), .1, (upper, lower))
         self.assertGreater(plain, 0)
 
@@ -390,7 +422,8 @@ class SceneryTest(unittest.TestCase):
                 if d-roads[b][2] < 1 and not skip(int(a), int(b))]
 
     def test_trees(self):
-        for name, scenery in (("district", table("sha-tin-district-scenery")), ("Sun Tin Wai", table("sun-tin-wai"))):
+        for name in (*(name+"-scenery" for name in DISTRICTS), "sun-tin-wai"):
+            scenery = table(name)
             with self.subTest(name):
                 trees = np.array(scenery["trees"])
                 on_road = [(*trees[a].tolist(), road, gap) for a, road, gap in self.clearance(sh.points(trees))]
@@ -398,14 +431,14 @@ class SceneryTest(unittest.TestCase):
                 self.assertEqual(trees[sh.contains_xy(water(), *trees.T)].tolist(), [], "trees in the water")
 
     def test_buildings(self):
-        parts = [b for cell in table("sha-tin-district-scenery")["cells"] for b in cell["buildings"]]
+        parts = [b for name in DISTRICTS for cell in table(name+"-scenery")["cells"] for b in cell["buildings"]]
         parts += [b for b in table("sun-tin-wai")["buildings"] if not b["overhead"]]
         shapes = np.array([Polygon(b["rings"][0], b["rings"][1:]) for b in parts])
         covering = [(parts[a]["id"], road, gap) for a, road, gap in self.clearance(shapes) if gap < -.05]
         self.assertEqual(covering, [], "(building, section, gap) buildings on a carriageway")
 
     def test_piers(self):
-        piers = table("sha-tin-district-scenery")["piers"]
+        piers = [p for name in DISTRICTS for p in table(name+"-scenery")["piers"]]
         shapes = sh.points([(p[0], p[2]) for p in piers])  # rows are x, height, z
         roads = all_roads()
         # A pier stands under its own deck. Other carriageways must stay clear, at any height.
@@ -415,7 +448,10 @@ class SceneryTest(unittest.TestCase):
     def test_footbridges(self):
         bridges = table("district-landscape")["footbridges"]
         ends = np.array([b[k] for b in bridges for k in ("start", "end")])
-        self.assertEqual([(bridges[a//2]["id"], road, gap) for a, road, gap in self.clearance(sh.points(ends))], [])
+        roads = all_roads()
+        # 3933 ends over an access road of Sai Kung. Its deck is 7 m up, and the game draws no column there.
+        over = lambda a, b: (bridges[a//2]["id"], roads[b][0]) == (3933, 101018)
+        self.assertEqual([(bridges[a//2]["id"], road, gap) for a, road, gap in self.clearance(sh.points(ends), skip=over)], [])
         self.assertEqual(ends[sh.contains_xy(water(), *ends.T)].tolist(), [], "footbridge ends in the water")
         index = sh.STRtree([line for _, line, _ in all_roads()])
         idle = [b["id"] for b in bridges if not len(index.query(LineString([b["start"], b["end"]]), predicate="intersects"))]

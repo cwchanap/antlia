@@ -159,10 +159,11 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 
 ## Rebuild
 
-Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The three importers work offline. Run them in this order, because the terrain reads the finished roads and Sun Tin Wai reads the district. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The four importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, the terrain reads both and Sun Tin Wai reads the district. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
 
 ```sh
 python Tools/import_sha_tin_district.py
+python Tools/import_sai_kung.py
 python Tools/import_district_terrain.py
 python Tools/import_sun_tin_wai.py
 ```
@@ -174,10 +175,10 @@ Add `--check` to any of them to compare with the committed files without writing
 ## Checks
 
 ```sh
-python Tools/test_sha_tin_district.py
+python Tools/test_districts.py
 ```
 
-This takes a few minutes and needs no network or game. It rebuilds all five tables in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, headroom, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
+This takes a few minutes and needs no network or game. It rebuilds all seven tables, Sai Kung's two included, in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, headroom, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
 
 The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
