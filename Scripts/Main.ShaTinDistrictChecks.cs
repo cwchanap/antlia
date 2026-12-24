@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Plan=System.Numerics.Vector2;
+using Sides=System.Numerics.Vector4;
 
 public partial class Main
 {
@@ -406,44 +407,69 @@ public partial class Main
     private Func<Plan,float,(float Outside,bool Wall)> PavingDistance()
     {
         const float bin=8,reach=1.5f;
-        var cells=new Dictionary<(int,int),List<(Plan From,Plan Axis,float Length,float Level,Plan Start,Plan End,bool Wall)>>();
+        // The left, end, right and start side of each piece: where they lie, and whether the left or right one is a wall.
+        var cells=new Dictionary<(int,int),List<(Sides X,Sides Y,Sides Offset,float Level,bool Left,bool Right)>>();
+        // The corners run clockwise from the start on the left.
+        void Add(Vector3[] corners,float level,bool left=false,bool right=false)
+        {
+            var ring=corners.Select(corner=>new Plan(corner.X,corner.Z)).ToArray();
+            Sides x=default,y=default,offset=default;
+            for(int k=0;k<4;k++)
+            {
+                var side=ring[(k+1)%4]-ring[k];var outward=new Plan(side.Y,-side.X);
+                // A piece with three corners has no fourth side.
+                if(outward.Length()<.001f){offset[k]=1e6f;continue;}
+                outward=Plan.Normalize(outward);
+                (x[k],y[k],offset[k])=(outward.X,outward.Y,Plan.Dot(outward,ring[k]));
+            }
+            Plan low=(ring.Aggregate(Plan.Min)-new Plan(reach))/bin,high=(ring.Aggregate(Plan.Max)+new Plan(reach))/bin;
+            for(int i=(int)MathF.Floor(low.X);i<=high.X;i++)for(int j=(int)MathF.Floor(low.Y);j<=high.Y;j++)
+            {
+                if(!cells.TryGetValue((i,j),out var list))cells[(i,j)]=list=new();
+                list.Add((x,y,offset,level,left,right));
+            }
+        }
         var strips=_districtStrips.ToDictionary(strip=>strip.Index);
         for(int index=0;index<HarbourRoads.Count;index++)
         {
-            var points=HarbourRoads[index].Points;float half=HarbourRoads[index].Width/2;
+            var road=HarbourRoads[index];var points=road.Points;int last=points.Count-1;
             strips.TryGetValue(index,out var strip);
-            for(int i=1;i<points.Count;i++)
+            Vector3 Across(int span)=>(points[span]-points[span-1]).Cross(Vector3.Up).Normalized();
+            // The older streets are painted with round corners, the district roads have mitred ones.
+            Vector3 Edge(int k,int side)=>points[k]+(strip!=null?strip.Right[k]*DistrictEdge(strip,k,side):
+                (Across(Math.Max(k,1))+Across(Math.Min(k+1,last))).Normalized()*(road.Width/2*side));
+            for(int i=1;i<=last;i++)
             {
-                Plan from=new(points[i-1].X,points[i-1].Z),to=new(points[i].X,points[i].Z);
-                float length=Plan.Distance(from,to);
-                if(length<.001f)continue;
-                var axis=(to-from)/length;
-                // The left and right edge at a point, across this span.
-                Plan Edges(int k)=>strip==null?new(-half,half):
-                    new Plan(DistrictEdge(strip,k,-1),DistrictEdge(strip,k,1))*(strip.Right[k].Z*axis.X-strip.Right[k].X*axis.Y);
-                var span=(from,axis,length,(points[i-1].Y+points[i].Y)/2,Start:Edges(i-1),End:Edges(i),strip!=null && strip.Spans[i-1]!=DistrictSpan.Street);
-                var pad=new Plan(MathF.Max(MathF.Max(-span.Start.X,span.Start.Y),MathF.Max(-span.End.X,span.End.Y))+reach);
-                Plan low=(Plan.Min(from,to)-pad)/bin,high=(Plan.Max(from,to)+pad)/bin;
-                for(int x=(int)MathF.Floor(low.X);x<=high.X;x++)for(int z=(int)MathF.Floor(low.Y);z<=high.Y;z++)
-                {
-                    if(!cells.TryGetValue((x,z),out var list))cells[(x,z)]=list=new();
-                    list.Add(span);
-                }
+                var along=points[i]-points[i-1];
+                if(along.Length()<.001f)continue;
+                Vector3 a=Edge(i-1,-1),b=Edge(i,-1),c=Edge(i,1),d=Edge(i-1,1);
+                // The inner edge of a tight bend can run backwards. Then the piece is a triangle.
+                if((b-a).Dot(along)<0)a=b;
+                if((c-d).Dot(along)<0)c=d;
+                bool Wall(int bit)=>strip!=null && (strip.Spans[i-1]!=DistrictSpan.Deck?strip.Spans[i-1]!=DistrictSpan.Street:
+                    !road.Elevated || (_districtVerges[index][i-1]&bit)!=0);
+                Add(new[]{a,b,c,d},(points[i-1].Y+points[i].Y)/2,Wall(1),Wall(2));
+            }
+            for(int end=0;end<2;end++)
+            {
+                if(strip?.Wedge[end] is not Vector3 far)continue;
+                var node=points[end*last];var corner=Edge(end*last,end==0?1:-1);
+                // Where one road simply goes on in another, the three lie in line and nothing is left to pave.
+                if(Mathf.Abs((corner-node).Cross(far-node).Y)>.01f)Add(new[]{corner,far,node,node},node.Y);
             }
         }
         return (at,level)=>
         {
             var best=(Outside:reach,Wall:false);
             if(!cells.TryGetValue(((int)MathF.Floor(at.X/bin),(int)MathF.Floor(at.Y/bin)),out var near))return best;
-            foreach(var span in near)
+            foreach(var piece in near)
             {
-                if(MathF.Abs(span.Level-level)>1.5f)continue;
-                var gap=at-span.From;
-                float along=Plan.Dot(gap,span.Axis),side=gap.Y*span.Axis.X-gap.X*span.Axis.Y;
-                var edges=span.Start+(span.End-span.Start)*Math.Clamp(along/span.Length,0,1);
-                float over=MathF.Max(side-edges.Y,edges.X-side),beyond=MathF.Max(-along,along-span.Length);
-                float outside=beyond<=0?over:new Plan(MathF.Max(0,over),beyond).Length();
-                if(outside<best.Outside)best=(outside,span.Wall);
+                if(MathF.Abs(piece.Level-level)>1.5f)continue;
+                var beyond=piece.X*at.X+piece.Y*at.Y-piece.Offset;
+                float outside=MathF.Max(beyond.X,beyond.Z),past=MathF.Max(beyond.Y,beyond.W);
+                // The start and the end count only from beyond them, because the road goes on there.
+                if(past>0)outside=MathF.Max(outside,past);
+                if(outside<best.Outside)best=(outside,outside==beyond.X?piece.Left:outside==beyond.Z && piece.Right);
             }
             return best;
         };
