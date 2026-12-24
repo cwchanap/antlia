@@ -6,6 +6,7 @@ public partial class ConfigScreen : UiScreen
     private HSlider _sound=null!;
     private Label _level=null!;
     private CheckButton _fullscreen=null!;
+    private bool _windowFull;
     private Button _chase=null!,_cab=null!;
     protected override bool Shown=>Game.Screen==AppScreen.Config;
 
@@ -15,11 +16,11 @@ public partial class ConfigScreen : UiScreen
         Row(130,"volume-2","Sound");
         _sound=Place(this,new HSlider {Name="Sound",MinValue=0,MaxValue=100,Step=5},746,160,300,24);
         _level=Write(this,"",1070,160,46,24,16,align:HorizontalAlignment.Right);
-        _sound.ValueChanged+=value=>{Settings.Volume=(float)value/100;Settings.Save();_level.Text=$"{value:0}";};
+        _sound.ValueChanged+=value=>{Settings.Volume=(float)value/100;AudioServer.SetBusMute(0,false);Settings.Save();_level.Text=$"{value:0}";};
 
         Row(226,"maximize","Fullscreen");
         _fullscreen=Place(this,new CheckButton {Name="Fullscreen"},1052,253,58,30);
-        _fullscreen.Toggled+=on=>{Settings.Fullscreen=on;Settings.Save();};
+        _fullscreen.Toggled+=Settings.SetFullscreen;
 
         Row(322,"video","Starting camera");
         var group=new ButtonGroup();
@@ -59,9 +60,14 @@ public partial class ConfigScreen : UiScreen
     {
         _sound.SetValueNoSignal(Settings.Volume*100);
         _level.Text=$"{Settings.Volume*100:0}";
-        _fullscreen.SetPressedNoSignal(Settings.Fullscreen);
+        ShowWindowMode();
         _chase.SetPressedNoSignal(!Settings.Cab);
         _cab.SetPressedNoSignal(Settings.Cab);
         _sound.GrabFocus();
     }
+
+    // The switch follows the window, which the player can also change through the OS. It moves only when the
+    // window does, so it holds still while a fullscreen animation catches up with a click.
+    public override void _Process(double delta){if(Visible && _windowFull!=Settings.WindowFullscreen)ShowWindowMode();}
+    private void ShowWindowMode()=>_fullscreen.SetPressedNoSignal(_windowFull=Settings.WindowFullscreen);
 }

@@ -24,12 +24,13 @@ public partial class Hud
                     bus.DoorsOpen?new("door-closed","E","Close doors"):null;
             var route=Game.Route;var stop=route.Stops[Game.StopIndex];
             float distance=Game.TrackRoute().Distance;
-            if(!Game.NearRoute(distance,20))return new("map","M","Find the route");
             if(Game.IsAtStop())
                 return !bus.DoorsOpen?new("door-open","E","Open doors"):
                     new("users","",stop.Passengers>0?$"{stop.Passengers} boarding":"Alighting");
-            if(distance>stop.Distance+7)return new("triangle-alert","R","Reverse or reset");
-            return bus.DoorsOpen?new("door-closed","E","Close doors"):null;
+            // Open doors hold the bus, so they come before any advice to drive somewhere.
+            if(bus.DoorsOpen)return new("door-closed","E","Close doors");
+            if(!Game.NearRoute(distance,20))return new("map","M","Find the route");
+            return distance>stop.Distance+7?new("triangle-alert","R","Reverse or reset"):null;
         }
     }
 
@@ -195,13 +196,13 @@ public partial class Hud
     }
 
     // One action or warning: an icon, the key that answers it and a few words. The cab's instruments
-    // take the bottom of the view, so there it moves up.
+    // take the bottom of the view, so there it moves up, below the corner card: a long notice reaches over it.
     private void DrawPrompt(Prompt prompt)
     {
         bool boarding=prompt.Icon=="users",key=prompt.Key!="";
         float icon=boarding?56:40,label=TextWidth(prompt.Label,20);
         float width=24+icon+16+(key?68:0)+label+24,left=720-width/2;
-        float top=Game.CabView?Game.HarbourDrive?28:130:798;
+        float top=Game.CabView?130:798;
         Panel(left,top,width,80);
         var color=prompt.Icon switch {"triangle-alert" or "zap" or "x"=>UiKit.Warn,"octagon-alert"=>UiKit.Danger,"map"=>UiKit.Gold,_=>_mint};
         float x=left+24;
