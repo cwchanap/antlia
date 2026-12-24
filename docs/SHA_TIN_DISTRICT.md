@@ -66,7 +66,7 @@ Paths use TD's travel order, in local metres, simplified to 8 cm. Widths are aut
 
 The bake checks each of the five circuits against one-way directions, prohibited turns and bus access records (4.6 m height, 11 m length, 24 t), also on the retained roads that they use. A limit on one direction of a retained road closes it both ways, because those roads do not keep TD's point order. Free drive does not enforce turn or access restrictions.
 
-Where two level arms of a junction meet at 40 to 140 degrees, the game paves the inner corner out to a kerb radius of 6 m (less on a short arm, and with a notch left open where the corner is sharper than 60 degrees), an authored shape. It also paves the wedge that stays open on the outside of a bend where a road forks. Four tight turns in Sai Kung District also get up to 1.75 m of extra width where the bus swings out.
+Where two level arms of a junction meet at 40 to 140 degrees, the game paves the inner corner out to a kerb radius of 6 m (less on a short arm, and with a notch left open where the corner is sharper than 60 degrees), an authored shape. It also paves the wedge that stays open on the outside of a bend where a road forks. Five tight turns in Sai Kung District also get up to 1.75 m of extra width where the bus swings out.
 
 The district meets the retained Tai Wai roads at 41 joins and the retained Kowloon streets at 8, at the heights those roads already had. Where a new road leaves an older street on a slope, the game seats the edge of its asphalt on that street.
 
