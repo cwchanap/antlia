@@ -455,7 +455,7 @@ public partial class Main
                         var bounds=new Rect2(triangle[0],Vector2.Zero).Expand(triangle[1]).Expand(triangle[2]);
                         if(zones.Any(zone=>zone.Intersects(bounds)))into.Add(triangle);
                     }
-                // A bus can catch on an edge that its neighbour does not share, so a cut leaves such edges only along the openings.
+                // An edge that its neighbour does not share can show as a crack, so a cut leaves such edges only along the openings.
                 var old=LooseEdges(original);
                 foreach(var edge in LooseEdges(current).Where(edge=>!old.Contains(edge)))
                 {
