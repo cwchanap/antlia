@@ -6,7 +6,7 @@ public partial class Hud
     public static readonly Rect2 FreeStartButton=new(850,744,530,108);
     private static readonly Rect2 FreeCardArea=new(850,112,530,560),FreeMapArea=new(862,124,506,536);
     private const float GuidedHintY=806;
-    private const string GuidedHint="Guided drives keep their keys; the full list stays on the in-game map (Shift + M)";
+    private const string GuidedHint="Guided drive keys: Shift + M while driving";
     // Four places to a line; a station sits 30 below the button's top, its name under it.
     internal Rect2 PlaceButton(int i)=>new(12+i%4*196,282+i/4*108,196,96);
 
@@ -45,6 +45,6 @@ public partial class Hud
         TextFit(Game.FreeDrivePlaces[Game.FreeDrivePlace],850,720,end-850,30);
         this.Go(Kit,FreeStartButton.Position.X,FreeStartButton.End.X,806,UiKit.Blue,"play","Drive","Enter",Hot(FreeStartButton));
         this.Symbol(Kit,"keyboard",new(68,GuidedHintY-5),17,UiKit.Muted);
-        Text(GuidedHint,86,GuidedHintY,13,UiKit.Muted);
+        Text(GuidedHint,86,GuidedHintY,15,UiKit.Muted);
     }
 }

@@ -6,13 +6,14 @@ public partial class ConfigScreen : UiScreen
     private HSlider _sound=null!;
     private Label _level=null!;
     private CheckButton _fullscreen=null!;
-    private bool _windowFull,_soundHot;
+    private bool _windowFull,_soundHot,_muted;
+    private Control _art=null!;
     private Button _chase=null!,_cab=null!;
     protected override bool Shown=>Game.Screen==AppScreen.Config;
 
     protected override void Build()
     {
-        Canvas(Paint);
+        _art=Canvas(Paint);
         Header("Config");
 
         _sound=Place(this,new HSlider {Name="Sound",MinValue=0,MaxValue=100,Step=5},734,144,472,52);
@@ -41,7 +42,7 @@ public partial class ConfigScreen : UiScreen
     {
         float end=_sound.Size.X-26,at=26+(float)(_sound.Value/100)*(end-26),y=_sound.Size.Y/2;
         _sound.Line(UiKit.Pending,14,new(26,y),new(end,y));
-        _sound.Line(UiKit.Blue,14,new(26,y),new(at,y));
+        _sound.Line(_muted?UiKit.Muted:UiKit.Blue,14,new(26,y),new(at,y));
         _sound.StationButton(new(at,y),22,UiKit.Ink,9,_soundHot,_sound.HasFocus());
     }
 
@@ -64,7 +65,7 @@ public partial class ConfigScreen : UiScreen
     private void Paint(Control art)
     {
         art.Line(UiKit.Red,18,new(250,170),new(250,470));
-        foreach(var (icon,text,y,size) in new[]{("volume-2","Sound",170f,34),("maximize","Fullscreen",320f,32),("video","Starting camera",470f,34)})
+        foreach(var (icon,text,y,size) in new[]{(_muted?"volume-x":"volume-2","Sound",170f,34),("maximize","Fullscreen",320f,32),("video","Starting camera",470f,34)})
         {
             art.Station(new(250,y),34,UiKit.Ink,11);
             art.Symbol(Kit,icon,new(250,y),size,UiKit.Ink);
@@ -95,8 +96,8 @@ public partial class ConfigScreen : UiScreen
     protected override void Refresh()
     {
         _sound.SetValueNoSignal(Settings.Volume*100);
-        _sound.QueueRedraw();
         _level.Text=$"{Settings.Volume*100:0}";
+        ShowMute();
         ShowWindowMode();
         _chase.SetPressedNoSignal(!Settings.Cab);
         _cab.SetPressedNoSignal(Settings.Cab);
@@ -105,6 +106,13 @@ public partial class ConfigScreen : UiScreen
 
     // The switch follows the window, which the player can also change through the OS. It moves only when the
     // window does, so it holds still while a fullscreen animation catches up with a click.
-    public override void _Process(double delta){if(Visible && _windowFull!=Settings.WindowFullscreen)ShowWindowMode();}
+    // The sound row follows the V key the same way.
+    public override void _Process(double delta)
+    {
+        if(!Visible)return;
+        if(_windowFull!=Settings.WindowFullscreen)ShowWindowMode();
+        if(_muted!=AudioServer.IsBusMute(0))ShowMute();
+    }
+    private void ShowMute(){_muted=AudioServer.IsBusMute(0);_sound.QueueRedraw();_art.QueueRedraw();}
     private void ShowWindowMode()=>_fullscreen.SetPressedNoSignal(_windowFull=Settings.WindowFullscreen);
 }

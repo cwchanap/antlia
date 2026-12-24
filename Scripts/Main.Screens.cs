@@ -68,8 +68,14 @@ public partial class Main
 
     public void TogglePause(){Paused=!Paused;Bus.SetPaused(Paused || Complete);}
 
-    // A free drive goes back to its start. Anything else starts the selected service again, in place.
-    public void Restart(){if(Roaming)BeginRoaming();else BeginRoute(RouteIndex);}
+    // A free drive goes back to its start and a service starts again, both keeping the view in use.
+    // From a guided drive this starts the selected service.
+    public void Restart()
+    {
+        if(Roaming){BeginRoaming();return;}
+        bool cab=HarbourDrive?StartInCab:CabView;
+        BeginRoute(RouteIndex);SetCab(cab);
+    }
 
     // A free or guided drive returns to the free drive screen; a service ends early with its results.
     public void EndDrive(){if(HarbourDrive)ShowScreen(AppScreen.FreeDrive);else FinishRoute(true);}

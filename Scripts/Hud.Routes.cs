@@ -148,8 +148,8 @@ public partial class Hud
 
         int count=route.Stops.Count,first=Game.StopPage*Main.StopsPerPage,pages=Main.Pages(count,Main.StopsPerPage);
         int last=Math.Min(first+Main.StopsPerPage,count)-1;
-        // Nine rows fit at the wider spacing; a full page of ten sits closer so it stays clear of the stop routine.
-        const float top=236;float pitch=count<Main.StopsPerPage?52:44;
+        // Long lists sit closer together, so the last stop stays clear of the stop routine.
+        const float top=236;float pitch=Mathf.Min(52,396f/Math.Max(1,Math.Min(count,Main.StopsPerPage)-1));
         // The line runs on past the listed page when there are more stops before or after it.
         float end=top+(last-first)*pitch;
         this.Line(route.Color,16,new(92,first>0?top-32:top),new(92,last<count-1?end+32:end));
