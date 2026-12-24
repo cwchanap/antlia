@@ -429,7 +429,7 @@ public partial class Main
         {
             await OpenAtStop();AdvanceService(4);
             if(from=="pause")Press("pause");
-            if(from=="results"){PlaceOnRoute(Route.Stops[^1].Distance);Press("routes");} // far enough that the start has to stream back in
+            if(from=="results"){Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));Press("routes");} // Nathan Road is far enough that the start has to stream back in
             Check(StopIndex>0 && OnBoard>0 && !Route.Waiting[0].Visible && Elapsed>0 && Paused==(from=="pause") && Complete==(from=="results"),
                 $"the {from} restart needs a served trip");
             var (city,bus)=(_city,Bus);
@@ -443,7 +443,7 @@ public partial class Main
             Check(StopIndex==0 && Passengers==0 && OnBoard==0 && _riding.Count==0 && _departed.Count==0 && _seats.All(s=>!s.Visible) && StopLog.Count==0 && Elapsed==0 &&
                 Route.Waiting.All(w=>w.Visible && _queues[w].All(p=>p.Figure.Visible && p.Figure.Transform==p.Rest)),$"the {from} restart kept trip state");
         }
-        GD.Print("ANTILA_RESTART_OK: in place mid-trip, paused and from the results; from the far end of the route it took "+cost);
+        GD.Print("ANTILA_RESTART_OK: in place mid-trip, paused and from the results; from Nathan Road, kilometres from the start, it took "+cost);
         // Exercise an interruption after the first seat fills, then retry and exchange parties.
         int waiting=Route.Stops[0].Passengers,parties=Math.Min(4,waiting);
         await OpenAtStop();
@@ -520,7 +520,7 @@ public partial class Main
             GD.Print("ANTILA_FREE_DRIVE_KEY_MAPPING_OK: physical G with logical I starts Diamond Hill from the free drive card and stopped driving");
         }
         BeginRoute(driven);Press("kowloon");Check(NoService(),"the in-game K shortcut must clear the service from the blinds and map");
-        BeginRoute(driven);Check(!Menu && Route==Routes[driven] && !Complete && StopLog.Count==0 && Restored(),"each route starts fresh");
+        Press("restart");Check(!Menu && Route==Routes[driven] && !Complete && StopLog.Count==0 && Restored(),"R from a guided drive must start the selected service fresh");
         await CheckRoadLip();
         BeginRoute(driven);
         // Drive through every stop with the player's steering, brakes and door interlock.
