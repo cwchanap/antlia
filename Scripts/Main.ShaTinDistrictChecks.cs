@@ -442,8 +442,10 @@ public partial class Main
                 "TD_101959","TD_101777","TD_101961","TD_101775","TD_101973","TD_101764");
             Run("lam-tin","Lam Tin Tunnel eastbound","TD_277144","TD_277145","TD_277105","TD_277045","TD_277035",
                 "TD_277034","TD_278130");
-            // The westbound bore forks underground; this run ends at the fork.
-            Run("lam-tin","Lam Tin Tunnel westbound","TD_278110","TD_278111","TD_276971");
+            Run("lam-tin","Lam Tin Tunnel westbound","TD_278110","TD_278111","TD_276971","TD_276982");
+            // The other lanes of the two underground junctions, where a wall is left out.
+            Run("forks","Lam Tin Tunnel, second branch","TD_276971","TD_276991");
+            Run("forks","Tseung Lam Highway slip road","TD_278083","TD_278084","TD_278085","TD_278086");
             Run("on-yu","On Yu Road uphill","TD_284745","TD_285129","TD_285131","TD_285077","TD_285078","TD_285081");
             Run("on-yu","On Yu Road downhill","TD_101541","TD_285084","-TD_285083","TD_285082","TD_285135","TD_285136",
                 "-TD_285131","-TD_285129","TD_285132");
