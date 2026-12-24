@@ -47,20 +47,18 @@ public partial class Main
     {
         try
         {
-            void Press(Key key)
-            {
-                using var e=new InputEventKey {Keycode=key,PhysicalKeycode=key,Pressed=true};
-                _UnhandledInput(e);
-            }
-            Press(Key.Key3);Press(Key.Enter);
-            if(!Menu || !Briefing || RouteIndex!=2 || IsLoading)throw new Exception("Briefing started loading the world");
-            Press(Key.Escape);Press(Key.Space);Press(Key.Left);
-            if(!ChoosingFreeDrive || FreeDrivePlaces.Count!=16 || FreeDrivePlaces[FreeDrivePlace]!="Po Lam" ||
+            // A fresh launch starts on the main page: Start game, then Bus route, then the third card.
+            if(Screen!=AppScreen.Main || Bus!=null)throw new Exception("A fresh launch must open the main page without a world");
+            PushKey(Key.Enter);PushKey(Key.Enter);PushKey(Key.Key3);PushKey(Key.Enter);
+            if(Screen!=AppScreen.Briefing || RouteIndex!=2 || IsLoading)throw new Exception("Briefing started loading the world");
+            // Back to the lobby, across to Free drive and left from the first starting point to the last.
+            PushKey(Key.Escape);PushKey(Key.Escape);PushKey(Key.Right);PushKey(Key.Enter);PushKey(Key.Left);
+            if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces.Count!=16 || FreeDrivePlaces[FreeDrivePlace]!="Po Lam" ||
                 Bus!=null || Camera!=null || _assetScenes.Count!=0 || _buildingChunks.Count!=0 ||
                 FindChildren("*","MeshInstance3D",true,false).Count>0)
                 throw new Exception("Expected map-only preview for Po Lam");
             var pose=FreeDrivePose;
-            Press(Key.Enter);Press(Key.Enter);Press(Key.Right);Press(Key.Escape);
+            PushKey(Key.Enter);PushKey(Key.Enter);PushKey(Key.Right);PushKey(Key.Escape);
             if(!IsLoading || FreeDrivePose!=pose)throw new Exception("Repeated input changed the requested start");
             int previous=-1;
             while(IsLoading)
@@ -80,8 +78,9 @@ public partial class Main
                 (_districtMask!=null || _districtRequest!=null))
                 throw new Exception("Distant start retained the district texture");
             var bus=Bus;
-            Press(Key.Tab);Press(Key.Key2);Press(Key.Enter);Press(Key.Enter);
-            if(Menu || HarbourDrive || RouteIndex!=1 || IsLoading || bus!=Bus)
+            // Out of the free drive, over to Bus route and into the second card's service.
+            PushKey(Key.Tab);PushKey(Key.Escape);PushKey(Key.Left);PushKey(Key.Enter);PushKey(Key.Key2);PushKey(Key.Enter);PushKey(Key.Enter);
+            if(Screen!=AppScreen.Driving || HarbourDrive || RouteIndex!=1 || IsLoading || bus!=Bus)
                 throw new Exception("Expected a warm switch to the second service");
             if(_districtMask==null || _terrain.GetShaderParameter("surface_mask").As<Texture2D>()!=_districtMask ||
                 _districtTiles==null || _terrain.GetShaderParameter("district_tiles").As<Texture2D>()!=_districtTiles ||

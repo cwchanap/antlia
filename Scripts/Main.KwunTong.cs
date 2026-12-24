@@ -109,8 +109,8 @@ public partial class Main
         using var map=new InputEventAction {Action="map",Pressed=true};
         bool Started()=>!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(points[0])<3 && !Hud.MapShowsService &&
             _frontBlind!.Text=="NOT IN SERVICE";
-        ShowFreeDriveCard();_UnhandledInput(shortcut);
-        Check(Started(),$"Physical {key} must start {name} from the free drive card");
+        ShowScreen(AppScreen.FreeDrive);_UnhandledInput(shortcut);
+        Check(Started(),$"Physical {key} must start {name} from the free drive screen");
         _UnhandledInput(map);
         Check(MapOpen && !Bus.IsPhysicsProcessing() && ActiveFreeDriveGuide is {Return.Length:>1},
             $"M must show the selected {name} itinerary including its return carriageway");
@@ -147,9 +147,9 @@ public partial class Main
         _harbourRoutes.RemoveAt(driveIndex);
         try
         {
-            ChoosingFreeDrive=true;var preview=Bus.Position;_UnhandledInput(shortcut);
+            ShowScreen(AppScreen.FreeDrive);var preview=Bus.Position;_UnhandledInput(shortcut);
             Check(Menu && !HarbourDrive && Bus.Position==preview,
-                $"Physical {key} must leave route select open when {name} is unavailable");
+                $"Physical {key} must leave the free drive screen open when {name} is unavailable");
         }
         finally{_harbourRoutes.Insert(driveIndex,itinerary);}
 

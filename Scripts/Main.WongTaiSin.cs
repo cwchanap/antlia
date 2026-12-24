@@ -54,9 +54,9 @@ public partial class Main
         var start=_harbourRoutes[ChoiHungDriveIndex].Points[0];
         int selected=RouteIndex;
         using var shortcut=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.X,Pressed=true};
-        ShowFreeDriveCard();_UnhandledInput(shortcut);
+        ShowScreen(AppScreen.FreeDrive);_UnhandledInput(shortcut);
         Check(!Menu && HarbourDrive && Bus.Position.DistanceTo(start)<3 && !Hud.MapShowsService,
-            "Physical X must start Choi Hung from the free drive card");
+            "Physical X must start Choi Hung from the free drive screen");
         using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
         _UnhandledInput(tab);
         Check(Menu && RouteIndex==selected && Hud.MapShowsService,"Tab from Choi Hung must return to the selected service");
@@ -85,8 +85,7 @@ public partial class Main
             bool Started()=>!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(points[0])<3 &&
                 _frontBlind!.Text=="NOT IN SERVICE" && !Hud.MapShowsService;
 
-            using var freeDrive=new InputEventKey {Keycode=Key.Space,PhysicalKeycode=Key.Space,Pressed=true};
-            ShowRouteSelect();_UnhandledInput(freeDrive);_UnhandledInput(shortcut);
+            ShowScreen(AppScreen.FreeDrive);_UnhandledInput(shortcut);
             if(!Started())throw new Exception($"Physical {key} must start {name} from the free drive screen");
             _UnhandledInput(tab);
             if(!Menu || RouteIndex!=selected || !Hud.MapShowsService)

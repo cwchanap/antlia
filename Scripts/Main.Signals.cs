@@ -198,7 +198,7 @@ public partial class Main
                 signal.DistanceFrom(after, Bus.Nose) <= 0)
             {
                 RedLightCrossings++;
-                ShowNotice("Red light crossed — stop behind the white line next time");
+                ShowNotice("Red light","octagon-alert");
             }
     }
 

@@ -26,24 +26,24 @@ public partial class Main
         GD.Print($"ANTILA_DIAMOND_HILL_READY_OK: {ids.Length} directed sections, {points.Count} itinerary points and {support} lane-support probes");
 
         int selected=RouteIndex;
-        ShowFreeDriveCard();
-        Check(Menu && !Briefing && !Bus.IsPhysicsProcessing(),"Diamond Hill shortcut check must start at route select");
+        ShowScreen(AppScreen.FreeDrive);
+        Check(Screen==AppScreen.FreeDrive && !Bus.IsPhysicsProcessing(),"Diamond Hill shortcut check must start on the free drive screen");
         PressDiamondHillShortcut();
-        Check(!Menu && !Briefing && HarbourDrive && CabView && Bus.IsPhysicsProcessing() &&
+        Check(!Menu && HarbourDrive && CabView && Bus.IsPhysicsProcessing() &&
             Bus.Position.DistanceTo(points[0])<3 && _frontBlind!.Text=="NOT IN SERVICE" && !Hud.MapShowsService && Notice.Contains(name,StringComparison.Ordinal),
-            "G from the free drive card must start the unscored Diamond Hill drive");
+            "G from the free drive screen must start the unscored Diamond Hill drive");
         _UnhandledInput(new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true});
         Check(Menu && !HarbourDrive && RouteIndex==selected && !Bus.IsPhysicsProcessing() && Hud.MapShowsService,
             "Tab from Diamond Hill must return to the selected service");
         _harbourRoutes.RemoveAt(DiamondHillDriveIndex);
         try
         {
-            ChoosingFreeDrive=true;PressDiamondHillShortcut();
-            Check(Menu && !HarbourDrive && !Bus.IsPhysicsProcessing(),"G must leave route select open when the Diamond Hill itinerary is unavailable");
+            ShowScreen(AppScreen.FreeDrive);PressDiamondHillShortcut();
+            Check(Menu && !HarbourDrive && !Bus.IsPhysicsProcessing(),"G must leave the free drive screen open when the Diamond Hill itinerary is unavailable");
         }
         finally{_harbourRoutes.Insert(DiamondHillDriveIndex,(name,points));}
         BeginRoute(selected);
-        GD.Print("ANTILA_DIAMOND_HILL_MENU_OK: G starts from the free drive card, Tab restores the selected service, missing itinerary leaves the menu open");
+        GD.Print("ANTILA_DIAMOND_HILL_MENU_OK: G starts from the free drive screen, Tab restores the selected service, missing itinerary leaves the menu open");
 
         var initial=Bus.Position;float heading=Bus.Rotation.Y;
         foreach(int state in new[]{0,1,2})
@@ -119,8 +119,8 @@ public partial class Main
                     throw new Exception($"Diamond Hill capture failed: {name}");
             }
 
-            ShowRouteSelect();await Save("diamond-hill-menu");
-            ChoosingFreeDrive=true;PressDiamondHillShortcut();
+            ShowScreen(AppScreen.FreeDrive);await Save("diamond-hill-menu");
+            PressDiamondHillShortcut();
             if(Menu || !HarbourDrive)throw new Exception("Diamond Hill review must launch through the G key");
             var points=_harbourRoutes[DiamondHillDriveIndex].Points;
             int approach=Math.Max(0,points.Count-25);
@@ -137,7 +137,7 @@ public partial class Main
             PrepareWorldAt(overview);
             Camera.Position=overview+new Vector3(180,750,620);Camera.LookAt(overview);
             await Save("diamond-hill-overview");
-            GD.Print("ANTILA_DIAMOND_HILL_REVIEW_OK: route select, G launch, cab, map and overview captured");
+            GD.Print("ANTILA_DIAMOND_HILL_REVIEW_OK: free drive screen, G launch, cab, map and overview captured");
             QuitGame();
         }
         catch(Exception error){GD.PushError("ANTILA_DIAMOND_HILL_REVIEW_FAILED: "+error);QuitGame(1);}

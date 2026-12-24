@@ -55,7 +55,7 @@ public partial class Main
     public readonly List<ServiceRoute> Routes=new();
     public ServiceRoute Route=null!;
     public int RouteIndex;
-    public bool Menu,Briefing,Abandoned,BriefingCab;
+    public bool Abandoned;
     public readonly List<(string Name,float Time,float Offset,int Boarded,bool Missed)> StopLog=new();
     private int _tripContacts,_tripRedLights;
     private double _tripDistance;
@@ -63,9 +63,10 @@ public partial class Main
     private float _progress; // how far along Route the bus was last seen
     private readonly Dictionary<string,int> _harbourRoadIndex=new();
     private readonly List<string[]> _harbourRouteSources=new();
-    public int TripContacts=>Bus.Collisions-_tripContacts;
+    // The results screen is also checked without a world, so these read a missing bus as untouched.
+    public int TripContacts=>(Bus?.Collisions??0)-_tripContacts;
     public int TripRedLights=>RedLightCrossings-_tripRedLights;
-    public double TripDistance=>Bus.DistanceDriven-_tripDistance;
+    public double TripDistance=>(Bus?.DistanceDriven??0)-_tripDistance;
     public int StopsServed=>StopLog.Count(s=>!s.Missed);
     public int StopsMissed=>StopLog.Count(s=>s.Missed);
     private static readonly (string Action,Key Key,int Drive)[] FreeDriveShortcuts={
@@ -146,14 +147,6 @@ public partial class Main
             }
     }
 
-    public void ShowRouteSelect()
-    {
-        Menu=true;Briefing=false;Paused=false;MapOpen=false;HarbourDrive=false;Complete=false;Abandoned=false;
-        NoticeTime=0;
-        if(Bus!=null)SetCab(false);
-        PreviewRoute(RouteIndex);
-    }
-
     private Label3D? _frontBlind,_rearBlind;
 
     // The modelled blinds carry a fixed service; lit overlays show the chosen route and its destination instead.
@@ -176,7 +169,7 @@ public partial class Main
 
     private void PreviewRoute(int index)
     {
-        ChoosingFreeDrive=false;_freeDriveGuide=null;
+        _freeDriveGuide=null;
         if(Bus!=null)ResetPassengers();
         RouteIndex=index;Route=Routes[index];StopIndex=StopPage=0;Passengers=0;Boarding=0;_arrivedAt=null;
         LoadLine(Route);
@@ -198,24 +191,24 @@ public partial class Main
 
     public void BeginRoute(int index)
     {
-        Menu=Briefing=false;Paused=MapOpen=HarbourDrive=Complete=Abandoned=false;
+        Screen=AppScreen.Driving;Paused=MapOpen=HarbourDrive=Abandoned=false;
         // Stops are built for a drive, not while browsing: placing them is slow. Fitting can move a
         // stop, so it comes before the bus is put at the start.
         LoadLine(Routes[index]);BuildStops(Routes[index]);
         PreviewRoute(index);
         ResetTrip();
         Bus.SetPhysicsProcess(true);Bus.SetPaused(false);Bus.RestartAudio();
-        SetCab(BriefingCab);
-        Notice=$"Welcome aboard Route {Route.Number}. Pull into {Route.Stops[0].Name}, stop and press E.";NoticeTime=9;
+        SetCab(StartInCab);
+        NoticeTime=0;
     }
 
     private void FinishRoute(bool abandoned)
     {
         if(abandoned){CancelBoarding();Boarding=0;}
-        Complete=true;Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;ResultPage=0;
+        Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;ResultStop=0;NoticeTime=0;
         Bus.SetPhysicsProcess(false);
         Bus.StopAudio();
-        ShowNotice(abandoned?$"Route {Route.Number} ended before the terminus.":$"Service complete. Thank you for driving Route {Route.Number}.");
+        Screen=AppScreen.Results;
     }
 
     private void StartFreeDrive(int drive,bool linCheung=false)
@@ -255,7 +248,7 @@ public partial class Main
             await CheckRoaming();
             for(int i=1;i<=DistrictTours.Length;i++)
             {
-                ShowFreeDriveCard();
+                ShowScreen(AppScreen.FreeDrive);
                 Press(Key.Key0+i,true);
                 if(ActiveFreeDriveGuide?.Shortcut!=$"F{i}")throw new Exception($"Shift+{i} lost its district circuit");
             }
@@ -264,8 +257,8 @@ public partial class Main
             int count=0;
             foreach(var (key,shift) in shortcuts)
             {
-                // [ and ] are vehicle keys on the free drive card, so those drives start from a stopped drive.
-                if(key is Key.Bracketleft or Key.Bracketright)BeginRoute(0);else ShowFreeDriveCard();
+                // [ and ] are vehicle keys on the free drive screen, so those drives start from a stopped drive.
+                if(key is Key.Bracketleft or Key.Bracketright)BeginRoute(0);else ShowScreen(AppScreen.FreeDrive);
                 Press(key,shift);
                 if(!HarbourDrive || ActiveFreeDriveGuide is not {Outward.Length:>1} guide)
                     throw new Exception($"Missing guide for {key}, shift={shift}");

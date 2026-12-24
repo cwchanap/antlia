@@ -30,7 +30,7 @@ public partial class Main
         // Place the full bus beyond the Nam Cheong Street overlap on the retained approach.
         EnterHarbourCab(points,ChingCheungLaunchSample,sections[0],-1);
         _streetName=null;
-        ShowNotice(ChingCheungDriveName+" • M route guide");
+        ShowNotice(ChingCheungDriveName,"route");
     }
 
     private async Task CheckChingCheungGuide()
@@ -60,7 +60,7 @@ public partial class Main
             (-Bus.GlobalBasis.Z).Dot(forward)>.99f && CurrentStreet()==road.Name && _frontBlind!.Text=="NOT IN SERVICE";
         try
         {
-            ShowFreeDriveCard();
+            ShowScreen(AppScreen.FreeDrive);
             var preview=Bus.Position;
             foreach(var modified in new[]
             {
@@ -76,7 +76,7 @@ public partial class Main
             }
             _UnhandledInput(key);
             var guide=ActiveFreeDriveGuide;
-            Check(Launched() && guide is {Shortcut:"/",IsInfill:true},"start from the free drive card facing west in the signed left lane on Lung Cheung Road");
+            Check(Launched() && guide is {Shortcut:"/",IsInfill:true},"start from the free drive screen facing west in the signed left lane on Lung Cheung Road");
             Check(guide!.Outward.SequenceEqual(path) && guide.Return.Length==0 &&
                 guide.Outward[0]==SourcePath(sections[0])[0] && guide.Outward[^1]==SourcePath(sections[^1])[^1],
                 "show the full signed path with its two surveyed anchors");
@@ -141,7 +141,7 @@ public partial class Main
             var moving=Bus.Position;_UnhandledInput(key);
             Check(Bus.Kmh>.5f && Bus.Position==moving && !HarbourDrive,"reject the shortcut while the bus is moving");
             BeginRoute(selected);_UnhandledInput(logicalKey);
-            Check(Launched(),"start when the bus is stopped outside route select");
+            Check(Launched(),"start when the bus is stopped outside the menus");
 
             // A launch from beside Nam Cheong Street can move less than the 3 m street-cache radius.
             Bus.Position=launch-forward-forward.Cross(Vector3.Up)*2.25f;

@@ -50,24 +50,24 @@ public partial class Main
 
         void PressShortcut()=>_UnhandledInput(new InputEventKey {Keycode=Key.F,PhysicalKeycode=Key.F,Pressed=true});
         int selected=RouteIndex;
-        ShowFreeDriveCard();
-        Check(Menu && !Briefing && !Bus.IsPhysicsProcessing(),"Kai Tak shortcut check must start at route select");
+        ShowScreen(AppScreen.FreeDrive);
+        Check(Screen==AppScreen.FreeDrive && !Bus.IsPhysicsProcessing(),"Kai Tak shortcut check must start on the free drive screen");
         PressShortcut();
-        Check(!Menu && !Briefing && HarbourDrive && CabView && Bus.IsPhysicsProcessing() &&
+        Check(!Menu && HarbourDrive && CabView && Bus.IsPhysicsProcessing() &&
             Bus.Position.DistanceTo(points[0])<3 && _frontBlind!.Text=="NOT IN SERVICE" && !Hud.MapShowsService,
-            "F from the free drive card must start the unscored Kai Tak drive");
+            "F from the free drive screen must start the unscored Kai Tak drive");
         _UnhandledInput(new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true});
         Check(Menu && !HarbourDrive && RouteIndex==selected && !Bus.IsPhysicsProcessing() && Hud.MapShowsService,
             "Tab from the Kai Tak drive must return to the selected service");
         _harbourRoutes.RemoveAt(KaiTakDriveIndex);
         try
         {
-            ChoosingFreeDrive=true;PressShortcut();
-            Check(Menu && !HarbourDrive && !Bus.IsPhysicsProcessing(),"F must leave route select open when the Kai Tak itinerary is unavailable");
+            ShowScreen(AppScreen.FreeDrive);PressShortcut();
+            Check(Menu && !HarbourDrive && !Bus.IsPhysicsProcessing(),"F must leave the free drive screen open when the Kai Tak itinerary is unavailable");
         }
         finally{_harbourRoutes.Insert(KaiTakDriveIndex,(name,points));}
         BeginRoute(selected);
-        GD.Print("ANTILA_KAI_TAK_MENU_OK: F starts from the free drive card, Tab restores the selected service, missing itinerary leaves the menu open");
+        GD.Print("ANTILA_KAI_TAK_MENU_OK: F starts from the free drive screen, Tab restores the selected service, missing itinerary leaves the menu open");
 
         var initial=Bus.Position;
         foreach(int state in new[]{0,1,2})

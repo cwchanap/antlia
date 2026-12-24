@@ -7,17 +7,17 @@ public partial class Hud
 {
     private const float LocalScale=.72f;
     private static readonly Rect2 LocalArea=new(108,183,1224,526);
-    private static readonly Rect2 CornerArea=new(1102,602,296,220);
+    // The corner map is a disc filling this square.
+    private static readonly Rect2 CornerArea=new(1192,640,220,220);
     private static readonly Rect2 ZoomOutButton=new(927,121,45,42),ZoomInButton=new(979,121,45,42),
         LocateButton=new(1036,121,135,42),CloseButton=new(1183,121,149,42);
     private static readonly Color GpsInk=new("102223"),GpsGold=new("ffca6c");
     private static readonly Color BridgeColor=new("c2ded5");
-    private static readonly string[] Bearings={"N","NE","E","SE","S","SW","W","NW"};
     private bool _showGuide,_dragMap;
     private Vector2? _panCentre;
     private float _localScale=LocalScale;
 
-    private readonly record struct GpsView(Rect2 Area,Vector2 Centre,float Scale,float Turn,Vector2 Anchor)
+    private readonly record struct GpsView(Rect2 Area,Vector2 Centre,float Scale,float Turn,Vector2 Anchor,float Radius=0)
     {
         public Vector2 Project(Vector2 p)=>Anchor+(p-Centre).Rotated(Turn)*Scale;
         public Vector2 World(Vector2 p)=>Centre+((p-Anchor)/Scale).Rotated(-Turn);
@@ -28,7 +28,7 @@ public partial class Hud
         var at=Flat(Game.Bus.GlobalPosition);
         if(expanded)return new(LocalArea,_panCentre??at,_localScale,0,LocalArea.GetCenter());
         // Keep the arrow facing up and reserve more of the display for the road ahead.
-        return new(CornerArea,at,.88f,Game.Bus.Rotation.Y,CornerArea.GetCenter()+new Vector2(0,32));
+        return new(CornerArea,at,.88f,Game.Bus.Rotation.Y,CornerArea.GetCenter()+new Vector2(0,32),CornerArea.Size.X/2);
     }
 
     internal void ResetLocalMap()
@@ -135,15 +135,13 @@ public partial class Hud
             }
             else Text("Free drive    /    No assigned route",108,742,16,_mint);
         }
-        else
-        {
-            Panel(1090,553,320,314);
-            DrawString(_font,new(1106,585),TitleCase(street),HorizontalAlignment.Left,288,17,_paper);
-            Text("M   Local map",1106,850,14,_mint);
-            string bearing=Bearings[Mathf.PosMod(Mathf.RoundToInt(-bus.Rotation.Y*4/Mathf.Pi),8)];
-            Text("HEADING   "+bearing,1286,850,12,_muted);
-        }
         DrawGpsSurface(view,bus.GlobalPosition,bus.Rotation.Y,false);
+        if(expanded || street=="")return;
+        string name=Elide(TitleCase(street),240,13);
+        float width=TextWidth(name,13)+24;
+        var pill=new Rect2(view.Area.GetCenter().X-width/2,view.Area.End.Y-12,width,25);
+        DrawStyleBox(UiKit.Box(_panel,13),pill);
+        TextCentered(name,pill.GetCenter().X,pill.Position.Y+17,13,_paper);
     }
 
     private void DrawGpsLegend(Main.FreeDriveGuide guide)
@@ -213,6 +211,28 @@ public partial class Hud
         return true;
     }
 
+    private static bool Clip(GpsView view,float inset,ref Vector2 a,ref Vector2 b)=>view.Radius>0
+        ?ClipDisc(view.Area.GetCenter(),view.Radius-inset,ref a,ref b)
+        :ClipGps(view.Area.Grow(-inset),ref a,ref b);
+
+    private static bool Inside(GpsView view,Vector2 point,float inset)=>view.Radius>0
+        ?point.DistanceTo(view.Area.GetCenter())<=view.Radius-inset
+        :view.Area.Grow(-inset).HasPoint(point);
+
+    private static bool ClipDisc(Vector2 centre,float radius,ref Vector2 a,ref Vector2 b)
+    {
+        var delta=b-a;var from=a-centre;
+        float square=delta.LengthSquared(),along=from.Dot(delta),outside=from.LengthSquared()-radius*radius;
+        if(square==0)return outside<=0;
+        float root=along*along-square*outside;
+        if(root<=0)return false;
+        root=Mathf.Sqrt(root);
+        float lo=Mathf.Max(0,(-along-root)/square),hi=Mathf.Min(1,(-along+root)/square);
+        if(hi<=lo)return false;
+        b=a+delta*hi;a+=delta*lo;
+        return true;
+    }
+
     // Dash lengths stay legible through zoom changes and across short source segments.
     private static void AddGpsDash(List<Vector2> stroke,Vector2 a,Vector2 b,ref float phase)
     {
@@ -230,13 +250,14 @@ public partial class Hud
     private void DrawGpsSurface(GpsView view,Vector3 position,float yaw,bool preview)
     {
         var area=view.Area;
-        bool mini=area==CornerArea;
+        bool mini=view.Radius>0;
         var vehicle=view.Project(Flat(position));
-        DrawRect(area,new Color("132b2c"));
+        var middle=area.GetCenter();
+        if(mini)DrawCircle(middle,view.Radius,GpsInk,true,-1,true);
+        else DrawRect(area,new Color("132b2c"));
         SelectGpsRoads(view);
         foreach(var list in _gpsStrokes)list.Clear();
         var names=new List<(Vector2 Point,string Name)>();
-        var clip=area.Grow(-3);
         foreach(var road in _nearbyRoads)
         {
             var line=road.Points;
@@ -248,12 +269,10 @@ public partial class Hud
             {
                 var point=view.Project(line[i]);
                 var a=previous;var b=point;previous=point;
-                if(!ClipGps(clip,ref a,ref b))continue;
+                if(!Clip(view,3,ref a,ref b))continue;
                 if(road.Layer==3)AddGpsDash(stroke,a,b,ref phase);
                 else {stroke.Add(a);stroke.Add(b);}
-                if(road.Name.Length==0 || road.Name=="ACCESS ROAD")continue;
-                // Only label cross streets in the small heading-up view.
-                if(mini && Mathf.Abs(b.X-a.X)<Mathf.Abs(b.Y-a.Y)*1.5f)continue;
+                if(mini || road.Name.Length==0 || road.Name=="ACCESS ROAD")continue;
                 float step=a.DistanceTo(b);
                 if(length<50 && length+step>=50)label=a.Lerp(b,(50-length)/step);
                 length+=step;
@@ -274,17 +293,25 @@ public partial class Hud
             new(area.End-new Vector2(165,50),new Vector2(165,50)),new(area.Position+new Vector2(area.Size.X-70,0),new Vector2(70,70))};
         DrawGpsBridges(view,occupied,weight);
         if(!preview)DrawGpsRoute(view,vehicle,occupied);
-        DrawStreetLabels(area,names,occupied);
-        if(area.Grow(-16).HasPoint(vehicle))
+        if(!mini)DrawStreetLabels(area,names,occupied);
+        if(Inside(view,vehicle,16))
         {
             DrawCircle(vehicle,23,new Color(1,.78f,.38f,.18f));
             DrawCircle(vehicle,17,GpsInk);
             DrawArc(vehicle,16,0,Mathf.Tau,48,_paper,1.6f,true);
             DrawCompass(vehicle,view.Turn-yaw,13);
         }
+        var tip=Vector2.Up.Rotated(view.Turn);
+        if(mini)
+        {
+            // North rides round the edge of the disc.
+            var at=middle+tip*(view.Radius-15);
+            TextCentered("N",at.X,at.Y+5,13,_mint);
+            DrawArc(middle,view.Radius,0,Mathf.Tau,96,_edge,4,true);
+            return;
+        }
         var north=new Vector2(area.End.X-25,area.Position.Y+25);
         DrawCircle(north,19,GpsInk);
-        var tip=Vector2.Up.Rotated(view.Turn);
         DrawLine(north+tip*9,north+tip*16,_mint,3,true);
         Text("N",north.X-5,north.Y+5,13,_paper);
         int metres=view.Scale<.4f?200:view.Scale<.8f?100:view.Scale<1.8f?50:25;
@@ -300,7 +327,6 @@ public partial class Hud
     private void DrawGpsBridges(GpsView view,List<Rect2> occupied,float weight)
     {
         float width=Mathf.Max(3.5f,5*weight);
-        var clip=view.Area.Grow(-width/2-4);
         var strokes=new List<Vector2>();
         foreach(var (deck,extent) in _gpsDecks)
         {
@@ -311,7 +337,7 @@ public partial class Hud
             int first=strokes.Count;
             void Segment(Vector2 from,Vector2 to)
             {
-                if(!ClipGps(clip,ref from,ref to))return;
+                if(!Clip(view,width/2+4,ref from,ref to))return;
                 strokes.Add(from);strokes.Add(to);
             }
             void Cap(Vector2 at,Vector2 neighbour)
@@ -352,7 +378,6 @@ public partial class Hud
 
     private void DrawGpsRoute(GpsView view,Vector2 vehicle,List<Rect2> occupied)
     {
-        var clip=view.Area.Grow(-4);
         void Trace(Vector3[] line,Color color,bool dashed=false)
         {
             if(line.Length<2)return;
@@ -373,7 +398,7 @@ public partial class Hud
                 var a=connected?previous:view.Project(from);
                 var b=view.Project(to);
                 from=to;previous=b;connected=true;
-                if(!ClipGps(clip,ref a,ref b))continue;
+                if(!Clip(view,4,ref a,ref b))continue;
                 occupied.Add(new Rect2(a,Vector2.Zero).Expand(b).Grow(4));
                 if(dashed)AddGpsDash(stroke,a,b,ref phase);
                 else {stroke.Add(a);stroke.Add(b);}
@@ -397,26 +422,25 @@ public partial class Hud
             _gpsService=route;
             _gpsLane=route.Path.Along.Select(d=>route.Path.At(d,route.LaneAt(d))).ToArray();
         }
-        Trace(_gpsLane,_mint);
+        Trace(_gpsLane,view.Radius>0?route.Color:_mint); // the corner disc carries the badge's colour
         for(int i=0;i<route.Stops.Count;i++)
         {
             var stop=route.Stops[i];
             var at=view.Project(Flat(route.Path.At(stop.Distance,stop.Lane)));
-            bool mini=view.Area==CornerArea;
+            bool mini=view.Radius>0;
             float radius=mini?6:11;
-            var bounds=view.Area.Grow(-radius-2);
-            if(!bounds.HasPoint(at))continue;
+            if(!Inside(view,at,radius+2))continue;
             var pin=at;
             var color=IsNextStop(i)?GpsGold:i<Game.StopIndex?_muted:_paper;
             // Offset the badge across the lane, keeping the actual bay at the end of the leader.
             float gap=radius+28;
-            if(at.DistanceTo(vehicle)<gap && view.Area.Grow(-16).HasPoint(vehicle))
+            if(at.DistanceTo(vehicle)<gap && Inside(view,vehicle,16))
             {
                 var side=Flat(route.Path.Forward(stop.Distance)).Normalized().Rotated(view.Turn).Orthogonal();
                 foreach(var dir in new[]{side,-side,side.Orthogonal(),-side.Orthogonal()})
                 {
                     var candidate=at+dir*gap;
-                    if(!bounds.HasPoint(candidate) || candidate.DistanceTo(vehicle)<gap-2)continue;
+                    if(!Inside(view,candidate,radius+2) || candidate.DistanceTo(vehicle)<gap-2)continue;
                     pin=candidate;break;
                 }
                 DrawLine(at,pin,GpsInk,4,true);
@@ -432,8 +456,7 @@ public partial class Hud
 
     private void DrawStreetLabels(Rect2 area,List<(Vector2 Point,string Name)> names,List<Rect2> occupied)
     {
-        bool mini=area==CornerArea;
-        int size=mini?11:13;
+        const int size=13;
         var used=new HashSet<string>();
         foreach(var (point,name) in names.OrderBy(n=>n.Point.DistanceSquaredTo(area.GetCenter())))
         {
@@ -444,13 +467,12 @@ public partial class Hud
             bool Fits(Rect2 bounds)
             {
                 if(!area.Grow(-6).Encloses(bounds))return false;
-                var padded=bounds.Grow(mini?4:7);
+                var padded=bounds.Grow(7);
                 foreach(var r in occupied)if(r.Intersects(padded))return false;
                 return true;
             }
             if(!Fits(box))
             {
-                if(mini)continue;
                 box.Position+=Vector2.Up*26;
                 if(!Fits(box))
                 {
@@ -460,8 +482,8 @@ public partial class Hud
             }
             occupied.Add(box.Grow(10));used.Add(name);
             DrawRect(box,new Color(GpsInk,.92f));
-            Text(text,box.Position.X+6,box.GetCenter().Y+(mini?4:5),size,new Color("e2ebe1"));
-            if(used.Count>=(mini?2:18))break;
+            Text(text,box.Position.X+6,box.GetCenter().Y+5,size,new Color("e2ebe1"));
+            if(used.Count>=18)break;
         }
     }
 

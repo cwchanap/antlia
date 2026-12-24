@@ -63,18 +63,18 @@ public partial class Main
             SetProcessUnhandledInput(false);
             GD.Print($"ANTILA_DRIVE_PROFILE: {OS.GetName()} {RenderingServer.GetVideoAdapterName()} window={GetWindow().Size} draws={(!native?"headless":manual?"scheduled":"all")}");
             for(int i=0;i<4;i++){await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);Draw();}
-            ReportMemory("selector");
+            ReportMemory("menu");
             (double Rss,double? Footprint) first=default,last=default;
             for(int visit=1;visit<=5;visit++)
             {
                 bool distant=visit%2==1;
                 string place=distant?"Tai Wai":"Tsim Sha Tsui";
                 if(visit>1){Press(Key.Tab);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
-                Press(Key.Space);
+                else ShowScreen(AppScreen.FreeDrive);
                 for(int i=0;i<FreeDrivePlaces.Count && FreeDrivePlaces[FreeDrivePlace]!=place;i++)
                     Press(distant?Key.Left:Key.Right);
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                if(!ChoosingFreeDrive || FreeDrivePlaces[FreeDrivePlace]!=place)throw new Exception($"Could not select {place}");
+                if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces[FreeDrivePlace]!=place)throw new Exception($"Could not select {place}");
                 Press(Key.Enter);
                 while(IsLoading)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(!Roaming || Menu || Bus==null || !Bus.IsPhysicsProcessing())throw new Exception($"Could not start {place}");

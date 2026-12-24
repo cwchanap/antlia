@@ -6,19 +6,16 @@ using System.Linq;
 
 public partial class Hud
 {
-    private static readonly Rect2 RouteMapArea=new(640,116,724,500),BriefingMapArea=new(640,116,724,680),GuideMapArea=new(135,190,724,540);
-    public static readonly Rect2 StartButton=new(60,764,520,52),CameraButton=new(80,648,240,24),BackButton=new(80,720,200,24);
-    public static readonly Rect2 PreviousStops=new(1160,634,30,24),NextStops=new(1334,634,30,24);
-    public static readonly Rect2 PreviousBriefingStops=new(80,606,110,28),NextBriefingStops=new(450,606,110,28);
-    public static readonly Rect2 PreviousResults=new(405,798,110,26),NextResults=new(925,798,110,26);
-    private readonly Color _edge=new("2c4644");
+    private static readonly Rect2 RouteMapArea=new(640,170,720,580),BriefingMapArea=new(640,130,720,692),GuideMapArea=new(135,190,724,540);
+    public static readonly Rect2 StartButton=new(330,782,250,58),ChaseButton=new(60,786,116,50),CabButton=new(188,786,100,50);
+    public static readonly Rect2 PreviousBriefingStops=new(226,588,42,42),NextBriefingStops=new(371,588,42,42);
     private SubViewport _routeMap=null!;
     private Rect2 _routeArea=RouteMapArea; // the frame the route map is fitted to
     private Rect2 _routeBounds=new(-1000,-1200,2000,1500);
     private float RouteScale=>_routeArea.Size.X/_routeBounds.Size.X;
     public Vector2 Virtual(Vector2 p)=>p*new Vector2(1440,900)/GetViewportRect().Size;
     private static string TitleCase(string name)=>CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
-    private static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
+    internal static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
     // Real stop names run long; shorten them to the space there is.
     private string Elide(string text,float width,int size)
     {
@@ -106,28 +103,73 @@ public partial class Hud
         DrawStyleBox(style,r);
     }
 
-    private void Card(Rect2 r,bool selected,Color? fill=null)=>RoundBox(r,fill??(selected?new Color(.07f,.15f,.15f,.97f):_panel),selected?_mint:null,2);
+    private void Card(Rect2 r,bool selected)=>RoundBox(r,selected?UiKit.Selected:_panel,selected?_mint:null,2,12);
 
-    private void FilterChip(Rect2 r,string label,bool selected)
+    private void FilterChip(Rect2 r,string label,bool selected,string icon="")
     {
-        RoundBox(r,selected?_mint:_panel,selected?null:_edge,radius:14);
-        TextCentered(label,r.GetCenter().X,r.Position.Y+19,13,selected?new Color("12201f"):_paper);
+        RoundBox(r,selected?_mint:_panel,selected?null:_edge,radius:15);
+        var ink=selected?UiKit.Ink:_paper;
+        if(icon!="")Symbol(icon,r.Position.X+14,r.Position.Y+8,14,ink);
+        TextCentered(label,r.GetCenter().X+(icon!=""?10:0),r.Position.Y+20,13,ink);
     }
 
-    private void Pager(Rect2 previous,Rect2 next,int page,int pages,string label,string back="‹  Prev",string forward="Next  ›")
+    // Round arrows with a dot per page between them.
+    private void Pager(Rect2 previous,Rect2 next,int page,int pages)
     {
-        foreach(var (r,caption,enabled) in new[]{(previous,back,page>0),(next,forward,page<pages-1)})
+        foreach(var (r,icon,enabled) in new[]{(previous,"chevron-left",page>0),(next,"chevron-right",page<pages-1)})
         {
-            RoundBox(r,_panel,_edge);
-            TextCentered(caption,r.GetCenter().X,r.GetCenter().Y+5,13,enabled?_paper:new Color(_muted,.4f));
+            var centre=r.GetCenter();
+            DrawCircle(centre,r.Size.X/2,_panel,true,-1,true);
+            DrawArc(centre,r.Size.X/2,0,Mathf.Tau,40,enabled?_edge:new Color(_edge,.4f),1,true);
+            Symbol(icon,centre.X-10,centre.Y-10,20,enabled?_paper:new Color(_muted,.3f));
         }
-        TextCentered(label,(previous.End.X+next.Position.X)/2,previous.GetCenter().Y+5,13,_muted);
+        float x=(previous.End.X+next.Position.X-(pages*17+13))/2,y=previous.GetCenter().Y-4.5f;
+        for(int i=0;i<pages;i++)
+        {
+            float width=i==page?22:9;
+            DrawStyleBox(UiKit.Box(i==page?_mint:Pending,4),new(x,y,width,9));
+            x+=width+8;
+        }
     }
 
-    private void DrawMapBackdrop()
+    // The route map texture as a whole, centred and scaled to the screen's width.
+    private Rect2 BackdropArea()
+    {
+        float height=1440*_routeArea.Size.Y/_routeArea.Size.X;
+        return new(0,(900-height)/2,1440,height);
+    }
+
+    private void DrawMapBackdrop(float strength=.14f)
     {
         DrawRect(new(0,0,1440,900),new Color("122e30"));
-        DrawTextureRect(_routeMap.GetTexture(),new(0,-87,1440,1074),false,new Color(1,1,1,.14f));
+        DrawTextureRect(_routeMap.GetTexture(),BackdropArea(),false,new Color(1,1,1,strength));
+    }
+
+    // Behind the menus: the road map until the world exists, then the world itself, dimmed.
+    private void DrawBackdrop()
+    {
+        if(Game.Bus==null){DrawMapBackdrop();DrawRect(new(0,0,1440,900),new Color(UiKit.Dim,.5f));}
+        else DrawRect(new(0,0,1440,900),UiKit.Dim);
+    }
+
+    // The main page shades only its left side. Before the world exists the chosen route stands in for key art.
+    private void DrawMainBackdrop()
+    {
+        if(Game.Bus==null){DrawMapBackdrop(0);DrawRouteArt(this,BackdropArea(),.45f);}
+        var shade=new Color(UiKit.Dim,.96f);var clear=new Color(UiKit.Dim,0);
+        DrawPolygon(new[]{Vector2.Zero,new(1000,0),new(1000,900),new(0,900)},new[]{shade,clear,clear,shade});
+    }
+
+    // The chosen route on the road map, cropped to fill the area. It stands in for key art.
+    internal void DrawRouteArt(CanvasItem canvas,Rect2 area,float strength=1)
+    {
+        var size=_routeArea.Size; // the frame the texture was fitted to
+        float scale=Mathf.Max(area.Size.X/size.X,area.Size.Y/size.Y);
+        var shown=new Rect2(area.GetCenter()-size*scale/2,size*scale);
+        canvas.DrawTextureRect(_routeMap.GetTexture(),shown,false,new Color(1,1,1,strength));
+        var route=Game.Route;
+        var line=route.Path.Points.Select(p=>shown.Position+(Flat(p)-_routeBounds.Position)*(shown.Size.X/_routeBounds.Size.X)).ToArray();
+        canvas.DrawPolyline(line,new Color(route.Color,strength),6,true);
     }
 
     private void DrawLoading()
@@ -155,53 +197,73 @@ public partial class Hud
         Text(DataCredit,31,889,9,_muted);
     }
 
-    private void DrawServicePreview(ServiceRoute route)
+    // The route's map with numbered pins for the listed stops.
+    private void DrawRouteMapBox(ServiceRoute route,Rect2 area,int first,int count)
     {
-        Text(Elide($"{route.Number}   {route.Title}",720,18),640,98,18);
-        var area=Game.Briefing?BriefingMapArea:RouteMapArea;
-        int first=Game.StopPage*Main.StopsPerPage,count=Math.Min(Main.StopsPerPage,route.Stops.Count-first);
         FitRouteMap(route,area);
-        DrawRect(area,new Color(.03f,.07f,.07f,.9f));
+        DrawRect(area,new Color("0b181a"));
         DrawTextureRect(_routeMap.GetTexture(),area,false);
         DrawRouteOverlay(route,first,count);
+        RoundBox(new(area.End.X-40,area.Position.Y+7,32,21),new Color("0b181a"),radius:4); // roads run under the mark
         Text("N ↑",area.End.X-34,area.Position.Y+22,13,_mint);
-        if(Game.Briefing)return; // the briefing lists the stops itself
-        Text($"STOPS   •   {route.Length/1000:0.0} km   •   {route.Stops.Count} stops",640,650,12,_mint);
-        int pages=Main.Pages(route.Stops.Count,Main.StopsPerPage);
-        if(pages>1)Pager(PreviousStops,NextStops,Game.StopPage,pages,$"{first+1}–{first+count} of {route.Stops.Count}","‹","›");
-        for(int k=0;k<count;k++)
-        {
-            float x=640+k/5*362,y=684+k%5*27;
-            Text($"{first+k+1}",x,y,13,_mint);
-            Text(Elide(route.Stops[first+k].Name,322,14),x+28,y,14,first+k==route.Stops.Count-1?_paper:_muted);
-        }
     }
 
+    // The route's card with its stops as a line diagram, the stop routine, camera and Drive, beside the map.
     private void DrawBriefing(ServiceRoute route)
     {
-        Card(new(60,170,520,580),false);
-        DrawRect(new(60,170,76,84),route.Color);
-        TextCentered(route.Number,98,226,route.Number.Length>3?26:34);
-        TextFit(route.Title,156,206,412,20);
-        Text(Elide(route.Chinese,412,14),156,232,14,_muted);
-        Text($"{route.Length/1000:0.0} km   •   {route.Stops.Count} stops   •   {route.OperatorName}",80,284,14,_mint);
-        Text("STOPS IN ORDER",80,320,12,_mint);
-        int first=Game.StopPage*Main.StopsPerPage,pages=Main.Pages(route.Stops.Count,Main.StopsPerPage);
-        for(int i=first;i<Math.Min(first+Main.StopsPerPage,route.Stops.Count);i++)
+        DrawBackdrop();
+        DrawHeader("Briefing");
+        DrawStyleBox(UiKit.Box(_panel),new(60,112,520,560));
+        NumberBlock(new(60,112,88,86),route.Color,route.Number,36,roundBottom:false);
+        TextFit(route.Circular?route.Destination+" ↻":route.Destination,166,151,400,22);
+        float x=166;
+        foreach(var (icon,text) in new[]{("ruler",$"{route.Length/1000:0.0} km"),("signpost",$"{route.StopCount} stops")})
         {
-            var stop=route.Stops[i];float y=348+(i-first)*26;
-            Text($"{i+1}",84,y,14,_mint);
-            Text(Elide(stop.Name+"   "+stop.Chinese,384,14),116,y,14,i==route.Stops.Count-1?_paper:_muted);
-            TextRight($"{(stop.Distance-route.Start)/1000:0.0} km",560,y,13,_muted);
+            Symbol(icon,x,168,18,_mint);
+            Text(text,x+25,182,15);
+            x+=49+TextWidth(text,15);
         }
-        if(pages>1)Pager(PreviousBriefingStops,NextBriefingStops,Game.StopPage,pages,$"Page {Game.StopPage+1} of {pages}");
-        Text("CAMERA",80,664,13,_mint);
-        Text(Game.BriefingCab?"C   Right-hand cab":"C   Chase camera",158,664,13,_mint);
-        Text("Stop in the green bay, align with the kerb and press E.",80,690,13,_muted);
-        Text("Close the doors before you pull away. The last stop ends the trip.",80,712,13,_muted);
-        Text("ESC   Back to routes",80,736,13,_muted);
-        DrawRect(StartButton,_mint);
-        Text("ENTER   Start driving",StartButton.Position.X+20,StartButton.Position.Y+34,19,new Color("12201f"));
+        int first=Game.StopPage*Main.StopsPerPage,pages=Main.Pages(route.Stops.Count,Main.StopsPerPage);
+        int last=Math.Min(first+Main.StopsPerPage,route.Stops.Count)-1;
+        if(last>first)DrawLine(new(104,232),new(104,232+(last-first)*36),route.Color,4);
+        for(int i=first;i<=last;i++)
+        {
+            var stop=route.Stops[i];float y=232+(i-first)*36;
+            DrawCircle(new(104,y),14,UiKit.Ink,true,-1,true);
+            DrawCircle(new(104,y),12,i==0?_mint:_paper,true,-1,true);
+            BoldCentered($"{i+1}",104,y+4,12,UiKit.Ink);
+            string name=Elide(stop.Name,420,16);
+            Text(name,134,y+6,16);
+            float after=146+TextWidth(name,16);
+            if(after<520)Text(Elide(stop.Chinese,564-after,12),after,y+6,12,new Color("8fa29b"));
+        }
+        if(pages>1)Pager(PreviousBriefingStops,NextBriefingStops,Game.StopPage,pages);
+        DrawSteps();
+        foreach(var (rect,icon,label,chosen) in new[]{(ChaseButton,"video","Chase",!Game.StartInCab),(CabButton,"armchair","Cab",Game.StartInCab)})
+        {
+            RoundBox(rect,_panel,chosen?_mint:_edge,2,12);
+            float left=rect.GetCenter().X-(26+TextWidth(label,15))/2;
+            Symbol(icon,left,rect.GetCenter().Y-9,18,chosen?_mint:_paper);
+            Text(label,left+26,rect.GetCenter().Y+5,15,chosen?_mint:_paper);
+        }
+        DrawStyleBox(UiKit.Box(_mint,14),StartButton);
+        ActionLabel(StartButton,"play","Drive");
+        DrawStyleBox(UiKit.Box(_panel),new(620,112,760,728));
+        DrawRouteMapBox(route,BriefingMapArea,first,last-first+1);
+    }
+
+    // Stop in the bay, open, close and go, as three pictures.
+    private void DrawSteps()
+    {
+        DrawStyleBox(UiKit.Box(_panel),new(60,688,520,82));
+        foreach(var (icon,key,text,middle) in new[]{("circle-parking","","Stop in bay",121f),("door-open","E","open",311f),("door-closed","E","close, go",510f)})
+        {
+            Symbol(icon,middle-14,698,28,_mint);
+            float width=TextWidth(text,13),left=middle-(width+(key==""?0:30))/2;
+            if(key!=""){KeyCap(key,new(left,736,24,22));left+=30;}
+            Text(text,left,752,13,key==""?_muted:_paper);
+        }
+        foreach(float chevron in new[]{216f,406f})Symbol("chevron-right",chevron-9,720,18,new Color(_muted,.6f));
     }
 
     // Reuse the route selector's fitted map. Keep the bus at its true position and
@@ -298,56 +360,5 @@ public partial class Hud
             DrawCircle(p,10,_panel);DrawCircle(p,8,i==pins.Length-1?_mint:_paper);
             TextCentered($"{i+1}",p.X,p.Y+4,11,new Color("12201f"));
         }
-    }
-
-    private void DrawTurnBanner(float distance)
-    {
-        if(!Game.NearRoute(distance,20) || Game.Route.Path.NextTurn(distance,220) is not { } turn)return;
-        float metres=Mathf.Max(0,turn.Distance-distance);float side=turn.Direction>0?-1:1;
-        Panel(540,28,360,64);
-        var c=new Vector2(580,60);
-        DrawRect(new(c.X-(side<0?2:10),c.Y-3,12,6),_mint);
-        DrawColoredPolygon(new[]{c+new Vector2(16*side,0),c+new Vector2(2*side,-12),c+new Vector2(2*side,12)},_mint);
-        Text($"TURN {(turn.Direction>0?"LEFT":"RIGHT")}   {(metres<10?"NOW":$"{metres:0} m")}",612,55,15);
-        Text(turn.Street==""?"Follow the route line":TitleCase(turn.Street),612,79,13,_muted);
-    }
-
-    private void DrawResults()
-    {
-        var route=Game.Route;
-        DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.7f));
-        Panel(370,92,700,780);
-        Text(Game.Abandoned?"ROUTE ENDED EARLY":"END OF THE LINE",405,136,14,_mint);
-        TextFit(Game.Abandoned?$"Route {route.Number} stopped short of the terminus.":$"Welcome to {route.Stops[^1].Name}.",405,182,640,30);
-        Text(Elide($"{route.Number}   {route.Name}",630,16),405,214,16,_muted);
-        var served=Game.StopLog.Where(s=>!s.Missed).ToList();
-        double speed=Game.Elapsed>1?Game.TripDistance/Game.Elapsed*3.6:0;
-        var stats=new (string Label,string Value)[]{
-            ("JOURNEY TIME",Clock(Game.Elapsed)),("DISTANCE",$"{Game.TripDistance/1000:0.00} km"),
-            ("AVERAGE SPEED",$"{speed:0} km/h"),("STOPS SERVED",$"{served.Count} / {route.Stops.Count}"+(Game.StopsMissed>0?$"   ({Game.StopsMissed} missed)":"")),
-            ("PASSENGERS CARRIED",$"{Game.Passengers}"),("BAY ACCURACY",served.Count>0?$"{served.Average(s=>s.Offset):0.0} m from the mark":"—"),
-            ("CONTACTS",$"{Game.TripContacts}"),("RED LIGHTS CROSSED",$"{Game.TripRedLights}"),
-            ("SPEEDING",Game.TripSpeedingEvents==0?"0":$"{Game.TripSpeedingEvents}   (peak +{Game.TripSpeedingPeak:0} km/h)")};
-        for(int k=0;k<stats.Length;k++)
-        {
-            float x=405+k%2*330,y=262+k/2*58;
-            Text(stats[k].Label,x,y,12,_muted);
-            Text(stats[k].Value,x,y+27,21,k>=6 && stats[k].Value!="0"?new Color("f2b16c"):_paper);
-        }
-        DrawRect(new(405,552,630,1),new Color(.84f,.90f,.83f,.18f));
-        foreach(var (label,x) in new[]{("STOP",405f),("ARRIVED",720f),("BAY",830f),("BOARDED",930f)})Text(label,x,572,12,_mint);
-        int count=Game.StopLog.Count,pages=Main.Pages(count,Main.StopsPerPage),first=Game.ResultPage*Main.StopsPerPage;
-        for(int j=first;j<Math.Min(first+Main.StopsPerPage,count);j++)
-        {
-            var stop=Game.StopLog[j];float y=595+(j-first)*21;
-            Text(Elide($"{j+1}   {stop.Name}",300,14),405,y,14,stop.Missed?_muted:_paper);
-            if(stop.Missed){Text("missed",720,y,14,new Color("f2b16c"));continue;}
-            Text(Clock(stop.Time),720,y,14,_paper);
-            Text($"{stop.Offset:0.0} m",830,y,14,_paper);
-            Text($"{stop.Boarded}",930,y,14,_paper);
-        }
-        if(pages>1)Pager(PreviousResults,NextResults,Game.ResultPage,pages,$"← / →   Stops {first+1}–{Math.Min(first+Main.StopsPerPage,count)} of {count}");
-        Text("R   Drive again",405,854,18,_mint);
-        Text("ENTER   Choose another route",620,854,18,_mint);
     }
 }

@@ -1,0 +1,67 @@
+using Godot;
+
+// Sound, fullscreen, the starting camera and the keys. Changes apply at once and are saved.
+public partial class ConfigScreen : UiScreen
+{
+    private HSlider _sound=null!;
+    private Label _level=null!;
+    private CheckButton _fullscreen=null!;
+    private Button _chase=null!,_cab=null!;
+    protected override bool Shown=>Game.Screen==AppScreen.Config;
+
+    protected override void Build()
+    {
+        Header("Config");
+        Row(130,"volume-2","Sound");
+        _sound=Place(this,new HSlider {Name="Sound",MinValue=0,MaxValue=100,Step=5},746,160,300,24);
+        _level=Write(this,"",1070,160,46,24,16,align:HorizontalAlignment.Right);
+        _sound.ValueChanged+=value=>{Settings.Volume=(float)value/100;Settings.Save();_level.Text=$"{value:0}";};
+
+        Row(226,"maximize","Fullscreen");
+        _fullscreen=Place(this,new CheckButton {Name="Fullscreen"},1052,253,58,30);
+        _fullscreen.Toggled+=on=>{Settings.Fullscreen=on;Settings.Save();};
+
+        Row(322,"video","Starting camera");
+        var group=new ButtonGroup();
+        _chase=Segment("Chase","video",886,114,group,false);
+        _cab=Segment("Cab","armchair",1012,98,group,true);
+
+        Plate(this,300,434,840,340);
+        Glyph(this,"keyboard",330,462,22,UiKit.Mint);
+        Write(this,"Controls",362,460,300,26,19);
+        Controls(512,true);
+    }
+
+    private void Row(float y,string icon,string text)
+    {
+        Plate(this,300,y,840,84);
+        Glyph(this,icon,330,y+30,24,UiKit.Mint);
+        Write(this,text,368,y+28,400,28,19);
+    }
+
+    private Button Segment(string name,string icon,float x,float w,ButtonGroup group,bool cab)
+    {
+        var button=IconButton(this,name,icon,name,x,339,w,50,18,()=>Game.StartInCab=cab,"Segment");
+        button.ToggleMode=true;button.ButtonGroup=group;
+        // A Button keeps its icon at the edge, so the margin centres the icon and the word together.
+        button.Alignment=HorizontalAlignment.Left;
+        float margin=(w-29-Kit.Font.GetStringSize(name,HorizontalAlignment.Left,-1,15).X)/2;
+        foreach(var state in new[]{"normal","hover","pressed","hover_pressed"})
+        {
+            var box=(StyleBox)Kit.Theme.GetStylebox(state,"Segment").Duplicate();
+            box.ContentMarginLeft=margin;
+            button.AddThemeStyleboxOverride(state,box);
+        }
+        return button;
+    }
+
+    protected override void Refresh()
+    {
+        _sound.SetValueNoSignal(Settings.Volume*100);
+        _level.Text=$"{Settings.Volume*100:0}";
+        _fullscreen.SetPressedNoSignal(Settings.Fullscreen);
+        _chase.SetPressedNoSignal(!Settings.Cab);
+        _cab.SetPressedNoSignal(Settings.Cab);
+        _sound.GrabFocus();
+    }
+}
