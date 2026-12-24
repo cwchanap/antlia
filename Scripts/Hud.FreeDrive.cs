@@ -8,14 +8,14 @@ public partial class Hud
     private const float GuidedHintY=806;
     private const string GuidedHint="Guided drive keys: Shift + M while driving";
     // Four places to a line; a station sits 30 below the button's top, its name under it.
-    internal Rect2 PlaceButton(int i)=>new(12+i%4*196,282+i/4*108,196,96);
+    internal Rect2 PlaceButton(int i)=>new(12+i%4*196,282+i/4*102,196,96);
 
     private void DrawFreeDrive()
     {
         DrawPaper();
         DrawHeader("Free drive");
         DrawVehiclePicker();
-        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange};
+        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange,UiKit.Red};
         int count=Game.FreeDrivePlaces.Count;
         for(int row=0;row*4<count;row++)
         {
@@ -37,7 +37,7 @@ public partial class Hud
         float end=1380;
         if(Game.FreeDriveCircuitKey is {} key)
         {
-            string circuit=$"{key} or Shift+{1+(key-Key.F1)} circuit";
+            string circuit=(key<=Key.F9?$"{key} or Shift+{1+(key-Key.F1)}":Main.KeyName(key))+" circuit";
             end-=Kit.Bold.Width(circuit,18);
             Bold(circuit,end,718,18,UiKit.Muted);
             end-=16;

@@ -111,7 +111,8 @@ public partial class Main
     {
         foreach(bool pressed in new[]{true,false})
         {
-            using var e=new InputEventKey {Keycode=key,PhysicalKeycode=key,CtrlPressed=ctrl && pressed,Unicode=pressed?unicode:0,Pressed=pressed};
+            using var e=new InputEventKey {Keycode=key&~Alt,PhysicalKeycode=key&~Alt,AltPressed=pressed && (key&Alt)!=0,
+                CtrlPressed=ctrl && pressed,Unicode=pressed?unicode:0,Pressed=pressed};
             GetViewport().PushInput(e,true);
         }
     }

@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [core, harbour, shatin, tko]
+        shard: [core, harbour, shatin, tko, saikung]
     env:
       DVC_NO_ANALYTICS: "1"
       GODOT_VERSION: "4.6.2"

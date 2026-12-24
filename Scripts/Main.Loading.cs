@@ -53,10 +53,10 @@ public partial class Main
             if(Screen!=AppScreen.Briefing || RouteIndex!=2 || IsLoading)throw new Exception("Briefing started loading the world");
             // Back to the lobby, across to Free drive and left from the first starting point to the last.
             PushKey(Key.Escape);PushKey(Key.Escape);PushKey(Key.Right);PushKey(Key.Enter);PushKey(Key.Left);
-            if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces.Count!=16 || FreeDrivePlaces[FreeDrivePlace]!="Po Lam" ||
+            if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces.Count!=20 || FreeDrivePlaces[FreeDrivePlace]!="Pak Sha Wan" ||
                 Bus!=null || Camera!=null || _assetScenes.Count!=0 || _buildingChunks.Count!=0 ||
                 FindChildren("*","MeshInstance3D",true,false).Count>0)
-                throw new Exception("Expected map-only preview for Po Lam");
+                throw new Exception("Expected map-only preview for Pak Sha Wan");
             var pose=FreeDrivePose;
             PushKey(Key.Enter);PushKey(Key.Enter);PushKey(Key.Right);PushKey(Key.Escape);
             if(!IsLoading || FreeDrivePose!=pose)throw new Exception("Repeated input changed the requested start");
@@ -70,10 +70,10 @@ public partial class Main
             if(previous!=100 || Menu || !Roaming || Camera==null || Bus==null || !Bus.IsPhysicsProcessing() ||
                 Bus.GlobalPosition.DistanceTo(pose.Position)>1 || _buildingChunks.Count==0 ||
                 _buildingChunks.Any(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,pose.Position)<=BuildingLoadRadius*BuildingLoadRadius))
-                throw new Exception("First drive did not prepare Po Lam");
+                throw new Exception("First drive did not prepare Pak Sha Wan");
             for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             StartupMemory("driving-frame-3");
-            GD.Print($"ANTILA_DISTRICT_TEXTURE: Po Lam {(_districtMask==null?"deferred":"resident")}, position {pose.Position}");
+            GD.Print($"ANTILA_DISTRICT_TEXTURE: Pak Sha Wan {(_districtMask==null?"deferred":"resident")}, position {pose.Position}");
             if(Mathf.Sqrt(BuildingDistanceSquared(Map.Bounds,Camera.GlobalPosition))>DistrictViewRadius()+1000 &&
                 (_districtMask!=null || _districtRequest!=null))
                 throw new Exception("Distant start retained the district texture");
@@ -96,7 +96,7 @@ public partial class Main
             if(_districtRequest==null && _districtMask==null)throw new Exception("District prefetch did not start");
             UpdateDistrictMask(Camera.GlobalPosition);
             if(_districtRequest!=null || _districtMask==null)throw new Exception("Destination failed to finish district prefetch");
-            GD.Print("ANTILA_LOADING_OK: map previews, Po Lam, repeated input, warm service switch, district texture eviction and prefetch");
+            GD.Print("ANTILA_LOADING_OK: map previews, Pak Sha Wan, repeated input, warm service switch, district texture eviction and prefetch");
             QuitGame();
         }
         catch(Exception error){GD.PushError("ANTILA_LOADING_CHECK_FAILED: "+error);QuitGame(1);}

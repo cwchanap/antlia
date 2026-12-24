@@ -922,7 +922,7 @@ public partial class Main
             KwunTongTownCentreDriveIndex=>HasKwunTongTownCentre && _harbourRoutes[route].Name==KwunTongTownCentreDriveName &&
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             >=ShaTinCentreIndex and <=DistrictLoopIndex=>HasShaTinDistrict,
-            >=TseungKwanOIndex and <=PoLamIndex=>HasTseungKwanO,
+            >=TseungKwanOIndex and <=PakShaWanIndex=>HasSaiKung,
             SunTinWaiIndex=>_harbourRoutes[route].Name==SunTinWaiName,
             ShaTinDriveIndex=>HasShaTinRoads && _harbourRoutes[route].Name==ShaTinDriveName,
             >=WestKowloonInfillIndex=>HasKowloonInfillDrive(route),
@@ -1495,7 +1495,7 @@ public partial class Main
 
     private async Task CheckHarbourDrives(int? driveIndex=null,
         IReadOnlyDictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)>? signedDrives=null,
-        bool checkShaTinChassis=false,Action<int>? checkRide=null,bool eastern=false)
+        bool checkShaTinChassis=false,Action<int>? checkRide=null,Func<List<Vector3>,TestDriver>? driverFor=null)
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         SetPhysicsProcess(false);HarbourDrive=true;Bus.AutomaticTest=true;Engine.TimeScale=4;
@@ -1575,14 +1575,14 @@ public partial class Main
             float heightTolerance=signedDrives!=null?.45f:1.5f;
             driveCount++;
             int routeIndex=_harbourRoutes.FindIndex(r=>r.Name==route.Name);
-            bool district=routeIndex is >=ShaTinCentreIndex and <=PoLamIndex;
+            bool district=routeIndex is >=ShaTinCentreIndex and <=PakShaWanIndex;
             if(district)
             {
                 // Follow the whole circuit from the same straight launch as the player.
                 int launch=DistrictTours[routeIndex-ShaTinCentreIndex].Launch;
                 // The controller stops two samples before the end of a test
                 // path. Keep driving through the join back to the launch.
-                path=path.Skip(launch).Concat(path.Skip(1).Take(launch+(eastern?2:0))).ToList();
+                path=path.Skip(launch).Concat(path.Skip(1).Take(launch+(driverFor!=null?2:0))).ToList();
                 f=(path[1]-path[0]).Normalized();
             }
             // The two consecutive bends at Chi Kiang Street need the full
@@ -1592,8 +1592,10 @@ public partial class Main
                 routeIndex>=0?RouteLaneData(routeIndex):route.Name==KwunTongReturnName?SourceLaneData(_kwunTongReturnSourceIds):null;
             var signedIds=signedDrives?[route.Name].SourceIds.Select(id=>id.TrimStart('-')).ToHashSet(StringComparer.Ordinal);
             bool checkCrossingChassis=signedIds!=null && signedIds.Overlaps(_soUkTaiPoDeckIds);
-            // The short crest transitions need the same physics step used during play.
-            Engine.TimeScale=checkCrossingChassis || checkRide!=null?1:4;
+            // The short crest transitions need the same physics step used during play. A drive that checks its wheels in
+            // every step takes steps of twice that length.
+            Engine.TimeScale=checkCrossingChassis?1:checkRide!=null?2:4;
+            var driver=driverFor?.Invoke(path);
             var crossingAprons=checkCrossingChassis?_kowloonAreaTrimmedSegments
                 .Where(entry=>signedIds!.Contains(entry.Key.Id) && _chingCheungModelJunctions.Contains(entry.Value.Name))
                 .Select(entry=>entry.Value.Name).ToHashSet(StringComparer.Ordinal):null;
@@ -1634,7 +1636,7 @@ public partial class Main
                 // fixed number of vertices ahead there can leave the target behind the cab.
                 // Several district roundabouts have very short surveyed arms.
                 // Looking through a full five vertices can skip a complete exit.
-                if(!eastern && (routeIndex is 6 or 12 || district) && tightTurn)
+                if((routeIndex is 6 or 12 || district) && tightTurn)
                 {
                     float ahead=0;
                     index=closest;
@@ -1647,8 +1649,7 @@ public partial class Main
                 }
                 var direction=(path[index+1]-path[index]).Normalized();
                 bool outside=index<=chiKiang && path[index].DistanceTo(path[chiKiang])<50;
-                var target=eastern?EasternDriveTarget(path,closest,tightTurn):
-                    path[index]+direction.Cross(Vector3.Up)*(outside?1:side)*LaneWidth(path[index]);
+                var target=path[index]+direction.Cross(Vector3.Up)*(outside?1:side)*LaneWidth(path[index]);
                 if(guided)
                 {
                     var projection=path[closest];
@@ -1674,6 +1675,7 @@ public partial class Main
                 Bus.TestSteer=Mathf.Clamp(Mathf.Atan(pursuitStrength*Mathf.Sin(error)/Mathf.Max(minimumTargetDistance,delta.Length()))/Mathf.DegToRad(32),-1,1);
                 float speed=interchange?2.5f:tightTurn?3:Mathf.Abs(error)>.22f?4.5f:underground?11:6;
                 if(guided)speed=Mathf.Min(speed,3);
+                if(driver!=null)(Bus.TestSteer,speed)=driver.Drive(Bus.Position,Bus.Rotation.Y,Bus.Steering,Bus.Speed,closest);
                 Bus.TestBrake=Bus.Speed>speed?1:0;Bus.TestThrottle=Bus.TestBrake==0?1:0;
                 minY=Mathf.Min(minY,Bus.Position.Y);
                 if(tick%120==0)peakRoadBodies=Math.Max(peakRoadBodies,CheckDriveRoadWindow());
@@ -1728,7 +1730,7 @@ public partial class Main
                 }
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
-            if(eastern && district)
+            if(driver!=null && district)
             {
                 float gap=Bus.Position.DistanceTo(launchPosition);
                 Check(gap<3,$"Did not return to the starting lane on {route.Name}: {gap:0.00} m");

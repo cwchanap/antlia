@@ -198,7 +198,10 @@ public partial class Main
         for(int i=0;i<points.Count;i++)
         {
             depth[i]=full;
-            float left=DistrictEdge(strip,i,-1),right=DistrictEdge(strip,i,1);
+            // A verge that starts at the next point already widens the deck towards it.
+            int before=Math.Max(0,i-1),after=Math.Min(points.Count-1,i+1);
+            float left=Mathf.Min(DistrictEdge(strip,i,-1),Mathf.Min(DistrictEdge(strip,before,-1),DistrictEdge(strip,after,-1)));
+            float right=Mathf.Max(DistrictEdge(strip,i,1),Mathf.Max(DistrictEdge(strip,before,1),DistrictEdge(strip,after,1)));
             for(int k=0;k<=4;k++)
             {
                 var at=points[i]+strip.Right[i]*Mathf.Lerp(left,right,k/4f);
