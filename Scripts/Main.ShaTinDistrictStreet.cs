@@ -121,7 +121,7 @@ public partial class Main
         return side*(half+((adjacent&(side<0?1:2))==0?0:1.15f));
     }
 
-    // Where the kerb radius at a corner is not enough: the outer side of four turns, which the bus swings out
+    // Where the kerb radius at a corner is not enough: the outer side of five turns, which the bus swings out
     // over. Widened by 1.75 m, tapering back to the normal kerb line.
     private static float SwingRoom(DistrictStrip strip,int point,int side)
     {
@@ -136,6 +136,9 @@ public partial class Main
             ("TD_62195",1)=>strip.Station[^1]-start,
             // The turning loop at Wong Shek Pier.
             ("TD_61572",-1)=>start,
+            // Clear Water Bay Road at Choi Hung, where the bus swings right before the sharp left turn uphill.
+            ("TD_103253",-1)=>strip.Station[^1]-start,
+            ("TD_102166",-1)=>start,
             _=>float.PositiveInfinity
         };
         return 1.75f*Mathf.Clamp((24-distance)/7,0,1);
