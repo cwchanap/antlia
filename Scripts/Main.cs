@@ -811,7 +811,7 @@ public partial class Main : Node3D
         }
         _stopMarker.Visible=!Complete && !HarbourDrive;
         if(!Complete)_stopMarker.Position=Route.Path.At(Route.Stops[StopIndex].Distance,Route.Stops[StopIndex].Lane)+Vector3.Up*.08f;
-        if(Menu)UpdateMenuCamera(dt); else UpdateCamera(dt,false);
+        if(!Menu)UpdateCamera(dt,false);
         UpdateWorldView(Camera.GlobalPosition,StreamLead(Bus.GlobalBasis,Bus.Speed),false);
         if(!Paused && !Complete && !MapOpen && !Menu)UpdateWalkers(dt);
         UpdateVehicleLighting();

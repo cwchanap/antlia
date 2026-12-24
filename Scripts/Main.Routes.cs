@@ -59,7 +59,6 @@ public partial class Main
     public readonly List<(string Name,float Time,float Offset,int Boarded,bool Missed)> StopLog=new();
     private int _tripContacts,_tripRedLights;
     private double _tripDistance;
-    private float _menuOrbit;
     private float _progress; // how far along Route the bus was last seen
     private readonly Dictionary<string,int> _harbourRoadIndex=new();
     private readonly List<string[]> _harbourRouteSources=new();
@@ -319,17 +318,5 @@ public partial class Main
                 return true;
             }
         return false;
-    }
-
-    private void UpdateMenuCamera(float dt)
-    {
-        _menuOrbit+=dt*.09f;
-        var focus=Bus.GlobalPosition+Vector3.Up*2.5f;
-        var target=focus+new Vector3(Mathf.Sin(_menuOrbit)*30,13,Mathf.Cos(_menuOrbit)*30);
-        _cameraSweep.Transform=new(Basis.Identity,focus+Vector3.Up*3);
-        _cameraSweep.Motion=target-_cameraSweep.Transform.Origin;
-        float fraction=GetWorld3D().DirectSpaceState.CastMotion(_cameraSweep)[0];
-        Camera.GlobalPosition=_cameraSweep.Transform.Origin+_cameraSweep.Motion*fraction;
-        Camera.LookAt(focus);
     }
 }

@@ -145,17 +145,17 @@ public partial class Hud
         DrawTextureRect(_routeMap.GetTexture(),BackdropArea(),false,new Color(1,1,1,strength));
     }
 
-    // Behind the menus: the road map until the world exists, then the world itself, dimmed.
+    // Menu screens draw the road map. Over a drive (results, config from pause) the world shows, dimmed.
     private void DrawBackdrop()
     {
-        if(Game.Bus==null){DrawMapBackdrop();DrawRect(new(0,0,1440,900),new Color(UiKit.Dim,.5f));}
+        if(Game.Menu){DrawMapBackdrop();DrawRect(new(0,0,1440,900),new Color(UiKit.Dim,.5f));}
         else DrawRect(new(0,0,1440,900),UiKit.Dim);
     }
 
-    // The main page shades only its left side. Before the world exists the chosen route stands in for key art.
+    // The main page shades only its left side. The chosen route stands in for key art.
     private void DrawMainBackdrop()
     {
-        if(Game.Bus==null){DrawMapBackdrop(0);DrawRouteArt(this,BackdropArea(),.45f);}
+        DrawMapBackdrop(0);DrawRouteArt(this,BackdropArea(),.45f);
         var shade=new Color(UiKit.Dim,.96f);var clear=new Color(UiKit.Dim,0);
         DrawPolygon(new[]{Vector2.Zero,new(1000,0),new(1000,900),new(0,900)},new[]{shade,clear,clear,shade});
     }

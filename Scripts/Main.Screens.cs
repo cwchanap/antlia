@@ -17,7 +17,7 @@ public partial class Main
     public AppScreen Screen {get=>_screen; private set{_screen=value;SyncScreens();}}
     public bool Paused {get=>_paused; set{_paused=value;SyncScreens();}}
     public bool MapOpen {get=>_mapOpen; set{_mapOpen=value;SyncScreens();}}
-    // Before a drive the camera circles the previewed bus. Config opened from pause is still in the drive.
+    // Menu screens cover the world. Config opened from pause is still in the drive.
     public bool Menu=>Screen is not (AppScreen.Driving or AppScreen.Results) && !Paused;
     // The trip is over and its results are up.
     public bool Complete {get=>Screen==AppScreen.Results; set{if(value)Screen=AppScreen.Results;else if(Complete)Screen=AppScreen.Driving;}}
