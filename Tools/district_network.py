@@ -76,8 +76,6 @@ def points_line(points):
 def kowloon_roads():
     """The retained city streets with their exact game heights."""
     area, ways = ground.read("kowloon-area-roads"), ground.read("drive-directions")["directions"]
-    # TD directions on the Hammer Hill Road roundabout, which no guided drive used before.
-    ways |= {"TD_103019": -1, "TD_103025": -1}
     rows = {r["id"]: r for r in (*ground.read("cross-harbour-runtime")["roads"], *area["roads"], *area["reprofiled_roads"])}
     return {int(k[3:]): Kept(points_line(r["points"]), r["width"], -1 if r["tunnel"] else r["source_level"], r["elevated"], ways.get(k))
             for k, r in rows.items() if k.startswith("TD_")}
@@ -698,7 +696,7 @@ def city_cuts(roads, kept):
     # Closing by 2 cm removes the hairlines where two passages meet.
     joined = sh.union_all(passages).buffer(.02, join_style="mitre").buffer(-.02, join_style="mitre").simplify(.02)
     openings = [[np.round(ring.coords[:-1], 2).tolist() for ring in (part.exterior, *part.interiors)]
-                for part in sh.get_parts(joined)]
+                for part in sh.get_parts(joined) if not part.is_empty]
     if not cuts:
         return openings, []
     # Leave the streets open where they come down into a cut.

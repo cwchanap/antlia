@@ -12,7 +12,9 @@ public partial class Main
         ("Sha Tin Centre",ShaTinCentreIndex),("Fo Tan",FoTanIndex),
         ("University Station",UniversityIndex),("Ma On Shan",MaOnShanIndex),
         ("Tseung Kwan O",TseungKwanOIndex),("Hang Hau",HangHauIndex),
-        ("Tiu Keng Leng",TiuKengLengIndex),("Po Lam",PoLamIndex)
+        ("Tiu Keng Leng",TiuKengLengIndex),("Po Lam",PoLamIndex),
+        ("Sai Kung Town",SaiKungTownIndex),("HKUST",HkustIndex),
+        ("Pak Tam Chung",PakTamChungIndex),("Pak Sha Wan",PakShaWanIndex)
     };
     internal readonly List<string> FreeDrivePlaces=new();
     private readonly List<(Vector3 Position,float Heading)> _roamPoses=new();

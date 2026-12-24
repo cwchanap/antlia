@@ -213,7 +213,7 @@ public partial class Main
                 if(!_hasKowloonAreaTerrain || _kowloonAreaGround!=null || mesh.Mesh==null)
                     throw new Exception("Kowloon area ground mesh does not match the active terrain companion");
                 _kowloonAreaGround=mesh;
-                if(HasTseungKwanO)
+                if(HasSaiKung)
                 {
                     // The old streets share a flat mesh. Only the Shun On turn
                     // needs pitch probes while one axle is on the new pavement.
@@ -938,7 +938,7 @@ public partial class Main
             KwunTongTownCentreDriveIndex=>HasKwunTongTownCentre && _harbourRoutes[route].Name==KwunTongTownCentreDriveName &&
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             >=ShaTinCentreIndex and <=DistrictLoopIndex=>HasShaTinDistrict,
-            >=TseungKwanOIndex and <=PoLamIndex=>HasTseungKwanO,
+            >=TseungKwanOIndex and <=PakShaWanIndex=>HasSaiKung,
             SunTinWaiIndex=>_harbourRoutes[route].Name==SunTinWaiName,
             ShaTinDriveIndex=>HasShaTinRoads && _harbourRoutes[route].Name==ShaTinDriveName,
             >=WestKowloonInfillIndex=>HasKowloonInfillDrive(route),

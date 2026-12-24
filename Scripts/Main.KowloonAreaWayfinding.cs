@@ -102,7 +102,7 @@ public partial class Main
             AddSign("WuKaiShaApproach","TD_60964",292,-7,5.1f,true,("烏溪沙","Wu Kai Sha"));
         }
 
-        if(HasTseungKwanO)
+        if(HasSaiKung)
         {
             AddSign("PoYapEast","TD_100649",84,-6.6f,5.1f,true,("坑口","Hang Hau"));
             AddSign("ChiuShunNorth","TD_100936",129,-7,5.1f,true,("坑口","Hang Hau"));

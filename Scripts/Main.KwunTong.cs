@@ -25,7 +25,7 @@ public partial class Main
 
     private FreeDriveGuide? BuildFreeDriveGuide(int drive)
     {
-        if(drive is >=ShaTinCentreIndex and <=PoLamIndex)return BuildDistrictGuide(drive);
+        if(drive is >=ShaTinCentreIndex and <=PakShaWanIndex)return BuildDistrictGuide(drive);
         if(drive==ShaTinDriveIndex)return BuildShaTinGuide();
         if(drive==SunTinWaiIndex)return new(",",SunTinWaiName,_harbourRoutes[drive].Points.ToArray(),
             SourcePath(_sunTinWaiBack).ToArray(),"Tai Wai roundabout","Sun Tin Wai Bus Terminus","Back to Tai Wai roundabout",

@@ -3,11 +3,11 @@ using System.Linq;
 
 public partial class Hud
 {
-    internal Rect2 VehicleChip(int i)=>new(640+i*182,440,172,50);
+    internal Rect2 VehicleChip(int i)=>new(640+i*182,420,172,50);
 
     private void DrawVehiclePicker()
     {
-        Text("VEHICLE",640,432,13,_mint);
+        Text("VEHICLE",640,412,13,_mint);
         Text("[  /  ]  Change",1240,432,13,_muted);
         for(int i=0;i<Main.FreeDriveVehicles.Length;i++)
         {

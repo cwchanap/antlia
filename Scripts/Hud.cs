@@ -146,7 +146,7 @@ public partial class Hud : Control
             yield return ("WU KAI SHA",new Vector3(7240,0,-15100),new Vector2(1085,207));
             yield return ("MA ON SHAN",new Vector3(6020,0,-14400),new Vector2(1007,275));
         }
-        if(Game.HasTseungKwanO)
+        if(Game.HasSaiKung)
         {
             yield return ("PO LAM",new Vector3(8810,0,-3130),new Vector2(1108,538));
             yield return ("HANG HAU",new Vector3(9670,0,-2290),new Vector2(1108,559));
@@ -446,7 +446,7 @@ public partial class Hud : Control
             GD.Print($"ANTILA_MAP_SHORTCUT_FOOTER_OK: {font.GetFontName()}, widest row {widest:0.#}/{available:0.#} px");
             if(Game.HasShaTinDistrict && font.GetStringSize(DistrictShortcutRow,HorizontalAlignment.Left,-1,14).X>ExpandedMapPanel.End.X-675)
                 throw new InvalidOperationException("The Sha Tin shortcuts must fit the regional map");
-            if(Game.HasTseungKwanO && font.GetStringSize(EasternShortcutRow,HorizontalAlignment.Left,-1,14).X>630-MapShortcutLeft)
+            if(Game.HasSaiKung && font.GetStringSize(EasternShortcutRow,HorizontalAlignment.Left,-1,14).X>630-MapShortcutLeft)
                 throw new InvalidOperationException("The Tseung Kwan O shortcuts must fit the regional map");
             float longest=Game.FreeDrivePlaces.Max(place=>font.GetStringSize(place,HorizontalAlignment.Left,-1,15).X);
             if(longest>PlaceButton(0).Size.X-35 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
@@ -542,7 +542,7 @@ public partial class Hud : Control
         Text($"{bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",612,146,14,_muted);
         var (first,second)=ExpandedMapShortcuts();
         if(Game.HasShaTinDistrict)Text(DistrictShortcutRow,650,752,14,_mint);
-        if(Game.HasTseungKwanO)Text(EasternShortcutRow,MapShortcutLeft,752,14,_mint);
+        if(Game.HasSaiKung)Text(EasternShortcutRow,MapShortcutLeft,752,14,_mint);
         Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize,_mint);
         Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize,_mint);
         if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize,_mint);

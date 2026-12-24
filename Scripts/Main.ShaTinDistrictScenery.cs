@@ -23,15 +23,15 @@ public partial class Main
         var foliage=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.97f};
         var tree=ShaTinTreeMesh(false,foliage);
         var rng=new Random(61929);
-        var trees=data.GetProperty("trees").EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle()))
-            .GroupBy(p=>HarbourSceneryCellKey(p));
         // Crowns beside a lining that shows would reach into the tunnel.
         var shells=DistrictShellSpans().ToArray();
         bool ClearOfShells(Vector2 at)=>shells.All(span=>at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,
             new(span.From.X,span.From.Z),new(span.To.X,span.To.Z)))>span.Width/2+3);
+        var trees=data.GetProperty("trees").EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle()))
+            .Where(ClearOfShells).GroupBy(p=>HarbourSceneryCellKey(p));
         foreach(var group in trees)
         {
-            var poses=group.Where(ClearOfShells).Select(p=>{
+            var poses=group.Select(p=>{
                 var pose=new Basis(Vector3.Up,rng.NextSingle()*Mathf.Tau).Scaled(Vector3.One*(.75f+rng.NextSingle()*.63f));
                 return new Transform3D(pose,new(p.X,ShaTinGroundHeight(p)-.12f,p.Y));
             }).ToArray();

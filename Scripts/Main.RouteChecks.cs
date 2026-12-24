@@ -108,7 +108,7 @@ public partial class Main
         void Push(InputEvent e){using(e)GetViewport().PushInput(e,true);}
         void Press(Key key,bool ctrl=false,long unicode=0)
         {
-            Push(new InputEventKey {Keycode=key,PhysicalKeycode=key,CtrlPressed=ctrl,Unicode=unicode,Pressed=true});
+            Push(new InputEventKey {Keycode=key&~Alt,PhysicalKeycode=key&~Alt,AltPressed=(key&Alt)!=0,CtrlPressed=ctrl,Unicode=unicode,Pressed=true});
             Push(new InputEventKey {Keycode=key,PhysicalKeycode=key});
         }
         // Each character arrives with the key that a shortcut would see.

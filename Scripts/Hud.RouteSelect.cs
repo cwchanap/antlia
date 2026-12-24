@@ -14,7 +14,7 @@ public partial class Hud
     private static readonly Rect2 SearchField=new(102,166,388,36);
     private LineEdit _search=null!;
     internal bool Searching=>_search.HasFocus();
-    internal Rect2 PlaceButton(int i)=>new(640+i%4*182,498+i/4*52,174,44);
+    internal Rect2 PlaceButton(int i)=>new(640+i%4*182,478+i/4*46,174,40);
 
     // Chips come from the catalog and wrap, so a new area or route needs no layout code.
     internal (List<(string Area,string Label,Rect2 Rect)> Areas,List<(int Length,string Label,Rect2 Rect)> Lengths) FilterChips()
@@ -154,8 +154,8 @@ public partial class Hud
         Text("STARTING POINT",640,96,14,_mint);
         Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],640,136,29);
         if(Game.FreeDriveCircuitKey is {} key)
-            Text($"{key} or Shift+{1+(key-Key.F1)}   Guided circuit",1120,132,15,_mint);
-        var area=new Rect2(640,150,720,264);
+            Text($"{(key<=Key.F9?$"{key} or Shift+{1+(key-Key.F1)}":Main.KeyName(key))}   Guided circuit",1120,132,15,_mint);
+        var area=new Rect2(640,150,720,244);
         DrawGpsSurface(new(area,Flat(position),.72f,0,area.GetCenter()),position,heading,true);
         DrawVehiclePicker();
         for(int i=0;i<Game.FreeDrivePlaces.Count;i++)
@@ -163,12 +163,12 @@ public partial class Hud
             var r=PlaceButton(i);
             bool selected=i==Game.FreeDrivePlace;
             Card(r,selected);
-            DrawCircle(r.Position+new Vector2(15,22),5,selected?_mint:new Color("516c67"));
-            Text(Game.FreeDrivePlaces[i],r.Position.X+29,r.Position.Y+28,15,selected?_mint:_paper);
+            DrawCircle(r.Position+new Vector2(15,20),5,selected?_mint:new Color("516c67"));
+            Text(Game.FreeDrivePlaces[i],r.Position.X+29,r.Position.Y+26,15,selected?_mint:_paper);
         }
         Text("GUIDED DRIVES",640,GuidedHintY,12,_mint);
         Text("T  Cross-Harbour     F  Kai Tak     ,  Sun Tin Wai     4 / 5  Diamond Hill / Prince Edward Rd East",760,GuidedHintY,13,_muted);
-        Text("Shift+1–4  Tseung Kwan O     Shift+5–9  Sha Tin     Shift+M while driving lists all",760,GuidedHintY+22,13,_muted);
+        Text($"Shift+1–4  Tseung Kwan O     Shift+5–9  Sha Tin     {Main.KeyName(Key.Alt)}+1–4  Sai Kung     Shift+M while driving lists all",760,GuidedHintY+22,13,_muted);
         DrawRect(FreeStartButton,_mint);
         Text($"ENTER    Start free drive in a {Main.Vehicle.Name.ToLowerInvariant()}",FreeStartButton.Position.X+20,FreeStartButton.Position.Y+32,19,new Color("12201f"));
     }

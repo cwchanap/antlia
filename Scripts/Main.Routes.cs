@@ -82,7 +82,14 @@ public partial class Main
         ("university_station",Key.F7,UniversityIndex),("ma_on_shan",Key.F8,MaOnShanIndex),
         ("sha_tin_loop",Key.F9,DistrictLoopIndex),
         ("tseung_kwan_o",Key.F1,TseungKwanOIndex),("hang_hau",Key.F2,HangHauIndex),
-        ("tiu_keng_leng",Key.F3,TiuKengLengIndex),("po_lam",Key.F4,PoLamIndex)};
+        ("tiu_keng_leng",Key.F3,TiuKengLengIndex),("po_lam",Key.F4,PoLamIndex),
+        ("sai_kung_town",Alt|Key.Key1,SaiKungTownIndex),("hkust",Alt|Key.Key2,HkustIndex),
+        ("pak_tam_chung",Alt|Key.Key3,PakTamChungIndex),("pak_sha_wan",Alt|Key.Key4,PakShaWanIndex)};
+    // The plain digits belong to other drives, so these four keys carry the modifier.
+    private const Key Alt=(Key)KeyModifierMask.MaskAlt;
+    internal static string KeyName(Key key)=>OS.GetKeycodeString(key);
+    private static InputEventKey Pressing(Key key,bool shift=false)
+        =>new() {Pressed=true,Keycode=key&~Alt,PhysicalKeycode=key&~Alt,ShiftPressed=shift,AltPressed=(key&Alt)!=0};
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 
@@ -228,7 +235,7 @@ public partial class Main
     {
         void Press(Key key,bool shift=false)
         {
-            using var input=new InputEventKey {Pressed=true,PhysicalKeycode=key,Keycode=key,ShiftPressed=shift};
+            using var input=Pressing(key,shift);
             _UnhandledInput(input);
         }
         void CheckMaps(string name)
@@ -253,7 +260,7 @@ public partial class Main
             CheckAustinSurfaceWarning();
             CheckHarbourRg8Binding();
             await CheckRoaming();
-            for(int i=1;i<=DistrictTours.Length;i++)
+            for(int i=1;i<=9;i++)
             {
                 ShowFreeDriveCard();
                 Press(Key.Key0+i,true);
@@ -310,12 +317,13 @@ public partial class Main
             if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
-        // Match Shift+1–9 before Godot matches the same digits without modifiers.
+        // Match Shift+1–9 and Alt+1–4 before Godot matches the same digits without modifiers.
         Key circuit=Key.None;
-        if(e is InputEventKey {Pressed:true,Echo:false,ShiftPressed:true,AltPressed:false,CtrlPressed:false,MetaPressed:false} shifted)
+        if(e is InputEventKey {Pressed:true,Echo:false,CtrlPressed:false,MetaPressed:false} chord && chord.ShiftPressed!=chord.AltPressed)
         {
-            var digit=shifted.PhysicalKeycode==Key.None?shifted.Keycode:shifted.PhysicalKeycode;
-            if(digit>=Key.Key1 && digit<=Key.Key9)circuit=Key.F1+(digit-Key.Key1);
+            var digit=chord.PhysicalKeycode==Key.None?chord.Keycode:chord.PhysicalKeycode;
+            if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key4)circuit=Alt|digit;
+            else if(chord.ShiftPressed && digit is >=Key.Key1 and <=Key.Key9)circuit=Key.F1+(digit-Key.Key1);
         }
         foreach(var (action,key,drive) in FreeDriveShortcuts)
             if(circuit!=Key.None ? key==circuit : e.IsActionPressed(action) || fallback==key)

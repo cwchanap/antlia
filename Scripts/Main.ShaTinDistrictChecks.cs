@@ -27,10 +27,10 @@ public partial class Main
         GD.Print("ANTILA_DISTRICT_NETWORK_OK: retained joins, support, grade, street names and 30/50/70/80/100 km/h postings");
     }
 
-    private void CheckTseungKwanO()
+    private void CheckSaiKung()
     {
-        if(!HasTseungKwanO || _districtSpeeds.Count-_shaTinSectionCount!=845 || _districtCrossings.Count-_shaTinCrossingCount!=8)
-            throw new Exception("Incomplete Tseung Kwan O network");
+        if(!HasSaiKung || _districtSpeeds.Count-_shaTinSectionCount!=2111 || _districtCrossings.Count-_shaTinCrossingCount!=89)
+            throw new Exception("Incomplete Sai Kung District road network");
         var junction=HarbourRoads[_harbourRoadIndex["TD_100166"]].Points[0];
         // The shared lattice must carry Tate's Cairn east without a cut or a wall.
         if(ShaTinGroundHeight(new(5792,-6976))<250 ||
@@ -317,15 +317,15 @@ public partial class Main
             int route=ShaTinCentreIndex+i;
             if(east!=(route>=TseungKwanOIndex))continue;
             var shortcut=FreeDriveShortcuts.Single(s=>s.Drive==route);
-            if(filter!=null && filter!=$"--circuit={shortcut.Key}")continue;
+            if(filter!=null && filter!=$"--circuit={shortcut.Key}" && filter!=$"--circuit={shortcut.Action}")continue;
             ShowFreeDriveCard();
-            using var key=new InputEventKey {Keycode=shortcut.Key,PhysicalKeycode=shortcut.Key,Pressed=true};
+            using var key=Pressing(shortcut.Key);
             _UnhandledInput(key);
-            if(Menu || !HarbourDrive || ActiveFreeDriveGuide is not {Return.Length:>1} guide || guide.Shortcut!=shortcut.Key.ToString())
-                throw new Exception($"District shortcut {shortcut.Key} lost its circuit");
+            if(Menu || !HarbourDrive || ActiveFreeDriveGuide is not {Return.Length:>1} guide || guide.Shortcut!=KeyName(shortcut.Key))
+                throw new Exception($"District shortcut {shortcut.Action} lost its circuit");
             if(guide.Outward[0].DistanceTo(guide.Return[^1])>.02f || guide.Outward[^1].DistanceTo(guide.Return[0])>.12f ||
                 Bus.Position.DistanceTo(guide.Outward[0])>4)
-                throw new Exception($"District guide {shortcut.Key} does not close at its starting lane");
+                throw new Exception($"District guide {shortcut.Action} does not close at its starting lane");
             // The front wheels can be on the right road while the rear hangs
             // over a junction. Probe the launch before the first physics tick.
             foreach(var wheel in wheels)
@@ -335,7 +335,7 @@ public partial class Main
                 ray.To=new(at.X,Bus.Position.Y-.6f,at.Z);
                 using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
                 if(hit.Count==0 || !IsShaTinRoadFloor((hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString()))
-                    throw new Exception($"No road at {shortcut.Key} launch under {wheel.Name} at {at}");
+                    throw new Exception($"No road at {shortcut.Action} launch under {wheel.Name} at {at}");
             }
             Hud.CheckFreeDriveGuideMap(guide);
             var ids=_harbourRouteSources[route].Concat(_districtReturns[i]).ToArray();

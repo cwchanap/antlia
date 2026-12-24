@@ -9,14 +9,14 @@ public partial class Main
     {
         try
         {
-            bool east=OS.GetCmdlineUserArgs().Contains("--tseung-kwan-o-review");
+            bool east=OS.GetCmdlineUserArgs().Contains("--sai-kung-review");
             if(DisplayServer.GetName()=="headless")throw new Exception("District captures require a rendered viewport");
-            string folder=ProjectSettings.GlobalizePath(east?"res://evidence/tseung-kwan-o":"res://evidence/sha-tin-district");
+            string folder=ProjectSettings.GlobalizePath(east?"res://evidence/sai-kung":"res://evidence/sha-tin-district");
             System.IO.Directory.CreateDirectory(folder);
             int count=0;
             void Press(Key key,bool shift=false)
             {
-                using var e=new InputEventKey {Pressed=true,PhysicalKeycode=key,Keycode=key,ShiftPressed=shift};
+                using var e=Pressing(key,shift);
                 _UnhandledInput(e);
             }
             async Task Save(string name,bool showNotice=false)
