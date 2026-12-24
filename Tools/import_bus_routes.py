@@ -103,7 +103,7 @@ def load_roads():
     for row in read("sun-tin-wai.json")["roads"]:
         roads[row["id"]] = Road([(p[0], None, p[1]) for p in row["points"]], 1 if row["direction"] == 3 else 0,
                                 False, False, row["name"], row["source_level"])
-    for name in ("sha-tin-district", "tseung-kwan-o"):
+    for name in ("sha-tin-district", "sai-kung"):
         for row in read(name + ".json")["roads"]:
             roads["TD_" + str(row["id"])] = Road([tuple(p) for p in row["points"]], 1 if row["one_way"] else 0,
                                                  row["deck"], row["tunnel"], row["name"],
