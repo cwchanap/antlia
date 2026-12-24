@@ -455,7 +455,31 @@ public partial class Main
             }
         }
         Bus.Apply(VehicleProfile.Bus);
-        GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road or ground edge and stops at the same step elsewhere (one expected test contact each above)");
+        // Overlapping roads leave edges of a few millimetres to a few centimetres. At speed those must not stop the bus or
+        // make it hop, wherever a physics step ends.
+        foreach(float top in new[]{.005f,.016f})
+        foreach(float skew in new[]{0f,.36f})
+        for(int phase=0;phase<4;phase++)
+        {
+            var ground=new Node3D {Position=at};AddChild(ground);
+            foreach(var (height,near,slant) in new[]{(0f,80f,0f),(top,0f,skew)})
+            {
+                Vector3 a=new(-6,height,near-6*slant),b=new(6,height,near+6*slant),c=new(-6,height,-30),d=new(6,height,-30);
+                var slab=new StaticBody3D {CollisionLayer=1|BusController.GradeSurface};ground.AddChild(slab);
+                slab.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
+            }
+            Bus.ResetAt(at+new Vector3(0,0,70+phase*.06f),0);
+            int contacts=Bus.Collisions;float rise=0;Bus.TestThrottle=1;Engine.TimeScale=4;
+            for(int i=0;i<900 && Bus.Collisions==contacts && Bus.Position.Z>-10;i++)
+            {
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                if(Bus.Position.Z<10){Engine.TimeScale=1;rise=Mathf.Max(rise,Bus.Position.Y-at.Y);}
+            }
+            float z=Bus.Position.Z,speed=Bus.Speed;Bus.TestThrottle=0;Engine.TimeScale=1;ground.QueueFree();
+            if(z>-10 || speed<12 || rise>top+.02f)
+                throw new Exception($"A {top*1000:0} mm road edge stops or lifts the bus: z={z:0.00}, rise={rise:0.000}, speed={speed:0.0}, skew={skew}, phase={phase}");
+        }
+        GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road or ground edge and stops at the same step elsewhere (one expected test contact each above); no hop at an edge of a few millimetres at speed");
     }
 
     // The tilt comes from the road under both ends of the vehicle, also where one end is off the raised roads.
@@ -468,7 +492,8 @@ public partial class Main
         foreach(var (name,strips,rise) in new (string,(uint Surface,float Near,float Top,float Far,float End)[],float)[]{
             ("foot of a ramp",new[]{(flat,20f,0f,0f,0f),(road,0f,0f,-20f,1.6f)},span*.08f),
             ("head of a ramp that ends in a kerb",new[]{(road,20f,-1.6f,-3f,.24f)},span*.16f),
-            ("level road above lower ground",new[]{(road,20f,0f,-3f,0f),(flat,20f,-.8f,-20f,-.8f)},0f)})
+            ("level road above lower ground",new[]{(road,20f,0f,-3f,0f),(flat,20f,-.8f,-20f,-.8f)},0f),
+            ("level road with the nose over a kerb",new[]{(road,20f,0f,-3.5f,0f),(flat,20f,-.3f,-20f,-.3f)},0f)})
         {
             var ground=new Node3D {Position=at};AddChild(ground);
             foreach(var (surface,near,top,far,end) in strips)

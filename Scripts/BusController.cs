@@ -198,34 +198,44 @@ public partial class BusController : CharacterBody3D
         float? front=Height(nose),rear=Height(tail);
         if(front==null || rear==null)
         {
-            // An end off the raised roads stands on the ground, as at the foot of a ramp, or hangs over a kerb,
-            // where the slope from the other end to the middle carries on. The contact normal would not do for a
-            // vehicle on flat ground either: where it meets the edge of a road, that normal can lean by 45 degrees.
+            // An end off the raised roads stands on the ground, as at the foot of a ramp. The contact normal would not
+            // do there: where a vehicle on flat ground meets the edge of a road, it can lean by 45 degrees. An end can
+            // also hang over a kerb, where the ground lies well below the road under its axle, or below the line from
+            // the other end through the middle. Then that line carries on.
             float? middle=Height(GlobalPosition);
+            float axle=Profile.Wheelbase/2;
             float? End(Vector3 at,float? other)
             {
-                float? onward=2*middle-other;
-                return Height(at,GroundSurface) is float ground && (onward==null || Mathf.Abs(ground-onward.Value)<span*.1f)?ground:onward;
+                float? onward=2*middle-other,wheel=Height(GlobalPosition+(at-GlobalPosition).Normalized()*axle);
+                bool Meets(float ground,float? road,float reach)=>road==null || Mathf.Abs(ground-road.Value)<reach*.1f;
+                return Height(at,GroundSurface) is float ground && Meets(ground,onward,span) && Meets(ground,wheel,span-axle)?ground:onward;
             }
             (front,rear)=(front??End(nose,rear),rear??End(tail,front));
         }
         return front is float high && rear is float low?Mathf.Atan2(high-low,span*2):null;
     }
 
-    // Each road is its own thin strip. Where two overlap at a junction or merge, one can sit a little
-    // proud of the other, or of a pitched bus's nose, and its open edge would stop the bus dead.
-    // Roads and the ground are not walls: ride over an edge no higher than this above the bus underside.
+    // Each road is its own thin strip. Where two overlap at a junction or merge, one can sit a little proud of the
+    // other, or of a pitched bus's nose. Its open edge would stop the bus dead, or throw it up where the contact leans
+    // less. Roads and the ground are not walls: ride over an edge no higher than this above the underside.
     private const float MaxRoadLip=.35f;
-    private float RoadLip()
+    private float RoadLip(Transform3D from)
     {
         float lip=0;
         for(int i=0;i<GetSlideCollisionCount();i++)
         {
             var hit=GetSlideCollision(i);
-            if(Mathf.Abs(hit.GetNormal().Y)>.6f || hit.GetCollider() is not CollisionObject3D surface ||
+            Vector3 normal=hit.GetNormal(),at=hit.GetPosition();
+            if(normal.Y is >.95f or <-.6f || hit.GetCollider() is not CollisionObject3D surface ||
                 (surface.CollisionLayer&(GradeSurface|GroundSurface))==0)continue;
-            float height=ToLocal(hit.GetPosition()).Y;
-            if(height<=MaxRoadLip)lip=Mathf.Max(lip,Mathf.Max(height,0)+.02f);
+            float height=(from.AffineInverse()*at).Y;
+            if(height>MaxRoadLip)continue;
+            // At an edge the surface lies flatter just behind the contact. On a slope it leans like the contact.
+            var behind=at-new Vector3(normal.X,0,normal.Z).Normalized()*.05f;
+            _gradeRay.CollisionMask=GradeSurface|GroundSurface;
+            _gradeRay.From=behind+Vector3.Up*.3f;_gradeRay.To=behind-Vector3.Up*.1f;
+            using var face=GetWorld3D().DirectSpaceState.IntersectRay(_gradeRay);
+            if(face.Count>0 && face["normal"].AsVector3().Y>normal.Y+.05f)lip=Mathf.Max(lip,Mathf.Max(height,0)+.02f);
         }
         return lip;
     }
@@ -266,7 +276,7 @@ public partial class BusController : CharacterBody3D
         var before = GlobalPosition;
         var from = GlobalTransform;var velocity = Velocity;
         MoveAndSlide();
-        if(RoadLip() is > 0 and var lip)
+        if(RoadLip(from) is > 0 and var lip)
         {
             // Redo the move from just above the edge; floor snapping settles the bus back onto it.
             GlobalTransform=from;Velocity=velocity;
