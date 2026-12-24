@@ -16,7 +16,7 @@ Distances follow the horizontal centreline. The bus takes the left lane and roun
 
 ## Coverage
 
-The network covers all of Sha Tin District: both banks of the Shing Mun River, Tai Wai, Sha Tin Centre, Sha Tin Wai, Siu Lek Yuen, Shek Mun, Fo Tan, the racecourse, the university, Science Park, Ma On Shan, Wu Kai Sha, the hill roads and the long tunnels. It holds every Transport Department (TD) centreline section in the district that the game did not already have, except Shatin Pass Road, plus reviewed sections that connect it to Kowloon through the Tsing Sha Highway (8), Tate's Cairn Tunnel (7) and the Shing Mun Tunnels (18).
+The network covers all of Sha Tin District: both banks of the Shing Mun River, Tai Wai, Sha Tin Centre, Sha Tin Wai, Siu Lek Yuen, Shek Mun, Fo Tan, the racecourse, the university, Science Park, Ma On Shan, Wu Kai Sha, the hill roads and the long tunnels. It holds every Transport Department (TD) centreline section in the district that the game did not already have, except Shatin Pass Road (it is in the [Sai Kung](SAI_KUNG.md) table), plus reviewed sections that connect it to Kowloon through the Tsing Sha Highway (8), Tate's Cairn Tunnel (7) and the Shing Mun Tunnels (18).
 
 | In the district table | |
 | --- | ---: |
@@ -31,12 +31,9 @@ The network covers all of Sha Tin District: both banks of the Shing Mun River, T
 | Planted trees | 25,248 |
 | Bridge piers | 806 |
 
-145 sections have no legal way out and back to the older streets: dead ends, private roads and limits of the map. For 21 of them the way leads through Sai Kung District, which is why the importer counts 124. All are built, but no circuit uses them. A few one-way roads end at the district edge, where their continuation is not in the game.
+The importer counts 124 sections with no legal way out and back to the older streets: dead ends, private roads and limits of the map. All are built, but no circuit uses them. A few one-way roads end at the district edge, where their continuation is not in the game.
 
-Two parts wait for Sai Kung District, whose roads and buildings are still the earlier [Tseung Kwan O package](TSEUNG_KWAN_O.md):
-
-- Shatin Pass Road above the city (TD sections 163844 and 163851, 1.19 km of their 3.03 km inside Sha Tin District). Its only ways out are on the Sai Kung side.
-- The roads that lead on from Ma On Shan along Sai Sha Road.
+The [Sai Kung District](SAI_KUNG.md) table carries on from this one. It holds Shatin Pass Road above the city (TD sections 163844 and 163851, 1.19 km of their 3.03 km inside Sha Tin District), whose only ways out are on the Sai Kung side, and the roads that lead on from Ma On Shan along Sai Sha Road.
 
 ## Sources
 
@@ -68,6 +65,8 @@ The bake also reads retained data: the Lion Rock survey grid and roads, the Sun 
 Paths use TD's travel order, in local metres, simplified to 8 cm. Widths are authored: two-way sections are 7.4 m and one-way sections 6.8 m. Speed limits come from TD postings (30 km/h 0.34 km, 70 km/h 32.9 km, 80 km/h 54.1 km, 100 km/h 9.4 km) and default to 50 km/h (223.5 km). A posting drawn for one direction applies to both.
 
 The bake checks each of the five circuits against one-way directions, prohibited turns and bus access records (4.6 m height, 11 m length, 24 t), also on the retained roads that they use. A limit on one direction of a retained road closes it both ways, because those roads do not keep TD's point order. Free drive does not enforce turn or access restrictions.
+
+Where two level arms of a junction meet at 40 to 140 degrees, the game paves the inner corner out to a kerb radius of 6 m (less on a short arm, and with a notch left open where the corner is sharper than 60 degrees), an authored shape. It also paves the wedge that stays open on the outside of a bend where a road forks. Four tight turns in Sai Kung District also get up to 1.35 m of extra width where the bus swings out.
 
 The district meets the retained Tai Wai roads at 41 joins and the retained Kowloon streets at 8, at the heights those roads already had. Where a new road leaves an older street on a slope, the game seats the edge of its asphalt on that street.
 
@@ -105,14 +104,14 @@ Where one road runs close above another on a slope, the ground follows the lower
 
 ## Terrain
 
-One table, [district-terrain.json](../Data/district-terrain.json), now covers Sha Tin and the Tseung Kwan O area. It is a 32 m grid of 795 × 681 points from x -3,904 to 21,504 and z -17,664 to 4,096, with heights up to 561.4 m.
+One table, [district-terrain.json](../Data/district-terrain.json), now covers Sha Tin and Sai Kung District. It is a 32 m grid of 795 × 681 points from x -3,904 to 21,504 and z -17,664 to 4,096, with heights up to 561.4 m.
 
 - Heights are interpolated from the contour and spot-height controls. A few spot heights that disagree sharply with their neighbours are dropped. The original Lion Rock grid is used as surveyed where it lies.
-- The retained city is flat. The hills near Kowloon are eased down to street level. Along six climbing roads they rise with the road: Tai Po Road, Cheung Pei Shan Road, and four that are not in the game yet above the city (Clear Water Bay Road beyond Choi Hung, Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline).
+- The retained city is flat. The hills near Kowloon are eased down to street level. Along six climbing roads they rise with the road: Tai Po Road, Cheung Pei Shan Road, and four Sai Kung table roads above the city (Clear Water Bay Road beyond Choi Hung, Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline).
 - Small knolls cut off from the hills are removed. Retained streets cap the hills beside them.
 - The hills run out over the last 900 m before the edge of the survey.
 - Cells with no relief are left out and the flat city ground shows there. Road points west of the grid are on that ground.
-- Where the district ground carries on past the flat city, the game leaves out the wall that closed the old map. 254 of the retained buildings now stand on the slope.
+- Where the district ground carries on past the flat city, the game leaves out the wall that closed the old map. 276 of the retained buildings now stand on the slope.
 
 ## Water and coast
 
@@ -150,7 +149,6 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 
 ## Known limits
 
-- Shatin Pass Road above the city is missing, and Sai Sha Road stops at the edge of the district.
 - Road heights, widths, tunnel depths and bridge structure are estimates or authored.
 - The terrain has cuttings, embankments and vertical faces up to about 27 m beside some roads.
 - Hills near flat Kowloon and at the edge of the survey are lower than in reality. Reservoir 1100143493 keeps its level beside them, so the slope below it drops 58 m within one 32 m cell (near x -3104, z -9632).
@@ -160,10 +158,11 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 
 ## Rebuild
 
-Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The three importers work offline. Run them in this order, because the terrain reads the finished roads and Sun Tin Wai reads the district. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The four importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, the terrain reads both and Sun Tin Wai reads the district. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
 
 ```sh
 python Tools/import_sha_tin_district.py
+python Tools/import_sai_kung.py
 python Tools/import_district_terrain.py
 python Tools/import_sun_tin_wai.py
 ```
@@ -175,22 +174,22 @@ Add `--check` to any of them to compare with the committed files without writing
 ## Checks
 
 ```sh
-python Tools/test_sha_tin_district.py
+python Tools/test_districts.py
 ```
 
-This takes a few minutes and needs no network or game. It rebuilds all five tables in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
+This takes a few minutes and needs no network or game. It rebuilds all seven tables, Sai Kung's two included, in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
 
 The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
 | User argument | What it checks |
 | --- | --- |
-| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 571,340 lane and body samples, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, 5,089 lined tunnel spans (with the three Tseung Kwan O bores), retaining walls, wheels at each launch, five circuits and seven one-way runs |
+| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 571,340 lane and body samples, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and seven one-way runs |
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` or `shing-mun` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
-| `--map-guides-check` | All 16 starts, 39 guided drives and six services, map switching, restart and resume |
+| `--map-guides-check` | All 20 starts, 43 guided drives and six services, map switching, restart and resume |
 | `--route-check` | Switch from a running service to F9 after a missed stop, verify a fresh trip and drive KMB 281 to its terminus; `--route=all` drives every service |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |
 | `--map-buffer-check` and `--gps-check` | Native map cache, rendering budget, resizing and labels |
 | `--sha-tin-district-review` | Captures in `evidence/sha-tin-district/` |
 
-Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. Compare the 16-place layout with the [picker mockup](tseung-kwan-o-picker/picker.html). The [original 12-place mockup](sha-tin-picker/picker.html) and [screenshot](sha-tin-picker/picker.png) show the earlier layout.
+Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. Compare the 20-place layout with the [picker mockup](sai-kung-picker/picker.html). The [original 12-place mockup](sha-tin-picker/picker.html) and [screenshot](sha-tin-picker/picker.png) show the earlier layout.
