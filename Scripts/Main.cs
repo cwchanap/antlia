@@ -683,7 +683,7 @@ public partial class Main : Node3D
         if(Complete && e.IsActionPressed("confirm")){ShowScreen(AppScreen.Routes);return;}
         if(Complete && !MapOpen && ResultsInput(e))return;
         if(e.IsActionPressed("restart")){Restart();return;}
-        if(e.IsActionPressed("camera")) { SetCab(!CabView); return; }
+        if(e.IsActionPressed("camera") && !Complete) { SetCab(!CabView); return; } // the results hide the view
         if(e.IsActionPressed("mute")) { AudioServer.SetBusMute(0,!AudioServer.IsBusMute(0)); return; }
         if(e is InputEventKey { Pressed:true, Keycode:Key.F12 }) { Capture(); return; }
         if(Paused || Complete || MapOpen)return;

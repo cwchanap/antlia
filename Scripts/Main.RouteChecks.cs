@@ -152,6 +152,7 @@ public partial class Main
         var changed=DisplayServer.WindowGetMode();
         PushKey(Key.Left);Check(Settings.Volume<volume && Heard(),"left must turn the sound down");
         PushKey(Key.Right);Check(Mathf.IsEqualApprox(Settings.Volume,volume) && Heard(),"right must turn it back up");
+        Check(Settings.Fullscreen==Settings.WindowFullscreen,"a volume step must keep the window's own mode");
         Settings.Load(false);
         Check(DisplayServer.WindowGetMode()==changed,"only the fullscreen switch may set the window mode");
         await Frame();
@@ -581,6 +582,7 @@ public partial class Main
         // Pause: Esc and the HUD's button open it; its tiles and keys resume, configure, end or leave.
         var pause=Ui<PauseScreen>();
         Press("pause");Check(PauseShown && pause.Visible && !Menu && !Bus.IsPhysicsProcessing(),"Esc must pause the drive");
+        PushKey(Key.O,ctrl:true);PushKey(Key.Q,ctrl:true);Check(PauseShown && !HarbourDrive,"a chord must not act as a pause key");
         PushKey(Key.O);Check(Screen==AppScreen.Config && !pause.Visible && !Bus.IsPhysicsProcessing(),"O on the pause must open config, not a drive");
         PushKey(Key.Escape);Check(PauseShown && pause.Visible && !Bus.IsPhysicsProcessing() && Route==Routes[1],"Esc in config must return to the pause");
         PushClick(pause.GetNode<Button>("Config"));Check(Screen==AppScreen.Config,"the config tile must open config");
@@ -603,6 +605,9 @@ public partial class Main
         AdvanceService(.1f);Check(StopIndex==Route.Stops.Count-1 && !Complete,"the terminus is never skipped");
         Press("routes");
         Check(Complete && Abandoned && !Bus.IsPhysicsProcessing() && !AudioClip("music").Playing,"tab must end the route and show its results");
+        bool view=CabView;
+        Press("camera");Check(CabView==view,"the camera key must do nothing behind the results");
+        PushKey(Key.Q,ctrl:true);Check(Screen==AppScreen.Results,"a chord must not act as a results key");
         Press("confirm");Check(Screen==AppScreen.Routes && Route==Routes[driven],"enter on the results must return to route select");
         BeginRoute(driven);Press("pause");
         Check(pause.GetNode<Label>("End/Caption").Text=="End route","the pause must offer to end the route");

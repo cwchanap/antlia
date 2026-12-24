@@ -30,10 +30,13 @@ internal static class Settings
     {
         Fullscreen=on;
         DisplayServer.WindowSetMode(on?DisplayServer.WindowMode.Fullscreen:DisplayServer.WindowMode.Windowed);
-        Save();
+        Write();
     }
 
-    public static void Save()
+    // The window may have changed through the OS since the switch was used, so keep the mode it is in.
+    public static void Save(){Fullscreen=WindowFullscreen;Write();}
+
+    private static void Write()
     {
         ApplyVolume();
         if(!_stored)return;

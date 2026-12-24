@@ -25,16 +25,10 @@ public partial class Hud
         return text.TrimEnd()+"…";
     }
     private float TextWidth(string text,int size)=>_font.Width(text,size);
-    // The largest bold size, down to 14, at which the words fit.
-    private int FitSize(string text,float width,int size)
-    {
-        while(size>14 && Kit.Bold.Width(text,size)>width)size--;
-        return size;
-    }
     // A long name shrinks a little before it loses its end.
     private void TextFit(string text,float x,float y,float width,int size)
     {
-        size=FitSize(text,width,size);
+        size=Kit.Bold.FitSize(text,width,size);
         Bold(Elide(text,width,size,Kit.Bold),x,y,size);
     }
     // Long routes list only the stops around the one that matters.

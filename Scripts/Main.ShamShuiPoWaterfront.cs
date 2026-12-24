@@ -277,7 +277,7 @@ public partial class Main
 
         ShowScreen(AppScreen.FreeDrive);_UnhandledInput(shortcut);
         Check(!Menu && HarbourDrive && CabView && Bus.Position.DistanceTo(start)<3 && !Hud.MapShowsService,
-            "Physical Z must start Stonecutters from the free drive card");
+            "Physical Z must start Stonecutters from the free drive screen");
         Check(CurrentStreet()==(_hasNativeWaterfrontDirections?"LIN CHEUNG ROAD":"LAI PO ROAD"),
             "The Stonecutters cab must start on its signed approach");
         if(HasShamShuiPoWaterfrontStreets)
@@ -371,6 +371,6 @@ public partial class Main
         BeginRoute(selected);
 
         int support=CheckSourceDriveLanes(StonecuttersDriveIndex);
-        GD.Print($"ANTILA_STONECUTTERS_READY_OK: physical Z from the free drive card and stopped driving, street label, four guards, {sections.Length} signed sections and {support} lane-support probes");
+        GD.Print($"ANTILA_STONECUTTERS_READY_OK: physical Z from the free drive screen and stopped driving, street label, four guards, {sections.Length} signed sections and {support} lane-support probes");
     }
 }

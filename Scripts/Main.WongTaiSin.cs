@@ -65,7 +65,7 @@ public partial class Main
             "Physical X must start Choi Hung while stopped");
         BeginRoute(selected);
         int support=CheckSourceDriveLanes(ChoiHungDriveIndex);
-        GD.Print($"ANTILA_CHOI_HUNG_READY_OK: physical X from the free drive card and stopped driving; {_harbourRouteSources[ChoiHungDriveIndex].Length} signed sections; {support} lane-support probes");
+        GD.Print($"ANTILA_CHOI_HUNG_READY_OK: physical X from the free drive screen and stopped driving; {_harbourRouteSources[ChoiHungDriveIndex].Length} signed sections; {support} lane-support probes");
         return ChoiHungDriveIndex;
     }
 
