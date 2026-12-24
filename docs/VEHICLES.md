@@ -2,7 +2,7 @@
 
 Free drive and every guided drive can be driven in a bus, minibus, taxi or private car. The [bus route services](ROUTES.md) are always driven in the bus. A guided drive starts in cab view in the bus and in chase view in the others.
 
-On the **Free drive** screen, click one of the four vehicle tiles (side view and top speed), or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. `[` / `]` start the Beacon Hill drives only from a drive while stopped; on the route list they do nothing. While the route search box has focus they are typed as text.
+On the **Free drive** screen, click one of the four vehicle drawings (each with its name and top speed), or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. `[` / `]` start the Beacon Hill drives only from a drive while stopped; on the route list they do nothing. While the route search box has focus they are typed as text.
 
 | Vehicle | Length x width | Top speed | 0 to 50 km/h | Modes |
 | --- | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ Each vehicle has its own collision box, wheelbase and cameras. The minibus, taxi
 
 ## Placeholders
 
-The minibus, taxi and private car have no art or sound of their own yet:
+The minibus, taxi and private car have no 3D model or sound of their own yet:
 
 - Each is the ambient taxi model stretched to the vehicle's size. The minibus and car are repainted and have the roof sign cut off.
 - Their wheels do not turn. They have no doors, passengers, blinds or cockpit, and the cab view is a right-hand driver's eye point with the model hidden.
@@ -27,7 +27,7 @@ The minibus, taxi and private car have no art or sound of their own yet:
 
 ## Changing a vehicle
 
-`Scripts/VehicleProfile.cs` is the table. `EngineAudio` names the looping WAV in `Assets/Audio/`.
+`Scripts/VehicleProfile.cs` is the table. `EngineAudio` names the looping WAV in `Assets/Audio/`. The menus and HUD draw each vehicle from `Assets/Icons/vehicles/`, made for this project; `UiKit.Art` picks the file.
 
 The three stand-ins are marked `Placeholder`. Only those are stretched to `Body`, repainted with `Paint` and cut down by `TrimAbove`. A finished model is loaded at its own size, as the bus is, so deliver it as a GLB in `Assets/Models/`:
 
