@@ -25,10 +25,16 @@ public partial class Hud
         return text.TrimEnd()+"…";
     }
     private float TextWidth(string text,int size)=>_font.Width(text,size);
+    // The largest bold size, down to 14, at which the words fit.
+    private int FitSize(string text,float width,int size)
+    {
+        while(size>14 && Kit.Bold.Width(text,size)>width)size--;
+        return size;
+    }
     // A long name shrinks a little before it loses its end.
     private void TextFit(string text,float x,float y,float width,int size)
     {
-        while(size>16 && Kit.Bold.Width(text,size)>width)size--;
+        size=FitSize(text,width,size);
         Bold(Elide(text,width,size,Kit.Bold),x,y,size);
     }
     // Long routes list only the stops around the one that matters.
@@ -97,7 +103,7 @@ public partial class Hud
         DrawPaper();
         this.Fill(UiKit.Sea,new(0,700),new(120,580),new(520,580),new(640,700),new(1440,700),new(1440,900),new(0,900));
         // A service rides its route's colour with the bus; anything else is blue with the chosen vehicle.
-        bool service=Game.Screen==AppScreen.Briefing;
+        bool service=Game.Screen==AppScreen.Briefing || Game.Screen==AppScreen.Driving && !Game.HarbourDrive; // the drive has begun by the last step
         var vehicle=service?VehicleProfile.Bus:Main.Vehicle;
         var (percent,stage)=Game.LoadingStep;
         TextFit(Game.LoadingTitle,160,182,1120,72);
@@ -152,9 +158,8 @@ public partial class Hud
             var stop=route.Stops[i];float y=top+(i-first)*pitch;
             this.Station(new(92,y),16,UiKit.Ink,6);
             BoldCentered($"{i+1}",92,y+5.5f,16);
-            string name=Elide(stop.Name,440,22,Kit.Bold);
-            Bold(name,130,y+8,22);
-            float after=144+Kit.Bold.Width(name,22);
+            TextFit(stop.Name,130,y+8,440,22);
+            float after=144+Kit.Bold.Width(stop.Name,22);
             if(after<520)Text(Elide(stop.Chinese,590-after,15),after,y+7,15,UiKit.Muted);
         }
         if(pages>1)Pager(PreviousBriefingStops,NextBriefingStops,Game.StopPage,pages,new(525,188),80);

@@ -12,7 +12,7 @@ On a Mac, use **Shift+5** through **Shift+9** on the number row to avoid the sys
 | Shift+8 or F8 | Ma On Shan | Shek Mun via Wu Kai Sha | 11.54 km |
 | Shift+9 or F9 | Tai Wai | Wu Kai Sha via University Station | 23.27 km |
 
-Distances follow the horizontal centreline. The bus takes the left lane and rounds corners, so its odometer will differ. The first four starts also appear on the **Free drive** card. Select a place and press **Enter** to roam without a guide. **=** and **comma** still start the [Lion Rock Tunnel and Sun Tin Wai drives](SHA_TIN_COUNTRYSIDE.md).
+Distances follow the horizontal centreline. The bus takes the left lane and rounds corners, so its odometer will differ. The first four starts also appear on the **Free drive** screen. Select a place and press **Enter** to roam without a guide. **=** and **comma** still start the [Lion Rock Tunnel and Sun Tin Wai drives](SHA_TIN_COUNTRYSIDE.md).
 
 ## Extent
 
