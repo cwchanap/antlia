@@ -1351,9 +1351,14 @@ public partial class Main : Node3D
         Check(Hud.StopDistance=="33 m" && Hud.CurrentPrompt==null,"approach distance changed");
         Pose(bay.Distance);
         Check(Hud.CurrentPrompt is {Key:"E",Label:"Open doors"},"boarding instruction missing");
+        Bus.StageSpeed(5);Check(Hud.CurrentPrompt is {Key:"",Label:"Stop here"},"a bus rolling through the bay must be told to stop, not to open the doors");
+        Bus.StageSpeed(0);Check(Hud.CurrentPrompt is {Key:"E"},"the door key must show once the bus stops");
         Bus.ToggleDoors();Check(Hud.CurrentPrompt is {Icon:"users",Key:""},"Open-door boarding instruction missing");Bus.ToggleDoors();
-        Pose(bay.Distance+25);
-        Check(Hud.CurrentPrompt is {Key:"R",Label:"Reverse or reset"},"missed-stop instruction changed");
+        Pose(bay.Distance+10);
+        Bus.StageSpeed(5);Check(Hud.CurrentPrompt is {Key:"",Label:"Passed the stop"},"a moving bus past the stop must get no gear key");
+        Bus.StageSpeed(0);Check(Hud.CurrentPrompt is {Key:"Q",Label:"Reverse"},"a bus stopped past the stop must be offered reverse, never the restart");
+        Bus.ToggleReverse();NoticeTime=0;Check(Hud.CurrentPrompt is {Key:"",Label:"Back up to the stop"},"reverse gear must lead back to the stop");
+        Bus.ToggleReverse();
         Bus.ToggleDoors();Check(Hud.CurrentPrompt is {Key:"E",Label:"Close doors"},"open doors past a stop must be named first");
         PlaceOnRoute(bay.Distance-33,40);NoticeTime=0;Check(Hud.CurrentPrompt is {Label:"Find the route"},"off-route instruction missing");
         Bus.ToggleDoors();Check(Hud.CurrentPrompt is {Label:"Close doors"},"open doors off the route must be named first");Bus.ToggleDoors();

@@ -25,13 +25,16 @@ public partial class Hud
                     bus.DoorsOpen?new("door-closed","E","Close doors"):null;
             var route=Game.Route;var stop=route.Stops[Game.StopIndex];
             float distance=Game.TrackRoute().Distance;
+            // A key shows only while the bus would accept it: the doors and the gear need it stopped.
             if(Game.IsAtStop())
-                return !bus.DoorsOpen?new("door-open","E","Open doors"):
-                    new("users","",stop.Passengers>0?$"{stop.Passengers} boarding":"Alighting");
+                return bus.DoorsOpen?new("users","",stop.Passengers>0?$"{stop.Passengers} boarding":"Alighting"):
+                    bus.Stopped?new("door-open","E","Open doors"):new("circle-parking","","Stop here");
             // Open doors hold the bus, so they come before any advice to drive somewhere.
             if(bus.DoorsOpen)return new("door-closed","E","Close doors");
             if(!Game.NearRoute(distance,20))return new("map","M","Find the route");
-            return distance>stop.Distance+7?new("triangle-alert","R","Reverse or reset"):null;
+            if(distance<=stop.Distance+7)return null;
+            return bus.Reverse?new("arrow-up-down","","Back up to the stop"):
+                bus.Stopped?new("triangle-alert","Q","Reverse"):new("triangle-alert","","Passed the stop");
         }
     }
 

@@ -72,10 +72,12 @@ public partial class Main
             SetCab(true);await Save("drive-route-cab");
             Staged(3,-60);Speeding();await Save("prompt-over-limit");
             Staged(3,0,route.Stops[3].Lane);await Save("prompt-open-doors");
+            Bus.StageSpeed(5);await Save("prompt-stop-here");Bus.StageSpeed(0);
             await Doors();Boarding=2.4f;await Save("prompt-boarding");
             Boarding=0;
             Staged(3,-60);await Doors();await Save("prompt-close-doors");
-            Staged(3,24);await Save("prompt-stop-missed");
+            Staged(3,24);await Save("prompt-reverse");
+            Bus.StageSpeed(5);await Save("prompt-stop-passed");
             Staged(3,-60,40);await Save("prompt-off-route");
             Staged(3,-60);ShowNotice($"Missed {route.Stops[2].Name}","x");await Save("prompt-notice");
 

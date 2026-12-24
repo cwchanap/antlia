@@ -6,7 +6,7 @@ using System.Linq;
 public partial class BusController : CharacterBody3D
 {
     public float Speed { get; private set; }
-    internal void StageSpeed(float kmh) => Speed = kmh / 3.6f; // for captures of the dial
+    internal void StageSpeed(float kmh) => Speed = kmh / 3.6f; // for checks and captures
     public float Steering { get; private set; }
     public bool DoorsOpen { get; private set; }
     // The service request ends on close, but the plug doors still have to slide and seat.
@@ -19,6 +19,7 @@ public partial class BusController : CharacterBody3D
     // Keep centimetre-scale steps accurate after hundreds of kilometres.
     public double DistanceDriven { get; internal set; }
     public float Kmh => Mathf.Abs(Speed) * 3.6f;
+    public bool Stopped => Mathf.Abs(Speed) <= .15f; // slow enough for the doors and the gear
     // The vehicle being driven. Coach is the fitted double-decker, which stays built while another
     // vehicle is in use; Model is whichever one is on the road.
     public VehicleProfile Profile { get; private set; } = VehicleProfile.Bus;
@@ -318,7 +319,7 @@ public partial class BusController : CharacterBody3D
     public bool ToggleDoors()
     {
         if (!Profile.Doors) return false;
-        if (Mathf.Abs(Speed) > .15f)
+        if (!Stopped)
         {
             Notify?.Invoke("Stop first","door-open");
             return false;
@@ -332,7 +333,7 @@ public partial class BusController : CharacterBody3D
 
     public void ToggleReverse()
     {
-        if (Kmh > .5f) { Notify?.Invoke("Stop first","arrow-up-down"); return; }
+        if (!Stopped) { Notify?.Invoke("Stop first","arrow-up-down"); return; }
         Reverse = !Reverse;
         if(Reverse)Notify?.Invoke("Check behind you","arrow-up-down");
     }
