@@ -173,8 +173,8 @@ public partial class BusController : CharacterBody3D
     public static float SteeringLock(VehicleProfile vehicle, float speed) =>
         Mathf.Min(FullLock, Mathf.Atan(vehicle.Grip * vehicle.Wheelbase / (speed * speed)));
 
-    // This extra query layer marks continuous road profiles. Ordinary collision
-    // still uses layer 1, so a wall or podium cannot set the road pitch.
+    // This extra query layer marks every road with a surface of its own: raised roads, hill roads and tunnels.
+    // Ordinary collision still uses layer 1, so a wall or podium cannot set the road pitch.
     internal const uint GradeSurface=1u<<2;
     // The flat city ground, which ends in open edges where a ramp comes up through it.
     internal const uint GroundSurface=1u<<3;
@@ -186,15 +186,26 @@ public partial class BusController : CharacterBody3D
         // a crest. Measure the chord just inside the collision box.
         float span=Profile.PitchSpan;
         var space=GetWorld3D().DirectSpaceState;
-        float? Height(Vector3 at)
+        float? Height(Vector3 at,uint surface=GradeSurface)
         {
+            _gradeRay.CollisionMask=surface;
             _gradeRay.From=at+Vector3.Up;
             _gradeRay.To=at-Vector3.Up;
             using var hit=space.IntersectRay(_gradeRay);
             return hit.Count==0?null:hit["position"].AsVector3().Y;
         }
-        return Height(GlobalPosition+forward*span) is float front && Height(GlobalPosition-forward*span) is float rear
-            ?Mathf.Atan2(front-rear,span*2):null;
+        // One end can be off the raised roads. At the foot of a ramp it is on the flat ground. Elsewhere it hangs
+        // over a kerb, and the slope from the other end to the middle carries on.
+        float? End(Vector3 at,float other)
+        {
+            float? onward=Height(GlobalPosition) is float middle?2*middle-other:null;
+            return Height(at,GroundSurface) is float ground && (onward==null || Mathf.Abs(ground-onward.Value)<span*.1f)?ground:onward;
+        }
+        Vector3 nose=GlobalPosition+forward*span,tail=GlobalPosition-forward*span;
+        float? front=Height(nose),rear=Height(tail);
+        if(front==null && rear is float behind)front=End(nose,behind);
+        else if(rear==null && front is float ahead)rear=End(tail,ahead);
+        return front is float high && rear is float low?Mathf.Atan2(high-low,span*2):null;
     }
 
     // Each road is its own thin strip. Where two overlap at a junction or merge, one can sit a little

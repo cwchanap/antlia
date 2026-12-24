@@ -184,11 +184,6 @@ public partial class Main
         deckRailMaterial.CullMode=BaseMaterial3D.CullModeEnum.Disabled;
         MeshInstance3D ground=null!;
         var requiredStructures=KowloonAreaStructureMeshes().ToHashSet(StringComparer.Ordinal);
-        // The return from Sau Mau Ping crosses two Shun Lee flyovers. Sample
-        // the decks for axle pitch without tagging the flat ground below them.
-        var shunLeeDecks=_kowloonAreas.Where(area=>area.Name=="Direct Shun Lee crossing")
-            .SelectMany(area=>area.SourceIds).Where(_kowloonAreaDeckIds.Contains)
-            .Select(id=>"Road_"+id).ToHashSet(StringComparer.Ordinal);
         TrimKowloonBoundary();
         foreach(var mesh in _harbour.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
@@ -213,17 +208,6 @@ public partial class Main
                 if(!_hasKowloonAreaTerrain || _kowloonAreaGround!=null || mesh.Mesh==null)
                     throw new Exception("Kowloon area ground mesh does not match the active terrain companion");
                 _kowloonAreaGround=mesh;
-                if(HasTseungKwanO)
-                {
-                    // The old streets share a flat mesh. Only the Shun On turn
-                    // needs pitch probes while one axle is on the new pavement.
-                    // Tagging the whole mesh would level buses on the ramps above.
-                    var junction=HarbourRoads[_harbourRoadIndex["TD_100166"]].Points[0];
-                    var grade=new StaticBody3D {Name="ShunOnGrade",Position=junction+Vector3.Down*.05f,
-                        CollisionLayer=BusController.GradeSurface,CollisionMask=0};
-                    mesh.AddChild(grade);
-                    grade.AddChild(new CollisionShape3D {Shape=new BoxShape3D {Size=new(32,.1f,32)}});
-                }
             }
             if(requiredStructures.Remove(name) && mesh.Mesh==null)
                 throw new Exception("Kowloon area structure mesh has no geometry: "+name);
@@ -236,7 +220,7 @@ public partial class Main
             if(name is "RoadSurface" or "HarbourWater" or "WongTaiSinNorthBackdrop" or "KwunTongTownBackdrop" || name.StartsWith("Paint") || name.StartsWith("Lamps") || name.StartsWith("Reflectors"))continue;
             if(name.StartsWith("Road_") || name.StartsWith("CoveredRoad_") || name.StartsWith("Deck"))
             {
-                RegisterRoadCollision(mesh,deckRail,shunLeeDecks.Contains(name));
+                RegisterRoadCollision(mesh,deckRail,!name.StartsWith("Deck"));
                 continue;
             }
             var body=new StaticBody3D {Name="Solid"};mesh.AddChild(body);

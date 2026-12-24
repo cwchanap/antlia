@@ -52,18 +52,14 @@ public partial class Main
                     throw new Exception($"Missing axle pitch on Shun Lee ramp {id}");
             }
         }
-        // Both BusController grade rays must stay on the flat transition.
+        // Both ends of a bus must meet a floor on the flat transition.
         foreach(float z in new[]{-3232,-3236,-3241,-3246})
         {
-            using var ray=PhysicsRayQueryParameters3D.Create(new(5829,1,z),new(5829,-1,z),BusController.GradeSurface);
+            using var ray=PhysicsRayQueryParameters3D.Create(new(5829,1,z),new(5829,-1,z),BusController.GradeSurface|BusController.GroundSurface);
             using var hit=space.IntersectRay(ray);
             if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y)>.06f)
                 throw new Exception($"Missing axle support at the Shun On Road turn, z={z}");
         }
-        // The flat ground under the retained Shun Lee ramp must not override its slope.
-        using(var ray=PhysicsRayQueryParameters3D.Create(new(5324,.3f,-3568),new(5324,-.3f,-3568),BusController.GradeSurface))
-        using(var hit=space.IntersectRay(ray))
-            if(hit.Count>0)throw new Exception("Unexpected flat pitch surface beneath the Shun Lee crossing");
         // The district ground carries on east of the retained streets, so no wall stands at X=5910.
         foreach(float z in new[]{-2760,-3000,-3200,-3219.64f,-3227.43f,-3247,-3500})
         {
