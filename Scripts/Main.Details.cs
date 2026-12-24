@@ -129,7 +129,8 @@ public partial class Main
         Roughness=.94f,Uv1Triplanar=true,Uv1Scale=Vector3.One*.35f
     };
 
-    private void FitTunnel(List<Vector3> points,float width)
+    // A district lining gives its road, and the fittings stay away where a side wall is left out.
+    private void FitTunnel(List<Vector3> points,float width,int own=-1)
     {
         float station=0,next=7;
         for(int i=1;i<points.Count;i++)
@@ -141,15 +142,19 @@ public partial class Main
             var wall=basis.X*(width*.5f);
             foreach(int sign in new[]{-1,1})
             {
-                var run=new Basis(-sign*basis.X,basis.Y,-sign*basis.Z*length);
-                BatchFitting("WallRun",run,(a+b)*.5f+wall*sign,2);
+                Vector3 from=a+wall*sign,to=b+wall*sign;
+                foreach(var (start,stop) in own<0?new[]{(0f,1f)}:ClearWall(from,to,own))
+                    BatchFitting("WallRun",new Basis(-sign*basis.X,basis.Y,-sign*basis.Z*(length*(stop-start))),
+                        from.Lerp(to,(start+stop)/2),2);
             }
             while(next<=station+length)
             {
                 var p=a.Lerp(b,(next-station)/length);
-                BatchFitting("WallLight",basis,p-wall,2);
-                BatchFitting("WallLight",new(-basis.X,basis.Y,-basis.Z),p+wall,2);
-                if(next%90==7)BatchFitting("ServiceBox",basis,p-wall,2);
+                // A lamp is 2.8 m long, so both of its ends need a wall.
+                bool Stands(Vector3 at)=>own<0 || !Paved(at-basis.Z*1.4f,own) && !Paved(at+basis.Z*1.4f,own);
+                if(Stands(p-wall))BatchFitting("WallLight",basis,p-wall,2);
+                if(Stands(p+wall))BatchFitting("WallLight",new(-basis.X,basis.Y,-basis.Z),p+wall,2);
+                if(next%90==7 && Stands(p-wall))BatchFitting("ServiceBox",basis,p-wall,2);
                 BatchFitting("CrossBeam",new(basis.X*(width/9.1f),basis.Y,basis.Z),p,2);
                 next+=15;
             }

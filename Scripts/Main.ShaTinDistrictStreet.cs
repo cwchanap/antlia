@@ -130,8 +130,7 @@ public partial class Main
             Roughness=.96f,VertexColorUseAsAlbedo=true,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
         var joints=new Dictionary<Vector3,List<(DistrictStrip Strip,int End,int Sign)>>();
         var strips=new List<DistrictStrip>();
-        var roadSpans=HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray();
-        var roadCells=ShaTinTerrainIndex(roadSpans,0);
+        var (roadSpans,_,roadCells)=EveryRoadSpan();
         foreach(string id in _districtSpeeds.Keys)
         {
             int index=_harbourRoadIndex[id];
@@ -188,8 +187,8 @@ public partial class Main
             void Vertex(Vector3 p,Vector3 normal,float x,float along,bool cap=false)
             {
                 p=SeatOnStreet(strip,along,p);
-                // Level with the flat city's ground, the asphalt would fight it, and a few centimetres
-                // below, a bus catches on the ground's edge. Seat it just above.
+                // Level with the flat city's ground, the asphalt would flicker through it, and a few
+                // centimetres below, it would disappear. Seat it just above.
                 if(p.Y>-.06f && p.Y<.012f && !DistrictGroundAt(new(p.X,p.Z)))p.Y=.012f;
                 float paint=Mathf.Min(start?along:100,end?station[^1]-along:100);
                 floor.SetUV(new(x,along));floor.SetUV2(new(half,cap?0:paint));floor.SetNormal(normal);
@@ -259,7 +258,7 @@ public partial class Main
             bool structure=false;
             foreach(var piece in open)
                 for(int i=piece.From+1;i<=piece.To;i++)
-                    structure|=AddDistrictStructure(decks,piece.Strip,i,roadSpans,roadCells);
+                    structure|=AddDistrictStructure(decks,piece.Strip,i);
             if(structure)
             {
                 decks.Index();

@@ -151,6 +151,7 @@ public partial class Main
         var points=road.Points;var right=strip.Right;
         var shell=_districtShells[strip.Index];
         var bore=_districtBores[strip.Index];
+        float half=road.Width/2;
         var wall=new Color("918f85");var roof=new Color("a3a9a2");
         float outer=road.Width/2+.35f;
         var lid=Vector3.Up*ShaTinShellHeight;
@@ -163,7 +164,18 @@ public partial class Main
             foreach(int side in new[]{-1,1})
             {
                 var a=points[i-1]+right[i-1]*(side*outer);var b=points[i]+right[i]*(side*outer);
-                StreetQuad(surface,Foot(a,points[i-1].Y),Foot(b,points[i].Y),a+lid,b+lid,wall);
+                Vector3 inner=points[i-1]+right[i-1]*(side*half),far=points[i]+right[i]*(side*half);
+                var low=Foot(a,points[i-1].Y);var next=Foot(b,points[i].Y);
+                // Where the other road passes, only the edge of the roof box above the ceiling is left.
+                bool Passed(float t)=>Paved(a.Lerp(b,t),strip.Index) || Paved(inner.Lerp(far,t),strip.Index);
+                var head=Vector3.Up*ShaTinTunnelHeight;
+                float kept=0;
+                foreach(var (start,stop) in Stretches(a,b,Passed).Append((1,1)))
+                {
+                    if(start>kept)StreetQuad(surface,a.Lerp(b,kept)+head,a.Lerp(b,start)+head,a.Lerp(b,kept)+lid,a.Lerp(b,start)+lid,wall);
+                    if(stop>start)StreetQuad(surface,low.Lerp(next,start),low.Lerp(next,stop),a.Lerp(b,start)+lid,a.Lerp(b,stop)+lid,wall);
+                    kept=stop;
+                }
             }
             StreetQuad(surface,points[i-1]-right[i-1]*outer+lid,points[i]-right[i]*outer+lid,
                 points[i-1]+right[i-1]*outer+lid,points[i]+right[i]*outer+lid,roof);
@@ -210,23 +222,78 @@ public partial class Main
             strip.Depth[i]=Mathf.Min(depth[i],Mathf.Min(depth[Math.Max(0,i-1)],depth[Math.Min(points.Count-1,i+1)]));
     }
 
-    // True where the asphalt of a road at about this height covers a point.
-    private static bool Paved(Vector3 at,(Vector3 From,Vector3 To,float Width)[] spans,Dictionary<Vector2I,List<int>> cells)
+    // Every span of every road and the road that it belongs to, built on first use.
+    private ((Vector3 From,Vector3 To,float Width)[] Spans,int[] Road,Dictionary<Vector2I,List<int>> Cells)? _everyRoadSpan;
+    private ((Vector3 From,Vector3 To,float Width)[] Spans,int[] Road,Dictionary<Vector2I,List<int>> Cells) EveryRoadSpan()
     {
+        if(_everyRoadSpan is { } built)return built;
+        var spans=HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray();
+        var road=HarbourRoads.SelectMany((row,index)=>Enumerable.Repeat(index,row.Points.Count-1)).ToArray();
+        return (_everyRoadSpan=(spans,road,ShaTinTerrainIndex(spans,0))).Value;
+    }
+
+    // A side wall runs on its own carriageway's edge. It is left out where it stands further than this inside
+    // another. Larger values leave the two walls of a fork open at the nose, where they begin again.
+    private const float WallInset=.02f;
+
+    // True where the asphalt of a road at about this height covers a point. A wall passes its own road:
+    // then only other carriageways count, further than WallInset inside their edges.
+    private bool Paved(Vector3 at,int own=-1)
+    {
+        var (spans,road,cells)=EveryRoadSpan();
         var plan=new Vector2(at.X,at.Z);
         if(!cells.TryGetValue(ShaTinTerrainBin(plan),out var near))return false;
         foreach(int index in near)
         {
             var (from,to,width)=spans[index];
             var (height,distance)=OnSpan(from,to,plan);
-            if(Mathf.Abs(at.Y-height)<1 && distance<width/2)return true;
+            if(Mathf.Abs(at.Y-height)<1 && distance<width/2 &&
+                (own<0 || distance<width/2-WallInset && road[index]!=own && !CarriesOn(own,road[index])))return true;
         }
         return false;
     }
 
+    // True when the other road goes on from an end of this one within 30 degrees: one carriageway, however wide
+    // it becomes. A road that turns off there is not.
+    private bool CarriesOn(int own,int other)
+    {
+        var a=HarbourRoads[own].Points;var b=HarbourRoads[other].Points;
+        bool Meets(Vector3 end,Vector3 inward)
+        {
+            bool Onward(Vector3 from,Vector3 to)=>end.DistanceSquaredTo(from)<.02f && inward.Normalized().Dot((to-from).Normalized())<-.87f;
+            return Onward(b[0],b[1]) || Onward(b[^1],b[^2]);
+        }
+        return Meets(a[0],a[1]-a[0]) || Meets(a[^1],a[^2]-a[^1]);
+    }
+
+    // The parts of the line from a to b that are not left out, as fractions of it.
+    private static IEnumerable<(float From,float To)> Stretches(Vector3 a,Vector3 b,Func<float,bool> leftOut)
+    {
+        int steps=Math.Max(1,Mathf.CeilToInt(a.DistanceTo(b)));
+        float start=0;
+        bool gone=leftOut(0);
+        for(int k=1;k<=steps;k++)
+        {
+            float low=(k-1f)/steps,high=(float)k/steps;
+            if(leftOut(high)==gone)continue;
+            // Cut where the other carriageway begins, so two walls that cross at a fork meet without a slit.
+            for(int n=0;n<8;n++)
+            {
+                float middle=(low+high)/2;
+                if(leftOut(middle)==gone)low=middle;else high=middle;
+            }
+            if(!gone)yield return (start,low);
+            start=high;gone=!gone;
+        }
+        if(!gone)yield return (start,1);
+    }
+
+    // The parts of a side wall from a to b that stand in no other road's carriageway.
+    private IEnumerable<(float From,float To)> ClearWall(Vector3 a,Vector3 b,int own)
+        =>Stretches(a,b,t=>Paved(a.Lerp(b,t),own));
+
     // The solid parts under and beside span i: a deck with its parapets, or the slab beside a sunk road.
-    private bool AddDistrictStructure(SurfaceTool surface,DistrictStrip strip,int i,
-        (Vector3 From,Vector3 To,float Width)[] spans,Dictionary<Vector2I,List<int>> cells)
+    private bool AddDistrictStructure(SurfaceTool surface,DistrictStrip strip,int i)
     {
         var kind=strip.Spans[i-1];
         if(kind is not (DistrictSpan.Deck or DistrictSpan.Sunk))return false;
@@ -245,7 +312,7 @@ public partial class Main
                 for(int k=0;k<4;k++)
                 {
                     Vector3 c=near.Lerp(far,k/4f),d=near.Lerp(far,(k+1)/4f);
-                    if(Paved(c,spans,cells) || Paved(d,spans,cells))continue;
+                    if(Paved(c) || Paved(d))continue;
                     var inside=points[i-1].Lerp(points[i],k/4f)+right[i-1].Lerp(right[i],k/4f)*inner;
                     var beyond=points[i-1].Lerp(points[i],(k+1)/4f)+right[i-1].Lerp(right[i],(k+1)/4f)*inner;
                     StreetQuad(surface,inside+drop,beyond+drop,c+drop,d+drop,grey);
@@ -262,8 +329,18 @@ public partial class Main
         // arm open. A road that crosses a cut has no arm there, so it keeps both parapets.
         bool bridge=!road.Elevated;
         byte mask=_districtVerges[strip.Index][i-1];
-        if(bridge || (mask&1)!=0)StreetQuad(surface,from+soffit,to+next,from+top,to+top,grey);
-        if(bridge || (mask&2)!=0)StreetQuad(surface,fromFar+top,toFar+top,fromFar+soffit,toFar+next,grey);
+        // Neither a parapet nor the face under a bridge may hang into a bore below or beside it.
+        void Upright(Vector3 a,Vector3 b,Vector3 footA,Vector3 footB)
+        {
+            foreach(var (start,stop,roof) in OverBores(new(a.X,a.Z),new(b.X,b.Z),Mathf.Min(footA.Y,footB.Y),Mathf.Max(a.Y,b.Y)))
+            {
+                Vector3 p=a.Lerp(b,start),q=a.Lerp(b,stop),low=footA.Lerp(footB,start),far=footA.Lerp(footB,stop);
+                low.Y=Mathf.Min(p.Y,Mathf.Max(low.Y,roof));far.Y=Mathf.Min(q.Y,Mathf.Max(far.Y,roof));
+                StreetQuad(surface,p,q,low,far,grey);
+            }
+        }
+        if(bridge || (mask&1)!=0)Upright(from+top,to+top,from+soffit,to+next);
+        if(bridge || (mask&2)!=0)Upright(fromFar+top,toFar+top,fromFar+soffit,toFar+next);
         if(!bridge)return true;
         // Where the embankment stops short of the cut, face its end.
         foreach(var (end,beyond) in new[]{(i-1,i-2),(i,i)})
@@ -271,7 +348,7 @@ public partial class Main
             if(beyond<0 || beyond>=strip.Spans.Length || strip.Spans[beyond]!=DistrictSpan.Street)continue;
             var across=right[end]*(road.Width/2);
             var a=points[end]-across;var b=points[end]+across;
-            StreetQuad(surface,a,b,DistrictFoot(a),DistrictFoot(b),grey);
+            Upright(a,b,DistrictFoot(a),DistrictFoot(b));
         }
         return true;
     }

@@ -112,14 +112,34 @@ public partial class Main
         GD.Print("ANTILA_TSEUNG_KWAN_O_NETWORK_OK: Sau Mau Ping junction, Shun Lee ramp pitch, Junk Bay, road support, street names and 50/70/80 km/h postings");
     }
 
-    // Every lining has its ceiling, nothing stands inside it or inside a cut, and the retaining walls are solid.
+    // Every lining has its ceiling, nothing stands inside it, inside a cut or in an open road alongside it,
+    // and the retaining walls are solid.
     private void CheckDistrictBores()
     {
         using var survey=new RoadSurvey(this);
         var space=GetWorld3D().DirectSpaceState;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         var buildings=new Vector3(float.PositiveInfinity,0,0);
-        int lined=0,clear=0,walls=0,bad=0;
+        int lined=0,beside=0,clear=0,walls=0,bad=0;
+        var linings=ShaTinTerrainIndex(_shaTinTunnelSpans,1);
+        // True where the span runs into or along a lining at about its height, so a wall could stand across it.
+        bool Beside(Vector3 a,Vector3 b,float reach)
+        {
+            var side=(b-a).Cross(Vector3.Up).Normalized();
+            foreach(float t in new[]{0f,.5f,1})
+            foreach(float across in new[]{-reach,0,reach})
+            {
+                var at=a.Lerp(b,t)+side*across;
+                var plan=new Vector2(at.X,at.Z);
+                if(linings.TryGetValue(ShaTinTerrainBin(plan),out var near) && near.Any(k=>
+                {
+                    var (from,to,width)=_shaTinTunnelSpans[k];
+                    var (floor,distance)=OnSpan(from,to,plan);
+                    return Mathf.Abs(floor-at.Y)<2 && distance<width/2+.5f;
+                }))return true;
+            }
+            return false;
+        }
         void Fail(string message){if(bad++<60)GD.Print("ANTILA_DISTRICT_BORE_FAULT: "+message);}
         (string Name,Vector3 At) Hit(Vector3 from,Vector3 to)
         {
@@ -143,13 +163,16 @@ public partial class Main
                 if(bore)
                 {
                     var (name,at)=Hit(middle+Vector3.Up*.35f,middle+Vector3.Up*8);
-                    bool ceiling=name=="ShaTinCeiling_"+id+"/Solid" || name.StartsWith("ShaTinCeiling_"+id+"_",StringComparison.Ordinal);
-                    if(InsideShaTinTunnel(middle+Vector3.Up*2)!=covered || ceiling!=covered ||
-                        covered && Mathf.Abs(at.Y-middle.Y-ShaTinTunnelHeight)>.05f)
+                    bool own=name=="ShaTinCeiling_"+id+"/Solid" || name.StartsWith("ShaTinCeiling_"+id+"_",StringComparison.Ordinal);
+                    // Where linings fork, the ceiling of the other one at the same height roofs this road too.
+                    bool roofed=name.StartsWith("ShaTinCeiling_",StringComparison.Ordinal) && Mathf.Abs(at.Y-middle.Y-ShaTinTunnelHeight)<=.05f;
+                    if(InsideShaTinTunnel(middle+Vector3.Up*2)!=covered || (covered?!roofed:own))
                         Fail($"{id} span {i} at {middle}, lined={covered}, overhead {name} at y={at.Y:0.00}");
                 }
-                if(!covered && !sunk)continue;
+                bool alongside=!covered && (bore || !road.Tunnel) && Beside(a,b,road.Width/2-.3f);
+                if(!covered && !sunk && !alongside)continue;
                 if(covered)lined++;
+                if(alongside)beside++;
                 // District blocks stream in near the camera. Bring in every cell that reaches a bore or a cut.
                 var plan=new Rect2(new(a.X,a.Z),Vector2.Zero).Expand(new(b.X,b.Z)).Grow(road.Width);
                 foreach(var cell in _visuals.Cells)
@@ -184,7 +207,7 @@ public partial class Main
             }
         PrepareWorldAt(Bus.Position);
         if(bad>0)throw new Exception($"Found {bad} faults in the district tunnels and cuts");
-        GD.Print($"ANTILA_DISTRICT_BORES_OK: {_districtBores.Count} tunnel roads, {lined} lined spans, {clear} rays through bores and cuts, {walls} along retaining walls");
+        GD.Print($"ANTILA_DISTRICT_BORES_OK: {_districtBores.Count} tunnel roads, {lined} lined spans, {beside} open spans beside a lining, {clear} rays through bores and cuts, {walls} along retaining walls");
     }
 
     private void CheckDistrictRoads(IEnumerable<string> ids,IEnumerable<(int Upper,int Lower,Vector2 Point)> crossings,
