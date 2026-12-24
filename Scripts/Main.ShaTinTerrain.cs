@@ -212,6 +212,8 @@ public partial class Main
         var heights=grid.Heights;
         var retainedSpans=ShaTinRetainedConnectionSpans().ToArray();
         SeatShaTinSpans(grid,_shaTinSurfaceSpans.Concat(_shaTinPortalSpans).Concat(retainedSpans).ToArray());
+        // Before the roads are lowered into the ground, so that a pad cannot bury the hill road beside it.
+        FitTatesCairnBuildingPads();
         // Keep the complete 32 m cells under the new ribbons below the road
         // surface. Dropping intersecting triangles would open holes on bends.
         static Vector2 Plan(Vector3 p)=>new(p.X,p.Z);
@@ -239,7 +241,6 @@ public partial class Main
         var vertices=new Vector3[heights.Length];
         for(int i=0;i<vertices.Length;i++)
             vertices[i]=new(grid.Origin.X+i%columns*step,heights[i],grid.Origin.Y+i/columns*step);
-        FitTatesCairnBuildingPads(vertices);
         var lined=new List<(Vector3 From,Vector3 To,float Width)>();
         var cuts=new List<BoreCut>();
         foreach(var (index,lining) in _districtBores)

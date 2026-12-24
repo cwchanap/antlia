@@ -43,7 +43,7 @@ public partial class Main
 
     private static Vector2I ShaTinBuildingCell(Vector2 center)=>new(Mathf.FloorToInt(center.X/128),Mathf.FloorToInt(center.Y/128));
 
-    private void FitTatesCairnBuildingPads(Vector3[] vertices)
+    private void FitTatesCairnBuildingPads()
     {
         // Ease the coarse ridge-to-city blend beneath the steepest surveyed footprints.
         // Pad levels come from the unmodified game terrain at the building clusters.
@@ -59,11 +59,10 @@ public partial class Main
             for(int x=Mathf.Max(0,Mathf.FloorToInt(first.X));x<=Mathf.Min(_shaTinTerrainColumns-1,Mathf.CeilToInt(last.X));x++)
             {
                 int index=z*_shaTinTerrainColumns+x;
-                var point=vertices[index];
-                float distance=new Vector2(point.X,point.Z).DistanceTo(center);
+                float distance=(_shaTinTerrainOrigin+new Vector2(x,z)*_shaTinTerrainStep).DistanceTo(center);
                 if(distance>=radius)continue;
                 float weight=1-ShaTinFeather((distance-core)/(radius-core));
-                _shaTinGround[index]=vertices[index].Y=Mathf.Lerp(point.Y,levels[i],weight);
+                _shaTinGround[index]=Mathf.Lerp(_shaTinGround[index],levels[i],weight);
             }
         }
     }

@@ -9,6 +9,8 @@ using FileAccess=Godot.FileAccess;
 public partial class Main
 {
     private const float ShaTinMaximumGrade=.085f,ShaTinTunnelHeight=5.6f;
+    // The hill lanes above Kowloon, the only 6 m carriageways, are steeper than any bus road.
+    private const float HillLaneWidth=6,HillLaneMaximumGrade=.15f;
     private const string ShaTinRoadPath="res://Data/sha-tin-roads.json";
     private sealed record ShaTinRoad(string Id,string Name,float Width,int SourceLevel,Vector2[] Alignment)
     {

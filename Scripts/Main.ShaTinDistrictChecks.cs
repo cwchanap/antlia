@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 
 public partial class Main
 {
+    private static Vector3[] Ends(IEnumerable<List<Vector3>> roads)=>roads.SelectMany(p=>new[]{p[0],p[^1]}).Distinct().ToArray();
+
     private void CheckDistrictNetwork()
     {
         if(!HasShaTinDistrict || _shaTinSectionCount!=2994 || _shaTinCrossingCount!=296)
@@ -15,7 +17,6 @@ public partial class Main
         if(DistrictMapCoast().Sum(line=>line.Length-1)!=18550)
             throw new Exception("The GPS shoreline must follow every surveyed bank and omit the clipping edges");
         // The district meets the Lion Rock and Sun Tin Wai roads, and the Kowloon roads kept from before.
-        static Vector3[] Ends(IEnumerable<List<Vector3>> roads)=>roads.SelectMany(p=>new[]{p[0],p[^1]}).Distinct().ToArray();
         CheckDistrictBores();
         CheckDistrictRoads(_districtSpeeds.Keys.Take(_shaTinSectionCount),_districtCrossings.Take(_shaTinCrossingCount),
             new[]{(Ends(_shaTinRoads.Select(road=>road.Points)),41),
@@ -31,7 +32,6 @@ public partial class Main
     {
         if(!HasSaiKung || _districtSpeeds.Count-_shaTinSectionCount!=2111 || _districtCrossings.Count-_shaTinCrossingCount!=89)
             throw new Exception("Incomplete Sai Kung District road network");
-        var junction=HarbourRoads[_harbourRoadIndex["TD_100166"]].Points[0];
         // The shared lattice must carry Tate's Cairn east without a cut or a wall.
         if(ShaTinGroundHeight(new(5792,-6976))<250 ||
             new[]{6048f,6400,7168}.Any(x=>Mathf.Abs(ShaTinGroundHeight(new(x,-7200))-ShaTinGroundHeight(new(x,-7168)))>30))
@@ -40,7 +40,8 @@ public partial class Main
         using(var survey=new RoadSurvey(this))
         {
             CheckDistrictRoads(_districtSpeeds.Keys.Skip(_shaTinSectionCount),_districtCrossings.Skip(_shaTinCrossingCount),
-                new[]{(new[]{junction},1)},86905);
+                new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),6),
+                    (Ends(_districtSpeeds.Keys.Take(_shaTinSectionCount).Select(id=>HarbourRoads[_harbourRoadIndex[id]].Points)),4)},257470);
             // On the way back to Kowloon, check each ramp near the transition
             // where the front and rear axles first see different slopes.
             foreach(string id in new[]{"TD_101955","TD_101953","TD_101951","TD_101949"})
@@ -223,19 +224,22 @@ public partial class Main
         int floors=0,bad=0,obstacles=0;
         double length=0;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
-        bool Paves(Vector3 at,out Node? body,out float y)
+        // The paving must lie between the height at the probe and `also`, which differ only at sharp corners.
+        bool Paves(Vector3 at,float also,out Node? body,out float y)
         {
-            ray.From=at+Vector3.Up*.35f;ray.To=at-Vector3.Up*.35f;
+            float low=Mathf.Min(at.Y,also),high=Mathf.Max(at.Y,also);
+            ray.From=new(at.X,high+.35f,at.Z);ray.To=new(at.X,low-.35f,at.Z);
             using var hit=space.IntersectRay(ray);
             body=hit.Count==0?null:hit["collider"].AsGodotObject() as Node;
             y=hit.Count==0?-999:hit["position"].AsVector3().Y;
-            return body!=null && body.GetParent()!=_kowloonAreaGround && (Mathf.Abs(y-at.Y)<=.16f || OnRetained(new(at.X,at.Z),y)) &&
+            return body!=null && body.GetParent()!=_kowloonAreaGround && (y>=low-.16f && y<=high+.16f || OnRetained(new(at.X,at.Z),y)) &&
                 (body is StaticBody3D solid && (solid.CollisionLayer&BusController.GradeSurface)!=0 || IsShaTinRoadFloor(body.GetParent()?.Name.ToString()));
         }
         foreach(string id in sections)
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
             var p=road.Points;
+            float grade=road.Width<=HillLaneWidth+.01f?HillLaneMaximumGrade:ShaTinMaximumGrade;
             if(p.Any(at=>!bounds.HasPoint(new(at.X,at.Z))))throw new Exception($"Road {id} falls outside the map");
             // Probe the centreline, both lanes and both sides of each bus.
             // A lane centre alone misses narrowing on tight corners.
@@ -244,15 +248,20 @@ public partial class Main
             for(int i=1;i<p.Count;i++)
             {
                 var delta=p[i]-p[i-1];float run=new Vector2(delta.X,delta.Z).Length();
-                if(run<.01f || Mathf.Abs(delta.Y)>run*ShaTinMaximumGrade+.001f)
+                if(run<.01f || Mathf.Abs(delta.Y)>run*grade+.001f)
                     throw new Exception($"Invalid profile {id}, span {i} {delta}");
                 length+=run;
                 var side=delta.Cross(Vector3.Up).Normalized();
                 foreach(float offset in offsets)
                 {
                     var at=(p[i-1]+p[i])/2+side*offset;
+                    // Inside a sharp corner the paving fans out from the corner, between the profile of this span
+                    // and that of the neighbouring one that passes nearer the probe.
+                    float Nearer()=>Enumerable.Range(Math.Max(1,i-2),Math.Min(p.Count-1,i+2)-Math.Max(1,i-2)+1)
+                        .Select(k=>OnSpan(p[k-1],p[k],new(at.X,at.Z))).MinBy(near=>near.Distance).Height;
                     // A ray can slip through the hairline between two triangles. Probe 1 cm further on.
-                    if(!Paves(at,out var body,out float y) && !Paves(at+delta.Normalized()*.01f,out body,out y) && bad++<120)
+                    if(!Paves(at,at.Y,out var body,out float y) && !Paves(at+delta.Normalized()*.01f,at.Y,out body,out y) &&
+                        !Paves(at,Nearer(),out body,out y) && bad++<120)
                         GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} offset {offset} {at} {body?.GetPath()} y={y}");
                     ray.From=at+Vector3.Up*.35f;ray.To=at+Vector3.Up*4.6f;
                     using var overhead=space.IntersectRay(ray);

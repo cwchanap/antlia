@@ -190,7 +190,7 @@ public partial class Main
                 p=SeatOnStreet(strip,along,p);
                 // Level with the flat city's ground, the asphalt would fight it, and a few centimetres
                 // below, a bus catches on the ground's edge. Seat it just above.
-                if(p.Y>-.06f && p.Y<.012f && !DistrictGroundAt(new(p.X,p.Z)))p.Y=.012f;
+                if(p.Y>-.06f && p.Y<.012f)p.Y=.012f;
                 float paint=Mathf.Min(start?along:100,end?station[^1]-along:100);
                 floor.SetUV(new(x,along));floor.SetUV2(new(half,cap?0:paint));floor.SetNormal(normal);
                 floor.AddVertex(p-origin+Vector3.Up*(cap?.03f:.035f));
