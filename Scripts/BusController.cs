@@ -178,7 +178,7 @@ public partial class BusController : CharacterBody3D
     internal const uint GradeSurface=1u<<2;
     // The ground: the hills, and the flat city, which ends in open edges where a ramp comes up through it.
     internal const uint GroundSurface=1u<<3;
-    private readonly PhysicsRayQueryParameters3D _gradeRay=new() {CollisionMask=GradeSurface};
+    private readonly PhysicsRayQueryParameters3D _gradeRay=new();
 
     private float? RoadPitch(Vector3 forward)
     {
@@ -200,8 +200,8 @@ public partial class BusController : CharacterBody3D
         {
             // An end off the raised roads stands on the ground, as at the foot of a ramp. The contact normal would not
             // do there: where a vehicle on flat ground meets the edge of a road, it can lean by 45 degrees. An end can
-            // also hang over a kerb, where the ground lies well below the road under its axle, or below the line from
-            // the other end through the middle. Then that line carries on.
+            // also hang over a kerb, where the ground lies well off the road under its axle, or off the line from the
+            // other end through the middle. Then that line carries on.
             float? middle=Height(GlobalPosition);
             float axle=Profile.Wheelbase/2;
             float? End(Vector3 at,float? other)
@@ -226,16 +226,16 @@ public partial class BusController : CharacterBody3D
         {
             var hit=GetSlideCollision(i);
             Vector3 normal=hit.GetNormal(),at=hit.GetPosition();
-            if(normal.Y is >.95f or <-.6f || hit.GetCollider() is not CollisionObject3D surface ||
+            if(normal.Y is >.9999f or <-.6f || hit.GetCollider() is not CollisionObject3D surface ||
                 (surface.CollisionLayer&(GradeSurface|GroundSurface))==0)continue;
             float height=(from.AffineInverse()*at).Y;
             if(height>MaxRoadLip)continue;
-            // At an edge the surface lies flatter just behind the contact. On a slope it leans like the contact.
+            // At an edge the contact leans away from the surface just behind it. On a slope both lean alike.
             var behind=at-new Vector3(normal.X,0,normal.Z).Normalized()*.05f;
             _gradeRay.CollisionMask=GradeSurface|GroundSurface;
             _gradeRay.From=behind+Vector3.Up*.3f;_gradeRay.To=behind-Vector3.Up*.1f;
             using var face=GetWorld3D().DirectSpaceState.IntersectRay(_gradeRay);
-            if(face.Count>0 && face["normal"].AsVector3().Y>normal.Y+.05f)lip=Mathf.Max(lip,Mathf.Max(height,0)+.02f);
+            if(face.Count>0 && face["normal"].AsVector3().Dot(normal)<.999f)lip=Mathf.Max(lip,Mathf.Max(height,0)+.02f);
         }
         return lip;
     }

@@ -455,31 +455,33 @@ public partial class Main
             }
         }
         Bus.Apply(VehicleProfile.Bus);
-        // Overlapping roads leave edges of a few millimetres to a few centimetres. At speed those must not stop the bus or
-        // make it hop, wherever a physics step ends.
-        foreach(float top in new[]{.005f,.016f})
-        foreach(float skew in new[]{0f,.36f})
+        // Overlapping roads leave low edges. At speed those must not stop the bus or make it hop, wherever a physics step
+        // ends, on the level and downhill.
+        foreach(var (top,skew,fall) in new[]{(.002f,0f,0f),(.002f,.36f,0f),(.016f,0f,0f),(.016f,.36f,0f),(.002f,0f,.085f),(.016f,0f,.085f)})
         for(int phase=0;phase<4;phase++)
         {
             var ground=new Node3D {Position=at};AddChild(ground);
             foreach(var (height,near,slant) in new[]{(0f,80f,0f),(top,0f,skew)})
             {
-                Vector3 a=new(-6,height,near-6*slant),b=new(6,height,near+6*slant),c=new(-6,height,-30),d=new(6,height,-30);
+                Vector3 Corner(float x,float z)=>new(x,height+z*fall,z);
+                Vector3 a=Corner(-6,near-6*slant),b=Corner(6,near+6*slant),c=Corner(-6,-30),d=Corner(6,-30);
                 var slab=new StaticBody3D {CollisionLayer=1|BusController.GradeSurface};ground.AddChild(slab);
                 slab.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
             }
-            Bus.ResetAt(at+new Vector3(0,0,70+phase*.06f),0);
+            float start=70+phase*.06f;
+            Bus.ResetAt(at+new Vector3(0,start*fall,start),0);
             int contacts=Bus.Collisions;float rise=0;Bus.TestThrottle=1;Engine.TimeScale=4;
             for(int i=0;i<900 && Bus.Collisions==contacts && Bus.Position.Z>-10;i++)
             {
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                if(Bus.Position.Z<10){Engine.TimeScale=1;rise=Mathf.Max(rise,Bus.Position.Y-at.Y);}
+                if(Bus.Position.Z<10){Engine.TimeScale=1;rise=Mathf.Max(rise,Bus.Position.Y-at.Y-Bus.Position.Z*fall);}
             }
             float z=Bus.Position.Z,speed=Bus.Speed;Bus.TestThrottle=0;Engine.TimeScale=1;ground.QueueFree();
-            if(z>-10 || speed<12 || rise>top+.02f)
-                throw new Exception($"A {top*1000:0} mm road edge stops or lifts the bus: z={z:0.00}, rise={rise:0.000}, speed={speed:0.0}, skew={skew}, phase={phase}");
+            // At rest the origin is 2 cm below the road, so this leaves 2 cm for the lift.
+            if(z>-10 || speed<12 || rise>top)
+                throw new Exception($"A {top*1000:0} mm road edge stops or lifts the bus: z={z:0.00}, rise={rise:0.000}, speed={speed:0.0}, skew={skew}, fall={fall}, phase={phase}");
         }
-        GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road or ground edge and stops at the same step elsewhere (one expected test contact each above); no hop at an edge of a few millimetres at speed");
+        GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road or ground edge and stops at the same step elsewhere (one expected test contact each above); no hop at edges of 2 and 16 mm at speed");
     }
 
     // The tilt comes from the road under both ends of the vehicle, also where one end is off the raised roads.
