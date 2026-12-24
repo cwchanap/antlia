@@ -121,6 +121,11 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 
 A drive passes when it touches nothing and keeps all six wheels on road surfaces, with at most 16 cm between a tyre and the surface, at most 3 cm while the body is off the floor and never off it for two physics ticks. A circuit also has to finish within 3 m of its start.
 
-The drives do not all pass. The hops and sharp crests under Known limits stop some of them.
+Not all drives pass yet. F3, `lam-tin` and the four Alt circuits fail:
+
+- Hops on overlapping carriageways and sharp crests (see Known limits) stop F3, `lam-tin` and Alt+1.
+- On the Alt circuits the test driver's inner wheels leave the paving at some tight corners.
+- Alt+2 has its tyres up to 0.7 m above the road for a moment near x 11757, z 775.
+- Alt+3 leaves the road near x 15216, z -11415, and Alt+4 near x 3507, z -4875, before they finish.
 
 Run `./run.command --windowed --resolution 1440x900 -- --sai-kung-review` on a display that fits the window. Compare the 20-place picker with the [picker mockup](sai-kung-picker/picker.html) and its [screenshot](sai-kung-picker/picker.png).
