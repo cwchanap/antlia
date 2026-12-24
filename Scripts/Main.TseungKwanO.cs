@@ -6,11 +6,6 @@ using System.Text.Json;
 
 public partial class Main
 {
-    private Rect2 _tseungKwanOBounds;
-    private Vector2[][] _easternShore=Array.Empty<Vector2[]>();
-    // The Sha Tin district's own heights, before the eastern tile is laid over them.
-    private float[] _districtOnlySurvey=Array.Empty<float>();
-
     private readonly record struct Footbridge(int Id,Vector2 Start,Vector2 End,float Width);
     private Footbridge[] _footbridges=Array.Empty<Footbridge>();
 
@@ -39,36 +34,6 @@ public partial class Main
             _=>float.PositiveInfinity
         };
         return 1.35f*Mathf.Clamp((24-distance)/7,0,1);
-    }
-
-    // The two LandsD tiles share the 32 m lattice. Keep one interpolator for
-    // the terrain, collision, piers, trees and the feet of streamed buildings.
-    private void ExtendDistrictSurvey(JsonElement tile)
-    {
-        var offset=(_tseungKwanOBounds.Position-_shaTinTerrainOrigin)/_shaTinTerrainStep;
-        var origin=tile.GetProperty("origin");
-        int width=tile.GetProperty("columns").GetInt32(),height=tile.GetProperty("rows").GetInt32();
-        var samples=tile.GetProperty("heights");
-        if(tile.GetProperty("step").GetSingle()!=_shaTinTerrainStep || offset!=offset.Floor() ||
-            _tseungKwanOBounds.Position!=new Vector2(origin[0].GetSingle(),origin[1].GetSingle()) ||
-            _tseungKwanOBounds.Size!=new Vector2(width-1,height-1)*_shaTinTerrainStep || samples.GetArrayLength()!=width*height)
-            throw new InvalidOperationException("Misaligned Tseung Kwan O survey grid");
-        int columns=(int)offset.X+width,rows=(int)offset.Y+height;
-        var combined=new float[columns*rows];
-        for(int row=0;row<_shaTinTerrainRows;row++)
-            Array.Copy(_shaTinSurvey,row*_shaTinTerrainColumns,combined,row*columns,_shaTinTerrainColumns);
-        _districtOnlySurvey=(float[])combined.Clone();
-        int i=0;
-        foreach(var sample in samples.EnumerateArray())
-        {
-            int z=(int)offset.Y+i/width,x=(int)offset.X+i%width;
-            int at=z*columns+x;
-            float blend=x>=_shaTinTerrainColumns?1:ShaTinFeather((z-offset.Y)/8);
-            combined[at]=Mathf.Lerp(combined[at],sample.GetSingle(),blend);
-            i++;
-        }
-        _shaTinTerrainColumns=columns;_shaTinTerrainRows=rows;
-        _shaTinSurvey=combined;
     }
 
     // Covered links between the mall podiums on Po Yap Road and in Hang Hau.
@@ -175,41 +140,5 @@ public partial class Main
         var paint=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.62f,Metallic=.16f};
         RegisterBatch(new SceneryBatch(SharedBox(Vector3.One),poses.ToArray(),3000,80,
             Material:paint,Colors:colors.ToArray(),Shadows:true));
-    }
-
-    // Cut the one obsolete part of the old perimeter before building the
-    // collider from the same mesh. The rest of the east wall stays solid.
-    private static void OpenSauMauPingRoad(MeshInstance3D boundary)
-    {
-        const float east=5910,north=-3241,south=-3206;
-        using var arrays=boundary.Mesh.SurfaceGetArrays(0);
-        var points=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        var indices=arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-        var kept=new List<int>();
-        float start=north,end=south;
-        for(int i=0;i<indices.Length;i+=3)
-        {
-            var a=points[indices[i]];var b=points[indices[i+1]];var c=points[indices[i+2]];
-            var low=a.Min(b).Min(c);var high=a.Max(b).Max(c);
-            if(low.X>east-.4f && high.X<east+.4f && low.Z<north && high.Z>south)
-            {
-                start=low.Z;end=high.Z;
-                continue;
-            }
-            kept.Add(indices[i]);kept.Add(indices[i+1]);kept.Add(indices[i+2]);
-        }
-        if(indices.Length-kept.Count!=24)throw new InvalidOperationException("Review the Sau Mau Ping boundary opening");
-        var wall=new ArrayMesh();
-        arrays[(int)Mesh.ArrayType.Index]=kept.ToArray();
-        wall.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
-        foreach(var (a,b) in new[]{(start,north),(south,end)})
-        {
-            using var box=new BoxMesh {Size=new(.6f,3.2f,b-a)};
-            using var part=box.GetMeshArrays();
-            var centre=new Vector3(east,-.6f,(a+b)/2);
-            part[(int)Mesh.ArrayType.Vertex]=part[(int)Mesh.ArrayType.Vertex].AsVector3Array().Select(p=>p+centre).ToArray();
-            wall.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,part);
-        }
-        boundary.Mesh=wall;
     }
 }

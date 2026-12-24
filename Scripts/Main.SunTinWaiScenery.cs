@@ -116,17 +116,19 @@ public partial class Main
                 var a=ring[i];var b=ring[(i+1)%ring.Length];
                 var normal=(At(b,0)-At(a,0)).Cross(Vector3.Up).Normalized();
                 float across=Mathf.Max(.2f,Mathf.Round(a.DistanceTo(b)/6));
-                void Wall(float from,float to,Color color)
+                void Wall(float from,float to,Color color,float start=0,float end=1)
                 {
                     float vSpan=extension?to-from:Mathf.Max(1,Mathf.Round((to-from)/6.4f));
-                    Vertex(At(a,from),normal,color,0,vSpan);Vertex(At(a,to),normal,color);
-                    Vertex(At(b,from),normal,color,across,vSpan);Vertex(At(b,from),normal,color,across,vSpan);
-                    Vertex(At(a,to),normal,color);Vertex(At(b,to),normal,color,across);
+                    Vector2 p=a.Lerp(b,start),q=a.Lerp(b,end);float u=across*start,w=across*end;
+                    Vertex(At(p,from),normal,color,u,vSpan);Vertex(At(p,to),normal,color,u);
+                    Vertex(At(q,from),normal,color,w,vSpan);Vertex(At(q,from),normal,color,w,vSpan);
+                    Vertex(At(p,to),normal,color,u);Vertex(At(q,to),normal,color,w);
                 }
                 if(extension)
                 {
-                    // One continuous plane, including the shopfront and parapet.
-                    Wall(bottom,top,facade);
+                    // One continuous plane, including the shopfront and parapet. It stops on any tunnel below.
+                    foreach(var (start,end,foot) in OverBores(a,b,bottom,top))
+                        if(foot<top)Wall(foot,top,facade,start,end);
                     continue;
                 }
                 if(id==305948 && !overhead)

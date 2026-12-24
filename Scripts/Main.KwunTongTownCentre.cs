@@ -55,14 +55,18 @@ public partial class Main
         }
         using(var seam=Ray(new(4896,.6f,-2198.64f),new(4904,.6f,-2198.64f)))
             if(seam.Count!=0)throw new Exception("The old X4900 boundary still blocks Kwun Tong Road");
-        foreach(var (x,z) in new[]{(5670f,-2100f),(4900f,-2450f)})
-        {
-            using var wall=Ray(new(x-6,.6f,z),new(x+6,.6f,z));
-            if(wall.Count==0 || MeshName(wall)!="KowloonBoundary" || Mathf.Abs(wall["position"].AsVector3().X-x)>1.5f)
-                throw new Exception($"Kwun Tong needs its outer boundary at ({x}, {z})");
-        }
+        using(var wall=Ray(new(4894,.6f,-2450),new(4906,.6f,-2450)))
+            if(wall.Count==0 || MeshName(wall)!="KowloonBoundary" || Mathf.Abs(wall["position"].AsVector3().X-4900)>1.5f)
+                throw new Exception("Kwun Tong needs its outer boundary at (4900, -2450)");
+        // District ground lies beyond the former east wall, so the town's ground runs onto it.
+        using(var east=Ray(new(5664,.6f,-2100),new(5676,.6f,-2100)))
+        using(var town=Ray(new(5668,.6f,-2100),new(5668,-.6f,-2100)))
+            if(east.Count!=0 || BoundaryWallAt(new(5670,-2100)) || town.Count==0 || MeshName(town)!="HarbourGround" ||
+                Mathf.Abs(town["position"].AsVector3().Y)>.05f)
+                throw new Exception("Kwun Tong's ground must run open to the district ground at (5670, -2100)");
+        CheckDistrictGroundContinues(new(5672,-2100));
         CheckKwunTongTownCentreBackdrop();
-        GD.Print("ANTILA_KWUN_TONG_TOWN_CENTRE_TERRAIN_OK: continuous land, former seam open, revised and retained outer walls, surveyed water");
+        GD.Print("ANTILA_KWUN_TONG_TOWN_CENTRE_TERRAIN_OK: continuous land, former seam open, retained west wall, open east edge, surveyed water");
     }
 
     private async Task CheckKwunTongStationClearance()

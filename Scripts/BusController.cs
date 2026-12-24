@@ -174,6 +174,8 @@ public partial class BusController : CharacterBody3D
     // This extra query layer marks continuous road profiles. Ordinary collision
     // still uses layer 1, so a wall or podium cannot set the road pitch.
     internal const uint GradeSurface=1u<<2;
+    // The flat city ground, which ends in open edges where a ramp comes up through it.
+    internal const uint GroundSurface=1u<<3;
     private readonly PhysicsRayQueryParameters3D _gradeRay=new() {CollisionMask=GradeSurface};
 
     private float? RoadPitch(Vector3 forward)
@@ -195,7 +197,7 @@ public partial class BusController : CharacterBody3D
 
     // Each road is its own thin strip. Where two overlap at a junction or merge, one can sit a little
     // proud of the other, or of a pitched bus's nose, and its open edge would stop the bus dead.
-    // Road surfaces are not walls: ride over an edge no higher than this above the bus underside.
+    // Roads and the ground are not walls: ride over an edge no higher than this above the bus underside.
     private const float MaxRoadLip=.35f;
     private float RoadLip()
     {
@@ -203,7 +205,8 @@ public partial class BusController : CharacterBody3D
         for(int i=0;i<GetSlideCollisionCount();i++)
         {
             var hit=GetSlideCollision(i);
-            if(Mathf.Abs(hit.GetNormal().Y)>.6f || hit.GetCollider() is not CollisionObject3D road || (road.CollisionLayer&GradeSurface)==0)continue;
+            if(Mathf.Abs(hit.GetNormal().Y)>.6f || hit.GetCollider() is not CollisionObject3D surface ||
+                (surface.CollisionLayer&(GradeSurface|GroundSurface))==0)continue;
             float height=ToLocal(hit.GetPosition()).Y;
             if(height<=MaxRoadLip)lip=Mathf.Max(lip,Mathf.Max(height,0)+.02f);
         }

@@ -40,5 +40,12 @@ public partial class Main
             System.Array.Fill(covered,true);
             yield return (index,covered);
         }
+        // A district tunnel road is dashed only along its lining.
+        foreach(var (index,lining) in _districtBores)
+        {
+            var covered=new bool[HarbourRoads[index].Points.Count-1];
+            for(int i=0;i<covered.Length;i++)covered[i]=lining.Lines(i);
+            yield return (index,covered);
+        }
     }
 }

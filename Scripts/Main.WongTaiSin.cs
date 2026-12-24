@@ -144,10 +144,11 @@ public partial class Main
         if(!Enumerable.Range(0,faces.Length/3).Any(i=>Geometry3D.SegmentIntersectsTriangle(localStart,localEnd,
             faces[3*i],faces[3*i+1],faces[3*i+2]).VariantType!=Variant.Type.Nil))
             throw new Exception("Surveyed Wong Tai Sin backdrop does not cover the reviewed northern viewpoint");
-        using var ray=PhysicsRayQueryParameters3D.Create(start,end,1);
-        if(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count!=0)
-            throw new Exception("The Wong Tai Sin northern backdrop must stay outside the playable collision surface");
-        GD.Print("ANTILA_WONG_TAI_SIN_BACKDROP_OK: visible northern mesh coverage and no ground collider at (3900, -7150)");
+        // The district ground is the playable surface above it now.
+        if(faces.Select(backdrop.ToGlobal).Any(v=>!DistrictGroundAt(new(v.X,v.Z)) || ShaTinGroundHeight(new(v.X,v.Z))<=v.Y))
+            throw new Exception("The Wong Tai Sin northern backdrop must stay below the district ground");
+        CheckDistrictGroundContinues(new(3900,-7150));
+        GD.Print("ANTILA_WONG_TAI_SIN_BACKDROP_OK: visible northern mesh coverage, wholly below the district ground");
     }
 
     private void CheckWongTaiSinTerrain()
@@ -180,6 +181,9 @@ public partial class Main
            (hillside["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="HarbourGround" ||
            space.IntersectRay(belowHillside).Count!=0)
             throw new Exception("Tsz Wan Shan requires raised hillside collision and no hidden flat floor");
+        // The district hill now covers the raised patch and the old seam.
+        foreach(var p in new[]{new Vector2(hillsideProbe.X,hillsideProbe.Z),new Vector2(3769.1706f,-6712.8057f)})
+            CheckDistrictGroundContinues(p);
         foreach(var p in new[]{new Vector3(3769.1706f,0,-6712.8057f),new Vector3(3769.1442f,0,-6712.8358f),
             new Vector3(3350.1595f,0,-5949.979f)})
         {

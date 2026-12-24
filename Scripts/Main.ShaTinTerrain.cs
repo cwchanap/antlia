@@ -3,27 +3,97 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 public partial class Main
 {
     private const string ShaTinTerrainPath="res://Data/sha-tin-terrain.json";
+    private const string DistrictTerrainPath="res://Data/district-terrain.json";
     private const float ShaTinTerrainBinSize=100;
+    // Baked height of the ground beneath the retained flat city.
+    private const float DistrictUnderCity=-.16f;
+    private const int ShaTinChunkCells=64;
     private const int ShaTinDriveIndex=ChoiWanInfillIndex+1;
     private const string ShaTinDriveName="Lung Cheung Road → Tai Wai via Lion Rock Tunnel";
-    private Vector2 _shaTinTerrainOrigin;
-    private int _shaTinTerrainColumns,_shaTinTerrainRows;
-    private float _shaTinTerrainStep;
-    private float[] _shaTinSurvey=Array.Empty<float>(),_shaTinGround=Array.Empty<float>();
-    public bool HasShaTinCountryside=>_shaTinGround.Length>0;
+
+    // Heights on a square lattice. Each cell splits from its north-east to its south-west corner.
+    private sealed record HeightGrid(Vector2 Origin,float Step,int Columns,int Rows,float[] Heights)
+    {
+        public Rect2 Bounds=>new(Origin,new Vector2(Columns-1,Rows-1)*Step);
+
+        public Vector2I Cell(Vector2 at)
+        {
+            var grid=(at-Origin)/Step;
+            return new(Math.Min(Mathf.FloorToInt(grid.X),Columns-2),Math.Min(Mathf.FloorToInt(grid.Y),Rows-2));
+        }
+
+        public float HeightAt(Vector2 at)
+        {
+            var grid=(at-Origin)/Step;
+            if(grid.X<0 || grid.Y<0 || grid.X>Columns-1 || grid.Y>Rows-1)return float.NaN;
+            var cell=Cell(at);
+            int a=cell.Y*Columns+cell.X,c=a+Columns;
+            float u=grid.X-cell.X,v=grid.Y-cell.Y;
+            if(u+v<=1)return Heights[a]+(Heights[a+1]-Heights[a])*u+(Heights[c]-Heights[a])*v;
+            return Heights[c+1]+(Heights[c]-Heights[c+1])*(1-u)+(Heights[a+1]-Heights[c+1])*(1-v);
+        }
+
+        // A cell with all four corners under the city is left out of the ground.
+        public bool Covers(int x,int z)
+        {
+            int a=z*Columns+x,c=a+Columns;
+            return Mathf.Max(Mathf.Max(Heights[a],Heights[a+1]),Mathf.Max(Heights[c],Heights[c+1]))>DistrictUnderCity+.005f;
+        }
+
+        public static HeightGrid Read(string path,float unit)
+        {
+            using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(path));
+            var data=document.RootElement;
+            var origin=data.GetProperty("origin");
+            var grid=new HeightGrid(new(origin[0].GetSingle(),origin[1].GetSingle()),data.GetProperty("step").GetSingle(),
+                data.GetProperty("columns").GetInt32(),data.GetProperty("rows").GetInt32(),
+                data.GetProperty("heights").EnumerateArray().Select(height=>height.GetSingle()*unit).ToArray());
+            if(!grid.Origin.IsFinite() || !float.IsFinite(grid.Step) || grid.Step<=0 || grid.Columns<2 || grid.Rows<2 ||
+                grid.Heights.Length!=(long)grid.Columns*grid.Rows || grid.Heights.Any(height=>!float.IsFinite(height) || height< -20 || height>1000))
+                throw new InvalidOperationException("Invalid terrain grid "+path);
+            return grid;
+        }
+    }
+
+    // The selector profiles the original Lion Rock and Tai Wai roads on this survey.
+    private HeightGrid? _lionRockSurvey;
+    // The baked ground of both districts, and a copy that the game seats under roads and buildings.
+    private HeightGrid? _districtGround,_builtGround;
+    private Vector2 _shaTinTerrainOrigin=>_builtGround!.Origin;
+    private float _shaTinTerrainStep=>_builtGround!.Step;
+    private int _shaTinTerrainColumns=>_builtGround!.Columns;
+    private int _shaTinTerrainRows=>_builtGround!.Rows;
+    private float[] _shaTinGround=>_builtGround!.Heights;
     public bool HasShaTinDrive=>HasHarbourDrive(ShaTinDriveIndex);
     private int RetainedHarbourRoadCount=>HarbourRoads.Count-_shaTinRoads.Count-_districtSpeeds.Count;
+
+    // The city joins need the district ground and water while the harbour is built.
+    private void LoadDistrictGround()
+    {
+        if(_districtGround!=null)return;
+        _districtGround=HeightGrid.Read(DistrictTerrainPath,.01f);
+        _builtGround=_districtGround with {Heights=(float[])_districtGround.Heights.Clone()};
+        IndexShaTinWater();
+    }
+
+    // True where the district ground is drawn.
+    private bool DistrictGroundAt(Vector2 at)
+    {
+        var grid=_districtGround!;
+        if(!float.IsFinite(grid.HeightAt(at)))return false;
+        var cell=grid.Cell(at);
+        return grid.Covers(cell.X,cell.Y);
+    }
 
     private void LoadShaTinMap()
     {
         if(!FileAccess.FileExists(ShaTinTerrainPath))return;
-        using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinTerrainPath));
-        var data=document.RootElement;
-        ReadShaTinGrid(data);
+        _lionRockSurvey=HeightGrid.Read(ShaTinTerrainPath,1);
         using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
         var sunTinWai=extension.RootElement;
         LoadSunTinWai(sunTinWai);
@@ -38,29 +108,12 @@ public partial class Main
         LoadShaTinDistrict();
     }
 
-    private void ReadShaTinGrid(JsonElement data)
-    {
-        var origin=data.GetProperty("origin");
-        _shaTinTerrainOrigin=new(origin[0].GetSingle(),origin[1].GetSingle());
-        _shaTinTerrainColumns=data.GetProperty("columns").GetInt32();
-        _shaTinTerrainRows=data.GetProperty("rows").GetInt32();
-        _shaTinTerrainStep=data.GetProperty("step").GetSingle();
-        _shaTinSurvey=data.GetProperty("heights").EnumerateArray().Select(height=>height.GetSingle()).ToArray();
-        if(!_shaTinTerrainOrigin.IsFinite() || !float.IsFinite(_shaTinTerrainStep) || _shaTinTerrainStep<=0 ||
-            _shaTinTerrainColumns<2 || _shaTinTerrainRows<2 || _shaTinSurvey.Length!=(long)_shaTinTerrainColumns*_shaTinTerrainRows ||
-            _shaTinSurvey.Any(height=>!float.IsFinite(height) || height< -20 || height>1000))
-            throw new Exception("Invalid Lands Department Sha Tin terrain grid");
-    }
-
     private void BuildShaTinCountryside()
     {
-        if(_shaTinSurvey.Length==0)return;
-        // Defer the district grid and all models until the first drive. The
-        // old north backdrop is now contiguous, playable, collidable terrain.
+        if(_lionRockSurvey==null)return;
+        // Defer all models until the first drive.
         using var district=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-scenery.json"));
-        ReadShaTinGrid(district.RootElement);
         using var east=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/tseung-kwan-o-scenery.json"));
-        ExtendDistrictSurvey(east.RootElement);
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
         BuildShaTinTerrain();
@@ -92,21 +145,9 @@ public partial class Main
         }
     }
 
-    private float ShaTinHeightAt(Vector2 at,float[] heights)
-    {
-        if(heights.Length==0)return float.NaN;
-        var grid=(at-_shaTinTerrainOrigin)/_shaTinTerrainStep;
-        if(grid.X<0 || grid.Y<0 || grid.X>_shaTinTerrainColumns-1 || grid.Y>_shaTinTerrainRows-1)return float.NaN;
-        int x=Math.Min((int)grid.X,_shaTinTerrainColumns-2),z=Math.Min((int)grid.Y,_shaTinTerrainRows-2);
-        int a=z*_shaTinTerrainColumns+x,c=a+_shaTinTerrainColumns;
-        float u=grid.X-x,v=grid.Y-z;
-        if(u+v<=1)return heights[a]+(heights[a+1]-heights[a])*u+(heights[c]-heights[a])*v;
-        return heights[c+1]+(heights[c]-heights[c+1])*(1-u)+(heights[a+1]-heights[c+1])*(1-v);
-    }
-
     private static float ShaTinModelHeight(float surveyHeight)=>Mathf.Max(0,surveyHeight-8)*.8f;
-    private float ShaTinSurveyHeight(Vector2 at)=>ShaTinModelHeight(ShaTinHeightAt(at,_shaTinSurvey));
-    private float ShaTinGroundHeight(Vector2 at)=>ShaTinHeightAt(at,_shaTinGround);
+    private float ShaTinSurveyHeight(Vector2 at)=>ShaTinModelHeight(_lionRockSurvey!.HeightAt(at));
+    private float ShaTinGroundHeight(Vector2 at)=>_builtGround?.HeightAt(at)??float.NaN;
     private static float ShaTinFeather(float t){t=Mathf.Clamp(t,0,1);return t*t*(3-2*t);}
     private static Vector2I ShaTinTerrainBin(Vector2 at)=>new(Mathf.FloorToInt(at.X/ShaTinTerrainBinSize),Mathf.FloorToInt(at.Y/ShaTinTerrainBinSize));
 
@@ -129,29 +170,6 @@ public partial class Main
         return cells;
     }
 
-    // The southern seam follows the retained city and keeps the original east-side relief and lots clear.
-    private static readonly (float X,float Z)[] ShaTinSouthernSeam={
-        (-3456,-10100),(-2000,-7680),(-1600,-5975),(-250,-5975),(375,-6075),(820,-5680),(1020,-5780),
-        (1220,-6240),(1540,-6225),(1850,-6440),(2350,-6800),(3500,-6840),(4800,-7140),(6000,-7140)};
-
-    // North-west corners of the 32 m survey cells where the retained land falls short of the seam.
-    // CEDD's mainland and local hydrography confirm these cells are dry, including the sliver at (2080,-6592).
-    private static readonly HashSet<Vector2I> ShaTinDrySeamCells=new() {
-        new(1856,-6432),new(1984,-6528),new(1984,-6496),new(2016,-6528),new(2016,-6496),
-        new(2048,-6560),new(2048,-6528),new(2048,-6496),new(2080,-6592),
-        new(2112,-6624),new(2144,-6624),new(2176,-6656),new(2176,-6624),new(2176,-6592),
-    };
-
-    private static float ShaTinSeamZ(float x)
-    {
-        for(int i=1;i<ShaTinSouthernSeam.Length;i++)
-        {
-            var (from,a)=ShaTinSouthernSeam[i-1];var (to,b)=ShaTinSouthernSeam[i];
-            if(x<=to)return Mathf.Lerp(a,b,Mathf.Clamp((x-from)/(to-from),0,1));
-        }
-        return ShaTinSouthernSeam[^1].Z;
-    }
-
     private Color ShaTinTerrainColor(Vector3 position,Vector3 normal)
     {
         var low=new Color(ShaTinCountryParkAt(new(position.X,position.Z))?"557549":"899166");
@@ -161,106 +179,84 @@ public partial class Main
         return soil.Lerp(new Color("888273"),ShaTinFeather((.84f-normal.Y)/.44f));
     }
 
-    private void BuildShaTinTerrain()
+    // Ease the ground up to the Lion Rock and Sun Tin Wai roads, which the district tables do not include.
+    private void SeatShaTinSpans(HeightGrid ground,(Vector3 From,Vector3 To,float Width)[] spansToShape)
     {
-        int columns=_shaTinTerrainColumns,rows=_shaTinTerrainRows;
-        float step=_shaTinTerrainStep;
-        var vertices=new Vector3[_shaTinSurvey.Length];
-        var normals=new Vector3[vertices.Length];
-        var colors=new Color[vertices.Length];
-        var indices=new List<int>((columns-1)*(rows-1)*6);
-        _shaTinGround=new float[vertices.Length];
-        const float feather=58,underCity=-.16f;
-        var retainedSpans=ShaTinRetainedConnectionSpans().ToArray();
-        var spansToShape=_shaTinSurfaceSpans.Concat(_shaTinPortalSpans).Concat(retainedSpans).ToArray();
-        var cells=ShaTinTerrainIndex(spansToShape,step+feather);
-
-        float ShapeHeight(Vector2 at,float survey,float districtSurvey)
+        const float feather=58;
+        var cells=ShaTinTerrainIndex(spansToShape,ground.Step+feather);
+        for(int i=0;i<ground.Heights.Length;i++)
         {
-            if(at.X>_shaTinLandscapeBounds.End.X && at.Y<_tseungKwanOBounds.Position.Y ||
-               at.Y>_shaTinLandscapeBounds.End.Y && at.X<_tseungKwanOBounds.Position.X)return underCity;
-            float blend=ShaTinFeather((ShaTinSeamZ(at.X)-at.Y)/175);
-            // East of x=5888 there are no old streets to stay flat for. Keep the first
-            // overlapping cell just below the retained flat ground at x=5910.
-            blend=Mathf.Max(blend,ShaTinFeather((at.X-5888)/64));
-            // Tate's Cairn keeps the district's heights: the eastern tile flattens them to meet the old streets.
-            float tatesRidge=ShaTinFeather((at.X-4100)/500)*ShaTinFeather((-at.Y-6730)/190)*ShaTinFeather((districtSurvey-165)/120);
-            float natural=Mathf.Max(Mathf.Lerp(underCity,Mathf.Max(.04f,survey),blend),
-                Mathf.Lerp(underCity,Mathf.Max(.04f,districtSurvey),tatesRidge));
-            // Water has its own clipped bed. Keep dry vertices interpolated
-            // just above the waterline so the promenade follows the bank.
-            if(ShaTinRiverAt(at))natural=ShaTinRiverSurfaceHeight+.04f;
-            if(!cells.TryGetValue(ShaTinTerrainBin(at),out var spans))return natural;
+            // Ground that starts under the flat city stays there.
+            if(ground.Heights[i]<=DistrictUnderCity+.005f)continue;
+            var at=ground.Origin+new Vector2(i%ground.Columns,i/ground.Columns)*ground.Step;
+            if(!cells.TryGetValue(ShaTinTerrainBin(at),out var spans))continue;
             float nearest=float.PositiveInfinity,roadHeight=0,weight=0;
             foreach(int index in spans)
             {
                 var (from,to,width)=spansToShape[index];
-                var axis=new Vector2(to.X-from.X,to.Z-from.Z);
-                float t=Mathf.Clamp((at-new Vector2(from.X,from.Z)).Dot(axis)/Mathf.Max(.001f,axis.LengthSquared()),0,1);
-                float distance=at.DistanceTo(new Vector2(from.X,from.Z)+axis*t)-width/2;
-                if(distance>=nearest || distance>step+feather)continue;
-                nearest=distance;roadHeight=Mathf.Lerp(from.Y,to.Y,t)-.22f;
-                weight=1-ShaTinFeather((distance-step)/feather);
+                var (height,distance)=OnSpan(from,to,at);
+                distance-=width/2;
+                if(distance>=nearest || distance>ground.Step+feather)continue;
+                nearest=distance;roadHeight=height-.22f;
+                weight=1-ShaTinFeather((distance-ground.Step)/feather);
             }
-            return Mathf.Lerp(natural,roadHeight,weight);
+            ground.Heights[i]=Mathf.Lerp(ground.Heights[i],roadHeight,weight);
         }
+    }
 
-        for(int z=0;z<rows;z++)for(int x=0;x<columns;x++)
-        {
-            int i=z*columns+x;
-            var at=_shaTinTerrainOrigin+new Vector2(x,z)*step;
-            float height=ShapeHeight(at,ShaTinModelHeight(_shaTinSurvey[i]),ShaTinModelHeight(_districtOnlySurvey[i]));
-            _shaTinGround[i]=height;
-            vertices[i]=new(at.X,height,at.Y);
-        }
+    private void BuildShaTinTerrain()
+    {
+        var grid=_builtGround!;
+        int columns=grid.Columns,rows=grid.Rows;
+        float step=grid.Step;
+        var heights=grid.Heights;
+        var retainedSpans=ShaTinRetainedConnectionSpans().ToArray();
+        SeatShaTinSpans(grid,_shaTinSurfaceSpans.Concat(_shaTinPortalSpans).Concat(retainedSpans).ToArray());
         // Keep the complete 32 m cells under the new ribbons below the road
         // surface. Dropping intersecting triangles would open holes on bends.
-        var buried=new List<(Vector3 From,Vector3 To,float Width)>();
-        var cuts=new List<Vector2[]>();
+        static Vector2 Plan(Vector3 p)=>new(p.X,p.Z);
         foreach(string id in _districtSpeeds.Keys)
         {
-            var road=HarbourRoads[_harbourRoadIndex[id]];
-            // Retain the park above the buried highway. At each portal trim
-            // the ground inside the 25 cm thickness of the concrete walls.
-            if(road.Tunnel && road.Points.All(p=>p.Y<0))
-            {
-                for(int i=1;i<road.Points.Count;i++)
-                    buried.Add((road.Points[i-1],road.Points[i],road.Width));
-                var outline=Geometry2D.OffsetPolyline(road.Points.Select(Plan).ToArray(),road.Width/2+.12f,
-                    Geometry2D.PolyJoinType.Miter,Geometry2D.PolyEndType.Butt);
-                cuts.Add(outline.Single());
-                continue;
-            }
+            int index=_harbourRoadIndex[id];
+            var road=HarbourRoads[index];
+            // The hills stay whole over a lining. The open parts of a tunnel road lie in the ground like any other.
+            bool bore=_districtBores.TryGetValue(index,out var lining);
             float margin=(road.Width/2+5)/step;
-            foreach(var point in road.Points)
+            for(int k=0;k<road.Points.Count;k++)
             {
-                var grid=(new Vector2(point.X,point.Z)-_shaTinTerrainOrigin)/step;
-                int x0=Math.Max(0,Mathf.FloorToInt(grid.X-margin)),x1=Math.Min(columns-1,Mathf.CeilToInt(grid.X+margin));
-                int z0=Math.Max(0,Mathf.FloorToInt(grid.Y-margin)),z1=Math.Min(rows-1,Mathf.CeilToInt(grid.Y+margin));
+                if(bore && !(k>0 && !lining.Lines(k-1) || k<road.Points.Count-1 && !lining.Lines(k)))continue;
+                var point=road.Points[k];
+                var at=(Plan(point)-grid.Origin)/step;
+                int x0=Math.Max(0,Mathf.FloorToInt(at.X-margin)),x1=Math.Min(columns-1,Mathf.CeilToInt(at.X+margin));
+                int z0=Math.Max(0,Mathf.FloorToInt(at.Y-margin)),z1=Math.Min(rows-1,Mathf.CeilToInt(at.Y+margin));
                 for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++)
                 {
                     int i=z*columns+x;
-                    vertices[i].Y=_shaTinGround[i]=Mathf.Min(_shaTinGround[i],point.Y-.14f);
+                    heights[i]=Mathf.Min(heights[i],point.Y-.14f);
                 }
             }
         }
+        var vertices=new Vector3[heights.Length];
+        for(int i=0;i<vertices.Length;i++)
+            vertices[i]=new(grid.Origin.X+i%columns*step,heights[i],grid.Origin.Y+i/columns*step);
         FitTatesCairnBuildingPads(vertices);
-
-        for(int z=0;z<rows;z++)for(int x=0;x<columns;x++)
+        var lined=new List<(Vector3 From,Vector3 To,float Width)>();
+        var cuts=new List<BoreCut>();
+        foreach(var (index,lining) in _districtBores)
         {
-            int i=z*columns+x;
-            var across=vertices[z*columns+Math.Min(x+1,columns-1)]-vertices[z*columns+Math.Max(0,x-1)];
-            var along=vertices[Math.Min(z+1,rows-1)*columns+x]-vertices[Math.Max(0,z-1)*columns+x];
-            normals[i]=along.Cross(across).Normalized();
-            colors[i]=ShaTinTerrainColor(vertices[i],normals[i]);
+            var road=HarbourRoads[index];
+            for(int i=lining.First;i<lining.Last;i++)lined.Add((road.Points[i],road.Points[i+1],road.Width));
+            SurveyDistrictBore(index,lining,cuts);
         }
 
         // Refine terrain where a coarse triangle would intrude into a bore, pavement, or raised approach.
-        var clearSpans=buried.Concat(_shaTinTunnelSpans).Concat(_shaTinDeckSpans).Concat(_shaTinSurfaceSpans).Concat(retainedSpans).ToArray();
+        var clearSpans=lined.Concat(_shaTinTunnelSpans).Concat(_shaTinDeckSpans).Concat(_shaTinSurfaceSpans).Concat(retainedSpans).ToArray();
         var roadCells=ShaTinTerrainIndex(clearSpans,step*1.5f);
-        var cookedVertices=vertices.ToList();var cookedNormals=normals.ToList();var cookedColors=colors.ToList();
-        int openings=0;
-        static Vector2 Plan(Vector3 p)=>new(p.X,p.Z);
+        var cookedVertices=new List<Vector3>();var cookedNormals=new List<Vector3>();var cookedColors=new List<Color>();
+        var indices=new List<int>();
+        var corners=new Dictionary<int,int>();
+        ShaTinWaterCell? water=null;
+        int faces=0,openings=0;
         bool ConflictsWithRoad(Vector3 a,Vector3 b,Vector3 c,out bool trim)
         {
             trim=false;
@@ -271,94 +267,86 @@ public partial class Main
             foreach(int span in spans)
             {
                 var (from,to,width)=clearSpans[span];
-                bool covered=span<buried.Count+_shaTinTunnelSpans.Count;
-                if(high<Mathf.Min(from.Y,to.Y)-.1f || (covered && low>Mathf.Max(from.Y,to.Y)+ShaTinTunnelHeight+.3f))continue;
+                bool covered=span<lined.Count+_shaTinTunnelSpans.Count;
+                if(high<Mathf.Min(from.Y,to.Y)-.1f || (covered && low>Mathf.Max(from.Y,to.Y)+ShaTinTrimHeight))continue;
                 var closest=Geometry2D.GetClosestPointToSegment(center,Plan(from),Plan(to));
                 if(center.DistanceTo(closest)>=radius+width/2+.35f)continue;
-                trim=span<buried.Count;
+                trim=span<lined.Count;
                 return true;
             }
             return false;
         }
-        int Midpoint(int a,int b)
+        int Vertex(Vector3 position,Vector3 normal,Color color)
         {
             int index=cookedVertices.Count;
-            cookedVertices.Add((cookedVertices[a]+cookedVertices[b])/2);
-            cookedNormals.Add((cookedNormals[a]+cookedNormals[b]).Normalized());
-            cookedColors.Add(cookedColors[a].Lerp(cookedColors[b],.5f));
+            cookedVertices.Add(position);cookedNormals.Add(normal);cookedColors.Add(color);
             return index;
         }
+        // Normals come from the whole lattice, so the chunks shade as one surface.
+        int Corner(int x,int z)
+        {
+            int i=z*columns+x;
+            if(corners.TryGetValue(i,out int index))return index;
+            var across=vertices[z*columns+Math.Min(x+1,columns-1)]-vertices[z*columns+Math.Max(0,x-1)];
+            var along=vertices[Math.Min(z+1,rows-1)*columns+x]-vertices[Math.Max(0,z-1)*columns+x];
+            var normal=along.Cross(across).Normalized();
+            return corners[i]=Vertex(vertices[i],normal,ShaTinTerrainColor(vertices[i],normal));
+        }
+        int Midpoint(int a,int b)=>Vertex((cookedVertices[a]+cookedVertices[b])/2,
+            (cookedNormals[a]+cookedNormals[b]).Normalized(),cookedColors[a].Lerp(cookedColors[b],.5f));
         void AddGroundFace(int a,int b,int c,bool trim=false)
         {
-            var at=Plan(cookedVertices[a]);var next=Plan(cookedVertices[b]);var last=Plan(cookedVertices[c]);
-            ShaTinWaterBody? water=null;
-            Godot.Collections.Array<Vector2[]> dry;
-            if(trim)
-            {
-                // Even a 4 m triangle can touch both bores. Work in the
-                // triangle's local coordinates just as for the shoreline.
-                dry=new(){new[]{Vector2.Zero,next-at,last-at}};
-                foreach(var cut in cuts)
-                {
-                    var outline=cut.Select(p=>p-at).ToArray();
-                    var parts=new Godot.Collections.Array<Vector2[]>();
-                    foreach(var ring in dry)parts.AddRange(Geometry2D.ClipPolygons(ring,outline));
-                    dry=parts;
-                }
-            }
-            else if(!TryClipShaTinWaterTriangle(at,next,last,out water,out dry))
+            var shore=water;
+            if(!trim && shore==null)
             {
                 indices.Add(a);indices.Add(b);indices.Add(c);
                 return;
             }
-            var ab=next-at;var ac=last-at;
-            float area=ab.Cross(ac);
-            int Vertex(Vector3 position,Vector3 normal,Color color)
+            // Clip in the triangle's local coordinates. Even a 4 m triangle can touch both bores.
+            var at=Plan(cookedVertices[a]);var ab=Plan(cookedVertices[b])-at;var ac=Plan(cookedVertices[c])-at;
+            var dry=trim?TrimToBores(cuts,cookedVertices[a],cookedVertices[b],cookedVertices[c]):new() {new[]{Vector2.Zero,ab,ac}};
+            foreach(var part in shore?.Parts??Enumerable.Empty<Vector2[]>())
             {
-                int index=cookedVertices.Count;
-                cookedVertices.Add(position);cookedNormals.Add(normal);cookedColors.Add(color);
-                return index;
+                var outline=part.Select(p=>p-at).ToArray();
+                var parts=new List<Vector2[]>();
+                foreach(var ring in dry)parts.AddRange(Geometry2D.ClipPolygons(ring,outline));
+                dry=parts;
             }
+            float area=ab.Cross(ac);
             int GroundVertex(Vector2 local)
             {
+                if(local==Vector2.Zero)return a;
+                if(local==ab)return b;
+                if(local==ac)return c;
                 float u=local.Cross(ac)/area,v=ab.Cross(local)/area,w=1-u-v;
                 var position=cookedVertices[a]*w+cookedVertices[b]*u+cookedVertices[c]*v;
-                var plan=at+local;
-                // The coarse survey interpolation can undershoot the smaller reservoir's shore.
-                if(water is {IsReservoir:true} && position.Y<water.SurfaceHeight && IsShaTinWaterBank(water,plan,plan))
-                    position.Y=water.SurfaceHeight;
-                else
-                {
-                    if(local==Vector2.Zero)return a;
-                    if(local==ab)return b;
-                    if(local==ac)return c;
-                }
                 var normal=(cookedNormals[a]*w+cookedNormals[b]*u+cookedNormals[c]*v).Normalized();
-                var color=cookedColors[a]*w+cookedColors[b]*u+cookedColors[c]*v;
-                return Vertex(new(plan.X,position.Y,plan.Y),normal,color);
+                return Vertex(new(at.X+local.X,position.Y,at.Y+local.Y),normal,cookedColors[a]*w+cookedColors[b]*u+cookedColors[c]*v);
             }
             foreach(var ring in dry)
             {
-                var faces=Geometry2D.TriangulatePolygon(ring);
-                if(faces.Length==0 || Geometry2D.IsPolygonClockwise(ring))
-                    throw new InvalidOperationException($"Invalid ground fragment at {water?.NodeName??"tunnel"} near {at}");
+                if(Mathf.Abs(PlanArea(ring))<.002f)continue;
+                var triangles=Geometry2D.TriangulatePolygon(ring);
+                if(triangles.Length==0 || Geometry2D.IsPolygonClockwise(ring))
+                    throw new InvalidOperationException($"Invalid ground fragment at {shore?.Body.Name??"tunnel"} near {at}");
                 var points=ring.Select(GroundVertex).ToArray();
-                for(int i=0;i<faces.Length;i+=3)
+                for(int i=0;i<triangles.Length;i+=3)
                 {
-                    indices.Add(points[faces[i]]);indices.Add(points[faces[i+1]]);indices.Add(points[faces[i+2]]);
+                    indices.Add(points[triangles[i]]);indices.Add(points[triangles[i+1]]);indices.Add(points[triangles[i+2]]);
                 }
-                if(water==null)continue;
+                if(shore==null)continue;
+                float bed=shore.Body.Bed;
                 for(int i=0;i<points.Length;i++)
                 {
                     var from=cookedVertices[points[i]];var to=cookedVertices[points[(i+1)%points.Length]];
                     var direction=Plan(to)-Plan(from);
-                    bool upFrom=from.Y>water.BedHeight+.001f,upTo=to.Y>water.BedHeight+.001f;
-                    if((!upFrom && !upTo) || direction.LengthSquared()<.000001f || !IsShaTinWaterBank(water,Plan(from),Plan(to)))continue;
+                    bool upFrom=from.Y>bed+.001f,upTo=to.Y>bed+.001f;
+                    if((!upFrom && !upTo) || direction.LengthSquared()<.000001f || !shore.IsBank(Plan(from),Plan(to)))continue;
                     var facing=new Vector3(direction.Y,0,-direction.X).Normalized();
                     var color=new Color("77705d");
                     int topA=Vertex(from,facing,color),topB=Vertex(to,facing,color);
-                    int bedA=Vertex(new(from.X,water.BedHeight,from.Z),facing,color);
-                    int bedB=Vertex(new(to.X,water.BedHeight,to.Z),facing,color);
+                    int bedA=Vertex(new(from.X,bed,from.Z),facing,color);
+                    int bedB=Vertex(new(to.X,bed,to.Z),facing,color);
                     if(upTo){indices.Add(topA);indices.Add(bedB);indices.Add(topB);}
                     if(upFrom){indices.Add(topA);indices.Add(bedA);indices.Add(bedB);}
                 }
@@ -381,36 +369,95 @@ public partial class Main
             AddFace(a,ab,ca,depth-1);AddFace(ab,b,bc,depth-1);
             AddFace(ca,bc,c,depth-1);AddFace(ab,bc,ca,depth-1);
         }
-        for(int z=0;z<rows-1;z++)for(int x=0;x<columns-1;x++)
-        {
-            int a=z*columns+x,b=a+1,c=a+columns,d=c+1;
-            bool underRetainedCity=vertices[a].Y==underCity && vertices[b].Y==underCity && vertices[c].Y==underCity && vertices[d].Y==underCity;
-            if(underRetainedCity && !(step==32 && ShaTinDrySeamCells.Contains(new((int)vertices[a].X,(int)vertices[a].Z))))continue;
-            AddFace(a,b,c,3);AddFace(b,d,c,3);
-        }
 
-        var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex]=cookedVertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal]=cookedNormals.ToArray();
-        arrays[(int)Mesh.ArrayType.Color]=cookedColors.ToArray();
-        arrays[(int)Mesh.ArrayType.Index]=indices.ToArray();
-        var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
         var material=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.96f,
-            AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/park-ground.png"),Uv1Triplanar=true,Uv1Scale=new(.17f,.17f,.17f)};
-        var terrain=new MeshInstance3D {Name="ShaTinCountrysideGround",Mesh=mesh,MaterialOverride=material};
+            AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/park-ground.png"),
+            Uv1Triplanar=true,Uv1WorldTriplanar=true,Uv1Scale=new(.17f,.17f,.17f)};
+        var terrain=new Node3D {Name="ShaTinCountrysideGround"};
         AddChild(terrain);
         var body=new StaticBody3D {Name="TerrainSupport"};terrain.AddChild(body);
-        body.AddChild(new CollisionShape3D {Shape=mesh.CreateTrimeshShape()});
-        GD.Print($"ANTILA_SHA_TIN_TERRAIN: {columns}×{rows} LandsD survey samples, {indices.Count/3} ground faces, {openings} road-cut triangles, peak {_shaTinGround.Max():0.0} m");
+        for(int top=0;top<rows-1;top+=ShaTinChunkCells)
+        for(int left=0;left<columns-1;left+=ShaTinChunkCells)
+        {
+            corners.Clear();cookedVertices.Clear();cookedNormals.Clear();cookedColors.Clear();indices.Clear();
+            for(int z=top;z<Math.Min(top+ShaTinChunkCells,rows-1);z++)
+            for(int x=left;x<Math.Min(left+ShaTinChunkCells,columns-1);x++)
+            {
+                // The baked grid says where ground is drawn: road lowering can take a whole cell below the city.
+                if(!_districtGround!.Covers(x,z))continue;
+                _shaTinWaterCells.TryGetValue(new(x,z),out water);
+                if(water is {Parts:null})continue;
+                int a=Corner(x,z),b=Corner(x+1,z),c=Corner(x,z+1),d=Corner(x+1,z+1);
+                AddFace(a,b,c,3);AddFace(b,d,c,3);
+            }
+            if(indices.Count==0)continue;
+            // Chunk-local vertices keep single precision at the far edge of the lattice.
+            var corner=new Vector3(grid.Origin.X+left*step,0,grid.Origin.Y+top*step);
+            var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex]=cookedVertices.Select(p=>p-corner).ToArray();
+            arrays[(int)Mesh.ArrayType.Normal]=cookedNormals.ToArray();
+            arrays[(int)Mesh.ArrayType.Color]=cookedColors.ToArray();
+            arrays[(int)Mesh.ArrayType.Index]=indices.ToArray();
+            var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+            terrain.AddChild(new MeshInstance3D {Position=corner,Mesh=mesh,MaterialOverride=material});
+            body.AddChild(new CollisionShape3D {Position=corner,Shape=mesh.CreateTrimeshShape()});
+            faces+=indices.Count/3;
+        }
+        GD.Print($"ANTILA_SHA_TIN_TERRAIN: {columns}×{rows} district lattice, {faces} ground faces in {body.GetChildCount()} chunks, {openings} road-cut triangles, peak {heights.Max():0.0} m");
     }
 
-    private void CheckShaTinTerrain()
+    // True away from every road, whose ground is refined, cut or lowered.
+    private Func<Vector2,bool> DistrictRoadClearance()
     {
-        if(!HasShaTinCountryside || !HasShaTinDrive)throw new Exception("Sha Tin countryside and the Lion Rock Tunnel drive must be available");
+        const float reach=24;
+        var spans=HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray();
+        var cells=ShaTinTerrainIndex(spans,reach);
+        return at=>!cells.TryGetValue(ShaTinTerrainBin(at),out var near) || near.All(i=>
+            at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,new(spans[i].From.X,spans[i].From.Z),new(spans[i].To.X,spans[i].To.Z)))>spans[i].Width/2+reach);
+    }
+
+    // Rays across the lattice. The ground is solid where it is drawn, also along the chunk borders.
+    private void CheckDistrictGround(PhysicsDirectSpaceState3D space)
+    {
+        var grid=_builtGround!;
+        var open=DistrictRoadClearance();
+        using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
+        bool Dry(int x,int z)=>_districtGround!.Covers(x,z) && !_shaTinWaterCells.ContainsKey(new(x,z));
+        int Probe(float x,float z)
+        {
+            var at=grid.Origin+new Vector2(x,z)*grid.Step;
+            if(!open(at))return 0;
+            float height=grid.HeightAt(at);
+            // The flat city's own ground lies at zero.
+            if(Mathf.Abs(height)<.03f)return 0;
+            ray.From=new(at.X,height+.02f,at.Y);ray.To=new(at.X,height-.1f,at.Y);
+            using var hit=space.IntersectRay(ray);
+            if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="ShaTinCountrysideGround" ||
+                Mathf.Abs(hit["position"].AsVector3().Y-height)>.02f)
+                throw new InvalidOperationException($"District ground is missing at ({at.X:0.00}, {height:0.00}, {at.Y:0.00})");
+            return 1;
+        }
+        int spread=0,borders=0;
+        for(int z=3;z<grid.Rows-1;z+=13)for(int x=5;x<grid.Columns-1;x+=17)
+            if(Dry(x,z))spread+=Probe(x+.3f,z+.6f);
+        for(int x=ShaTinChunkCells;x<grid.Columns-1;x+=ShaTinChunkCells)
+        for(int z=0;z<grid.Rows-1;z++)
+            if(Dry(x-1,z) && Dry(x,z))borders+=Probe(x,z+.4f);
+        for(int z=ShaTinChunkCells;z<grid.Rows-1;z+=ShaTinChunkCells)
+        for(int x=0;x<grid.Columns-1;x++)
+            if(Dry(x,z-1) && Dry(x,z))borders+=Probe(x+.4f,z);
+        if(spread<500 || borders<3000)throw new InvalidOperationException($"Too few ground probes, {spread} and {borders}");
+        GD.Print($"ANTILA_DISTRICT_GROUND_OK: {spread} spread probes and {borders} along chunk borders");
+    }
+
+    private async Task CheckShaTinTerrain()
+    {
+        if(!HasShaTinDrive)throw new Exception("The Lion Rock Tunnel drive must be available");
         var space=GetWorld3D().DirectSpaceState;
+        CheckDistrictGround(space);
+        await CheckDistrictWater(space);
         CheckShaTinRiver(space);
         CheckTaiWaiArrival();
-        CheckShaTinReservoirs(space);
         foreach(var (at,min,max) in new[]{(new Vector2(1528.33f,-6454.70f),270f,410f),
                                          (new Vector2(4681.21f,-6983.21f),350f,465f),
                                          (new Vector2(898,-8500),0f,105f),(new Vector2(1558,-9720),0f,45f)})
@@ -423,8 +470,9 @@ public partial class Main
                 MathF.Abs(hit["position"].AsVector3().Y-height)>.06f)
                 throw new Exception($"Sha Tin terrain at {at} needs surveyed relief and mesh support, got {height:0.00} m");
         }
-        foreach(var at in new[]{new Vector3(1867.17f,0,-6418.65f),new Vector3(2018.82f,0,-6519.76f),new Vector3(2156,0,-6622.52f)})
+        foreach(var plan in new[]{new Vector2(1867.17f,-6418.65f),new Vector2(2018.82f,-6519.76f),new Vector2(2156,-6622.52f)})
         {
+            var at=new Vector3(plan.X,ShaTinGroundHeight(plan),plan.Y);
             using var seam=PhysicsRayQueryParameters3D.Create(at+Vector3.Up,at-Vector3.Up,1);
             using var hit=space.IntersectRay(seam);
             if(hit.Count==0)throw new Exception($"The dry Sha Tin seam needs terrain support at {at}");

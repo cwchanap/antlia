@@ -204,8 +204,10 @@ public partial class Main
 
     private void CheckKwunTongTownCentreBackdrop()
     {
-        var inland=new[]{new Vector3(5530,0,-1650),new Vector3(5545,0,-1775),new Vector3(5725,0,-1910),new Vector3(5400,0,-2375),
+        var inland=new[]{new Vector3(5530,0,-1650),new Vector3(5545,0,-1775),new Vector3(5400,0,-2375),
             new Vector3(5545,0,-1320),new Vector3(5530,0,-1020),new Vector3(5545,0,-780)};
+        // Past the city's east edge the district ground takes over from the backdrop.
+        var past=new Vector3(5725,0,-1910);
         var sea=new[]{new Vector3(4860,0,-1420),new Vector3(4920,0,-1531.47f),new Vector3(5545,0,-770),new Vector3(5320,0,-970)};
         var faces=WorldSurfaceFaces(RequireVisibleHarbourSurface("KwunTongTownBackdrop"));
         var space=GetWorld3D().DirectSpaceState;
@@ -223,7 +225,17 @@ public partial class Main
             if(hit.Count!=0 || CoversHorizontalSurface(faces,at+Vector3.Down*.15f))
                 throw new Exception($"Surveyed sea at {at} must stay free of ground and backdrop");
         }
-        CheckVisualWaterCoverage(sea,inland);
-        GD.Print($"ANTILA_KWUN_TONG_TOWN_BACKDROP_OK: {inland.Length} surveyed dry backdrop probes and {sea.Length} surveyed sea probes, all collision-free");
+        CheckVisualWaterCoverage(sea,inland.Append(past).ToArray());
+        CheckDistrictGroundContinues(new(past.X,past.Z));
+        void CheckClear(float x,float z)
+        {
+            if(DistrictGroundAt(new(x,z)) && CoversHorizontalSurface(faces,new(x,-.15f,z)))
+                throw new Exception($"Backdrop remains under the district ground at ({x}, {z})");
+        }
+        CheckClear(past.X,past.Z);
+        var bounds=RequireVisibleHarbourSurface("KwunTongTownBackdrop").GetAabb();
+        for(float x=bounds.Position.X+1;x<bounds.End.X;x+=9)
+        for(float z=bounds.Position.Z+1;z<bounds.End.Z;z+=9)CheckClear(x,z);
+        GD.Print($"ANTILA_KWUN_TONG_TOWN_BACKDROP_OK: {inland.Length} surveyed dry backdrop probes and {sea.Length} surveyed sea probes, all collision-free; none left under the district ground");
     }
 }
