@@ -587,15 +587,18 @@ public partial class Main
             Roughness=.82f,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
         var concrete=Formwork();
         concrete.CullMode=BaseMaterial3D.CullModeEnum.Disabled;
-        FitTunnel(points.GetRange(first,last-first+1),width);
+        int own=_harbourRoadIndex[id];
+        FitTunnel(points.GetRange(first,last-first+1),width,own);
         for(int k=0;k<pieces.Length;k++)
         {
             var (from,to)=pieces[k];
             var line=points.GetRange(from,to-from+1);
             var sides=right[from..(to+1)];var along=stations[from..(to+1)];
             var name=pieces.Length==1?id:$"{id}_{k}";
-            BuildShaTinStrip(model,"ShaTinWallLeft_"+name,line,sides,along,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2);
-            BuildShaTinStrip(model,"ShaTinWallRight_"+name,line,sides,along,edge,.035f,edge,ShaTinTunnelHeight,tiles,2);
+            Func<int,IEnumerable<(float,float)>> Wall(float offset)
+                =>i=>ClearWall(line[i-1]+sides[i-1]*offset,line[i]+sides[i]*offset,own);
+            BuildShaTinStrip(model,"ShaTinWallLeft_"+name,line,sides,along,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2,parts:Wall(-edge));
+            BuildShaTinStrip(model,"ShaTinWallRight_"+name,line,sides,along,edge,.035f,edge,ShaTinTunnelHeight,tiles,2,parts:Wall(edge));
             BuildShaTinStrip(model,"ShaTinCeiling_"+name,line,sides,along,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
         }
         void Portal(Vector3 at,Vector3 forward,string suffix)
@@ -634,7 +637,8 @@ public partial class Main
 
     private static void BuildShaTinStrip(Node3D parent,string name,List<Vector3> points,Vector3[] right,float[] stations,
         float left,float leftHeight,float rightEdge,float rightHeight,Material material,uint layer,bool collidable=true,
-        float trim=0,(float[] Left,float[] Right)? insets=null,bool followGrade=false,SurfaceTool? banks=null)
+        float trim=0,(float[] Left,float[] Right)? insets=null,bool followGrade=false,SurfaceTool? banks=null,
+        Func<int,IEnumerable<(float From,float To)>>? parts=null)
     {
         using var surface=new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -666,8 +670,12 @@ public partial class Main
                 surface.SetUV(new(along,across));
                 surface.AddVertex(point);
             }
-            Vertex(a,first,0);Vertex(b,last,0);Vertex(c,first,width/3);
-            Vertex(c,first,width/3);Vertex(b,last,0);Vertex(d,last,width/3);
+            foreach(var (from,to) in parts?.Invoke(i)??new[]{(0f,1f)})
+            {
+                float near=Mathf.Lerp(first,last,from),far=Mathf.Lerp(first,last,to);
+                Vertex(a.Lerp(b,from),near,0);Vertex(a.Lerp(b,to),far,0);Vertex(c.Lerp(d,from),near,width/3);
+                Vertex(c.Lerp(d,from),near,width/3);Vertex(a.Lerp(b,to),far,0);Vertex(c.Lerp(d,to),far,width/3);
+            }
         }
         var mesh=surface.Commit();
         if(mesh==null || mesh.GetSurfaceCount()==0)return;

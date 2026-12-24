@@ -130,8 +130,7 @@ public partial class Main
             Roughness=.96f,VertexColorUseAsAlbedo=true,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
         var joints=new Dictionary<Vector3,List<(DistrictStrip Strip,int End,int Sign)>>();
         var strips=new List<DistrictStrip>();
-        var roadSpans=HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray();
-        var roadCells=ShaTinTerrainIndex(roadSpans,0);
+        var (roadSpans,_,roadCells)=EveryRoadSpan();
         foreach(string id in _districtSpeeds.Keys)
         {
             int index=_harbourRoadIndex[id];
@@ -259,7 +258,7 @@ public partial class Main
             bool structure=false;
             foreach(var piece in open)
                 for(int i=piece.From+1;i<=piece.To;i++)
-                    structure|=AddDistrictStructure(decks,piece.Strip,i,roadSpans,roadCells);
+                    structure|=AddDistrictStructure(decks,piece.Strip,i);
             if(structure)
             {
                 decks.Index();
