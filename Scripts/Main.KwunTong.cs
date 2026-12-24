@@ -234,8 +234,9 @@ public partial class Main
         }
         CheckClear(past.X,past.Z);
         var bounds=RequireVisibleHarbourSurface("KwunTongTownBackdrop").GetAabb();
-        for(float x=bounds.Position.X+1;x<bounds.End.X;x+=9)
-        for(float z=bounds.Position.Z+1;z<bounds.End.Z;z+=9)CheckClear(x,z);
+        // Off the lines of the 32 m ground grid: a point on one also touches a cell without ground, where the backdrop stays.
+        for(float x=bounds.Position.X+1.3f;x<bounds.End.X;x+=9)
+        for(float z=bounds.Position.Z+1.3f;z<bounds.End.Z;z+=9)CheckClear(x,z);
         GD.Print($"ANTILA_KWUN_TONG_TOWN_BACKDROP_OK: {inland.Length} surveyed dry backdrop probes and {sea.Length} surveyed sea probes, all collision-free; none left under the district ground");
     }
 }
