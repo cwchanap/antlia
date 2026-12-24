@@ -24,7 +24,7 @@ The [building extract](../Data/sun-tin-wai-building-source.geojson) contains 297
 
 At Chun Shek the two carriageways narrow along their inner edges. The road surface, edge paint and retaining wall follow the same divider. At the upper fork the through sections share one mesh edge across the entrance to the terminus.
 
-The hill profile eases into the climb over 36 m beyond the level junctions. The two ends of a long bus can be on different slopes at the same time. On raised roads, hill roads and tunnels the controller measures the road 4.5 m ahead of and behind the bus centre to set its pitch. Where one end is off the road, it takes the flat city ground at the foot of a ramp, and otherwise carries on the slope between the other end and the middle. On flat streets it uses the contact normal. The bus still collides with the same road, building and scenery geometry.
+The hill profile eases into the climb over 36 m beyond the level junctions. The two ends of a long bus can be on different slopes at the same time. On raised roads, hill roads and tunnels the controller measures the road 4.5 m ahead of and behind the bus centre to set its pitch. Where an end is off the road, it takes the ground there, as at the foot of a ramp, and otherwise carries on the slope between the other end and the middle. On city streets and hillsides both ends take the ground. Only on other surfaces does it use the contact normal. The bus still collides with the same road, building and scenery geometry.
 
 ## Government sources and game geometry
 

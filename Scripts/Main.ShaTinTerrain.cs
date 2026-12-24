@@ -375,7 +375,7 @@ public partial class Main
             Uv1Triplanar=true,Uv1WorldTriplanar=true,Uv1Scale=new(.17f,.17f,.17f)};
         var terrain=new Node3D {Name="ShaTinCountrysideGround"};
         AddChild(terrain);
-        var body=new StaticBody3D {Name="TerrainSupport"};terrain.AddChild(body);
+        var body=new StaticBody3D {Name="TerrainSupport",CollisionLayer=1|BusController.GroundSurface};terrain.AddChild(body);
         for(int top=0;top<rows-1;top+=ShaTinChunkCells)
         for(int left=0;left<columns-1;left+=ShaTinChunkCells)
         {
@@ -458,6 +458,7 @@ public partial class Main
         await CheckDistrictWater(space);
         CheckShaTinRiver(space);
         CheckTaiWaiArrival();
+        await CheckHillFoot();
         foreach(var (at,min,max) in new[]{(new Vector2(1528.33f,-6454.70f),270f,410f),
                                          (new Vector2(4681.21f,-6983.21f),350f,465f),
                                          (new Vector2(898,-8500),0f,105f),(new Vector2(1558,-9720),0f,45f)})
@@ -494,6 +495,21 @@ public partial class Main
         Hud.CheckFreeDriveGuideMap(guide);
         CheckShaTinSpeedLimits();
         GD.Print("ANTILA_SHA_TIN_TERRAIN_OK: Lion Rock, Tate's Cairn, Sha Tin lowland, solid surveyed ground and the physical '=' guide");
+    }
+
+    // The old flat ground carries on just below the foot of the hills behind Kowloon. The tilt has to follow the hill.
+    private async Task CheckHillFoot()
+    {
+        var at=new Vector2(-766,-5476);
+        float Height(Vector2 offset)=>ShaTinGroundHeight(at+offset);
+        var uphill=new Vector2(Height(new(1,0))-Height(new(-1,0)),Height(new(0,1))-Height(new(0,-1))).Normalized();
+        var reach=uphill*VehicleProfile.Bus.PitchSpan;
+        float slope=Mathf.Atan2(Height(reach)-Height(-reach),reach.Length()*2);
+        Bus.ResetAt(new(at.X,Height(default),at.Y),Mathf.Atan2(-uphill.X,-uphill.Y));Bus.AutomaticTest=true;
+        for(int i=0;i<40;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        float pitch=Bus.Rotation.X;Bus.AutomaticTest=false;
+        if(slope<.08f || !Bus.IsOnFloor() || Mathf.Abs(pitch-slope)>.02f)
+            throw new Exception($"Wrong tilt at the foot of a hill at {Bus.Position}: {pitch:0.000}, expected {slope:0.000}");
     }
 
     private async void CaptureShaTinCountryside()
