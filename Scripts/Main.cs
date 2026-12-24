@@ -218,6 +218,7 @@ public partial class Main : Node3D
         _vehicleMeshes=Bus.FindChildren("*","MeshInstance3D",true,false).Concat(_cab.FindChildren("*","MeshInstance3D",true,false)).Cast<MeshInstance3D>().ToArray();
     }
 
+    // Call once per launch: the input map is global and nothing here guards against adding a key twice.
     private static void RegisterInput()
     {
         foreach (var (name, key) in new (string, Key)[] {
