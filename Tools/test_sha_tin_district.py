@@ -24,6 +24,7 @@ import district_ground as ground
 import district_network as network
 from fetch_district_survey import access_record
 from import_map import ORIGIN
+from import_sha_tin_district import SHOULDERS
 
 # Everything the three importers read from Data. They must not need a previous bake.
 INPUTS = ("cross-harbour-runtime.json", "district-elevation-source.json", "district-landscape-source.json",
@@ -188,6 +189,54 @@ class RoadTest(unittest.TestCase):
                 steep.append((r["id"], round(float(excess.max()), 4)))
         self.assertEqual(steep, [], "sections over 8.5%")
 
+    def test_no_sharp_crests_or_dips(self):
+        """The first and the last axle of a bus are 7.3 m apart, and the game lets no tyre hang more than 16 cm over the road."""
+        arms = defaultdict(list)
+        for r in district_roads():
+            for line in (r["points"], r["points"][::-1]):
+                arms[tuple(line[0])].append(line)
+        sharp = []
+        for r in district_roads():
+            line = r["points"]
+            for _ in range(2):  # go on past the joint at either end, where only one other section meets it
+                line = line[::-1]
+                onward = [arm for arm in arms[tuple(line[-1])] if arm[1] != line[-2]]
+                if len(onward) == 1:
+                    line = line + onward[0][1:4]
+            p, share = np.array(line), np.linspace(0, 1, 8)
+            station = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, [0, 2]], axis=0).T))]
+            at = np.arange(0, station[-1]-7.3, .5)[:, None] + 7.3*share
+            height = np.interp(at, station, p[:, 1])
+            gap = np.abs(height - height[:, :1]*(1-share) - height[:, -1:]*share).max(initial=0)
+            if gap > .11:
+                sharp.append((r["id"], round(float(gap), 3)))
+        self.assertEqual(sharp, [], "(section, metres between a tyre and the road)")
+
+    def test_overlapping_lanes_are_level(self):
+        """Two carriageways that overlap show one surface. Compare their heights halfway between the centrelines."""
+        roads = district_roads()
+        lines = np.array([network.points_line(r["points"]) for r in roads])
+        points = sh.points(np.array([(p[0], p[2]) for r in roads for p in r["points"]]))
+        own = np.repeat(np.arange(len(roads)), [len(r["points"]) for r in roads])
+        at, other = sh.STRtree(lines).query(points, predicate="dwithin", distance=network.LANES-.25)  # their edges may touch
+        at, other = at[own[at] != other], other[own[at] != other]
+        across = sh.line_interpolate_point(lines[other], sh.line_locate_point(lines[other], points[at]))
+        middle = sh.points((sh.get_coordinates(points[at])+sh.get_coordinates(across))/2)
+        beside, height = np.ones(len(at), bool), []
+        for line in (lines[own[at]], lines[other]):
+            along = sh.line_locate_point(line, middle)
+            beside &= (along > .01) & (along < sh.length(line)-.01)
+            height.append(sh.get_z(sh.line_interpolate_point(line, along)))
+        step = abs(height[0]-height[1])
+        same = beside & (step < 2)  # else one of them is a bridge or a tunnel
+        self.assertGreater(same.sum(), 10_000)
+        stepped = defaultdict(float)
+        for a, b, d in zip(own[at[same]], other[same], step[same]):
+            pair = tuple(sorted((roads[a]["id"], roads[b]["id"])))
+            if d > (network.SHOULDER if pair in SHOULDERS else network.LEVEL)+.02:
+                stepped[pair] = max(stepped[pair], round(float(d), 3))
+        self.assertEqual(dict(stepped), {}, "metres between the surfaces of two sections")
+
     def test_crossings_have_headroom(self):
         rows = {int(r["id"][3:]): r for r in kowloon_roads() if r["id"].startswith("TD_")}
         rows |= {r["id"]: r for r in (*table("sha-tin-road-profiles")["roads"], *district_roads())}
@@ -228,7 +277,7 @@ class RoadTest(unittest.TestCase):
                 over = np.where(in_city, np.maximum(over, 0), over)
                 station = np.r_[0, np.cumsum(np.hypot(*np.diff(xz, axis=0).T))]
                 shown = station[over-y < network.LINING]
-                self.assertLess(np.minimum(shown, station[-1]-shown).max(initial=0), 100, "no cover far from the portals")
+                self.assertLess(np.minimum(shown, station[-1]-shown).max(initial=0), 80, "no cover far from the portals")
                 through = in_city & (y > -network.LINING) & (y < .3)
                 self.assertTrue(sh.contains_xy(openings(), *xz[through].T).all(), "flat ground across the bore")
 

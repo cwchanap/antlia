@@ -75,16 +75,16 @@ The district meets the retained Tai Wai roads at 41 joins and the retained Kowlo
 
 | Road | Length of sections | Lined |
 | --- | ---: | ---: |
-| Tate's Cairn Tunnel | 8.06 km | 7.81 km |
-| Tsing Sha Highway | 6.32 km | 6.09 km |
+| Tate's Cairn Tunnel | 8.06 km | 7.82 km |
+| Tsing Sha Highway | 6.32 km | 6.10 km |
 | Shing Mun Tunnel | 5.34 km | 5.29 km |
 | Ma On Shan Bypass | 0.39 km | 0.35 km |
 
 Each carriageway counts separately. TD gives no depth. The bake runs each bore from portal to portal and dives under the ground as soon as the grade allows, aiming for 7.2 m from the ground down to the road.
 
-The lining is 5.6 m high and begins where the road is 5.8 m below the ground. In front of it the road runs in an open cut, 152 m long at the south portal of Tate's Cairn Tunnel. Near the mouths the slope can be lower than the lining, and its concrete shows, up to 92 m from a mouth. At the fork at the Sha Tin end of the Tsing Sha Highway the lining stops 16 m early, to keep its piers out of the lane that turns off. Seven more Tsing Sha Highway sections that TD marks as tunnels (0.77 km in all) have too little cover and are open roads in the game.
+The lining is 5.6 m high and begins where the road is 5.8 m below the ground. In front of it the road runs in an open cut, 148 m long at the south portal of Tate's Cairn Tunnel. Near the mouths the slope can be lower than the lining, and its concrete shows, up to 72 m from a mouth. Where the carriageway of another road runs into a lining from the side, as at the fork at the Sha Tin end of the Tsing Sha Highway, the side wall, its fittings, the outer shell and the portal pier are left out along that stretch. Seven more Tsing Sha Highway sections that TD marks as tunnels (0.77 km in all) have too little cover and are open roads in the game.
 
-Where a road goes down through the flat city ground, the road table lists the opening to cut out of that ground (6 openings, one around two islands that stay) and the lines of its retaining walls (11 walls). The faces of that ground are up to 3 km long. A bus would catch on an edge that the next face does not share, so the game puts new corners only on the outlines. Where a ramp comes up through the ground, vehicles ride over its edge.
+Where a road goes down through the flat city ground, the road table lists the opening to cut out of that ground (6 openings, one around two islands that stay) and the lines of its retaining walls (11 walls). The faces of that ground are up to 3 km long. An edge that the next face does not share can show as a crack, so the game puts new corners only on the outlines. Where a ramp comes up through the ground, vehicles ride over its edge.
 
 ## How heights are fitted
 
@@ -92,15 +92,16 @@ Government centrelines have no heights. TD's elevation value only says which roa
 
 - Each road starts from the terrain. Game height is 80% of the surveyed height above 8 m HKPD, eased down to street level near the flat city.
 - The fit keeps junctions level, shares cuttings and embankments, and aims for grades of 7.7%. Five sections at Hung Mui Kuk and the Lion Rock Tunnel interchange are steeper, because the older roads they meet are. No span in the table exceeds 8.5%.
-- At crossings the fit aims for 6.25 m between road surfaces. The lowest of the 296 crossings in the table has 6.01 m.
+- Crests and dips are rounded so that a bus with 7.3 m between its axles has at most 10 cm of air under a wheel. Carriageways that overlap lie within 3 cm of each other, and those that only share a shoulder within 10 cm.
+- At crossings the fit aims for 6.25 m between road surfaces. The lowest of the 296 crossings in the table has 6.07 m.
 - A road over water stays at least 2.4 m above it.
-- Road heights run from -7.2 m to 314.6 m in the game.
+- Road heights run from -7.3 m to 314.8 m in the game.
 
 ## Cuttings and retaining walls
 
 The ground stays at least 14 cm below a road out to 5 m beyond its edge. Above that, hills rise in a cutting of up to 1.1 m per metre. Below a road the ground may drop 6 m before an embankment (0.65 m per metre) fills it. Bridge decks and retained city streets raise no embankment.
 
-Where one road runs close above another on a slope, the ground follows the lower road and the upper one is left on a vertical face. The tallest is about 26 m, on Tai Po Road at Sha Tin Heights (near x -250, z -8030). Beside 38 road sections the ground within 5 m of the edge is more than 10 m below the road.
+Where one road runs close above another on a slope, the ground follows the lower road and the upper one is left on a vertical face. The tallest is about 27 m, on Tai Po Road at Sha Tin Heights (near x -250, z -8020). Beside 37 road sections the ground within 5 m of the edge is more than 10 m below the road.
 
 ## Terrain
 
@@ -151,7 +152,7 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 
 - Shatin Pass Road above the city is missing, and Sai Sha Road stops at the edge of the district.
 - Road heights, widths, tunnel depths and bridge structure are estimates or authored.
-- The terrain has cuttings, embankments and vertical faces up to about 26 m beside some roads.
+- The terrain has cuttings, embankments and vertical faces up to about 27 m beside some roads.
 - Hills near flat Kowloon and at the edge of the survey are lower than in reality. Reservoir 1100143493 keeps its level beside them, so the slope below it drops 58 m within one 32 m cell (near x -3104, z -9632).
 - Reservoir levels are approximate and some end in dams.
 - South of the harbour there is no ground between the retained map and the survey, which starts at x 5,888 there.
@@ -177,13 +178,13 @@ Add `--check` to any of them to compare with the committed files without writing
 python Tools/test_sha_tin_district.py
 ```
 
-This takes a few minutes and needs no network or game. It rebuilds all five tables in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, headroom, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
+This takes a few minutes and needs no network or game. It rebuilds all five tables in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
 
 The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
 | User argument | What it checks |
 | --- | --- |
-| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 571,340 lane and body samples, 296 crossings (4.6 m of headroom required, 5.49 m measured), cab names and speed postings, 5,083 lined tunnel spans (with the three Tseung Kwan O bores), retaining walls, wheels at each launch, five circuits and seven one-way runs |
+| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 571,340 lane and body samples, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, 5,089 lined tunnel spans (with the three Tseung Kwan O bores), retaining walls, wheels at each launch, five circuits and seven one-way runs |
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` or `shing-mun` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
 | `--map-guides-check` | All 16 starts, 39 guided drives and six services, map switching, restart and resume |
