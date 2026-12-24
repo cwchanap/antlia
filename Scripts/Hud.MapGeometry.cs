@@ -78,8 +78,8 @@ public partial class Hud
         var marks=BuildMapBridgeMarks(pixelOffset,pixelScale,size,inkScale);
         if(marks.Length==0)return;
         canvas.DrawSetTransform(Vector2.Zero,0,Vector2.One);
-        canvas.DrawMultiline(marks,new Color(_panel,1),3.8f*inkScale,true);
-        canvas.DrawMultiline(marks,roadColor.Lightened(.35f),1.35f*inkScale,true);
+        canvas.DrawMultiline(marks,Colors.White,3.8f*inkScale,true);
+        canvas.DrawMultiline(marks,roadColor.Darkened(.45f),1.35f*inkScale,true);
     }
 
     private Vector2[] BuildMapBridgeMarks(Vector2 pixelOffset,Vector2 pixelScale,Vector2I size,float inkScale)
@@ -166,7 +166,7 @@ public partial class Hud
         var pixels=(Vector2)size/area.Size;var offset=area.Position*pixels;var presentation=MapPresentationScale;
         var dashPixels=new Vector2(Mathf.Min(pixels.X,presentation.X),Mathf.Min(pixels.Y,presentation.Y));
         var lines=Enumerable.Range(0,4).Select(i=>ProjectMapLines(i,origin,scale,dashPixels)).ToArray();
-        var widths=new[]{expanded?1.8f:1.2f,expanded?1.6f:1.5f,expanded?1.35f:1.3f,expanded?3f:2f};
+        var widths=OverviewWidths(expanded);
         return lines.Select((line,i)=>BuildMapGeometry(line,pixels,offset,(Vector2)size,widths[i]*Mathf.Max(pixels.X,pixels.Y),presentation)).ToArray();
     }
 

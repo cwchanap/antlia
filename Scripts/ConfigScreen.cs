@@ -6,59 +6,96 @@ public partial class ConfigScreen : UiScreen
     private HSlider _sound=null!;
     private Label _level=null!;
     private CheckButton _fullscreen=null!;
-    private bool _windowFull;
+    private bool _windowFull,_soundHot;
     private Button _chase=null!,_cab=null!;
     protected override bool Shown=>Game.Screen==AppScreen.Config;
 
     protected override void Build()
     {
+        Canvas(Paint);
         Header("Config");
-        Row(130,"volume-2","Sound");
-        _sound=Place(this,new HSlider {Name="Sound",MinValue=0,MaxValue=100,Step=5},746,160,300,24);
-        _level=Write(this,"",1070,160,46,24,16,align:HorizontalAlignment.Right);
+
+        _sound=Place(this,new HSlider {Name="Sound",MinValue=0,MaxValue=100,Step=5},734,144,472,52);
+        _sound.Draw+=PaintSound;
+        _sound.FocusEntered+=_sound.QueueRedraw;_sound.FocusExited+=_sound.QueueRedraw;
+        _sound.MouseEntered+=()=>{_soundHot=true;_sound.QueueRedraw();};
+        _sound.MouseExited+=()=>{_soundHot=false;_sound.QueueRedraw();};
+        _level=Write(this,"",1224,144,80,52,28,bold:true);
         _sound.ValueChanged+=value=>{Settings.Volume=(float)value/100;AudioServer.SetBusMute(0,false);Settings.Save();_level.Text=$"{value:0}";};
 
-        Row(226,"maximize","Fullscreen");
-        _fullscreen=Place(this,new CheckButton {Name="Fullscreen"},1052,253,58,30);
+        _fullscreen=Place(this,new CheckButton {Name="Fullscreen"},1060,290,120,60);
+        _fullscreen.Draw+=()=>
+        {
+            bool on=_fullscreen.ButtonPressed;
+            _fullscreen.Line(on?UiKit.Green:UiKit.Pending,16,new(30,30),new(90,30));
+            _fullscreen.StationButton(new(on?90:30,30),24,UiKit.Ink,9,_fullscreen.IsHovered(),_fullscreen.HasFocus());
+        };
         _fullscreen.Toggled+=Settings.SetFullscreen;
 
-        Row(322,"video","Starting camera");
         var group=new ButtonGroup();
-        _chase=Segment("Chase","video",886,114,group,false);
-        _cab=Segment("Cab","armchair",1012,98,group,true);
-
-        Plate(this,300,434,840,340);
-        Glyph(this,"keyboard",330,462,22,UiKit.Mint);
-        Write(this,"Controls",362,460,300,26,19);
-        Controls(512);
+        _chase=Camera("Chase","video",new(822,430,116,112),880,group,false);
+        _cab=Camera("Cab","armchair",new(1052,430,100,112),1100,group,true);
     }
 
-    private void Row(float y,string icon,string text)
+    private void PaintSound()
     {
-        Plate(this,300,y,840,84);
-        Glyph(this,icon,330,y+30,24,UiKit.Mint);
-        Write(this,text,368,y+28,400,28,19);
+        float end=_sound.Size.X-26,at=26+(float)(_sound.Value/100)*(end-26),y=_sound.Size.Y/2;
+        _sound.Line(UiKit.Pending,14,new(26,y),new(end,y));
+        _sound.Line(UiKit.Blue,14,new(26,y),new(at,y));
+        _sound.StationButton(new(at,y),22,UiKit.Ink,9,_soundHot,_sound.HasFocus());
     }
 
-    private Button Segment(string name,string icon,float x,float w,ButtonGroup group,bool cab)
+    // The chosen camera has the larger station with the ink ring.
+    private Button Camera(string name,string icon,Rect2 area,float x,ButtonGroup group,bool cab)
     {
-        var button=IconButton(this,name,icon,name,x,339,w,50,18,()=>Game.StartInCab=cab,"Segment");
-        button.ToggleMode=true;button.ButtonGroup=group;
-        // A Button keeps its icon at the edge, so the margin centres the icon and the word together.
-        button.Alignment=HorizontalAlignment.Left;
-        float margin=(w-29-Kit.Font.GetStringSize(name,HorizontalAlignment.Left,-1,15).X)/2;
-        foreach(var state in new[]{"normal","hover","pressed","hover_pressed"})
+        var button=Painted(this,name,area,()=>Game.StartInCab=cab,(b,hot,focused)=>
         {
-            var box=(StyleBox)Kit.Theme.GetStylebox(state,"Segment").Duplicate();
-            box.ContentMarginLeft=margin;
-            button.AddThemeStyleboxOverride(state,box);
-        }
+            bool chosen=b.ButtonPressed;
+            var at=new Vector2(x,470);
+            b.StationButton(at,32,chosen?UiKit.Ink:UiKit.Pending,chosen?10:8,hot,focused);
+            b.Symbol(Kit,icon,at,32,chosen?UiKit.Ink:UiKit.Muted);
+            b.PrintCentred(Kit.Bold,name,x,534,20,chosen?UiKit.Ink:UiKit.Muted);
+        });
+        button.ToggleMode=true;button.ButtonGroup=group;
         return button;
+    }
+
+    // The three settings as stations on a line, then the read-only keys.
+    private void Paint(Control art)
+    {
+        art.Line(UiKit.Red,18,new(250,170),new(250,470));
+        foreach(var (icon,text,y,size) in new[]{("volume-2","Sound",170f,34),("maximize","Fullscreen",320f,32),("video","Starting camera",470f,34)})
+        {
+            art.Station(new(250,y),34,UiKit.Ink,11);
+            art.Symbol(Kit,icon,new(250,y),size,UiKit.Ink);
+            art.Print(Kit.Bold,text,312,y+12,34,UiKit.Ink);
+        }
+        art.Line(UiKit.Pending,12,new(880,470),new(1100,470));
+
+        var rows=new (string Icon,string Text,string[] Keys)[] {
+            ("gauge","Drive, brake",new[]{"W","S"}),("move-horizontal","Steer",new[]{"A","D"}),("circle-parking","Handbrake",new[]{"Space"}),
+            ("door-open","Doors",new[]{"E"}),("arrow-up-down","Gear",new[]{"Q"}),("video","Camera",new[]{"C"}),
+            ("map","Map",new[]{"M"}),("megaphone","Horn",new[]{"H"}),("rotate-ccw","Restart",new[]{"R"})};
+        for(int i=0;i<rows.Length;i++)
+        {
+            var (icon,text,keys)=rows[i];
+            float left=236+i%3*330,y=590+i/3*66,end=left+280;
+            art.Symbol(Kit,icon,new(left+14,y),28,UiKit.Ink);
+            art.Print(Kit.Font,text,left+42,y+7,21,UiKit.Ink);
+            for(int k=keys.Length-1;k>=0;k--)
+            {
+                float width=RouteArt.KeyWidth(Kit,keys[k]);
+                end-=width;
+                art.KeyCap(Kit,keys[k],new Rect2(end,y-14,width,28));
+                end-=8;
+            }
+        }
     }
 
     protected override void Refresh()
     {
         _sound.SetValueNoSignal(Settings.Volume*100);
+        _sound.QueueRedraw();
         _level.Text=$"{Settings.Volume*100:0}";
         ShowWindowMode();
         _chase.SetPressedNoSignal(!Settings.Cab);
@@ -70,27 +107,4 @@ public partial class ConfigScreen : UiScreen
     // window does, so it holds still while a fullscreen animation catches up with a click.
     public override void _Process(double delta){if(Visible && _windowFull!=Settings.WindowFullscreen)ShowWindowMode();}
     private void ShowWindowMode()=>_fullscreen.SetPressedNoSignal(_windowFull=Settings.WindowFullscreen);
-
-    // The read-only keys.
-    private void Controls(float y)
-    {
-        var rows=new (string Icon,string Text,string[] Keys)[] {
-            ("gauge","Drive / brake",new[]{"W","S"}),("move-horizontal","Steer",new[]{"A","D"}),("circle-parking","Handbrake",new[]{"Space"}),
-            ("door-open","Doors",new[]{"E"}),("arrow-up-down","Gear",new[]{"Q"}),("video","Camera",new[]{"C"}),
-            ("map","Map",new[]{"M"}),("megaphone","Horn",new[]{"H"}),("rotate-ccw","Restart",new[]{"R"})};
-        for(int i=0;i<rows.Length;i++)
-        {
-            var (icon,text,keys)=rows[i];
-            float left=330+i%3*272,top=y+i/3*42,end=left+237;
-            Glyph(this,icon,left,top+2,20,UiKit.Mint);
-            Write(this,text,left+30,top,150,24,15);
-            for(int k=keys.Length-1;k>=0;k--)
-            {
-                float width=Mathf.Max(26,Kit.Font.GetStringSize(keys[k],HorizontalAlignment.Left,-1,12).X+16);
-                end-=width;
-                Keycap(this,keys[k],end,top,width);
-                end-=10;
-            }
-        }
-    }
 }

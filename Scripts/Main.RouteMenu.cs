@@ -87,7 +87,7 @@ public partial class Main
         Hud.LeaveSearch();
     }
 
-    private void LaunchService()=>LaunchDrive($"{Route.Number}    {Route.Name}",()=>BeginRoute(RouteIndex));
+    private void LaunchService()=>LaunchDrive(Route.Destination,()=>BeginRoute(RouteIndex));
 
     private static int Arrow(InputEvent e)=>e is InputEventKey {Pressed:true,Keycode:Key.Left or Key.Right} key?key.Keycode==Key.Right?1:-1:0;
 

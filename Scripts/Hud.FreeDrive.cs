@@ -1,37 +1,50 @@
 using Godot;
 
-// The free drive screen: vehicle tiles, the starting points, a map of the chosen one and Drive.
+// The free drive screen: the vehicles, the starting points as stations, a map of the chosen one and Drive.
 public partial class Hud
 {
-    public static readonly Rect2 FreeStartButton=new(820,752,560,70);
-    private static readonly Rect2 FreeCardArea=new(820,112,560,622),FreeMapArea=new(840,182,520,540);
-    private const float GuidedHintY=804;
+    public static readonly Rect2 FreeStartButton=new(850,744,530,108);
+    private static readonly Rect2 FreeCardArea=new(850,112,530,560),FreeMapArea=new(862,124,506,536);
+    private const float GuidedHintY=806;
     private const string GuidedHint="Guided drives keep their keys; the full list stays on the in-game map (Shift + M)";
-    internal Rect2 PlaceButton(int i)=>new(60+i%4*185,232+i/4*100,177,92);
+    // Four places to a line; a station sits 30 below the button's top, its name under it.
+    internal Rect2 PlaceButton(int i)=>new(12+i%4*196,282+i/4*108,196,96);
 
     private void DrawFreeDrive()
     {
-        DrawBackdrop();
+        DrawPaper();
         DrawHeader("Free drive");
         DrawVehiclePicker();
-        for(int i=0;i<Game.FreeDrivePlaces.Count;i++)
+        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange};
+        int count=Game.FreeDrivePlaces.Count;
+        for(int row=0;row*4<count;row++)
+        {
+            float y=PlaceButton(row*4).Position.Y+30;
+            this.Line(lines[row%lines.Length],14,new(110,y),new(PlaceButton(System.Math.Min(row*4+3,count-1)).GetCenter().X,y));
+        }
+        for(int i=0;i<count;i++)
         {
             var r=PlaceButton(i);
             bool selected=i==Game.FreeDrivePlace;
-            Card(r,selected);
-            Symbol("map-pin",r.Position.X+14,r.Position.Y+38,15,selected?_mint:new Color("516c67"));
-            Text(Game.FreeDrivePlaces[i],r.Position.X+34,r.Position.Y+51,14,selected?_mint:_paper);
+            var at=new Vector2(r.GetCenter().X,r.Position.Y+30);
+            this.StationButton(at,selected?24:13,UiKit.Ink,selected?9:6,Hot(r));
+            if(selected)this.Symbol(Kit,"map-pin",at,26,UiKit.Ink);
+            BoldCentered(Game.FreeDrivePlaces[i],at.X,at.Y+(selected?52:42),19,selected?UiKit.Ink:UiKit.Muted);
         }
         var (position,heading)=Game.FreeDrivePose;
-        DrawStyleBox(UiKit.Box(_panel),FreeCardArea);
-        Symbol("map-pin",840,136,22,UiKit.Gold);
-        Text(Game.FreeDrivePlaces[Game.FreeDrivePlace],872,156,26);
-        if(Game.FreeDriveCircuitKey is {} key)
-            TextRight($"{key} or Shift+{1+(key-Key.F1)}   guided circuit",1360,153,13,_mint);
+        DrawStyleBox(UiKit.Box(Colors.White,20,UiKit.Hairline),FreeCardArea);
         DrawGpsSurface(new(FreeMapArea,Flat(position),1.1f,0,FreeMapArea.GetCenter()),position,heading,true);
-        DrawStyleBox(UiKit.Box(_mint,14),FreeStartButton);
-        ActionLabel(FreeStartButton,"play","Drive","Enter");
-        Symbol("keyboard",60,GuidedHintY-13,17,_muted);
-        Text(GuidedHint,86,GuidedHintY,13,_muted);
+        float end=1380;
+        if(Game.FreeDriveCircuitKey is {} key)
+        {
+            string circuit=$"{key} or Shift+{1+(key-Key.F1)} circuit";
+            end-=Kit.Bold.Width(circuit,18);
+            Bold(circuit,end,718,18,UiKit.Muted);
+            end-=16;
+        }
+        TextFit(Game.FreeDrivePlaces[Game.FreeDrivePlace],850,720,end-850,30);
+        this.Go(Kit,FreeStartButton.Position.X,FreeStartButton.End.X,806,UiKit.Blue,"play","Drive","Enter",Hot(FreeStartButton));
+        this.Symbol(Kit,"keyboard",new(68,GuidedHintY-5),17,UiKit.Muted);
+        Text(GuidedHint,86,GuidedHintY,13,UiKit.Muted);
     }
 }

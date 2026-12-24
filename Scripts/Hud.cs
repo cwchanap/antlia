@@ -8,8 +8,7 @@ public partial class Hud : Control
     private const string DataCredit="© HKSAR Govt · CSDI · HAD/TD/LandsD/HyD/CEDD/LCSD · 23 Dec 2026";
     public Main Game = null!;
     public readonly UiKit Kit=new();
-    private SystemFont _font=>Kit.Font;
-    private static readonly Color _paper=UiKit.Paper,_muted=UiKit.Muted,_mint=UiKit.Mint,_panel=UiKit.Card,_edge=UiKit.Edge;
+    private Font _font=>Kit.Font;
     private SubViewport? _guideInset, _regionalMap;
 
     public override void _Ready()
@@ -55,8 +54,9 @@ public partial class Hud : Control
     private static Rect2 MapArea(bool expanded)=>expanded?new(135,190,1170,540):new(1106,607,288,218);
     public static Rect2 ExpandedMapArea=>MapArea(true);
     private static readonly Rect2 ExpandedMapPanel=new(80,100,1280,700);
-    private const float MapShortcutLeft=112,MapShortcutFirstBaseline=773,MapShortcutSecondBaseline=792;
-    private const float MapInfillShortcutBaseline=811;
+    private const float MapShortcutLeft=112,MapShortcutFirstBaseline=772,MapShortcutSecondBaseline=792;
+    // Rows sit 20 apart: Cabin with its Chinese fallback stands that tall at this size.
+    private const float MapInfillShortcutBaseline=812;
     private const int MapShortcutFontSize=13;
 
     // Expanded-map stop labels list the terminus first in the clear north-east corner, away from district names and the footer.
@@ -143,7 +143,7 @@ public partial class Hud : Control
     // Text boxes on the expanded map: district names, then a route's stop labels; the route check keeps them apart.
     public (Rect2[] Districts,Rect2[] Stops) ExpandedMapLabels(ServiceRoute route,int focus=0)
     {
-        Rect2 Box(Vector2 at,string text)=>new(at.X,at.Y-13,_font.GetStringSize(text,HorizontalAlignment.Left,-1,13).X,17);
+        Rect2 Box(Vector2 at,string text)=>new(at.X,at.Y-13,_font.Width(text,13),17);
         var (first,count)=StopWindow(route.Stops.Count,focus);
         return (DistrictLabels().Select(d=>Box(d.LabelAt,d.Label)).ToArray(),
             Enumerable.Range(0,count).Select(i=>Box(MapStopLabelAt(count,i),MapStopLabel(route,first+i))).ToArray());
@@ -199,8 +199,8 @@ public partial class Hud : Control
     private void RenderOverview(SubViewport viewport,bool expanded)=>
         RenderMapOnce(viewport,canvas=>
         {
-            var area=MapArea(expanded);var colors=new[]{new Color("72a9aa"),new Color("526e67"),new Color("d4b26e"),new Color("7ed8dc")};
-            var widths=new[]{expanded?1.8f:1.2f,expanded?1.6f:1.5f,expanded?1.35f:1.3f,expanded?3f:2f};
+            var area=MapArea(expanded);var colors=MapInks;
+            var widths=OverviewWidths(expanded);
             var pixels=(Vector2)viewport.Size/area.Size;
             canvas.DrawSetTransform(-area.Position*pixels,0,pixels);
             var batches=BuildMapViewGeometry(expanded,viewport.Size);
@@ -211,14 +211,24 @@ public partial class Hud : Control
                 Mathf.Min(pixels.X,pixels.Y),colors[2]);
         });
 
-    private void Text(string value,float x,float y,int size,Color? color=null)
-        => DrawString(_font,new(x,y),value,HorizontalAlignment.Left,-1,size,color??_paper);
+    // Grey roads on white: coast, side streets, main streets and tunnels.
+    private static readonly Color[] MapInks={UiKit.Sea,UiKit.Road,UiKit.Pending,new("9aa3af")};
+    private static float[] OverviewWidths(bool expanded)=>new[]{expanded?3.5f:2.5f,1f,expanded?1.15f:1.2f,expanded?2.2f:1.6f};
 
-    private void Panel(float x,float y,float w,float h)=>DrawStyleBox(UiKit.Box(_panel),new(x,y,w,h));
+    private void Text(string value,float x,float y,int size,Color? color=null)=>this.Print(_font,value,x,y,size,color??UiKit.Ink);
+    private void Bold(string text,float x,float y,int size,Color? color=null)=>this.Print(Kit.Bold,text,x,y,size,color??UiKit.Ink);
+    private void BoldCentered(string text,float middle,float y,int size,Color? color=null)=>
+        this.PrintCentred(Kit.Bold,text,middle,y,size,color??UiKit.Ink);
+    // The pointer in HUD units, for the hover look of the drawn controls.
+    private bool Hot(Rect2 area)=>area.HasPoint(Virtual(GetViewport().GetMousePosition()));
+    private void DrawPaper()=>DrawRect(new(0,0,1440,900),UiKit.Paper);
 
-    // A Lucide icon tinted to the colour asked for.
-    private void Symbol(string icon,float x,float y,int size,Color color)=>
-        DrawTextureRect(Kit.Icon(icon,size),new(x,y,size,size),false,color);
+    // The white sheet of the maps opened over a drive.
+    private void DrawSheet(Rect2 sheet)
+    {
+        DrawRect(new(0,0,1440,900),new Color(UiKit.Paper,.93f));
+        this.Plate(sheet,20);
+    }
 
     public override void _Draw()
     {
@@ -227,14 +237,24 @@ public partial class Hud : Control
         if(Game.IsLoading){DrawLoading();return;}
         switch(Game.Screen)
         {
-            case AppScreen.Main:DrawMainBackdrop();break;
-            case AppScreen.Lobby:case AppScreen.Config:DrawBackdrop();break;
+            // The control screens draw over this paper and water.
+            case AppScreen.Main:
+                DrawPaper();
+                this.Fill(UiKit.Sea,new(0,812),new(80,772),new(560,772),new(650,862),new(1440,862),new(1440,900),new(0,900));
+                this.Fill(UiKit.Sea,new(1330,0),new(1440,0),new(1440,250),new(1370,180));
+                break;
+            case AppScreen.Lobby:
+                DrawPaper();
+                this.Fill(UiKit.Sea,new(620,0),new(740,0),new(740,250),new(690,300),new(690,620),new(740,670),new(740,900),
+                    new(620,900),new(620,680),new(660,640),new(660,280),new(620,240));
+                break;
+            case AppScreen.Config:DrawPaper();break;
             case AppScreen.Routes:DrawRouteList();break;
             case AppScreen.Briefing:DrawBriefing(Game.Route);break;
             case AppScreen.FreeDrive:DrawFreeDrive();break;
             default:DrawDrive();return;
         }
-        Text(DataCredit,28,890,10,_muted); // on every screen before the drive
+        this.PrintRight(_font,DataCredit,1412,890,13,UiKit.Muted); // on every screen before the drive
     }
 
     // Free drives have no stops or scoring, so the map leaves the last previewed service off.
@@ -314,10 +334,10 @@ public partial class Hud : Control
                 throw new InvalidOperationException("The Sha Tin shortcuts must fit the regional map");
             if(Game.HasTseungKwanO && font.GetStringSize(EasternShortcutRow,HorizontalAlignment.Left,-1,14).X>630-MapShortcutLeft)
                 throw new InvalidOperationException("The Tseung Kwan O shortcuts must fit the regional map");
-            float longest=Game.FreeDrivePlaces.Max(place=>font.GetStringSize(place,HorizontalAlignment.Left,-1,14).X);
-            if(longest>PlaceButton(0).Size.X-44 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
-                Main.FreeDriveVehicles.Any(v=>font.GetStringSize(VehicleLabel(v),HorizontalAlignment.Left,-1,15).X+
-                    font.GetStringSize($" {v.TopKmh:0}",HorizontalAlignment.Left,-1,12).X>VehicleChip(0).Size.X-16) ||
+            var bold=font==_font?Kit.Bold:font; // the picker's labels are bold
+            float longest=Game.FreeDrivePlaces.Max(place=>bold.Width(place,19));
+            if(longest>PlaceButton(0).Size.X-6 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
+                Main.FreeDriveVehicles.Any(v=>bold.Width($"{VehicleLabel(v)} {v.TopKmh:0}",19)>VehicleChip(0).Size.X-16) ||
                 font.GetStringSize(GuidedHint,HorizontalAlignment.Left,-1,13).X>FreeStartButton.Position.X-92 ||
                 VehicleChip(Main.FreeDriveVehicles.Length-1).End.X>FreeCardArea.Position.X-10 || VehicleChip(0).End.Y>PlaceButton(0).Position.Y ||
                 PlaceButton(3).End.X>FreeCardArea.Position.X-10 || FreeCardArea.End.Y>FreeStartButton.Position.Y)
@@ -357,16 +377,15 @@ public partial class Hud : Control
 
     private void DrawOverview(float distance)
     {
-        DrawRect(new(0,0,1440,900),new Color(.03f,.08f,.08f,.78f));
-        Panel(ExpandedMapPanel.Position.X,ExpandedMapPanel.Position.Y,ExpandedMapPanel.Size.X,ExpandedMapPanel.Size.Y+(Game.HasKowloonInfill?20:0));
-        Text("HONG KONG   /   REGIONAL OVERVIEW",112,147,24,_paper);
-        Text("M / ESC  Close map • Driving paused",995,146,15,_muted);
-        Text("Close the map and stop before using a free-drive shortcut",112,169,13,_muted);
-        Text("Shift+M  Local map",995,169,13,_mint);
+        DrawSheet(new(ExpandedMapPanel.Position,ExpandedMapPanel.Size+new Vector2(0,Game.HasKowloonInfill?20:0)));
+        Bold("HONG KONG   /   REGIONAL OVERVIEW",112,147,24);
+        Text("M / ESC  Close map • Driving paused",995,146,15,UiKit.Muted);
+        Text("Close the map and stop before using a free-drive shortcut",112,169,13,UiKit.Muted);
+        Text("Shift+M  Local map",995,169,13,UiKit.Blue);
         var bounds=Game.NavigationBounds;
         var (origin,scale)=MapTransform(true);
         Vector2 Point(Vector3 p)=>origin+new Vector2(p.X,p.Z)*scale;
-        Text("N ↑",1292,179,13,_mint);
+        Bold("N ↑",1292,179,13);
         var area=MapArea(true);var map=Overview(true);
         var pixels=(Vector2I)(area.Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
         if(map.Size!=pixels)
@@ -376,53 +395,57 @@ public partial class Hud : Control
         }
         DrawTextureRect(map.GetTexture(),area,false);
         var path=Game.Route.Path;var stops=Game.Route.Stops;
+        var leader=new Color(UiKit.Muted,.45f);
         if(MapShowsService)
         {
             var line=path.Points.Select(Point).ToArray();
             int reached=path.Along.FindLastIndex(a=>a<distance);
-            DrawPolyline(line,new Color("5e897c"),6,true);
-            if(reached>0)DrawPolyline(line[..(reached+1)],_mint,3,true);
+            this.Trace(Colors.White,9,line);
+            this.Trace(Game.Route.Color,5,line);
+            if(reached>0)DrawPolyline(line[..(reached+1)],Colors.White,1.6f,true); // the stretch already driven
             var (listed,rows)=StopWindow(stops.Count,Game.StopIndex);
             for(int i=0;i<stops.Count;i++)
             {
                 var p=Point(path.At(stops[i].Distance));
-                DrawCircle(p,2,i<Game.StopIndex?_mint:_paper);
+                this.Station(p,IsNextStop(i)?5:2.6f,UiKit.Ink,1.6f,IsNextStop(i)?UiKit.Yellow:null);
                 if(i<listed || i>=listed+rows)continue;
                 var labelAt=MapStopLabelAt(rows,i-listed);
-                DrawLine(p,labelAt+new Vector2(-8,-4),new Color(.55f,.66f,.62f,.43f),1,true);
-                Text(MapStopLabel(Game.Route,i),labelAt.X,labelAt.Y,13,IsNextStop(i)?_paper:_muted);
+                DrawLine(p,labelAt+new Vector2(-8,-4),leader,1,true);
+                Text(MapStopLabel(Game.Route,i),labelAt.X,labelAt.Y,13,IsNextStop(i)?UiKit.Ink:UiKit.Muted);
             }
         }
         if(Game.ActiveFreeDriveGuide is {} active)
         {
-            DrawPolyline(active.Outward.Select(Point).ToArray(),_mint,3,true);
-            if(active.Return.Length>1)DrawPolyline(active.Return.Select(Point).ToArray(),FreeDriveReturnColor,2,true);
+            this.Trace(UiKit.Blue,3.5f,active.Outward.Select(Point).ToArray());
+            if(active.Return.Length>1)this.Trace(FreeDriveReturnColor,2,active.Return.Select(Point).ToArray());
         }
         var districts=OverviewCaptions();
-        foreach(var d in districts)DrawLine(d.From,d.To,new Color(.55f,.66f,.62f,.43f),1,true);
+        foreach(var d in districts)DrawLine(d.From,d.To,leader,1,true);
         // Paint the captions over all the leader lines.
         foreach(var (label,labelAt,width,_,_) in districts)
         {
-            DrawRect(new(labelAt.X-3,labelAt.Y-13,width+6,17),new Color(_panel,1));
-            Text(label,labelAt.X,labelAt.Y,13,_muted);
+            DrawRect(new(labelAt.X-3,labelAt.Y-13,width+6,17),Colors.White);
+            Text(label,labelAt.X,labelAt.Y,13,UiKit.Muted);
         }
-        Text($"{bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",612,146,14,_muted);
+        Text($"{bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",612,146,14,UiKit.Muted);
         var (first,second)=ExpandedMapShortcuts();
-        if(Game.HasShaTinDistrict)Text(DistrictShortcutRow,650,752,14,_mint);
-        if(Game.HasTseungKwanO)Text(EasternShortcutRow,MapShortcutLeft,752,14,_mint);
-        Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize,_mint);
-        Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize,_mint);
-        if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize,_mint);
+        if(Game.HasShaTinDistrict)Text(DistrictShortcutRow,650,752,14);
+        if(Game.HasTseungKwanO)Text(EasternShortcutRow,MapShortcutLeft,752,14);
+        Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize);
+        Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize);
+        if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize);
         var bus=Point(Game.Bus.GlobalPosition);
         DrawMapBus(bus);
     }
 
+    // An ink disc with a white arrow, pointing where the vehicle does.
     private void DrawMapBus(Vector2 bus)
     {
-        DrawCircle(bus,9,_panel);
+        this.Disc(bus,12,Colors.White);
+        this.Disc(bus,10,UiKit.Ink);
         float yaw=Game.Bus.Rotation.Y;
         var f=new Vector2(-Mathf.Sin(yaw),-Mathf.Cos(yaw));
         var r=new Vector2(-f.Y,f.X);
-        DrawColoredPolygon(new[]{bus+f*10,bus-f*6+r*6,bus-f*6-r*6},new Color("ffd084"));
+        this.Fill(Colors.White,bus+f*7,bus-f*5+r*4.5f,bus-f*2,bus-f*5-r*4.5f);
     }
 }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="800" viewBox="-40 0 520 800"><rect x="52" y="735" width="66" height="52" rx="10" fill="#1B1B1F"/><rect x="322" y="735" width="66" height="52" rx="10" fill="#1B1B1F"/>
+<path d="M20 455C-14 455-22 470-22 500v44" fill="none" stroke="#1B1B1F" stroke-width="9"/><rect x="-36" y="520" width="28" height="70" rx="9" fill="#1B1B1F"/>
+<path d="M420 455c34 0 42 15 42 45v44" fill="none" stroke="#1B1B1F" stroke-width="9"/><rect x="448" y="520" width="28" height="70" rx="9" fill="#1B1B1F"/>
+<rect x="20" y="20" width="400" height="730" rx="34" fill="#FFF6DF"/>
+<g><rect x="20" y="388" width="400" height="44" fill="#C4161C"/><path d="M20 688h400v28a34 34 0 0 1-34 34H54a34 34 0 0 1-34-34z" fill="#C4161C"/></g>
+<rect x="42" y="62" width="356" height="222" rx="20" fill="#203847"/><path d="M62 62h110L92 284H62a20 20 0 0 1-20-20V82a20 20 0 0 1 20-20z" fill="#ffffff" fill-opacity=".13"/><path d="M200 62h36l-80 222h-36z" fill="#ffffff" fill-opacity=".13"/>
+<path d="M220 62v222" stroke="#FFF6DF" stroke-width="9"/>
+<rect x="84" y="302" width="272" height="70" rx="9" fill="#15130f"/>
+<rect x="42" y="448" width="356" height="156" rx="16" fill="#203847"/><path d="M58 448h96l-56 156H58a16 16 0 0 1-16-16V464a16 16 0 0 1 16-16z" fill="#ffffff" fill-opacity=".13"/>
+<path d="M210 600 110 540M390 600l-96-60" stroke="#1B1B1F" stroke-width="6" stroke-linecap="round"/>
+<rect x="142" y="628" width="156" height="46" rx="8" fill="#1B1B1F"/><path d="M152 640h136M152 651h136M152 662h136" stroke="#FFF6DF" stroke-width="3" opacity=".45"/>
+<circle cx="84" cy="650" r="25" fill="#1B1B1F"/><circle cx="84" cy="650" r="18" fill="#FFE9A8"/><circle cx="356" cy="650" r="25" fill="#1B1B1F"/><circle cx="356" cy="650" r="18" fill="#FFE9A8"/>
+<rect x="36" y="604" width="20" height="12" rx="4" fill="#ff9d2e"/><rect x="384" y="604" width="20" height="12" rx="4" fill="#ff9d2e"/>
+<rect x="164" y="704" width="112" height="32" rx="4" fill="#fff"/>
+<g><path d="M340 20h46a34 34 0 0 1 34 34v662a34 34 0 0 1-34 34h-46z" fill="#3c140a" fill-opacity=".14"/></g></svg>

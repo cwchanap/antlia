@@ -5,27 +5,55 @@ using System.Collections.Generic;
 // The palette, fonts, icons and the one Theme shared by the control screens and the drawn HUD.
 public sealed class UiKit
 {
-    public static readonly Color Paper=new("f4edda"),Muted=new("afc0b8"),Mint=new("95dbc0"),Ink=new("12201f"),
-        Card=new(.047f,.095f,.102f,.93f),Selected=new("122627"),Edge=new("2c4644"),Gold=new("ffd084"),
-        Warn=new("ffa94d"),Danger=new("ff6551"),Dim=new(.03f,.08f,.083f,.86f);
-    private static readonly string[] Families={"Avenir Next","Noto Sans","sans-serif"};
+    // A printed transit map: white paper, black ink and a few line colours.
+    public static readonly Color Paper=new("f6f7f4"),Ink=new("16181d"),Muted=new("5b6470"),Pending=new("c9ced6"),
+        Hairline=new("dde1e7"),Road=new("d5dae1"),Sea=new("cfe8f5"),Pale=new("e9ecf0"),Red=new("e2231a"),Blue=new("0b6bd3"),
+        Green=new("00954c"),Yellow=new("ffc20e"),Purple=new("8e44ad"),Orange=new("d9730d");
     // The back button of every screen with a header, for the controls and the drawn screens alike.
-    public static readonly Rect2 BackButton=new(60,44,42,42);
+    public static readonly Rect2 BackButton=new(40,32,64,64);
+    // Cabin has no Chinese and few arrows; those come from the system.
+    private static readonly string[] Fallback={"PingFang HK","Noto Sans CJK TC","sans-serif"};
 
-    public readonly SystemFont Font=new() {FontNames=Families};
-    public readonly SystemFont Bold=new() {FontNames=Families,FontWeight=600};
+    public readonly Font Font,Bold;
     public readonly Theme Theme;
-    private readonly Dictionary<(string,int),ImageTexture> _icons=new();
+    private readonly FontFile _cabin=new();
+    private readonly Dictionary<(string,int,float),ImageTexture> _icons=new();
+    private readonly Dictionary<(string,int),ImageTexture> _art=new();
 
-    public UiKit()=>Theme=BuildTheme();
+    public UiKit()
+    {
+        if(_cabin.LoadDynamicFont("res://Assets/Fonts/Cabin.ttf")!=Error.Ok)throw new InvalidOperationException("Cannot load Cabin");
+        _cabin.Fallbacks=new() {new SystemFont {FontNames=Fallback}};
+        Font=_cabin;Bold=Spaced(0);
+        Theme=BuildTheme();
+    }
+
+    // The bold weight with the letters drawn closer or further apart.
+    public FontVariation Spaced(int spacing)=>new() {BaseFont=_cabin,SpacingGlyph=spacing,
+        VariationOpentype=new() {{TextServerManager.GetPrimaryInterface().NameToTag("wght"),700}},
+        Fallbacks=new() {new SystemFont {FontNames=Fallback,FontWeight=700}}};
 
     // Lucide icons (Assets/Icons) drawn white, so any colour can tint them, at twice the size asked for.
-    public ImageTexture Icon(string name,int size)
+    public ImageTexture Icon(string name,int size,float stroke=2.4f)
     {
-        if(_icons.TryGetValue((name,size),out var icon))return icon;
-        string svg=FileAccess.GetFileAsString($"res://Assets/Icons/{name}.svg").Replace("currentColor","#ffffff");
-        return _icons[(name,size)]=Rasterize(svg,size*2/24f,"icon "+name);
+        if(_icons.TryGetValue((name,size,stroke),out var icon))return icon;
+        string svg=Read(name).Replace("currentColor","#ffffff")
+            .Replace("stroke-width=\"2\"",$"stroke-width=\"{stroke.ToString(System.Globalization.CultureInfo.InvariantCulture)}\"");
+        return _icons[(name,size,stroke)]=Rasterize(svg,size*2/24f,"icon "+name);
     }
+
+    // The vehicles' own drawings (Assets/Icons/vehicles) keep their colours. Height is the size on screen.
+    public ImageTexture Art(VehicleProfile vehicle,int height)
+    {
+        string name=vehicle==VehicleProfile.Bus?"bus":vehicle==VehicleProfile.Minibus?"minibus":vehicle==VehicleProfile.Taxi?"taxi":"car";
+        if(_art.TryGetValue((name,height),out var art))return art;
+        string svg=Read("vehicles/"+name);
+        using var probe=new Image();
+        if(svg=="" || probe.LoadSvgFromString(svg)!=Error.Ok)throw new InvalidOperationException("Cannot draw "+name);
+        return _art[(name,height)]=Rasterize(svg,height*2f/probe.GetHeight(),name);
+    }
+
+    private static string Read(string name)=>FileAccess.GetFileAsString($"res://Assets/Icons/{name}.svg");
 
     private static ImageTexture Rasterize(string svg,float scale,string name)
     {
@@ -37,7 +65,7 @@ public sealed class UiKit
     public static StyleBoxFlat Box(Color fill,int radius=12,Color? border=null,int width=2)
     {
         var box=new StyleBoxFlat {BgColor=fill,CornerRadiusTopLeft=radius,CornerRadiusTopRight=radius,
-            CornerRadiusBottomLeft=radius,CornerRadiusBottomRight=radius,AntiAliasing=true};
+            CornerRadiusBottomLeft=radius,CornerRadiusBottomRight=radius,AntiAliasing=true,CornerDetail=12};
         if(border is {} colour)
         {
             box.BorderColor=colour;
@@ -46,66 +74,18 @@ public sealed class UiKit
         return box;
     }
 
+    // Screens draw their own controls (RouteArt), so the theme's boxes and handles stay blank.
     private Theme BuildTheme()
     {
-        var theme=new Theme {DefaultFont=Font,DefaultFontSize=15};
-        theme.SetColor("font_color","Label",Paper);
-
-        // One Button look per job. The focus box is drawn over the others and marks the keyboard choice.
-        void Look(string type,int radius,Color fill,Color hover,Color border,int width,Color text,Color icon,Color focus)
-        {
-            if(type!="Button")theme.SetTypeVariation(type,"Button");
-            theme.SetStylebox("normal",type,Box(fill,radius,border,width));
-            theme.SetStylebox("hover",type,Box(hover,radius,border,width));
-            theme.SetStylebox("pressed",type,Box(hover,radius,border,width));
-            theme.SetStylebox("disabled",type,Box(fill,radius,border,width));
-            theme.SetStylebox("focus",type,Box(Colors.Transparent,radius,focus,2));
-            foreach(var state in new[]{"font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"})
-                theme.SetColor(state,type,text);
-            foreach(var state in new[]{"icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color","icon_hover_pressed_color"})
-                theme.SetColor(state,type,icon);
-        }
-        var mintHover=new Color("aee8d2");
-        Look("Button",14,Card,Selected,Colors.Transparent,0,Paper,Mint,Mint);
-        Look("Primary",14,Mint,mintHover,Colors.Transparent,0,Ink,Ink,Paper);
-        Look("ModeCard",12,Card,Selected,Colors.Transparent,0,Paper,Mint,Mint);
-        Look("Round",21,Card,Selected,Edge,1,Paper,Paper,Mint);
-        Look("Tile",16,Card,Selected,Edge,2,Paper,Mint,Mint);
-        Look("PrimaryTile",16,Mint,mintHover,Mint,2,Ink,Ink,Paper);
-        Look("Segment",12,Card,Selected,Edge,2,Paper,Paper,Mint);
-        // The chosen segment stays mint while the pointer is elsewhere.
-        theme.SetStylebox("pressed","Segment",Box(Card,12,Mint));
-        theme.SetStylebox("hover_pressed","Segment",Box(Selected,12,Mint));
-        foreach(var state in new[]{"font_pressed_color","font_hover_pressed_color","icon_pressed_color","icon_hover_pressed_color"})
-            theme.SetColor(state,"Segment",Mint);
-
-        theme.SetTypeVariation("Keycap","Label");
-        theme.SetTypeVariation("DarkKeycap","Label");
-        foreach(var (type,fill,line,text) in new[]{("Keycap",new Color(.84f,.9f,.83f,.14f),new Color(.84f,.9f,.83f,.3f),Paper),
-            ("DarkKeycap",new Color(Ink,.16f),new Color(Ink,.35f),Ink)})
-        {
-            var cap=Box(fill,5);
-            cap.BorderColor=line;cap.BorderWidthBottom=2;
-            theme.SetStylebox("normal",type,cap);
-            theme.SetColor("font_color",type,text);
-            theme.SetFontSize("font_size",type,12);
-        }
-
-        var track=Box(Edge,4);track.ContentMarginTop=track.ContentMarginBottom=4;
-        var filled=Box(Mint,4);filled.ContentMarginTop=filled.ContentMarginBottom=4;
-        theme.SetStylebox("slider","HSlider",track);
-        theme.SetStylebox("grabber_area","HSlider",filled);
-        theme.SetStylebox("grabber_area_highlight","HSlider",filled);
-        var knob=Rasterize("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><circle cx='11' cy='11' r='11' fill='#f4edda'/></svg>",1,"slider knob");
-        foreach(var name in new[]{"grabber","grabber_highlight","grabber_disabled"})theme.SetIcon(name,"HSlider",knob);
-
-        ImageTexture Toggle(string track,string dot,int at)=>Rasterize("<svg xmlns='http://www.w3.org/2000/svg' width='58' height='30'>"+
-            $"<rect width='58' height='30' rx='15' fill='#{track}'/><circle cx='{at}' cy='15' r='11' fill='#{dot}'/></svg>",1,"toggle");
-        theme.SetIcon("checked","CheckButton",Toggle("95dbc0","12201f",43));
-        theme.SetIcon("unchecked","CheckButton",Toggle("2c4644","f4edda",15));
-        foreach(var state in new[]{"normal","hover","pressed","hover_pressed","disabled"})
-            theme.SetStylebox(state,"CheckButton",new StyleBoxEmpty());
-        theme.SetStylebox("focus","CheckButton",Box(Colors.Transparent,15,Paper,1));
+        var theme=new Theme {DefaultFont=Font,DefaultFontSize=16};
+        theme.SetColor("font_color","Label",Ink);
+        foreach(var type in new[]{"Button","CheckButton","HSlider"})
+        foreach(var state in new[]{"normal","hover","pressed","hover_pressed","disabled","focus","slider","grabber_area","grabber_area_highlight"})
+            theme.SetStylebox(state,type,new StyleBoxEmpty());
+        ImageTexture Blank(int size)=>ImageTexture.CreateFromImage(Image.CreateEmpty(size,size,false,Image.Format.Rgba8));
+        foreach(var name in new[]{"checked","unchecked","checked_disabled","unchecked_disabled"})theme.SetIcon(name,"CheckButton",Blank(1));
+        // The slider's handle keeps its size, which sets how far it travels.
+        foreach(var name in new[]{"grabber","grabber_highlight","grabber_disabled"})theme.SetIcon(name,"HSlider",Blank(52));
         return theme;
     }
 }

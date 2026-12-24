@@ -1,93 +1,114 @@
 using Godot;
 using System.Linq;
 
-// The finished trip: eight figures, one dot per stop with a line about the picked one, and where to go next.
+// The finished trip: the route's stops on its line with the picked one named, eight figures and where to go next.
 public partial class ResultsScreen : UiScreen
 {
-    private Label _title=null!,_detail=null!;
-    private readonly Label[] _values=new Label[8],_captions=new Label[8];
-    private Control _dots=null!;
+    private static readonly string[] Icons={"clock","ruler","users","target","signpost","zap","octagon-alert","gauge"};
+    private Label _title=null!;
+    private Control _art=null!,_dots=null!;
+    private readonly (string Value,string Caption,bool Bad)[] _stats=new (string,string,bool)[8];
+    private string _detail="";
     protected override bool Shown=>Game.Screen==AppScreen.Results && !Game.MapOpen;
 
     protected override void Build()
     {
-        var title=Place(this,new HBoxContainer {Alignment=BoxContainer.AlignmentMode.Center,MouseFilter=MouseFilterEnum.Ignore},0,80,1440,48);
-        title.AddThemeConstantOverride("separation",18);
-        title.AddChild(new TextureRect {Texture=Kit.Icon("flag",36),CustomMinimumSize=new(36,48),SelfModulate=UiKit.Gold,
-            ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered});
-        _title=new Label {Name="Title"};
-        _title.AddThemeFontOverride("font",Kit.Bold);_title.AddThemeFontSizeOverride("font_size",36);
-        title.AddChild(_title);
-
-        var icons=new[]{"clock","ruler","signpost","users","target","zap","octagon-alert","gauge"};
-        for(int i=0;i<icons.Length;i++)
-        {
-            float x=250+i%4*238.5f,y=170+i/4*146;
-            Plate(this,x,y,224,132);
-            Glyph(this,icons[i],x+98,y+16,28,UiKit.Mint);
-            _values[i]=Write(this,"",x,y+48,224,46,34,bold:true,align:HorizontalAlignment.Center);
-            _captions[i]=Write(this,"",x,y+98,224,22,12,UiKit.Muted,align:HorizontalAlignment.Center);
-        }
-
-        Plate(this,250,474,940,108);
-        _dots=Place(this,new Control {Name="Stops",MouseFilter=MouseFilterEnum.Ignore},264,492,912,32);
-        _detail=Write(this,"",264,540,912,26,14,UiKit.Muted);
-        _detail.ClipText=true;
-
-        Tile(this,"Again","rotate-ccw","Drive again","R",477,640,Game.Restart);
-        Tile(this,"Other","route","Other route","Enter",645,640,()=>Game.ShowScreen(AppScreen.Routes),primary:true);
-        Tile(this,"MainPage","house","Main page","Q",813,640,()=>Game.ShowScreen(AppScreen.Main));
+        _art=Canvas(Paint);
+        _title=Write(this,"",296,70,1080,76,54,bold:true);_title.Name="Title";
+        _dots=Place(this,new Control {Name="Stops",MouseFilter=MouseFilterEnum.Ignore},0,0,1440,900);
+        Action("Again",new(320,660,200,170),420,46,UiKit.Blue,"rotate-ccw","R","Again",Game.Restart);
+        Action("Other",new(590,650,260,190),720,60,UiKit.Green,"route","Enter","Routes",()=>Game.ShowScreen(AppScreen.Routes));
+        Action("MainPage",new(920,660,200,170),1020,46,UiKit.Purple,"house","Q","Main",()=>Game.ShowScreen(AppScreen.Main));
     }
+
+    // The keys are Main's, so these never take the keyboard.
+    private void Action(string name,Rect2 area,float x,float radius,Color ring,string icon,string key,string text,System.Action pressed)=>
+        Painted(this,name,area,pressed,(button,hot,_)=>
+        {
+            var at=new Vector2(x,730);
+            button.StationButton(at,radius,ring,11,hot);
+            button.Symbol(Kit,icon,at,(int)(radius*.9f),UiKit.Ink);
+            button.PrintCentred(Kit.Bold,text,x,730+radius+40,26,UiKit.Ink);
+            button.KeyCap(Kit,key,new Rect2(x+radius+14,698,RouteArt.KeyWidth(Kit,key),27));
+        }).FocusMode=FocusModeEnum.None;
 
     protected override void Refresh()
     {
         var route=Game.Route;
-        _title.Text=Game.Abandoned?$"Route {route.Number} ended early":route.Stops[^1].Name;
+        _title.Text=Game.Abandoned?"Ended early":route.Stops[^1].Name;
+        int size=54;
+        while(size>30 && Kit.Bold.Width(_title.Text,size)>1080)size--;
+        _title.AddThemeFontSizeOverride("font_size",size);
+
         var served=Game.StopLog.Where(s=>!s.Missed).ToList();
-        void Stat(int i,string value,string caption,bool bad=false)
-        {
-            _values[i].Text=value;_captions[i].Text=caption;
-            _values[i].AddThemeColorOverride("font_color",bad?UiKit.Warn:UiKit.Paper);
-        }
-        Stat(0,Hud.Clock(Game.Elapsed),"Time");
-        Stat(1,$"{Game.TripDistance/1000:0.0} km","Distance");
-        Stat(2,$"{served.Count}/{route.Stops.Count}","Stops",Game.StopsMissed>0);
-        Stat(3,$"{Game.Passengers}","Passengers");
-        Stat(4,served.Count>0?$"{served.Average(s=>s.Offset):0.0} m":"—","Bay accuracy");
-        Stat(5,$"{Game.TripContacts}","Contacts",Game.TripContacts>0);
-        Stat(6,$"{Game.TripRedLights}","Red lights",Game.TripRedLights>0);
-        Stat(7,$"{Game.TripSpeedingEvents}",Game.TripSpeedingEvents>0?$"Speeding, peak +{Game.TripSpeedingPeak:0} km/h":"Speeding",Game.TripSpeedingEvents>0);
+        _stats[0]=(Hud.Clock(Game.Elapsed),"Time",false);
+        _stats[1]=($"{Game.TripDistance/1000:0.0} km","Distance",false);
+        _stats[2]=($"{Game.Passengers}","Passengers",false);
+        _stats[3]=(served.Count>0?$"{served.Average(s=>s.Offset):0.0} m":"—","Bay accuracy",false);
+        _stats[4]=($"{served.Count}/{route.Stops.Count}","Stops",Game.StopsMissed>0);
+        _stats[5]=($"{Game.TripContacts}","Contacts",Game.TripContacts>0);
+        _stats[6]=($"{Game.TripRedLights}","Red lights",Game.TripRedLights>0);
+        _stats[7]=($"{Game.TripSpeedingEvents}",Game.TripSpeedingEvents>0?$"Speeding, peak +{Game.TripSpeedingPeak:0} km/h":"Speeding",
+            Game.TripSpeedingEvents>0);
 
         foreach(var old in _dots.GetChildren()){_dots.RemoveChild(old);old.QueueFree();}
         int count=route.Stops.Count;
-        float pitch=Mathf.Min(38,912f/count),size=Mathf.Min(28,pitch-3),left=(912-pitch*count+pitch-size)/2;
+        float pitch=1140f/Mathf.Max(1,count-1),radius=Mathf.Min(22,pitch*.36f),hit=Mathf.Min(70,pitch);
         for(int i=0;i<count;i++)
         {
             int stop=i;
-            var dot=Push(_dots,$"Stop{i}",left+i*pitch,(32-size)/2,size,size,()=>Pick(stop));
-            dot.FocusMode=FocusModeEnum.None;
-            bool reached=i<Game.StopLog.Count,missed=reached && Game.StopLog[i].Missed;
-            var fill=!reached?UiKit.Edge:missed?UiKit.Warn:UiKit.Paper;
-            foreach(var state in new[]{"normal","hover","pressed"})dot.AddThemeStyleboxOverride(state,UiKit.Box(fill,(int)size/2));
-            if(reached)Glyph(dot,missed?"x":"check",size*.2f,size*.2f,(int)(size*.6f),UiKit.Ink);
+            Painted(_dots,$"Stop{i}",new(StopX(i)-hit/2,196,hit,80),()=>Pick(stop),(dot,hot,_)=>PaintStop(dot,stop,radius,hot))
+                .FocusMode=FocusModeEnum.None;
         }
         Pick(Mathf.Clamp(Game.ResultStop,0,count-1));
+    }
+
+    private float StopX(int i)=>Game.Route.Stops.Count<2?720:150+i*1140f/(Game.Route.Stops.Count-1);
+
+    // Served stops are ticked, missed ones yellow with a cross; the picked one is larger.
+    private void PaintStop(Button dot,int i,float radius,bool hot)
+    {
+        bool reached=i<Game.StopLog.Count,missed=reached && Game.StopLog[i].Missed;
+        float r=i==Game.ResultStop?radius*1.36f:radius;
+        var at=new Vector2(StopX(i),236);
+        dot.StationButton(at,r,reached?UiKit.Ink:UiKit.Pending,Mathf.Min(9,r*.42f),hot,fill:missed?UiKit.Yellow:null);
+        if(reached && r>=12)dot.Symbol(Kit,missed?"x":"check",at,(int)(r*1.1f),UiKit.Ink,3.2f);
     }
 
     internal void Pick(int stop)
     {
         Game.ResultStop=stop;
-        for(int i=0;i<_dots.GetChildCount();i++)
+        foreach(var dot in _dots.GetChildren().Cast<Button>())
         {
-            var dot=(Button)_dots.GetChild(i);
-            var box=(StyleBoxFlat)dot.GetThemeStylebox("normal").Duplicate();
-            box.BorderColor=UiKit.Mint;
-            box.BorderWidthLeft=box.BorderWidthTop=box.BorderWidthRight=box.BorderWidthBottom=i==stop?3:0;
-            foreach(var state in new[]{"normal","hover","pressed"})dot.AddThemeStyleboxOverride(state,box);
+            dot.ZIndex=dot.GetIndex()==stop?1:0; // the larger station lies over its neighbours
+            dot.QueueRedraw();
         }
         string name=Game.Route.Stops[stop].Name;
-        _detail.Text=stop>=Game.StopLog.Count?$"{stop+1}  ·  {name}  ·  not reached":
+        _detail=stop>=Game.StopLog.Count?$"{stop+1}  ·  {name}  ·  not reached":
             Game.StopLog[stop] is {Missed:true}?$"{stop+1}  ·  {name}  ·  missed":
             $"{stop+1}  ·  {name}  ·  arrived {Hud.Clock(Game.StopLog[stop].Time)}  ·  {Game.StopLog[stop].Offset:0.0} m from the mark  ·  {Game.StopLog[stop].Boarded} on";
+        _art.QueueRedraw();
+    }
+
+    private void Paint(Control art)
+    {
+        var route=Game.Route;
+        art.Tag(Kit,new(120,70,150,76),route.Color,route.Number,56,14);
+        art.Line(route.Color,20,new(150,236),new(1290,236));
+        int stop=Mathf.Clamp(Game.ResultStop,0,route.Stops.Count-1);
+        bool missed=stop<Game.StopLog.Count && Game.StopLog[stop].Missed;
+        float width=Kit.Bold.Width(_detail,22);
+        art.Print(Kit.Bold,_detail,Mathf.Clamp(StopX(stop)-width/2,60,Mathf.Max(60,1380-width)),312,22,missed?UiKit.Red:UiKit.Ink);
+        for(int i=0;i<_stats.Length;i++)
+        {
+            var (value,caption,bad)=_stats[i];
+            float x=170+i%4*290,y=430+i/4*130;
+            var colour=bad?UiKit.Red:UiKit.Ink;
+            art.Station(new(x+34,y),30,colour,8);
+            art.Symbol(Kit,Icons[i],new(x+34,y),30,colour);
+            art.Print(Kit.Bold,value,x+84,y+4,42,colour);
+            art.Print(Kit.Font,caption,x+85,y+30,18,UiKit.Muted);
+        }
+        art.Line(UiKit.Ink,20,new(420,730),new(1020,730));
     }
 }
