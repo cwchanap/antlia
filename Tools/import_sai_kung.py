@@ -10,7 +10,7 @@ from district_scenery import compile_scenery
 PREFIX = "sai-kung"
 SOURCES = {
     "sai-kung-source": "aee4ac0c91b4c5532135157063a44f83007f828f5ee96495ffa6c682ce091c56",
-    "sai-kung-building-source": "ed395bfaf7f712982e566b7e6fdff71736b60ac7f60a7a7c34af7801258e9d58",
+    "sai-kung-building-source": "f3f2517fc7668889c6e2cd62e3fe7380dc47c77241b2c87110d7e38ef207e869",
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
@@ -89,6 +89,7 @@ def hillside_trees(roads):
 
 
 def main():
+    check = ground.checking(__doc__)
     district = area()
     table = network.compile_network(district)
     sha_tin = Polygon(ground.read("sha-tin-district-source")["boundary"])
@@ -97,7 +98,7 @@ def main():
         within=lambda at: not sha_tin.contains(at), promenades=PROMENADES, hillside=hillside_trees(table["roads"]))
     # The tied arch carries the 200 m main span over the navigation channel without columns.
     scenery["piers"] = [p for p in scenery["piers"] if not CROSS_BAY_ARCH.contains(sh.Point(p[0], p[2]))]
-    network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery)
+    network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery, check)
 
 
 if __name__ == "__main__":

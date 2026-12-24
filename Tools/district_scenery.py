@@ -19,11 +19,13 @@ def polygon_parts(area, minimum):
             yield p
 
 
-def pavement(line, width, tunnel):
+def pavement(line, width, tunnel, lined=None):
     """Plan outlines of a road and its footways, without the stretches that run in a bore."""
     points = sh.get_coordinates(line, include_z=True)
     # An open road deep in a cutting still has to stay clear.
     covered = tunnel & (ground.height_at(points[:, :2], ground.natural()) - points[:, 2] > BORE+.6)
+    if lined:
+        covered[:lined[0]] = covered[lined[1]+1:] = False
     if not covered.any():
         return [sh.force_2d(line).buffer(width/2+2.8, quad_segs=4)]
     return [LineString(points[k:k+2, :2]).buffer(width/2+2.8, quad_segs=4)
@@ -195,7 +197,7 @@ def bridge_piers(roads, outlines):
 def compile_scenery(roads, kept, buildings, *, within, promenades, hillside, podiums=(), planted=None):
     """The scenery table of one district. `within` selects its courts and gardens, and `planted` has trees of its own."""
     land = ground.landscape()
-    outlines = [pavement(points_line(r["points"]), r["width"], r["tunnel"]) for r in roads]
+    outlines = [pavement(points_line(r["points"]), r["width"], r["tunnel"], r.get("covered")) for r in roads]
     reach = sh.box(*sh.total_bounds(sh.union_all([p for parts in outlines for p in parts]))).buffer(600)
     outlines += [pavement(road.line, road.width, road.level < 0) for road in kept.values() if road.line.intersects(reach)]
     streets = [p for parts in outlines for p in parts]
