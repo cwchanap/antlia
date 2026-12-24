@@ -2,7 +2,7 @@
 
 Free drive and every guided drive can be driven in a bus, minibus, taxi or private car. The [bus route services](ROUTES.md) are always driven in the bus. A guided drive starts in cab view in the bus and in chase view in the others.
 
-On **Choose a drive**, select Free drive and click a chip in the **Vehicle** row, or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. `[` / `]` start the Beacon Hill drives only from a drive while stopped; on a route card they do nothing. While the route search box has focus they are typed as text.
+On the **Free drive** screen, click one of the four vehicle tiles (side view and top speed), or press **`[` / `]`**. The pick lasts until you close the game, including across a service restart. `[` / `]` start the Beacon Hill drives only from a drive while stopped; on the route list they do nothing. While the route search box has focus they are typed as text.
 
 | Vehicle | Length x width | Top speed | 0 to 50 km/h | Modes |
 | --- | --- | --- | --- | --- |
@@ -51,6 +51,6 @@ The blinds, seats, lamps and air brake sound belong to the `bus` model.
 ./run.command -- --vehicle-capture            # PNGs in evidence/vehicles/
 ```
 
-The check covers each vehicle's speed, braking and steering curves, the picker keys and chips, the collision box and model (a placeholder must fill its box), a short drive without contact, the chase and cab cameras, stop-line distance, and the bus's doors, seats and blinds after switching back. The route checks add the picker on the new route select screen (`--route-data-check`, which needs no binary assets) and drive each vehicle over a low road edge (`--route-check`).
+The check covers each vehicle's speed, braking and steering curves, the picker keys and tiles, the collision box and model (a placeholder must fill its box), a short drive without contact, the chase and cab cameras, stop-line distance, and the bus's doors, seats and blinds after switching back. The route checks add the picker on the Free drive screen (`--route-data-check`, which needs no binary assets) and drive each vehicle over a low road edge (`--route-check`).
 
 It also drives the private car at full throttle down the Ma On Shan Bypass, which climbs 44 m at up to 7.7% to a crest and drops again. On every physics tick the car must be on the floor, free of contact, within 2.5 m of the centreline and no more than 7 m further from the chase camera than at rest. It must get within 4 km/h of its 180 km/h top speed.

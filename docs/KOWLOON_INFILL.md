@@ -1,6 +1,6 @@
 # Kowloon infill
 
-Start these guided drives from the Free drive card or while stopped. Press **M** for nearby streets, then **Enter** for the route and its direction arrows. **Shift+M** opens the Hong Kong overview. After closing the map, press **R** to return to the selected service.
+Start these guided drives from the Free drive screen or while stopped. Press **M** for nearby streets, then **Enter** for the route and its direction arrows. **Shift+M** opens the Hong Kong overview. After closing the map, press **R** to return to the selected service.
 
 | Key | Drive | Distance | Added roads |
 | --- | --- | ---: | ---: |

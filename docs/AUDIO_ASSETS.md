@@ -14,7 +14,7 @@ Nine SFX/ambience clips were generated using the connected ElevenLabs MCP `text_
 | stop-bell | Boarding confirmation at each served stop, including completion. |
 | contact | The existing collision feedback event and cooldown. |
 
-The map and Pause suspend all active audio. Closing them resumes playback. V toggles the Master bus and the HUD shows Unmute when muted. Restart resets the bus in place, keeping the music and continuous layers while discarding stale one-shots and closing the door visuals. Completing the service stops the continuous layers and plays the boarding chime.
+The map and Pause suspend all active audio. Closing them resumes playback. V toggles the Master bus and the driving HUD shows a muted icon beside the pause button. Restart resets the bus in place, keeping the music and continuous layers while discarding stale one-shots and closing the door visuals. Completing the service stops the continuous layers and plays the boarding chime.
 
 `python3 Tools/generate_audio.py` decodes the existing downloads with installed FFmpeg, folds SFX to mono 44.1 kHz PCM, trims one-shot padding, applies short fades and a 150 ms overlap to SFX loops, and normalizes with at least 3 dB of asset headroom. Music preserves stereo, uses a two-second overlap to join its ends, and is encoded as Ogg Vorbis with installed `oggenc`; the resulting 88.024-second file is about 1.26 MB. It performs no network calls. Processed SFX loops are 4.85 seconds long; runtime loop endpoints cover the full clip instead of the old one-second engine loop. This prototype varies one engine recording by pitch/gain; gear-specific RPM layers are not simulated.
 
