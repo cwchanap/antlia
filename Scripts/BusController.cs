@@ -368,6 +368,7 @@ public partial class BusController : CharacterBody3D
         Braking = false;
         Reverse = false;
         _brakeArmed=false;
+        _collisionCooldown=0;
         _doorAmount=0;
         foreach(var (node,closed) in _doors)node.Position=closed;
         foreach(var (name,player) in _audio)
