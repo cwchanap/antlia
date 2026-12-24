@@ -1601,7 +1601,7 @@ public partial class Main
             float heightTolerance=signedDrives!=null?.45f:1.5f;
             driveCount++;
             int routeIndex=_harbourRoutes.FindIndex(r=>r.Name==route.Name);
-            bool district=routeIndex is >=ShaTinCentreIndex and <=PoLamIndex;
+            bool district=routeIndex is >=ShaTinCentreIndex and <=PakShaWanIndex;
             if(district)
             {
                 // Follow the whole circuit from the same straight launch as the player.

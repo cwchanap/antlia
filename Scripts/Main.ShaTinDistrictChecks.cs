@@ -399,33 +399,47 @@ public partial class Main
         }
         int circuits=paths.Count;
         if(circuits>0)GD.Print($"ANTILA_DISTRICT_LAUNCHES_OK: {circuits} closed guides, {circuits*wheels.Length} wheel positions");
-        // Exercise each covered direction that the circuits miss.
-        if(east && (filter==null || filter=="--circuit=westbound"))
-            paths.Add("Cross Bay Link westbound",(new[]{"TD_278128","TD_278103","TD_278088","TD_278083",
-                "TD_278084","TD_278107","TD_278087","TD_278225"},-1,null));
-        // Drivers arriving from Kowloon take these turns between the guided loops.
-        if(east && (filter==null || filter=="--circuit=links"))
-        {
-            paths.Add("Haven of Hope Road → Ling Hong Road",(new[]{"-TD_271085","TD_102044","-TD_102043","TD_100716"},-1,null));
-            paths.Add("Po Fung Road → Po Hong Road",(new[]{"-TD_100919","TD_100892","-TD_100917","-TD_100916",
-                "TD_101868","TD_100734","TD_100735","TD_100914"},-1,null));
-        }
         void Run(string circuit,string name,params string[] sources)
         {
-            if(!east && (filter==null || filter=="--circuit="+circuit))paths.Add(name,(sources,-1,null));
+            if(filter==null || filter=="--circuit="+circuit)paths.Add(name,(sources,-1,null));
         }
-        Run("bypass","Ma On Shan Bypass","TD_60599","TD_62662","TD_62328");
-        // Both bores of the long tunnels, with the open roads at each end.
-        Run("tates-cairn","Tate's Cairn Tunnel northbound","TD_102960","TD_103709","TD_103496","TD_103280","TD_61823","TD_285290",
-            "TD_261309","TD_62146","TD_63048","TD_63051","TD_61297");
-        Run("tates-cairn","Tate's Cairn Tunnel southbound","TD_261311","TD_103326","TD_103498","TD_103711");
-        Run("tsing-sha","Tsing Sha Highway southbound","TD_112018","TD_164279","TD_125038","TD_164140","TD_261295","TD_112022",
-            "TD_164202","TD_164204","TD_112024");
-        Run("tsing-sha","Tsing Sha Highway northbound","TD_164203","TD_164205","TD_112021","TD_164139","TD_261292","TD_261293",
-            "TD_125034","TD_112019");
-        Run("shing-mun","Shing Mun Tunnels westbound","TD_56780","TD_59194","TD_56782","TD_59659","TD_56944","TD_261307",
-            "TD_57636","TD_58271","TD_58648","TD_58152");
-        Run("shing-mun","Shing Mun Tunnels eastbound","TD_58741","TD_59916","TD_59654");
+        if(east)
+        {
+            // Exercise each covered direction that the circuits miss.
+            Run("westbound","Cross Bay Link westbound","TD_278128","TD_278103","TD_278088","TD_278083",
+                "TD_278084","TD_278107","TD_278087","TD_278225");
+            // Drivers arriving from Kowloon take these turns between the guided loops.
+            Run("links","Haven of Hope Road → Ling Hong Road","-TD_271085","TD_102044","-TD_102043","TD_100716");
+            Run("links","Po Fung Road → Po Hong Road","-TD_100919","TD_100892","-TD_100917","-TD_100916",
+                "TD_101868","TD_100734","TD_100735","TD_100914");
+            // Both bores of the two long tunnels, with the open roads at each end.
+            Run("tseung-kwan-o-tunnel","Tseung Kwan O Tunnel westbound","TD_101763","TD_101972","TD_101774","TD_101960",
+                "TD_101776","TD_284612","TD_284692","TD_274644","TD_101958","TD_101361");
+            Run("tseung-kwan-o-tunnel","Tseung Kwan O Tunnel eastbound","TD_101464","TD_109481","TD_274623","TD_274624",
+                "TD_101959","TD_101777","TD_101961","TD_101775","TD_101973","TD_101764");
+            Run("lam-tin","Lam Tin Tunnel eastbound","TD_277144","TD_277145","TD_277105","TD_277045","TD_277035",
+                "TD_277034","TD_278130");
+            // The westbound bore forks underground; this run ends at the fork.
+            Run("lam-tin","Lam Tin Tunnel westbound","TD_278110","TD_278111","TD_276971");
+            Run("on-yu","On Yu Road uphill","TD_284745","TD_285129","TD_285131","TD_285077","TD_285078","TD_285081");
+            Run("on-yu","On Yu Road downhill","TD_101541","TD_285084","-TD_285083","TD_285082","TD_285135","TD_285136",
+                "-TD_285131","-TD_285129","TD_285132");
+        }
+        else
+        {
+            Run("bypass","Ma On Shan Bypass","TD_60599","TD_62662","TD_62328");
+            // Both bores of the long tunnels, with the open roads at each end.
+            Run("tates-cairn","Tate's Cairn Tunnel northbound","TD_102960","TD_103709","TD_103496","TD_103280","TD_61823",
+                "TD_285290","TD_261309","TD_62146","TD_63048","TD_63051","TD_61297");
+            Run("tates-cairn","Tate's Cairn Tunnel southbound","TD_261311","TD_103326","TD_103498","TD_103711");
+            Run("tsing-sha","Tsing Sha Highway southbound","TD_112018","TD_164279","TD_125038","TD_164140","TD_261295",
+                "TD_112022","TD_164202","TD_164204","TD_112024");
+            Run("tsing-sha","Tsing Sha Highway northbound","TD_164203","TD_164205","TD_112021","TD_164139","TD_261292",
+                "TD_261293","TD_125034","TD_112019");
+            Run("shing-mun","Shing Mun Tunnels westbound","TD_56780","TD_59194","TD_56782","TD_59659","TD_56944","TD_261307",
+                "TD_57636","TD_58271","TD_58648","TD_58152");
+            Run("shing-mun","Shing Mun Tunnels eastbound","TD_58741","TD_59916","TD_59654");
+        }
         if(paths.Count==0)throw new Exception("Unknown district circuit "+filter);
         // A long wheelbase can cut across the inside kerb between surveyed
         // samples even when the bus body is clear. Check all axles in motion.
@@ -454,9 +468,9 @@ public partial class Main
                     var surface=hit.Count>0?(hit["collider"].AsGodotObject() as Node)?.GetParent():null;
                     name=surface?.Name.ToString();
                     height=surface==null?0:hit["position"].AsVector3().Y;
-                    // The Shun Lee part of F4 uses the existing Kowloon ground and ramps.
-                    bool retained=probe.X<5910 && (surface==_kowloonAreaGround || name?.StartsWith("Road_",StringComparison.Ordinal)==true);
-                    return surface!=null && (retained || IsShaTinRoadFloor(name));
+                    // Loops that run into the retained city use its roads and the flat ground beside them.
+                    return surface!=null && (surface==_kowloonAreaGround ||
+                        name!.StartsWith("Road_",StringComparison.Ordinal) || name.StartsWith("DistrictRoad_",StringComparison.Ordinal));
                 }
                 // A ray can slip through the hairline between two road batches. Probe 1 cm further on.
                 if(!Support(at,out var name,out float height) && !Support(at-pose.Basis.Z*.01f,out name,out height))
@@ -473,7 +487,7 @@ public partial class Main
         if(east)Bus.DistanceDriven+=1_000_000;
         await CheckHarbourDrives(signedDrives:paths,checkRide:east?CheckWheels:null,eastern:east);
         if(misses>0 || maxGap>.16f)throw new Exception($"Found {misses} unsupported wheels, maximum gap {maxGap:F3} m at {worst}");
-        if(east)GD.Print($"ANTILA_TSEUNG_KWAN_O_RIDE_OK: {ticks} physics ticks, {ticks*contacts.Length} wheel probes, maximum gap {maxGap:F3} m at {worst}");
+        if(east)GD.Print($"ANTILA_SAI_KUNG_RIDE_OK: {ticks} physics ticks, {ticks*contacts.Length} wheel probes, maximum gap {maxGap:F3} m at {worst}");
         GD.Print($"ANTILA_DISTRICT_DRIVES_OK: complete circuits={circuits}, one-way runs={paths.Count-circuits}");
     }
 }
