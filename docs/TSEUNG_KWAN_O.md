@@ -32,31 +32,32 @@ The game includes the covered approach to Cross Bay Link, the tied arch over Jun
 
 The route checker found a round trip through each section in at least one direction. Some two-way streets lead to a one-way junction with no onward turn from that direction. The four guided circuits follow the surveyed directions and turns. In free drive the game does not enforce every turn restriction.
 
-The expansion uses the same world, GPS, road streaming and offline import pipeline as [Sha Tin](SHA_TIN_DISTRICT.md). The menu reads street and shoreline data. The first drive adds terrain, pavement, parks, buildings and planting. The game loads nearby groups around the camera and bus and reuses the existing materials and audio.
+The expansion uses the same world, GPS and road streaming as [Sha Tin](SHA_TIN_DISTRICT.md). The menu reads street and shoreline data. The first drive adds terrain, pavement, parks, buildings and planting.
+
+## What this package holds now
+
+Its road table ([tseung-kwan-o.json](../Data/tseung-kwan-o.json)) and scenery table ([tseung-kwan-o-scenery.json](../Data/tseung-kwan-o-scenery.json)) keep the roads, guides, buildings, courts, trees and piers baked earlier. Its terrain, water, coast, country parks and footbridges now come from the tables it shares with Sha Tin, [district-terrain.json](../Data/district-terrain.json) and [district-landscape.json](../Data/district-landscape.json). See [terrain](SHA_TIN_DISTRICT.md#terrain) and [water and coast](SHA_TIN_DISTRICT.md#water-and-coast) for sources and limits.
+
+The old importer and its source extracts were removed, so the two package tables cannot be rebuilt. They are to be replaced by a package for all of Sai Kung District. That work is not part of the game yet.
 
 ## Source data
 
-Map data © Hong Kong SAR Government, retrieved 19 December 2026 UTC under the [CSDI terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK terms](https://data.gov.hk/en/terms-and-conditions). The offline extracts retain source URLs, survey coordinates and hashes.
+Map data © Hong Kong SAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK terms](https://data.gov.hk/en/terms-and-conditions). The road and building tables were baked from extracts retrieved on 19 December 2026 UTC:
 
-- The [road extract](../Data/tseung-kwan-o-source.json) uses the [Home Affairs Department boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0) and [Transport Department centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10). Sau Mau Ping Road and Po Lam Road provide the approach outside the boundary. The importer checks the signed itineraries and reachability against travel directions, 357 prohibited turns and the selected bus access records. It also checks 84 speed events on 62 sections. The F4 return uses 19 existing Kowloon sections in the game’s point order.
-- The [building extract](../Data/tseung-kwan-o-building-source.json) uses 5,193 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0). Trimming outlines around roads and water gives 5,208 fitted parts.
-- The [elevation extract](../Data/tseung-kwan-o-elevation-source.json) uses 85,959 controls from [CEDD basemap](https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer) layers 393 and 382. The eastern 32 m grid blends into the existing terrain.
-- The [landscape extract](../Data/tseung-kwan-o-landscape.json) uses the same basemap for the coast (411), country parks (517), 56 public space outlines (409), 296 sports outlines (397) and nine footbridges (402). The map drops straight clipping edges. The water model omits small islands.
+- [Home Affairs Department boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0) and [Transport Department centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10). Sau Mau Ping Road and Po Lam Road give the approach outside the boundary. The F4 return uses 19 existing Kowloon sections.
+- 5,193 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0), fitted into 5,208 parts.
 
-Road widths, grades, lane paint, tunnel interiors, bridge structure, signs, glazing and planting are stylised. Short paved shoulders give the rear wheels room at tight turns while keeping the surveyed road centrelines. The slope eases through the hairpin on Po Lam Road South so the long bus can follow the bend. The park above Tseung Lam Highway stays at the surface, with openings cut along the concrete walls at each portal. The entrance signs and the itineraries are authored for this prototype.
+Road widths, grades, lane paint, tunnel interiors, bridge structure, signs, glazing and planting are stylised. Short paved shoulders give the rear wheels room at tight turns. The slope eases through the hairpin on Po Lam Road South. The entrance signs and itineraries are authored.
 
 ## Rebuild
 
-From the repository root use the [geodata environment](../Tools/requirements-geodata.txt). The first command regenerates [roads and guides](../Data/tseung-kwan-o.json) and [scenery](../Data/tseung-kwan-o-scenery.json) from the four pinned extracts and the retained Kowloon connections. The other commands verify the results offline.
+Rebake the shared terrain after any change to the district road tables, then check it:
 
 ```sh
-python Tools/import_tseung_kwan_o.py
-python Tools/import_tseung_kwan_o.py --check
-python Tools/test_tseung_kwan_o.py
+python Tools/import_district_terrain.py
+python Tools/import_district_terrain.py --check
 python Tools/test_sha_tin_district.py
 ```
-
-To replay the source checks, add `--td-dir /path/to/archives` to the import check with the pinned CENTERLINE, TURN, PERMIT, PROHIBITION, VEHICLE_RESTRICTION and SPEED_LIMIT KMZ files. Gameplay needs no network or Python.
 
 ## End-to-end acceptance
 
@@ -66,7 +67,7 @@ Use one desktop platform with Godot 4.6.2 .NET. Pass each check to the project l
 | --- | --- |
 | Desktop MCP | Click Free drive and Tseung Kwan O. Shift+1 starts on Po Yap Road. Accelerate, open M and Enter, and verify the complete route to Hang Hau and back. Return to selection, preview Hang Hau, launch F2 and verify Sheung Ning Road, camera switching and the regional overview. |
 | Selector and visual parity | Compare the 16-place grid, selected location, plan view, heading, launch button and shortcut against the [interactive HTML mockup](tseung-kwan-o-picker/picker.html) and its 1440 × 900 screenshots. The four new places occupy the last row. The bilingual signs, route captions and bridge deck stay visible in the native captures. |
-| `--tseung-kwan-o-check` | One retained junction, 155,176 lane and body samples with no missing pavement or obstruction, eight crossings with at least 4.6 m clearance, an open road through the old boundary, grade support on the four Shun Lee ramps, ground over both highway bores and beside their portals, Junk Bay water and bed, 50/70/80 km/h postings and 24 supported starting wheels. |
+| `--tseung-kwan-o-check` | One retained junction, 155,176 lane and body samples with no missing pavement or obstruction, eight crossings with at least 4.6 m clearance (5.58 m measured), an open road through the old boundary, grade support on the four Shun Lee ramps, ground over both highway bores and beside their portals, Junk Bay water and bed, 50/70/80 km/h postings and 24 supported starting wheels. |
 | Physical replays in the same check | All six wheels stay over road surfaces, with at most 16 cm between the tyre contact point and the surface at every physics tick. All four circuits finish within 3 m of their starting lanes. The circuits, westbound bridge and two turns linking the town centres to Po Lam finish without contact. |
 | `--loading-check` and `--map-guides-check` | Po Lam loads from a cold menu, repeated input preserves the choice and a second service reuses the world. All 16 free starts, 39 guided drives and six services retain their maps and controls. |
 | `--map-check`, `--map-buffer-check` and `--gps-check` | The map fits its labels and markers. Native GPS renders the itinerary and stop approaches. Maps refresh at twice the presentation size within the 512 MiB render buffer budget. |
