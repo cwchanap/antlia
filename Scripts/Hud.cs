@@ -159,7 +159,7 @@ public partial class Hud : Control
 
     private SubViewport CreateMapViewport(Rect2 area)
     {
-        var map=new SubViewport {Size=(Vector2I)area.Size,TransparentBg=true,Disable3D=true,
+        var map=new SubViewport {Size=(Vector2I)area.Size,Disable3D=true,
             RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled};
         AddChild(map);
         return map;
@@ -181,6 +181,7 @@ public partial class Hud : Control
         var canvas=new Control();map.AddChild(canvas);
         canvas.Draw+=()=>
         {
+            canvas.DrawRect(new(Vector2.Zero,map.Size),Colors.White); // soft road edges must blend into the card's white
             draw(canvas);
             var retire=new Callable(canvas,Node.MethodName.QueueFree);
             var signal=RenderingServer.SignalName.FramePostDraw;

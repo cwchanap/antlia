@@ -12,10 +12,10 @@ public partial class MainScreen : UiScreen
     {
         _title=Kit.Spaced(-9);_labels=Kit.Spaced(-1);
         _art=Canvas(Paint);
-        _start=Entry("Start",new(52,300,364,188),new(120,420),56,13,"play",54,"Start",92,new(204,391),
+        _start=Entry("Start",new(52,300,364,188),new(120,420),56,13,"play",54,"Start",92,new(204,388),
             ()=>Game.ShowScreen(AppScreen.Lobby));
-        Entry("Config",new(56,494,340,122),new(120,570),38,10,"settings",40,"Config",56,new(188,546),Game.OpenConfig);
-        Entry("Exit",new(56,624,340,122),new(120,700),38,10,"log-out",38,"Exit",56,new(188,676),()=>Game.QuitGame());
+        Entry("Config",new(56,494,340,122),new(120,570),38,10,"settings",40,"Config",56,new(188,538),Game.OpenConfig);
+        Entry("Exit",new(56,624,340,122),new(120,700),38,10,"log-out",38,"Exit",56,new(188,668),()=>Game.QuitGame());
     }
 
     private Button Entry(string name,Rect2 area,Vector2 station,float radius,float ring,string icon,int size,
