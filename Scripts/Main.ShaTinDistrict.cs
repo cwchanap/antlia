@@ -15,12 +15,18 @@ public partial class Main
     private const int HangHauIndex=TseungKwanOIndex+1;
     private const int TiuKengLengIndex=HangHauIndex+1;
     private const int PoLamIndex=TiuKengLengIndex+1;
+    private const int SaiKungTownIndex=PoLamIndex+1;
+    private const int HkustIndex=SaiKungTownIndex+1;
+    private const int PakTamChungIndex=HkustIndex+1;
+    private const int PakShaWanIndex=PakTamChungIndex+1;
     private static readonly (string Start,string Turn,int Launch)[] DistrictTours={
         ("Sha Tin Centre","Tai Wai",8),("Fo Tan","Sha Tin Wai",5),
         ("University Station","Science Park",4),("Ma On Shan","Shek Mun via Wu Kai Sha",9),
         ("Tai Wai","Wu Kai Sha",6),
         ("Tseung Kwan O","Hang Hau",5),("Hang Hau","Po Lam",5),
-        ("Tiu Keng Leng","LOHAS Park via Cross Bay Link",8),("Po Lam","Sau Mau Ping",7)
+        ("Tiu Keng Leng","LOHAS Park via Cross Bay Link",8),("Po Lam","Sau Mau Ping",7),
+        ("Sai Kung Town","Ma On Shan",98),("HKUST","Clear Water Bay",202),
+        ("Pak Tam Chung","Wong Shek",54),("Pak Sha Wan","Choi Hung",8)
     };
     private readonly List<string[]> _districtReturns=new();
     private readonly Dictionary<string,RoadSpeedRange[]> _districtSpeeds=new(StringComparer.Ordinal);
@@ -41,7 +47,7 @@ public partial class Main
     private readonly List<Vector2[][]> _districtOpenings=new();
     private int _shaTinSectionCount,_shaTinCrossingCount;
     internal bool HasShaTinDistrict=>_districtReturns.Count>=TseungKwanOIndex-ShaTinCentreIndex;
-    internal bool HasTseungKwanO=>_districtReturns.Count==DistrictTours.Length;
+    internal bool HasSaiKung=>_districtReturns.Count==DistrictTours.Length;
     // The original mask is georeferenced. Only the map camera grows with the district.
     internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(_districtExtent.Grow(60)):HarbourBounds;
 
@@ -75,7 +81,7 @@ public partial class Main
         LoadDistrictNetwork("sha-tin-district",TseungKwanOIndex-ShaTinCentreIndex);
         _shaTinSectionCount=_districtSpeeds.Count;
         _shaTinCrossingCount=_districtCrossings.Count;
-        LoadDistrictNetwork("tseung-kwan-o",PoLamIndex-TseungKwanOIndex+1);
+        LoadDistrictNetwork("sai-kung",PakShaWanIndex-TseungKwanOIndex+1);
         LoadDistrictLandscape();
     }
 
@@ -153,7 +159,7 @@ public partial class Main
         var (title,points)=_harbourRoutes[drive];
         var back=SourcePath(_districtReturns[i]);
         back.AddRange(SourcePath(_harbourRouteSources[drive]).Skip(1).Take(launch));
-        string key=FreeDriveShortcuts.Single(s=>s.Drive==drive).Key.ToString();
+        string key=KeyName(FreeDriveShortcuts.Single(s=>s.Drive==drive).Key);
         return new(key,title,points.ToArray(),back.ToArray(),start,turn,"Back to "+start,CabTitle:title);
     }
 }

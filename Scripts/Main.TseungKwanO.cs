@@ -9,33 +9,6 @@ public partial class Main
     private readonly record struct Footbridge(int Id,Vector2 Start,Vector2 End,float Width);
     private Footbridge[] _footbridges=Array.Empty<Footbridge>();
 
-    // The centreline survey reduces each junction to a point. Give the bus
-    // space to swing through the reviewed forks, tapering back to the normal
-    // kerb line. Applying this to every fork joins roads on different grades.
-    private static float TurningApron(DistrictStrip strip,int point,int side)
-    {
-        float start=strip.Station[point],end=strip.Station[^1]-start;
-        float distance=(strip.Id,side) switch
-        {
-            // Median crossings at Chiu Shun, Po Lam Road North and Po Lam Road.
-            ("TD_100996" or "TD_100903" or "TD_260111",1)=>start,
-            // Ngan O, Po Fung and Sau Mau Ping carriageway splits.
-            ("TD_101880" or "TD_100878" or "TD_100358" or "TD_100361",1)=>start,
-            ("TD_101870" or "TD_100295" or "TD_100359" or "TD_101359",1)=>end,
-            // From Haven of Hope Road onto Ling Hong, and Po Fung onto Po Hong.
-            ("TD_102043",1)=>end,
-            ("TD_100914",-1)=>start,
-            // The acute exit from Cross Bay Link needs both shoulders.
-            ("TD_278124",_)=>start,
-            // Carry the flare through the 13 m access road at LOHAS Park.
-            ("TD_284585",-1)=>end+13,
-            ("TD_284584" or "TD_100738" or "TD_266429" or "TD_102044" or "TD_100360",-1)=>end,
-            ("TD_101771" or "TD_266430" or "TD_101913" or "TD_100248",-1)=>start,
-            _=>float.PositiveInfinity
-        };
-        return 1.35f*Mathf.Clamp((24-distance)/7,0,1);
-    }
-
     // Covered links between the mall podiums on Po Yap Road and in Hang Hau.
     // Their footprints are surveyed. Deck levels, glazing and signs are authored.
     private void BuildTownFootbridges()

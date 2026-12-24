@@ -106,7 +106,7 @@ public partial class Main
             AddSign("WuKaiShaApproach","TD_60964",292,-7,5.1f,true,("烏溪沙","Wu Kai Sha"));
         }
 
-        if(HasTseungKwanO)
+        if(HasSaiKung)
         {
             AddSign("PoYapEast","TD_100649",84,-6.6f,5.1f,true,("坑口","Hang Hau"));
             AddSign("ChiuShunNorth","TD_100936",129,-7,5.1f,true,("坑口","Hang Hau"));
@@ -117,6 +117,21 @@ public partial class Main
             AddSign("PoHongNorth","TD_100733",50,-6.6f,5.1f,true,("翠林","Tsui Lam"),("秀茂坪","Sau Mau Ping"));
             AddSign("PoLamRoadEast","TD_101969",192,-7,5.1f,true,("將軍澳","Tseung Kwan O"));
             AddSign("SauMauPingEast","TD_100358",88,-7,5.1f,true,("將軍澳","Tseung Kwan O"),("寶琳","Po Lam"));
+
+            AddSign("SaiShaTurn","TD_275966",560,-7,5.6f,true,("↖ 馬鞍山","↖ Ma On Shan"),("↑ 北潭涌","↑ Pak Tam Chung"));
+            AddSign("SaiKungRoundabout","TD_60481",170,-7,5.6f,true,("↖ 北潭涌","↖ Pak Tam Chung"),("↑ 西貢市中心","↑ Sai Kung Town"));
+            AddSign("MaOnShanApproach","TD_60496",460,-7,5.1f,true,("馬鞍山","Ma On Shan"));
+            AddSign("SaiKungLeaving","TD_60964",110,-7,5.1f,true,("西貢","Sai Kung"));
+            AddSign("NganYingTurn","TD_101408",55,-7,5.6f,true,("↖ 清水灣","↖ Clear Water Bay"),("↗ 彩虹","↗ Choi Hung"));
+            AddSign("HkustTurn","TD_101597",900,-7,5.7f,true,("↗ 香港科技大學","↗ HKUST"),("↑ 彩虹","↑ Choi Hung"));
+            AddSign("TaiAuMunTurn","-TD_100807",215,-7,5.6f,true,("↗ 清水灣","↗ Clear Water Bay"));
+            AddSign("WongShekTurn","-TD_61852",350,-7,5.7f,true,("↖ 黃石","↖ Wong Shek"),("↑ 萬宜水庫","↑ High Island Reservoir"));
+            AddSign("PakTamChungReturn","TD_61710",650,-7,5.7f,true,("↖ 萬宜水庫","↖ High Island Reservoir"),("↗ 西貢","↗ Sai Kung"));
+            AddSign("HiramsFork","TD_101300",450,-7,6.2f,true,("↖ 彩虹","↖ Choi Hung"),("↑ 清水灣","↑ Clear Water Bay"));
+            AddSign("SaiKungFork","TD_100847",245,-7,5.6f,true,("↖ 西貢","↖ Sai Kung"),("↑ 清水灣","↑ Clear Water Bay"));
+            AddSign("ChoiHungWest","TD_101307",110,-7,5.1f,true,("彩虹","Choi Hung"));
+            AddSign("SaiKungEast","TD_101302",150,-7,5.6f,true,("西貢","Sai Kung"),("清水灣","Clear Water Bay"));
+            AddSign("PakShaWan","TD_276403",100,-7,5.4f,true,("白沙灣","Pak Sha Wan"),("西貢","Sai Kung"));
         }
 
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,

@@ -7,11 +7,13 @@ public partial class Main
 {
     private enum DistrictSpan:byte {Street,Deck,Sunk,Lined}
     // Spans[i] is the kind of the road between points i and i+1.
-    // Depth is the thickness of a deck at each point.
-    private sealed record DistrictStrip(string Id,int Index,Vector3[] Right,float[] Station,DistrictSpan[] Spans,float[] Depth);
+    // Depth is the thickness of a deck at each point. Flare widens an inner corner, on the -1 side in X and the +1 side in Y.
+    // Wedge is the corner of the next arm that the outside of a bend is paved to, at the start and at the end.
+    private sealed record DistrictStrip(string Id,int Index,Vector3[] Right,float[] Station,DistrictSpan[] Spans,float[] Depth,Vector2[] Flare,Vector3?[] Wedge);
     // The points From..To of a strip that share their meshes: a whole road, or a part of a tunnel road.
     private readonly record struct DistrictPiece(DistrictStrip Strip,int From,int To,bool Lined);
     private const float DistrictPieceLength=64;
+    private readonly List<DistrictStrip> _districtStrips=new();
 
     private DistrictSpan[] DistrictSpans(int index)
     {
@@ -100,7 +102,7 @@ public partial class Main
         return side/Mathf.Max(.74f,side.Dot(incoming));
     }
 
-    private float DistrictEdge(DistrictStrip strip,int point,int side)
+    private float DistrictEdge(DistrictStrip strip,int point,int side,bool flare=true)
     {
         var road=HarbourRoads[strip.Index];
         float half=road.Width/2;
@@ -109,13 +111,126 @@ public partial class Main
             // A cut is only as wide as its road, so a sunk road keeps a plain edge.
             var spans=strip.Spans;
             bool sunk=point>0 && spans[point-1]==DistrictSpan.Sunk || point<spans.Length && spans[point]==DistrictSpan.Sunk;
-            return (half+(sunk?0:TurningApron(strip,point,side)))*side;
+            float corner=flare?side<0?strip.Flare[point].X:strip.Flare[point].Y:0;
+            return (half+(sunk?0:Mathf.Max(SwingRoom(strip,point,side),corner)))*side;
         }
         // A turning double-decker sweeps beyond its wheels. Leave a paved
         // shoulder between the painted running lane and the solid parapet.
         var flags=_districtVerges[strip.Index];
         int adjacent=(point>0?flags[point-1]:0) | (point<flags.Length?flags[point]:0);
         return side*(half+((adjacent&(side<0?1:2))==0?0:1.15f));
+    }
+
+    // Where the kerb radius at a corner is not enough: the outer side of four turns, which the bus swings out
+    // over. Widened by 1.35 m, tapering back to the normal kerb line.
+    private static float SwingRoom(DistrictStrip strip,int point,int side)
+    {
+        float start=strip.Station[point];
+        float distance=(strip.Id,side) switch
+        {
+            // From Chiu Shun Road around the median into Ngan O Road.
+            ("TD_101880",1)=>start,
+            // The acute exit from Cross Bay Link needs both shoulders.
+            ("TD_278124",_)=>start,
+            // From Tai Mong Tsai Road back through the lay-by.
+            ("TD_62195",1)=>strip.Station[^1]-start,
+            // The turning loop at Wong Shek Pier.
+            ("TD_61572",-1)=>start,
+            _=>float.PositiveInfinity
+        };
+        return 1.35f*Mathf.Clamp((24-distance)/7,0,1);
+    }
+
+    // A kerb turns a corner on a radius, which gives the inner rear wheels of a long vehicle paving to run over.
+    private const float DistrictKerbRadius=6;
+
+    // Where two neighbouring arms of a junction turn into each other, both are widened from the corner of
+    // their edges out to that arc. Sharper and straighter meetings keep their plain edges.
+    private void FlareCorners(Vector3 node,List<(DistrictStrip Strip,int End,int Sign)> arms)
+    {
+        if(arms.Count<2)return;
+        var ways=arms.Select(arm=>
+        {
+            var points=HarbourRoads[arm.Strip.Index].Points;
+            int i=arm.End;
+            while(i+arm.Sign>=0 && i+arm.Sign<points.Count && points[i].DistanceTo(node)<6)i+=arm.Sign;
+            var way=points[i]-node;
+            return (arm.Strip,arm.End,Way:new Vector2(way.X,way.Z).Normalized());
+        }).OrderBy(arm=>arm.Way.Angle()).ToArray();
+        for(int k=0;k<ways.Length;k++)
+        {
+            var a=ways[k];var b=ways[(k+1)%ways.Length];
+            float angle=Mathf.PosMod(b.Way.Angle()-a.Way.Angle(),Mathf.Tau);
+            if(angle>Mathf.Pi)
+                a.Strip.Wedge[a.End==0?0:1]=HarbourRoads[b.Strip.Index].Points[b.End]+b.Strip.Right[b.End]*DistrictEdge(b.Strip,b.End,b.End==0?-1:1);
+            if(angle<Mathf.DegToRad(40) || angle>Mathf.DegToRad(140))continue;
+            FlareArm(a.Strip,a.End,b.Strip,b.End,b.Way,angle);
+            FlareArm(b.Strip,b.End,a.Strip,a.End,a.Way,angle);
+        }
+    }
+
+    private void FlareArm(DistrictStrip strip,int end,DistrictStrip other,int otherEnd,Vector2 toOther,float angle)
+    {
+        var road=HarbourRoads[strip.Index];var points=road.Points;
+        float half=road.Width/2,across=HarbourRoads[other.Index].Width/2;
+        // Along this arm: from the node to where the two edges cross, then on to where the arc meets this edge.
+        float corner=(across+half*Mathf.Cos(angle))/Mathf.Sin(angle),slope=Mathf.Tan(angle/2);
+        float length=strip.Station[^1];
+        float tangent=Mathf.Min(DistrictKerbRadius/slope,length-corner);
+        // Only level arms share paving: a cut, a tunnel, a deck or a branch on another grade keeps its own edge.
+        (float Height,bool Street) Arm(DistrictStrip arm,int from,float reach)
+        {
+            var line=HarbourRoads[arm.Index].Points;
+            int step=from==0?1:-1,i=from;
+            bool street=true;
+            while(i+step>=0 && i+step<line.Count && Mathf.Abs(arm.Station[i]-arm.Station[from])<reach)
+            {
+                street&=arm.Spans[Math.Min(i,i+step)]==DistrictSpan.Street;
+                i+=step;
+            }
+            return (line[i].Y,street);
+        }
+        bool Level(float reach)
+        {
+            var mine=Arm(strip,end,reach);var theirs=Arm(other,otherEnd,reach);
+            return mine.Street && theirs.Street && Mathf.Abs(mine.Height-theirs.Height)<=.15f;
+        }
+        // An arm that soon starts to climb away or dips into a cut gets a shorter flare, as a short arm does.
+        while(tangent>0 && !Level(corner+tangent))tangent-=1;
+        if(tangent<=0)return;
+        float radius=tangent*slope;
+        var right=strip.Right[end];
+        int side=right.X*toOther.X+right.Z*toOther.Y>0?1:-1;
+        var (spans,_,cells)=EveryRoadSpan();
+        var widths=new List<(int Point,float Extra)>();
+        for(int i=0;i<points.Count;i++)
+        {
+            float u=(end==0?strip.Station[i]:length-strip.Station[i])-corner;
+            if(u>=tangent)continue;
+            // From where the arc leaves the other road's edge the width is held: the rest lies on that road. At corners
+            // sharper than 60 degrees a notch stays open between the two arms, clear of the buildings there.
+            float back=Mathf.Max(u,tangent*Mathf.Cos(angle))-tangent;
+            widths.Add((i,radius-Mathf.Sqrt(Mathf.Max(0,radius*radius-back*back))));
+        }
+        // A flare must not lie over or under another carriageway.
+        bool Crosses(Vector3 at)
+        {
+            var plan=new Vector2(at.X,at.Z);
+            return cells.TryGetValue(ShaTinTerrainBin(plan),out var near) && near.Any(span=>
+            {
+                var (height,distance)=OnSpan(spans[span].From,spans[span].To,plan);
+                return distance<spans[span].Width/2+.2f && Mathf.Abs(height-at.Y) is >.2f and <3;
+            });
+        }
+        Vector3 Kerb((int Point,float Extra) row,float part)=>points[row.Point]+strip.Right[row.Point]*side*(half+row.Extra*part);
+        for(int k=0;k<widths.Count;k++)
+        {
+            var row=widths[k];var next=widths[Math.Min(k+1,widths.Count-1)];
+            foreach(float part in new[]{.5f,1})
+                if(Crosses(Kerb(row,part)) || Crosses((Kerb(row,part)+Kerb(next,part))/2))return;
+        }
+        foreach(var (i,extra) in widths)
+            strip.Flare[i]=side<0?new(Mathf.Max(extra,strip.Flare[i].X),strip.Flare[i].Y):new(strip.Flare[i].X,Mathf.Max(extra,strip.Flare[i].Y));
     }
 
     private void BuildDistrictRoads()
@@ -129,7 +244,7 @@ public partial class Main
         var paving=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/paving.png"),
             Roughness=.96f,VertexColorUseAsAlbedo=true,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
         var joints=new Dictionary<Vector3,List<(DistrictStrip Strip,int End,int Sign)>>();
-        var strips=new List<DistrictStrip>();
+        var strips=_districtStrips;
         var (roadSpans,_,roadCells)=EveryRoadSpan();
         foreach(string id in _districtSpeeds.Keys)
         {
@@ -145,7 +260,7 @@ public partial class Main
                 right[i]=side;
                 station[i]=station[i-1]+points[i].DistanceTo(points[i-1]);
             }
-            var strip=new DistrictStrip(id,index,right,station,DistrictSpans(index),new float[points.Count]);
+            var strip=new DistrictStrip(id,index,right,station,DistrictSpans(index),new float[points.Count],new Vector2[points.Count],new Vector3?[2]);
             SetDeckDepth(strip,roadSpans,roadCells);
             for(int i=0;i<strip.Spans.Length;i++)
                 if(strip.Spans[i]==DistrictSpan.Lined)_shaTinTunnelSpans.Add((points[i],points[i+1],road.Width));
@@ -168,6 +283,7 @@ public partial class Main
             var side=DistrictCorner(first,second);
             a.Right[i]=side*forward;b.Right[j]=-side*backward;
         }
+        foreach(var (at,arms) in joints)FlareCorners(at,arms);
         bool Junction(Vector3 point)=>joints[point].Count!=2 || elbows.Contains(point);
         var pieces=strips.SelectMany(DistrictPieces).ToArray();
         Vector2I Tile(DistrictPiece piece)
@@ -196,20 +312,27 @@ public partial class Main
             }
             for(int i=piece.From+1;i<=piece.To;i++)
             {
-                float left=DistrictEdge(strip,i-1,-1),nextLeft=DistrictEdge(strip,i,-1);
-                float outer=DistrictEdge(strip,i-1,1),nextOuter=DistrictEdge(strip,i,1);
-                var a=points[i-1]+right[i-1]*left;var b=points[i]+right[i]*nextLeft;
-                var c=points[i-1]+right[i-1]*outer;var d=points[i]+right[i]*nextOuter;
                 float s=station[i-1],t=station[i];
-                var normal=((c-a)+(d-b)).Cross(points[i]-points[i-1]).Normalized();
-                if((c-a).Cross(b-a).Y>0)
+                void Band(float left,float nextLeft,float outer,float nextOuter,bool cap)
                 {
-                    Vertex(a,normal,left,s);Vertex(b,normal,nextLeft,t);Vertex(c,normal,outer,s);
+                    var a=points[i-1]+right[i-1]*left;var b=points[i]+right[i]*nextLeft;
+                    var c=points[i-1]+right[i-1]*outer;var d=points[i]+right[i]*nextOuter;
+                    var normal=((c-a)+(d-b)).Cross(points[i]-points[i-1]).Normalized();
+                    if((c-a).Cross(b-a).Y>0)
+                    {
+                        Vertex(a,normal,left,s,cap);Vertex(b,normal,nextLeft,t,cap);Vertex(c,normal,outer,s,cap);
+                    }
+                    if((d-c).Cross(b-c).Y>0)
+                    {
+                        Vertex(c,normal,outer,s,cap);Vertex(b,normal,nextLeft,t,cap);Vertex(d,normal,nextOuter,t,cap);
+                    }
                 }
-                if((d-c).Cross(b-c).Y>0)
-                {
-                    Vertex(c,normal,outer,s);Vertex(b,normal,nextLeft,t);Vertex(d,normal,nextOuter,t);
-                }
+                float E(int point,int side,bool flare=false)=>DistrictEdge(strip,point,side,flare);
+                Band(E(i-1,-1),E(i,-1),E(i-1,1),E(i,1),false);
+                // Corner flares lie unpainted and a little lower, like the caps, so they cannot fight another road's markings.
+                if(strip.Flare[i-1]==Vector2.Zero && strip.Flare[i]==Vector2.Zero)continue;
+                Band(E(i-1,-1,true),E(i,-1,true),E(i-1,-1),E(i,-1),true);
+                Band(E(i-1,1),E(i,1),E(i-1,1,true),E(i,1,true),true);
             }
             // Fill the outside of a fork. Through joins already share an edge.
             foreach(int i in new[]{piece.From,piece.To})
@@ -224,6 +347,11 @@ public partial class Main
                 Vertex(middle-across*half,Vector3.Up,0,station[i],true);
                 Vertex(middle+across*half,Vector3.Up,0,station[i],true);
                 Vertex(behind,Vector3.Up,0,station[i],true);
+                // Where the road bends at a fork, a wedge stays open between the outer edges of the two arms.
+                if(strip.Wedge[i==0?0:1] is not Vector3 far)continue;
+                Vertex(middle,Vector3.Up,0,station[i],true);
+                Vertex(middle+right[i]*DistrictEdge(strip,i,i==0?1:-1),Vector3.Up,0,station[i],true);
+                Vertex(far,Vector3.Up,0,station[i],true);
             }
         }
 
@@ -389,7 +517,9 @@ public partial class Main
                 if(!clear)
                 {
                     a=SeatOnStreet(strip,strip.Station[i-1],a);b=SeatOnStreet(strip,strip.Station[i],b);
-                    StreetQuad(faces,a+Vector3.Up*.035f,b+Vector3.Up*.035f,Foot(a),Foot(b),wall);
+                    // Below a flare's surface, or the wall's top shows as a line where the flare runs onto another road.
+                    var rim=Vector3.Up*(strip.Flare[i-1]==Vector2.Zero && strip.Flare[i]==Vector2.Zero?.035f:.028f);
+                    StreetQuad(faces,a+rim,b+rim,Foot(a),Foot(b),wall);
                     continue;
                 }
                 walks=true;
