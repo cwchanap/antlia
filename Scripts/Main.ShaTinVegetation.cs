@@ -7,9 +7,10 @@ public partial class Main
     private void BuildShaTinVegetation()
     {
         const float spacing=22, tileSize=384, crownClearance=5.8f;
-        var origin=_shaTinTerrainOrigin;
-        var size=_shaTinLandscapeBounds.Size;
-        var bounds=new Rect2(origin,size);
+        // Trees draw to 2.8 km, so ground farther than that from every drive stays bare.
+        var bounds=_builtGround!.Bounds.Intersection(NavigationBounds.Grow(2800));
+        var origin=bounds.Position;
+        var size=bounds.Size;
         var exclusions=new List<(Vector2 From,Vector2 To,float Clearance)>();
         var exclusionIndex=new Dictionary<long,List<int>>();
 
@@ -24,11 +25,8 @@ public partial class Main
         }
         void ExcludeRoad(Vector3 from,Vector3 to,float width)=>Exclude(new(from.X,from.Z),new(to.X,to.Z),width/2);
 
-        foreach(var road in HarbourRoads)
-        {
-            if(road.Tunnel)continue;
-            for(int i=1;i<road.Points.Count;i++)ExcludeRoad(road.Points[i-1],road.Points[i],road.Width);
-        }
+        foreach(var (from,to,width) in OpenRoadSpans())ExcludeRoad(from,to,width);
+        foreach(var (from,to,width) in DistrictShellSpans())ExcludeRoad(from,to,width);
         foreach(var (from,to,width) in _shaTinSurfaceSpans)ExcludeRoad(from,to,width);
         foreach(var (from,to,width) in _shaTinPortalSpans)ExcludeRoad(from,to,width);
         foreach(var path in _shaTinTrails)
@@ -55,7 +53,7 @@ public partial class Main
         for(float x=spacing/2;x<size.X-spacing/2;x+=spacing)
         {
             var at=origin+new Vector2(x+(rng.NextSingle()-.5f)*spacing*.9f,z+(rng.NextSingle()-.5f)*spacing*.9f);
-            if(at.Y>ShaTinSeamZ(at.X)-35 || !ShaTinCountryParkAt(at) || ShaTinRiverAt(at))continue;
+            if(!ShaTinCountryParkAt(at) || ShaTinRiverAt(at))continue;
             float height=ShaTinGroundHeight(at);
             if(!float.IsFinite(height) || height<8 || height>425)continue;
             const float sample=3;
@@ -77,7 +75,6 @@ public partial class Main
             var tile=new Vector2I(Mathf.FloorToInt(x/tileSize),Mathf.FloorToInt(z/tileSize));
             int form=rng.NextSingle()<.62f?0:1;
             var tint=foliageDark.Lerp(foliageLight,rng.NextSingle());
-            // Consume the established placement draws so dry woodland keeps the same transforms.
             if(NearShaTinReservoir(at,crownClearance)){reservoirCuts++;continue;}
             if(!batches.TryGetValue((tile,form),out var entries))batches[(tile,form)]=entries=new();
             entries.Add((pose,tint));

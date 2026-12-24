@@ -421,21 +421,22 @@ public partial class Main
         Bus.ResetAt(Route.Path.At(distance,lateral??Route.LaneAt(distance)),Route.Path.Heading(distance));
     }
 
-    // Road strips meet at slightly different heights (296M has three such edges): every vehicle must ride
-    // over a low road edge, while the same step on anything that is not a road still stops it.
+    // Road strips meet at slightly different heights (296M has three such edges), and a ramp comes up through
+    // the flat ground a little below its edge: every vehicle must ride over both, while the same step on
+    // anything else still stops it.
     private async Task CheckRoadLip()
     {
         var at=new Vector3(0,300,0); // clear of the world
         foreach(var vehicle in VehicleProfile.All)
         {
             Bus.Apply(vehicle);
-            foreach(bool road in new[]{true,false})
+            foreach(uint surface in new[]{BusController.GradeSurface,BusController.GroundSurface,0u})
             {
                 var ground=new Node3D {Position=at};AddChild(ground);
                 foreach(var (top,near,far) in new[]{(0f,20f,-2f),(.25f,-2f,-30f)})
                 {
                     Vector3 a=new(-6,top,near),b=new(6,top,near),c=new(-6,top,far),d=new(6,top,far);
-                    var slab=new StaticBody3D {CollisionLayer=road?1|BusController.GradeSurface:1};ground.AddChild(slab);
+                    var slab=new StaticBody3D {CollisionLayer=1|surface};ground.AddChild(slab);
                     slab.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
                 }
                 Bus.ResetAt(at+new Vector3(0,0,12),0);
@@ -444,12 +445,12 @@ public partial class Main
                 for(int i=0;i<600 && Bus.Collisions==contacts && Bus.Position.Z>past;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 float z=Bus.Position.Z,rise=Bus.Position.Y-at.Y;bool stopped=Bus.Collisions>contacts;
                 Bus.TestThrottle=0;ground.QueueFree();
-                if(road?stopped || z>past || rise<.15f:!stopped || z<vehicle.Nose-2.5f)
-                    throw new Exception($"A 0.25 m {(road?"road edge must be ridden over":"step that is not a road must stop the vehicle")} ({vehicle.Name}): z={z:0.00}, rise={rise:0.00}, contact={stopped}");
+                if(surface!=0?stopped || z>past || rise<.15f:!stopped || z<vehicle.Nose-2.5f)
+                    throw new Exception($"A 0.25 m {(surface!=0?"road or ground edge must be ridden over":"step on anything else must stop the vehicle")} ({vehicle.Name}): z={z:0.00}, rise={rise:0.00}, contact={stopped}");
             }
         }
         Bus.Apply(VehicleProfile.Bus);
-        GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road edge and stops at the same step elsewhere (one expected test contact each above)");
+        GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road or ground edge and stops at the same step elsewhere (one expected test contact each above)");
     }
 
     private async Task CheckRoutes()

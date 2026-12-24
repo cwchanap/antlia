@@ -8,19 +8,22 @@ public partial class Main
 {
     private void CheckDistrictNetwork()
     {
-        if(!HasShaTinDistrict || _shaTinSectionCount!=2191 || _shaTinCrossingCount!=161)
+        if(!HasShaTinDistrict || _shaTinSectionCount!=2994 || _shaTinCrossingCount!=296)
             throw new Exception("Incomplete Sha Tin District road network");
         if(!_estateRoofs.TryGetValue(305948,out float roof) || roof!=42)
             throw new Exception("The Wai must retain its upper podium roof at 42 m");
-        // The water polygon has 1,539 sides, five along the survey boundary.
-        if(_districtShore[0]!=_districtShore[^1] || ShaTinCoast().Sum(line=>line.Length-1)!=1534)
+        if(DistrictMapCoast().Sum(line=>line.Length-1)!=18550)
             throw new Exception("The GPS shoreline must follow every surveyed bank and omit the clipping edges");
-        var retained=_shaTinRoads.SelectMany(r=>new[]{r.Points[0],r.Points[^1]}).Distinct().ToArray();
+        // The district meets the Lion Rock and Sun Tin Wai roads, and the Kowloon roads kept from before.
+        static Vector3[] Ends(IEnumerable<List<Vector3>> roads)=>roads.SelectMany(p=>new[]{p[0],p[^1]}).Distinct().ToArray();
+        CheckDistrictBores();
         CheckDistrictRoads(_districtSpeeds.Keys.Take(_shaTinSectionCount),_districtCrossings.Take(_shaTinCrossingCount),
-            retained,28,215173);
+            new[]{(Ends(_shaTinRoads.Select(road=>road.Points)),41),
+                (Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),8)},320286);
         CheckSignedCabPostings(new (string,float,int)[]{
             ("TD_57218",42,30),("TD_61929",72,50),("TD_61558",67,50),("TD_62486",47,50),("TD_61640",120,50),
-            ("TD_112207",155,70),("TD_62502",220,80),("TD_61108",290,100)},true);
+            ("TD_112207",155,70),("TD_62502",220,80),("TD_61108",290,100),
+            ("TD_103280",2000,70),("TD_56782",1300,70),("TD_112021",1000,80),("TD_125034",500,70)},true);
         GD.Print("ANTILA_DISTRICT_NETWORK_OK: retained joins, support, grade, street names and 30/50/70/80/100 km/h postings");
     }
 
@@ -28,18 +31,16 @@ public partial class Main
     {
         if(!HasTseungKwanO || _districtSpeeds.Count-_shaTinSectionCount!=845 || _districtCrossings.Count-_shaTinCrossingCount!=8)
             throw new Exception("Incomplete Tseung Kwan O network");
-        if(_easternShore.Length!=4 || TseungKwanOCoast().Sum(line=>line.Length-1)!=3692)
-            throw new Exception("The eastern GPS shoreline must omit the survey clipping edges");
         var junction=HarbourRoads[_harbourRoadIndex["TD_100166"]].Points[0];
-        // The eastern tile must join Tate's Cairn without cutting it or walling off its own north edge.
+        // The shared lattice must carry Tate's Cairn east without a cut or a wall.
         if(ShaTinGroundHeight(new(5792,-6976))<250 ||
             new[]{6048f,6400,7168}.Any(x=>Mathf.Abs(ShaTinGroundHeight(new(x,-7200))-ShaTinGroundHeight(new(x,-7168)))>30))
-            throw new Exception("Cliff where the Tseung Kwan O terrain tile joins Tate's Cairn");
+            throw new Exception("Cliff in the ground east of Tate's Cairn");
         var space=GetWorld3D().DirectSpaceState;
         using(var survey=new RoadSurvey(this))
         {
             CheckDistrictRoads(_districtSpeeds.Keys.Skip(_shaTinSectionCount),_districtCrossings.Skip(_shaTinCrossingCount),
-                new[]{junction},1,86905);
+                new[]{(new[]{junction},1)},86905);
             // On the way back to Kowloon, check each ramp near the transition
             // where the front and rear axles first see different slopes.
             foreach(string id in new[]{"TD_101955","TD_101953","TD_101951","TD_101949"})
@@ -63,13 +64,16 @@ public partial class Main
         using(var ray=PhysicsRayQueryParameters3D.Create(new(5324,.3f,-3568),new(5324,-.3f,-3568),BusController.GradeSurface))
         using(var hit=space.IntersectRay(ray))
             if(hit.Count>0)throw new Exception("Unexpected flat pitch surface beneath the Shun Lee crossing");
-        foreach(float z in new[]{-3247,-3227.43f,-3219.64f,-3200})
+        // The district ground carries on east of the retained streets, so no wall stands at X=5910.
+        foreach(float z in new[]{-2760,-3000,-3200,-3219.64f,-3227.43f,-3247,-3500})
         {
             using var ray=PhysicsRayQueryParameters3D.Create(new(5907,.7f,z),new(5913,.7f,z),1);
             using var hit=space.IntersectRay(ray);
-            bool wall=hit.Count>0 && (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name=="KowloonBoundary";
-            if(z is -3247 or -3200 ? !wall : hit.Count!=0)
-                throw new Exception($"Incorrect Sau Mau Ping boundary at {z}");
+            if(hit.Count!=0 || BoundaryWallAt(new(5910,z)))throw new Exception($"Obsolete Sau Mau Ping boundary at {z}");
+            using var city=PhysicsRayQueryParameters3D.Create(new(5907,.1f,z),new(5907,-.1f,z),1);
+            using var floor=space.IntersectRay(city);
+            if(floor.Count==0 || Mathf.Abs(floor["position"].AsVector3().Y)>.05f)throw new Exception($"Missing street ground at {z}");
+            CheckDistrictGroundContinues(new(5913,z));
         }
         // A clear bore can still leave a trench above it. Probe the park over
         // both carriageways and the dry ground alongside Tong Yin Street.
@@ -93,12 +97,12 @@ public partial class Main
                 CheckPark(p.X+road.Width/2+.5f,p.Z,slope:true);
             }
         }
-        var water=GetNode<MeshInstance3D>("JunkBay").Mesh.GetFaces();
+        var water=GetNode<MeshInstance3D>("TidalWater").Mesh.GetFaces();
         foreach(var at in new[]{new Vector2(9300,195),new Vector2(9080,455),new Vector2(9420,35)})
         {
             using var ray=PhysicsRayQueryParameters3D.Create(new(at.X,2,at.Y),new(at.X,-2,at.Y),1);
             using var hit=space.IntersectRay(ray);
-            if(!ShaTinWaterCovers(water,at) || hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.Name!="JunkBayBed")
+            if(!ShaTinWaterCovers(water,at) || hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.Name!="TidalWaterBed")
                 throw new Exception($"Missing Junk Bay water or bed at {at}");
         }
         CheckSignedCabPostings(new (string,float,int)[]{
@@ -108,28 +112,122 @@ public partial class Main
         GD.Print("ANTILA_TSEUNG_KWAN_O_NETWORK_OK: Sau Mau Ping junction, Shun Lee ramp pitch, Junk Bay, road support, street names and 50/70/80 km/h postings");
     }
 
-    private void CheckDistrictRoads(IEnumerable<string> ids,IEnumerable<(int Upper,int Lower,Vector2 Point)> crossings,
-        Vector3[] retained,int expectedJoins,float expectedLength)
+    // Every lining has its ceiling, nothing stands inside it or inside a cut, and the retaining walls are solid.
+    private void CheckDistrictBores()
     {
         using var survey=new RoadSurvey(this);
         var space=GetWorld3D().DirectSpaceState;
-        var joins=new HashSet<Vector3>();
+        using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
+        var buildings=new Vector3(float.PositiveInfinity,0,0);
+        int lined=0,clear=0,walls=0,bad=0;
+        void Fail(string message){if(bad++<60)GD.Print("ANTILA_DISTRICT_BORE_FAULT: "+message);}
+        (string Name,Vector3 At) Hit(Vector3 from,Vector3 to)
+        {
+            ray.From=from;ray.To=to;
+            using var hit=space.IntersectRay(ray);
+            if(hit.Count==0)return ("",default);
+            var body=(Node)hit["collider"].AsGodotObject();
+            return (body.GetParent().Name+"/"+body.Name,hit["position"].AsVector3());
+        }
+        for(int index=0;index<HarbourRoads.Count;index++)
+        {
+            var road=HarbourRoads[index];
+            bool bore=_districtBores.TryGetValue(index,out var lining);
+            var p=road.Points;
+            string id=_harbourRoadIndex.First(row=>row.Value==index).Key;
+            for(int i=0;i+1<p.Count;i++)
+            {
+                var a=p[i];var b=p[i+1];var middle=(a+b)/2;
+                bool covered=bore && lining.Lines(i);
+                bool sunk=_districtSpeeds.ContainsKey(id) && Mathf.Min(a.Y,b.Y)<-.035f && !DistrictGroundAt(new(middle.X,middle.Z));
+                if(bore)
+                {
+                    var (name,at)=Hit(middle+Vector3.Up*.35f,middle+Vector3.Up*8);
+                    bool ceiling=name=="ShaTinCeiling_"+id+"/Solid" || name.StartsWith("ShaTinCeiling_"+id+"_",StringComparison.Ordinal);
+                    if(InsideShaTinTunnel(middle+Vector3.Up*2)!=covered || ceiling!=covered ||
+                        covered && Mathf.Abs(at.Y-middle.Y-ShaTinTunnelHeight)>.05f)
+                        Fail($"{id} span {i} at {middle}, lined={covered}, overhead {name} at y={at.Y:0.00}");
+                }
+                if(!covered && !sunk)continue;
+                if(covered)lined++;
+                // District blocks stream in near the camera. Bring in every cell that reaches a bore or a cut.
+                var plan=new Rect2(new(a.X,a.Z),Vector2.Zero).Expand(new(b.X,b.Z)).Grow(road.Width);
+                foreach(var cell in _visuals.Cells)
+                    if(cell.Live==null && cell.Bounds.Grow(.1f).Intersects(plan))cell.Load();
+                // Retained buildings only collide near where they are wanted.
+                if(!DistrictGroundAt(new(middle.X,middle.Z)) && buildings.DistanceTo(middle)>200)EnsureBuildingsAt(buildings=middle);
+                var side=(b-a).Cross(Vector3.Up).Normalized();
+                float reach=road.Width/2-.3f;
+                foreach(float height in new[]{.5f,1.5f,3,4.4f})
+                foreach(float across in new[]{-reach,-reach/2,0,reach/2,reach})
+                {
+                    var offset=side*across+Vector3.Up*height;
+                    var (name,at)=Hit(a+offset,b+offset);
+                    if(name.Length>0)Fail($"{id} span {i}: {name} stands inside at {at}, {across:0.0} m across and {height} m up");
+                    clear++;
+                }
+            }
+        }
+        foreach(var line in _districtWalls)
+            for(int i=1;i<line.Length;i++)
+            {
+                var a=line[i-1];var b=line[i];var middle=(a+b)/2;
+                var side=new Vector3(b.X-a.X,0,b.Z-a.Z).Cross(Vector3.Up).Normalized()*.6f;
+                foreach(float y in new[]{middle.Y+.15f,ShaTinWallTop-.15f})
+                {
+                    var from=new Vector3(middle.X,y,middle.Z);
+                    var (name,at)=Hit(from+side,from-side);
+                    if(!name.StartsWith("DistrictWall_",StringComparison.Ordinal))
+                        Fail($"retaining wall missing at {from}, found {name} at {at}");
+                    walls++;
+                }
+            }
+        PrepareWorldAt(Bus.Position);
+        if(bad>0)throw new Exception($"Found {bad} faults in the district tunnels and cuts");
+        GD.Print($"ANTILA_DISTRICT_BORES_OK: {_districtBores.Count} tunnel roads, {lined} lined spans, {clear} rays through bores and cuts, {walls} along retaining walls");
+    }
+
+    private void CheckDistrictRoads(IEnumerable<string> ids,IEnumerable<(int Upper,int Lower,Vector2 Point)> crossings,
+        (Vector3[] Ends,int Joins)[] retained,float expectedLength)
+    {
+        using var survey=new RoadSurvey(this);
+        var space=GetWorld3D().DirectSpaceState;
+        var sections=ids.ToArray();
+        var joins=new List<Vector3>();
+        foreach(var (ends,expected) in retained)
+        {
+            var met=new HashSet<Vector3>();
+            foreach(string id in sections)
+            {
+                var p=HarbourRoads[_harbourRoadIndex[id]].Points;
+                foreach(var end in new[]{p[0],p[^1]})
+                foreach(var old in ends)
+                {
+                    if(new Vector2(end.X-old.X,end.Z-old.Z).Length()>.02f)continue;
+                    if(Mathf.Abs(end.Y-old.Y)>.002f)throw new Exception($"Open district connection {id} at {end}, expected {old}");
+                    met.Add(end);
+                }
+            }
+            if(met.Count!=expected)throw new Exception($"Unexpected district joins {met.Count}, expected {expected}");
+            joins.AddRange(met);
+        }
+        // Where a branch ends on a retained road, it takes that road's slope across its own width.
+        bool OnRetained(Vector2 at,float y)=>joins.Any(join=>at.DistanceTo(new(join.X,join.Z))<6.6f) &&
+            _shaTinSurfaceCells.TryGetValue(ShaTinTerrainBin(at),out var near) && near.Any(k=>
+            {
+                var (from,to,width)=_shaTinSurfaceSpans[k];
+                var (height,distance)=OnSpan(from,to,at);
+                return distance<width/2+1 && Mathf.Abs(y-height)<=.16f;
+            });
         var bounds=NavigationBounds;
         int floors=0,bad=0,obstacles=0;
         double length=0;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
-        foreach(string id in ids)
+        foreach(string id in sections)
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
             var p=road.Points;
             if(p.Any(at=>!bounds.HasPoint(new(at.X,at.Z))))throw new Exception($"Road {id} falls outside the map");
-            foreach(var end in new[]{p[0],p[^1]})
-            foreach(var old in retained)
-            {
-                if(new Vector2(end.X-old.X,end.Z-old.Z).Length()>.02f)continue;
-                if(Mathf.Abs(end.Y-old.Y)>.002f)throw new Exception($"Open district connection {id} at {end}, expected {old}");
-                joins.Add(end);
-            }
             // Probe the centreline, both lanes and both sides of each bus.
             // A lane centre alone misses narrowing on tight corners.
             float lane=BusLaneCenterOffset(road.Width,road.Elevated),half=BusEnvelopeWidth/2;
@@ -144,14 +242,15 @@ public partial class Main
                 foreach(float offset in offsets)
                 {
                     var at=(p[i-1]+p[i])/2+side*offset;
-                    ray.From=at+Vector3.Up*.35f;ray.To=at-Vector3.Up*.25f;
+                    ray.From=at+Vector3.Up*.35f;ray.To=at-Vector3.Up*.35f;
                     using var hit=space.IntersectRay(ray);
                     var body=hit.Count==0?null:hit["collider"].AsGodotObject() as Node;
-                    if(body==null || body.GetParent()==_kowloonAreaGround || Mathf.Abs(hit["position"].AsVector3().Y-at.Y)>.16f ||
+                    float y=hit.Count==0?-999:hit["position"].AsVector3().Y;
+                    if(body==null || body.GetParent()==_kowloonAreaGround || Mathf.Abs(y-at.Y)>.16f && !OnRetained(new(at.X,at.Z),y) ||
                         (body is not StaticBody3D solid || (solid.CollisionLayer&BusController.GradeSurface)==0) &&
                         !IsShaTinRoadFloor(body.GetParent()?.Name.ToString()))
                     {
-                        if(bad++<120)GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} offset {offset} {at} {body?.GetPath()} y={(hit.Count==0?-999:hit["position"].AsVector3().Y)}");
+                        if(bad++<120)GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} offset {offset} {at} {body?.GetPath()} y={y}");
                     }
                     ray.From=at+Vector3.Up*.35f;ray.To=at+Vector3.Up*4.6f;
                     using var overhead=space.IntersectRay(ray);
@@ -161,21 +260,13 @@ public partial class Main
                 }
             }
         }
-        if(joins.Count!=expectedJoins || Math.Abs(length-expectedLength)>1)
-            throw new Exception($"Unexpected district coverage {joins.Count} joins, {length} m");
+        if(Math.Abs(length-expectedLength)>1)throw new Exception($"Unexpected district coverage, {length} m");
         GD.Print($"ANTILA_DISTRICT_PAVEMENT: {floors} lane and body samples, {bad} failures, {obstacles} obstructions, {length:0} modelled metres, {joins.Count} retained joins");
         Vector3 At(int index,Vector2 at)
         {
             var p=HarbourRoads[index].Points;
-            float best=float.PositiveInfinity;Vector3 point=default;
-            for(int i=1;i<p.Count;i++)
-            {
-                var a=new Vector2(p[i-1].X,p[i-1].Z);var axis=new Vector2(p[i].X,p[i].Z)-a;
-                float t=Mathf.Clamp((at-a).Dot(axis)/axis.LengthSquared(),0,1);
-                float d=at.DistanceSquaredTo(a+axis*t);
-                if(d<best){best=d;point=p[i-1].Lerp(p[i],t);}
-            }
-            return point;
+            float height=Enumerable.Range(1,p.Count-1).Select(i=>OnSpan(p[i-1],p[i],at)).MinBy(near=>near.Distance).Height;
+            return new(at.X,height,at.Y);
         }
         float minimum=float.PositiveInfinity;
         foreach(var (upper,lower,crossing) in crossings)
@@ -261,8 +352,22 @@ public partial class Main
             paths.Add("Po Fung Road → Po Hong Road",(new[]{"-TD_100919","TD_100892","-TD_100917","-TD_100916",
                 "TD_101868","TD_100734","TD_100735","TD_100914"},-1,null));
         }
-        if(!east && (filter==null || filter=="--circuit=bypass"))
-            paths.Add("Ma On Shan Bypass",(new[]{"TD_60599","TD_62662","TD_62328"},-1,null));
+        void Run(string circuit,string name,params string[] sources)
+        {
+            if(!east && (filter==null || filter=="--circuit="+circuit))paths.Add(name,(sources,-1,null));
+        }
+        Run("bypass","Ma On Shan Bypass","TD_60599","TD_62662","TD_62328");
+        // Both bores of the long tunnels, with the open roads at each end.
+        Run("tates-cairn","Tate's Cairn Tunnel northbound","TD_102960","TD_103709","TD_103496","TD_103280","TD_61823","TD_285290",
+            "TD_261309","TD_62146","TD_63048","TD_63051","TD_61297");
+        Run("tates-cairn","Tate's Cairn Tunnel southbound","TD_261311","TD_103326","TD_103498","TD_103711");
+        Run("tsing-sha","Tsing Sha Highway southbound","TD_112018","TD_164279","TD_125038","TD_164140","TD_261295","TD_112022",
+            "TD_164202","TD_164204","TD_112024");
+        Run("tsing-sha","Tsing Sha Highway northbound","TD_164203","TD_164205","TD_112021","TD_164139","TD_261292","TD_261293",
+            "TD_125034","TD_112019");
+        Run("shing-mun","Shing Mun Tunnels westbound","TD_56780","TD_59194","TD_56782","TD_59659","TD_56944","TD_261307",
+            "TD_57636","TD_58271","TD_58648","TD_58152");
+        Run("shing-mun","Shing Mun Tunnels eastbound","TD_58741","TD_59916","TD_59654");
         if(paths.Count==0)throw new Exception("Unknown district circuit "+filter);
         // A long wheelbase can cut across the inside kerb between surveyed
         // samples even when the bus body is clear. Check all axles in motion.
@@ -284,18 +389,24 @@ public partial class Main
             foreach(var contact in contacts)
             {
                 var at=pose*contact;
-                ray.From=at+Vector3.Up*.5f;ray.To=at-Vector3.Up;
-                using var hit=space.IntersectRay(ray);
-                var surface=hit.Count>0?(hit["collider"].AsGodotObject() as Node)?.GetParent():null;
-                // The Shun Lee part of F4 uses the existing Kowloon ground and ramps.
-                string? name=surface?.Name.ToString();
-                bool retained=at.X<5910 && (surface==_kowloonAreaGround || name?.StartsWith("Road_",StringComparison.Ordinal)==true);
-                if(surface==null || !retained && !IsShaTinRoadFloor(name))
+                bool Support(Vector3 probe,out string? name,out float height)
+                {
+                    ray.From=probe+Vector3.Up*.5f;ray.To=probe-Vector3.Up;
+                    using var hit=space.IntersectRay(ray);
+                    var surface=hit.Count>0?(hit["collider"].AsGodotObject() as Node)?.GetParent():null;
+                    name=surface?.Name.ToString();
+                    height=surface==null?0:hit["position"].AsVector3().Y;
+                    // The Shun Lee part of F4 uses the existing Kowloon ground and ramps.
+                    bool retained=probe.X<5910 && (surface==_kowloonAreaGround || name?.StartsWith("Road_",StringComparison.Ordinal)==true);
+                    return surface!=null && (retained || IsShaTinRoadFloor(name));
+                }
+                // A ray can slip through the hairline between two road batches. Probe 1 cm further on.
+                if(!Support(at,out var name,out float height) && !Support(at-pose.Basis.Z*.01f,out name,out height))
                 {
                     if(misses++<10)GD.Print($"ANTILA_WHEEL_OFF_ROAD: {at}, point {index}, tick {ticks}, found {name}");
                     continue;
                 }
-                float gap=Mathf.Abs(at.Y-hit["position"].AsVector3().Y);
+                float gap=Mathf.Abs(at.Y-height);
                 if(!floor && gap>.03f)throw new Exception($"Airborne at {at}, point {index}, tyre gap {gap:F3} m");
                 if(gap>maxGap){maxGap=gap;worst=at;}
             }

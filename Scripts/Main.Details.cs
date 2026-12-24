@@ -100,7 +100,7 @@ public partial class Main
         _fittingBatches.Clear();
     }
 
-    private void FitShops(JsonElement building,Vector2[] ring)
+    private void FitShops(JsonElement building,Vector2[] ring,float lift)
     {
         // Model alternating 10 m shop bays from Tools/model_government_buildings.py.
         int id=building.GetProperty("id").GetInt32();
@@ -117,7 +117,7 @@ public partial class Main
             {
                 int variant=(id%6+edge+offset/20)%6;
                 var center=offset+Math.Min(5,(length-offset)*.5f);
-                var origin=new Vector3(ring[edge].X,0,ring[edge].Y)-axis*center;
+                var origin=new Vector3(ring[edge].X,lift,ring[edge].Y)-axis*center;
                 BatchFitting(variant%2==0?"Jade":"Coral",basis,origin+Vector3.Up*3.3f);
                 if(variant%3!=0)BatchFitting("Condenser",basis,origin+axis*1.69f+Vector3.Up*4.16f);
             }

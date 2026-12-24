@@ -569,24 +569,33 @@ public partial class Main
             }
             if(road.Elevated && insets==null)FitDeck(points,road.Width);
             if(!road.Tunnel)continue;
-            BuildShaTinCover(model,road.Id,road.Width,points,right,stations,"獅子山隧道","Lion Rock Tunnel");
+            BuildShaTinCover(model,road.Id,road.Width,points,right,stations,"獅子山隧道","Lion Rock Tunnel",new[]{(0,points.Count-1)});
         }
         banks.Index();
         model.AddChild(new MeshInstance3D {Name="ShaTinBanks",Mesh=banks.Commit(),MaterialOverride=concrete});
     }
 
+    // The lining covers the given point ranges, which follow on from each other. It may be only part of a road.
     private void BuildShaTinCover(Node3D model,string id,float width,List<Vector3> points,Vector3[] right,
-        float[] stations,string chinese,string english,bool start=true,bool end=true)
+        float[] stations,string chinese,string english,(int From,int To)[] pieces,bool start=true,bool end=true)
     {
         float edge=width/2;
+        int first=pieces[0].From,last=pieces[^1].To;
         var tiles=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/tunnel-tiles.png"),
             Roughness=.82f,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
         var concrete=Formwork();
         concrete.CullMode=BaseMaterial3D.CullModeEnum.Disabled;
-        FitTunnel(points,width);
-        BuildShaTinStrip(model,"ShaTinWallLeft_"+id,points,right,stations,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2);
-        BuildShaTinStrip(model,"ShaTinWallRight_"+id,points,right,stations,edge,.035f,edge,ShaTinTunnelHeight,tiles,2);
-        BuildShaTinStrip(model,"ShaTinCeiling_"+id,points,right,stations,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
+        FitTunnel(points.GetRange(first,last-first+1),width);
+        for(int k=0;k<pieces.Length;k++)
+        {
+            var (from,to)=pieces[k];
+            var line=points.GetRange(from,to-from+1);
+            var sides=right[from..(to+1)];var along=stations[from..(to+1)];
+            var name=pieces.Length==1?id:$"{id}_{k}";
+            BuildShaTinStrip(model,"ShaTinWallLeft_"+name,line,sides,along,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2);
+            BuildShaTinStrip(model,"ShaTinWallRight_"+name,line,sides,along,edge,.035f,edge,ShaTinTunnelHeight,tiles,2);
+            BuildShaTinStrip(model,"ShaTinCeiling_"+name,line,sides,along,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
+        }
         void Portal(Vector3 at,Vector3 forward,string suffix)
         {
             var facade=new Node3D {
@@ -611,11 +620,11 @@ public partial class Main
             }
         }
         bool reverse=_travelDirections.GetValueOrDefault(id)<0;
-        if(start)Portal(points[0],points[1]-points[0],reverse?"Exit":"Entry");
-        if(end)Portal(points[^1],points[^2]-points[^1],reverse?"Entry":"Exit");
-        for(int i=1;i<points.Count;i++)
+        if(start)Portal(points[first],points[first+1]-points[first],reverse?"Exit":"Entry");
+        if(end)Portal(points[last],points[last-1]-points[last],reverse?"Entry":"Exit");
+        for(int i=first+1;i<=last;i++)
         {
-            if(start && stations[i-1]<20 || end && stations[^1]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],width));
+            if(start && stations[i-1]-stations[first]<20 || end && stations[last]-stations[i]<20)_shaTinPortalSpans.Add((points[i-1],points[i],width));
             if((int)((stations[i]+15)/30)==(int)((stations[i-1]+15)/30))continue;
             AddHarbourTunnelLight((points[i]+points[i-1])/2+Vector3.Up*4.7f);
         }
@@ -671,11 +680,17 @@ public partial class Main
         collision.AddChild(new CollisionShape3D {Shape=shape});
     }
 
+    // Built on first use, after every lining is known. The long tunnels hold thousands of spans.
+    private Dictionary<Vector2I,List<int>>? _shaTinTunnelCells;
+
     private bool InsideShaTinTunnel(Vector3 position)
     {
         var at=new Vector2(position.X,position.Z);
-        foreach(var (from,to,width) in _shaTinTunnelSpans)
+        _shaTinTunnelCells??=ShaTinTerrainIndex(_shaTinTunnelSpans,0);
+        if(!_shaTinTunnelCells.TryGetValue(ShaTinTerrainBin(at),out var near))return false;
+        foreach(int span in near)
         {
+            var (from,to,width)=_shaTinTunnelSpans[span];
             var start=new Vector2(from.X,from.Z);
             var axis=new Vector2(to.X-from.X,to.Z-from.Z);
             float along=(at-start).Dot(axis)/axis.LengthSquared();
@@ -721,8 +736,32 @@ public partial class Main
         return false;
     }
 
+    private const string ShaTinProfilePath="res://Data/sha-tin-road-profiles.json";
+
+    // The district bake lays its roads against the profiles fitted here, so keep a copy that it can read.
+    private void BakeShaTinProfiles()
+    {
+        static double Round(float value)=>Math.Round(value,3);
+        var roads=_shaTinRoads.Select(r=>new {id=int.Parse(r.Id.AsSpan(3)),width=Round(r.Width),level=r.SourceLevel,
+            points=r.Points.Select(p=>new[]{Round(p.X),Round(p.Y),Round(p.Z)})});
+        System.IO.File.WriteAllText(ProjectSettings.GlobalizePath(ShaTinProfilePath),JsonSerializer.Serialize(new {roads})+"\n");
+        GD.Print($"ANTILA_SHA_TIN_PROFILES_BAKED: {_shaTinRoads.Count} roads");
+    }
+
+    private void CheckShaTinProfiles()
+    {
+        using var data=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinProfilePath));
+        var rows=data.RootElement.GetProperty("roads");
+        if(rows.GetArrayLength()!=_shaTinRoads.Count || rows.EnumerateArray().Zip(_shaTinRoads).Any(pair=>
+            "TD_"+pair.First.GetProperty("id").GetInt32()!=pair.Second.Id || pair.First.GetProperty("points").GetArrayLength()!=pair.Second.Points.Count ||
+            pair.First.GetProperty("points").EnumerateArray().Zip(pair.Second.Points).Any(p=>
+                new Vector3(p.First[0].GetSingle(),p.First[1].GetSingle(),p.First[2].GetSingle()).DistanceTo(p.Second)>.01f)))
+            throw new Exception("Stale Sha Tin road profiles; run --sha-tin-profiles-bake, then rebake the district");
+    }
+
     private async Task CheckShaTinRoads()
     {
+        CheckShaTinProfiles();
         if(!HasShaTinRoads)throw new Exception("Sha Tin roads are missing");
         var space=GetWorld3D().DirectSpaceState;
         int floors=0,roofs=0;

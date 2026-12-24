@@ -1,0 +1,332 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// The district's tunnels and the cuts in front of them: the ground around each lining, the concrete box
+// where it sticks out, the slab and retaining walls of a sunk road, and the deck of a road that crosses one.
+public partial class Main
+{
+    // Above the road: the ground is trimmed out of a bore up to the first, under the roof of the concrete box.
+    private const float ShaTinTrimHeight=ShaTinTunnelHeight+.3f,ShaTinShellHeight=ShaTinTunnelHeight+.6f;
+    private const float ShaTinWallTop=.84f;
+
+    // The ground that a stretch of lining passes through, and the line of its floor.
+    private readonly record struct BoreCut(Vector2[] Outline,Rect2 Bounds,Vector3[] Line)
+    {
+        public float Floor(Vector2 at)
+        {
+            float best=float.PositiveInfinity,height=0;
+            for(int i=1;i<Line.Length;i++)
+            {
+                var (level,distance)=OnSpan(Line[i-1],Line[i],at);
+                if(distance<best){best=distance;height=level;}
+            }
+            return height;
+        }
+    }
+
+    // Spans of each tunnel road where the outside of the concrete box shows.
+    private readonly Dictionary<int,bool[]> _districtShells=new();
+
+    // The district ground, or the flat city that it leaves out.
+    private float DistrictSurfaceHeight(Vector3 at)
+        =>DistrictGroundAt(new(at.X,at.Z))?ShaTinGroundHeight(new(at.X,at.Z)):0;
+
+    // The hills stay whole over a lining. Where the slope passes through it, trim the ground there to its
+    // outline. Where the ground beside it is lower than its roof, the box shows.
+    private void SurveyDistrictBore(int index,DistrictBore lining,List<BoreCut> cuts)
+    {
+        var road=HarbourRoads[index];
+        var points=road.Points;
+        float half=road.Width/2+.12f;
+        var shell=_districtShells[index]=new bool[points.Count-1];
+        var run=new List<Vector3>();
+        void Close()
+        {
+            if(run.Count>1)
+                foreach(var outline in Geometry2D.OffsetPolyline(run.Select(p=>new Vector2(p.X,p.Z)).ToArray(),half,
+                    Geometry2D.PolyJoinType.Miter,Geometry2D.PolyEndType.Butt))
+                {
+                    var bounds=new Rect2(outline[0],Vector2.Zero);
+                    foreach(var corner in outline)bounds=bounds.Expand(corner);
+                    cuts.Add(new(outline,bounds,run.ToArray()));
+                }
+            run.Clear();
+        }
+        for(int i=lining.First;i<lining.Last;i++)
+        {
+            var a=points[i];var b=points[i+1];
+            var side=(b-a).Cross(Vector3.Up).Normalized();
+            float low=float.PositiveInfinity,high=float.NegativeInfinity,beside=float.PositiveInfinity;
+            for(int step=0;step<=4;step++)
+            {
+                var floor=a.Lerp(b,step/4f);
+                foreach(float across in new[]{-1f,-.5f,0,.5f,1})
+                {
+                    var at=floor+side*(across*half);
+                    if(!DistrictGroundAt(new(at.X,at.Z)))continue;
+                    float rise=ShaTinGroundHeight(new(at.X,at.Z))-floor.Y;
+                    low=Mathf.Min(low,rise);high=Mathf.Max(high,rise);
+                }
+                foreach(float across in new[]{-1f,1})
+                    beside=Mathf.Min(beside,DistrictSurfaceHeight(floor+side*(across*(half+.5f)))-floor.Y);
+            }
+            bool through=low<=ShaTinTrimHeight && high>=-.1f;
+            shell[i]=through || beside<ShaTinTunnelHeight+1;
+            if(!through){Close();continue;}
+            if(run.Count==0)run.Add(a);
+            run.Add(b);
+        }
+        Close();
+    }
+
+    // A building seated on the lowest ground under it can reach down through a tunnel. Splits one of its
+    // walls, and gives each part its foot: the building's own, or the roof of the lining underneath.
+    private IEnumerable<(float Start,float End,float Foot)> OverBores(Vector2 a,Vector2 b,float bottom,float top)
+    {
+        _shaTinTunnelCells??=ShaTinTerrainIndex(_shaTinTunnelSpans,0);
+        float Roof(Vector2 at)
+        {
+            float roof=bottom;
+            if(!_shaTinTunnelCells.TryGetValue(ShaTinTerrainBin(at),out var near))return roof;
+            foreach(int index in near)
+            {
+                var (from,to,width)=_shaTinTunnelSpans[index];
+                var (floor,distance)=OnSpan(from,to,at);
+                if(floor<top && distance<width/2+.35f)roof=Mathf.Max(roof,floor+ShaTinShellHeight);
+            }
+            return roof;
+        }
+        int parts=Math.Max(1,Mathf.CeilToInt(a.DistanceTo(b)/2));
+        var roofs=new float[parts*2+1];
+        for(int k=0;k<roofs.Length;k++)roofs[k]=Roof(a.Lerp(b,k/(parts*2f)));
+        if(roofs.All(roof=>roof==bottom)){yield return (0,1,bottom);yield break;}
+        for(int k=0;k<parts;k++)
+            yield return ((float)k/parts,(float)(k+1)/parts,Mathf.Max(roofs[2*k],Mathf.Max(roofs[2*k+1],roofs[2*k+2])));
+    }
+
+    // The parts of a ground triangle outside the linings. The slope above their ceilings stays.
+    private static List<Vector2[]> TrimToBores(List<BoreCut> cuts,Vector3 a,Vector3 b,Vector3 c)
+    {
+        // Clip in the triangle's local coordinates. Even a 4 m triangle can touch both bores.
+        var origin=new Vector2(a.X,a.Z);
+        var ab=new Vector2(b.X,b.Z)-origin;var ac=new Vector2(c.X,c.Z)-origin;
+        var bounds=new Rect2(origin,Vector2.Zero).Expand(origin+ab).Expand(origin+ac);
+        float twice=ab.Cross(ac);
+        var dry=new List<Vector2[]> {new[]{Vector2.Zero,ab,ac}};
+        foreach(var cut in cuts)
+        {
+            if(!cut.Bounds.Intersects(bounds))continue;
+            // How high the face stands over the floor, linear across it.
+            float first=a.Y-cut.Floor(origin);
+            float second=b.Y-cut.Floor(origin+ab)-first,third=c.Y-cut.Floor(origin+ac)-first;
+            var slope=new Vector2(second*ac.Y-third*ab.Y,ab.X*third-ac.X*second)/twice;
+            float level=ShaTinTrimHeight-first;
+            var outline=cut.Outline.Select(p=>p-origin).ToArray();
+            var next=new List<Vector2[]>();
+            foreach(var ring in dry)
+            {
+                List<Vector2> above=new(),below=ring.ToList();
+                if(slope.LengthSquared()>1e-8f)
+                {
+                    var on=slope*(level/slope.LengthSquared());
+                    (above,below)=SplitConvex(below,on,on+slope.Orthogonal());
+                }
+                else if(level<0)(above,below)=(below,above);
+                if(below.Count>=3)next.AddRange(Geometry2D.ClipPolygons(below.ToArray(),outline));
+                if(above.Count>=3)next.Add(above.ToArray());
+            }
+            dry=next;
+        }
+        return dry;
+    }
+
+    // The outside of the concrete box: both walls down into the ground, the flat roof, and below each
+    // portal the face that closes the space under the road.
+    private bool AddDistrictShell(SurfaceTool surface,DistrictPiece piece)
+    {
+        var strip=piece.Strip;
+        var road=HarbourRoads[strip.Index];
+        var points=road.Points;var right=strip.Right;
+        var shell=_districtShells[strip.Index];
+        var bore=_districtBores[strip.Index];
+        var wall=new Color("918f85");var roof=new Color("a3a9a2");
+        float outer=road.Width/2+.35f;
+        var lid=Vector3.Up*ShaTinShellHeight;
+        Vector3 Foot(Vector3 p,float floor)=>new(p.X,Mathf.Min(DistrictSurfaceHeight(p),floor)-.5f,p.Z);
+        bool any=false;
+        for(int i=piece.From+1;i<=piece.To;i++)
+        {
+            if(!shell[i-1])continue;
+            any=true;
+            foreach(int side in new[]{-1,1})
+            {
+                var a=points[i-1]+right[i-1]*(side*outer);var b=points[i]+right[i]*(side*outer);
+                StreetQuad(surface,Foot(a,points[i-1].Y),Foot(b,points[i].Y),a+lid,b+lid,wall);
+            }
+            StreetQuad(surface,points[i-1]-right[i-1]*outer+lid,points[i]-right[i]*outer+lid,
+                points[i-1]+right[i-1]*outer+lid,points[i]+right[i]*outer+lid,roof);
+            foreach(int end in new[]{i-1,i})
+            {
+                if(end!=bore.First && end!=bore.Last)continue;
+                var a=points[end]-right[end]*outer;var b=points[end]+right[end]*outer;
+                var sill=Vector3.Down*.02f;
+                StreetQuad(surface,Foot(a,points[end].Y),Foot(b,points[end].Y),a+sill,b+sill,wall);
+            }
+        }
+        return any;
+    }
+
+    // A slip road can run close under the edge of the next deck. The deck is thinner there, to keep 4.6 m of headroom.
+    private void SetDeckDepth(DistrictStrip strip,(Vector3 From,Vector3 To,float Width)[] spans,Dictionary<Vector2I,List<int>> cells)
+    {
+        const float full=.48f;
+        Array.Fill(strip.Depth,full);
+        if(!strip.Spans.Contains(DistrictSpan.Deck))return;
+        var points=HarbourRoads[strip.Index].Points;
+        var depth=new float[points.Count];
+        for(int i=0;i<points.Count;i++)
+        {
+            depth[i]=full;
+            float left=DistrictEdge(strip,i,-1),right=DistrictEdge(strip,i,1);
+            for(int k=0;k<=4;k++)
+            {
+                var at=points[i]+strip.Right[i]*Mathf.Lerp(left,right,k/4f);
+                var plan=new Vector2(at.X,at.Z);
+                if(!cells.TryGetValue(ShaTinTerrainBin(plan),out var near))continue;
+                foreach(int index in near)
+                {
+                    var (from,to,width)=spans[index];
+                    var (below,distance)=OnSpan(from,to,plan);
+                    float gap=at.Y-below;
+                    if(gap>3 && gap<5.2f && distance<width/2)
+                        depth[i]=Mathf.Min(depth[i],Mathf.Max(.05f,gap-4.65f));
+                }
+            }
+        }
+        // Thin the neighbouring points too, so that whole spans stay clear.
+        for(int i=0;i<points.Count;i++)
+            strip.Depth[i]=Mathf.Min(depth[i],Mathf.Min(depth[Math.Max(0,i-1)],depth[Math.Min(points.Count-1,i+1)]));
+    }
+
+    // True where the asphalt of a road at about this height covers a point.
+    private static bool Paved(Vector3 at,(Vector3 From,Vector3 To,float Width)[] spans,Dictionary<Vector2I,List<int>> cells)
+    {
+        var plan=new Vector2(at.X,at.Z);
+        if(!cells.TryGetValue(ShaTinTerrainBin(plan),out var near))return false;
+        foreach(int index in near)
+        {
+            var (from,to,width)=spans[index];
+            var (height,distance)=OnSpan(from,to,plan);
+            if(Mathf.Abs(at.Y-height)<1 && distance<width/2)return true;
+        }
+        return false;
+    }
+
+    // The solid parts under and beside span i: a deck with its parapets, or the slab beside a sunk road.
+    private bool AddDistrictStructure(SurfaceTool surface,DistrictStrip strip,int i,
+        (Vector3 From,Vector3 To,float Width)[] spans,Dictionary<Vector2I,List<int>> cells)
+    {
+        var kind=strip.Spans[i-1];
+        if(kind is not (DistrictSpan.Deck or DistrictSpan.Sunk))return false;
+        var road=HarbourRoads[strip.Index];
+        var points=road.Points;var right=strip.Right;
+        var grey=new Color("919390");
+        if(kind==DistrictSpan.Sunk)
+        {
+            // Close the gap between the asphalt and the retaining wall at the edge of the opening.
+            var drop=Vector3.Down*.1f;var skirt=Vector3.Down*.6f;
+            foreach(int side in new[]{-1,1})
+            {
+                float inner=side*(road.Width/2-.05f),edge=side*(road.Width/2+.3f);
+                var near=points[i-1]+right[i-1]*edge;var far=points[i]+right[i]*edge;
+                // Where a neighbouring ramp is paved, the slab and its skirt would stand in its lane.
+                for(int k=0;k<4;k++)
+                {
+                    Vector3 c=near.Lerp(far,k/4f),d=near.Lerp(far,(k+1)/4f);
+                    if(Paved(c,spans,cells) || Paved(d,spans,cells))continue;
+                    var inside=points[i-1].Lerp(points[i],k/4f)+right[i-1].Lerp(right[i],k/4f)*inner;
+                    var beyond=points[i-1].Lerp(points[i],(k+1)/4f)+right[i-1].Lerp(right[i],(k+1)/4f)*inner;
+                    StreetQuad(surface,inside+drop,beyond+drop,c+drop,d+drop,grey);
+                    StreetQuad(surface,c+drop,d+drop,c+drop+skirt,d+drop+skirt,grey);
+                }
+            }
+            return true;
+        }
+        var from=points[i-1]+right[i-1]*DistrictEdge(strip,i-1,-1);var to=points[i]+right[i]*DistrictEdge(strip,i,-1);
+        var fromFar=points[i-1]+right[i-1]*DistrictEdge(strip,i-1,1);var toFar=points[i]+right[i]*DistrictEdge(strip,i,1);
+        var soffit=Vector3.Down*strip.Depth[i-1];var next=Vector3.Down*strip.Depth[i];var top=Vector3.Up*ShaTinWallTop;
+        StreetQuad(surface,fromFar+soffit,toFar+next,from+soffit,to+next,grey);
+        // Include the actual edge barriers in the streamed collision body. A deck leaves every merging
+        // arm open. A road that crosses a cut has no arm there, so it keeps both parapets.
+        bool bridge=!road.Elevated;
+        byte mask=_districtVerges[strip.Index][i-1];
+        if(bridge || (mask&1)!=0)StreetQuad(surface,from+soffit,to+next,from+top,to+top,grey);
+        if(bridge || (mask&2)!=0)StreetQuad(surface,fromFar+top,toFar+top,fromFar+soffit,toFar+next,grey);
+        if(!bridge)return true;
+        // Where the embankment stops short of the cut, face its end.
+        foreach(var (end,beyond) in new[]{(i-1,i-2),(i,i)})
+        {
+            if(beyond<0 || beyond>=strip.Spans.Length || strip.Spans[beyond]!=DistrictSpan.Street)continue;
+            var across=right[end]*(road.Width/2);
+            var a=points[end]-across;var b=points[end]+across;
+            StreetQuad(surface,a,b,DistrictFoot(a),DistrictFoot(b),grey);
+        }
+        return true;
+    }
+
+    // Retaining walls around the open cuts, .25 m thick, from their foot to a parapet above the city.
+    private void BuildDistrictWalls(Node3D parent,Material concrete)
+    {
+        var color=new Color("9b9c95");
+        for(int k=0;k<_districtWalls.Count;k++)
+        {
+            var line=_districtWalls[k];
+            bool closed=new Vector2(line[0].X-line[^1].X,line[0].Z-line[^1].Z).Length()<.1f;
+            // Mitred half thickness at each point.
+            var offsets=new Vector3[line.Length];
+            for(int i=0;i<line.Length;i++)
+            {
+                Vector3 Side(Vector3 from,Vector3 to)=>new Vector3(to.X-from.X,0,to.Z-from.Z).Cross(Vector3.Up).Normalized();
+                var into=i>0?Side(line[i-1],line[i]):closed?Side(line[^2],line[^1]):Side(line[0],line[1]);
+                var away=i<line.Length-1?Side(line[i],line[i+1]):closed?Side(line[0],line[1]):into;
+                var mitre=(into+away).Normalized();
+                offsets[i]=mitre*(.125f/Mathf.Max(.5f,mitre.Dot(into)));
+            }
+            using var surface=new SurfaceTool();
+            surface.Begin(Mesh.PrimitiveType.Triangles);
+            Vector3 Top(Vector3 p)=>new(p.X,ShaTinWallTop,p.Z);
+            void End(int i)=>StreetQuad(surface,line[i]-offsets[i],line[i]+offsets[i],Top(line[i]-offsets[i]),Top(line[i]+offsets[i]),color);
+            for(int i=1;i<line.Length;i++)
+            {
+                Vector3 a=line[i-1]-offsets[i-1],b=line[i]-offsets[i],c=line[i-1]+offsets[i-1],d=line[i]+offsets[i];
+                StreetQuad(surface,a,b,Top(a),Top(b),color);
+                StreetQuad(surface,Top(c),Top(d),c,d,color);
+                StreetQuad(surface,Top(a),Top(b),Top(c),Top(d),color);
+            }
+            if(!closed){End(0);End(line.Length-1);}
+            surface.Index();
+            var wall=new MeshInstance3D {Name="DistrictWall_"+k,Mesh=surface.Commit(),MaterialOverride=concrete};
+            parent.AddChild(wall);
+            RegisterRoadCollision(wall,true);
+        }
+    }
+
+    // Every road span in the open air: all of an ordinary road, and the open parts of a tunnel road.
+    private IEnumerable<(Vector3 From,Vector3 To,float Width)> OpenRoadSpans()
+    {
+        for(int index=0;index<HarbourRoads.Count;index++)
+        {
+            var road=HarbourRoads[index];
+            bool bore=_districtBores.TryGetValue(index,out var lining);
+            if(road.Tunnel && !bore)continue;
+            for(int i=1;i<road.Points.Count;i++)
+                if(!bore || !lining.Lines(i-1))yield return (road.Points[i-1],road.Points[i],road.Width);
+        }
+    }
+
+    private IEnumerable<(Vector3 From,Vector3 To,float Width)> DistrictShellSpans()
+        =>_districtShells.SelectMany(row=>Enumerable.Range(0,row.Value.Length).Where(i=>row.Value[i])
+            .Select(i=>(HarbourRoads[row.Key].Points[i],HarbourRoads[row.Key].Points[i+1],HarbourRoads[row.Key].Width+.7f)));
+}

@@ -89,6 +89,7 @@ public partial class Main : Node3D
         // Route selection needs the road network and stops, but no playable scene.
         LoadHarbourMap();
         LoadShaTinMap();
+        if(args.Contains("--sha-tin-profiles-bake")){BakeShaTinProfiles();QuitGame();return;}
         LoadRoutes();
         // Route data needs no scene or binary assets.
         if(args.Contains("--route-data-check")){SelfTest=true;CheckRouteData();LoadFreeDriveStarts();CreateHud();CallDeferred(MethodName.RunRouteMenuCheck);return;}
@@ -330,6 +331,7 @@ public partial class Main : Node3D
         AddChild(new DirectionalLight3D { RotationDegrees = new(-48,-38,0), LightColor = new("ffe0af"),
             LightEnergy = .65f, LightCullMask = 1, ShadowEnabled = true, DirectionalShadowMaxDistance = 170 });
         var bounds=Map.Bounds;
+        LoadDistrictGround();
         var ground=BuildHarbour();
         _terrain=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/terrain.gdshader")};
         ground.MaterialOverride=_terrain;
@@ -1016,8 +1018,9 @@ public partial class Main : Node3D
             string? shard=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--shard="))?[8..];
             async System.Threading.Tasks.Task CheckShaTinSuite()
             {
-                CheckShaTinTerrain();
+                await CheckShaTinTerrain();
                 await CheckShaTinBuildingSeats();
+                await CheckCityJoin();
                 await CheckShaTinRoads();
                 CheckDistrictNetwork();
                 await CheckDistrictDrives();
@@ -1056,8 +1059,9 @@ public partial class Main : Node3D
             }
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-check"))
             {
-                CheckShaTinTerrain();
+                await CheckShaTinTerrain();
                 await CheckShaTinBuildingSeats();
+                await CheckCityJoin();
                 Hud.CheckMapGeometry();
                 Hud.CheckExpandedMapFooter();
                 await CheckShaTinRoads();

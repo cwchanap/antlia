@@ -26,12 +26,24 @@ public partial class Main
     private readonly Dictionary<string,RoadSpeedRange[]> _districtSpeeds=new(StringComparer.Ordinal);
     private readonly Dictionary<int,byte[]> _districtVerges=new();
     private readonly List<(int Upper,int Lower,Vector2 Point)> _districtCrossings=new();
-    private Vector2[] _districtShore=Array.Empty<Vector2>();
+    // A tunnel road is lined from point First to point Last. Outside them it is an ordinary road in the open air.
+    private readonly record struct DistrictBore(int First,int Last,string Chinese)
+    {
+        public bool Lines(int span)=>span>=First && span<Last;
+    }
+    private readonly Dictionary<int,DistrictBore> _districtBores=new();
+    // Point ranges where a surface road crosses an open road below and needs a deck.
+    private readonly Dictionary<int,(int First,int Last)[]> _districtBridges=new();
+    // Retaining walls of the open cuts: plan x, foot height, plan z.
+    private readonly List<Vector3[]> _districtWalls=new();
+    private Rect2 _districtExtent;
+    // Openings in the flat city, where a road runs below it: a plan outline, then the islands of ground in it.
+    private readonly List<Vector2[][]> _districtOpenings=new();
     private int _shaTinSectionCount,_shaTinCrossingCount;
     internal bool HasShaTinDistrict=>_districtReturns.Count>=TseungKwanOIndex-ShaTinCentreIndex;
     internal bool HasTseungKwanO=>_districtReturns.Count==DistrictTours.Length;
     // The original mask is georeferenced. Only the map camera grows with the district.
-    internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(new(-1600,-16000,HasTseungKwanO?12800:9800,9000)):HarbourBounds;
+    internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(_districtExtent.Grow(60)):HarbourBounds;
 
     internal IEnumerable<Vector2[]> DistrictMapBridges()
     {
@@ -56,24 +68,7 @@ public partial class Main
         }
     }
 
-    // Drop the straight clipping edges along the outer survey rectangle.
-    internal IEnumerable<Vector2[]> DistrictMapCoast()=>ShaTinCoast().Concat(TseungKwanOCoast());
-    private IEnumerable<Vector2[]> ShaTinCoast()=>SurveyCoast(_districtShore,_shaTinLandscapeBounds);
-    private IEnumerable<Vector2[]> TseungKwanOCoast()=>_easternShore.SelectMany(r=>SurveyCoast(r,_tseungKwanOBounds));
-
-    private static IEnumerable<Vector2[]> SurveyCoast(Vector2[] ring,Rect2 bounds)
-    {
-        int start=0;
-        for(int i=1;i<ring.Length;i++)
-        {
-            var a=ring[i-1];var b=ring[i];
-            if(!(a.X==b.X && (a.X==bounds.Position.X || a.X==bounds.End.X) ||
-                 a.Y==b.Y && (a.Y==bounds.Position.Y || a.Y==bounds.End.Y)))continue;
-            if(i-start>=2)yield return ring[start..i];
-            start=i;
-        }
-        if(ring.Length-start>=2)yield return ring[start..];
-    }
+    internal IEnumerable<Vector2[]> DistrictMapCoast()=>_districtCoast;
 
     private void LoadShaTinDistrict()
     {
@@ -98,9 +93,19 @@ public partial class Main
             string id=Id(road.GetProperty("id").GetInt32());
             var points=road.GetProperty("points").EnumerateArray()
                 .Select(p=>new Vector3(p[0].GetSingle(),p[1].GetSingle(),p[2].GetSingle())).ToList();
+            bool tunnel=road.GetProperty("tunnel").GetBoolean();
             _districtVerges.Add(HarbourRoads.Count,road.GetProperty("verges").EnumerateArray().Select(e=>e.GetByte()).ToArray());
+            // Without a covered range the whole tunnel road is lined.
+            if(tunnel)
+                _districtBores.Add(HarbourRoads.Count,road.TryGetProperty("covered",out var covered)
+                    ?new(covered[0].GetInt32(),covered[1].GetInt32(),road.GetProperty("zh").GetString()!)
+                    :new(0,points.Count-1,road.GetProperty("zh").GetString()!));
+            if(road.TryGetProperty("bridges",out var bridges))
+                _districtBridges.Add(HarbourRoads.Count,bridges.EnumerateArray().Select(r=>(r[0].GetInt32(),r[1].GetInt32())).ToArray());
+            foreach(var at in points)
+                _districtExtent=_districtExtent.Size==Vector2.Zero?new(at.X,at.Z,.1f,.1f):_districtExtent.Expand(new(at.X,at.Z));
             _harbourRoadIndex.Add(id,HarbourRoads.Count);
-            HarbourRoads.Add((road.GetProperty("name").GetString()!,road.GetProperty("tunnel").GetBoolean(),
+            HarbourRoads.Add((road.GetProperty("name").GetString()!,tunnel,
                 road.GetProperty("deck").GetBoolean(),road.GetProperty("width").GetSingle(),points));
             _travelDirections.Add(id,road.GetProperty("one_way").GetBoolean()?1:0);
             _districtSpeeds.Add(id,ReadSpeedRanges(road.GetProperty("limits"),id));
@@ -108,6 +113,16 @@ public partial class Main
         foreach(var row in data.GetProperty("crossings").EnumerateArray())
             _districtCrossings.Add((_harbourRoadIndex[Id(row[0].GetInt32())],_harbourRoadIndex[Id(row[1].GetInt32())],
                 new Vector2(row[2].GetSingle(),row[3].GetSingle())));
+
+        foreach(var opening in data.GetProperty("openings").EnumerateArray())
+            _districtOpenings.Add(opening.EnumerateArray().Select(ring=>ring.EnumerateArray()
+                .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray()).ToArray());
+        foreach(var wall in data.GetProperty("walls").EnumerateArray())
+        {
+            var points=wall.EnumerateArray().Select(p=>new Vector3(p[0].GetSingle(),p[2].GetSingle(),p[1].GetSingle())).ToArray();
+            // The tables repeat a corner here and there. A wall needs a direction at every step.
+            _districtWalls.Add(points.Where((p,i)=>i==0 || new Vector2(p.X-points[i-1].X,p.Z-points[i-1].Z).Length()>=.05f).ToArray());
+        }
 
         foreach(var drive in data.GetProperty("drives").EnumerateArray())
         {
