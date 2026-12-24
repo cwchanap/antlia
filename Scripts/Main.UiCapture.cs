@@ -97,7 +97,7 @@ public partial class Main
                 StopLog.Add((route.Stops[i].Name,40+i*55,i==4?0:.4f+i%3*.3f,i==4?0:route.Stops[i].Passengers,i==4));
             Elapsed=route.Stops.Count*55+40;Passengers=route.TotalPassengers-route.Stops[4].Passengers;
             _tripDistance=Bus.DistanceDriven-route.Length;_tripContacts=Bus.Collisions-1;
-            _tripRedLights=RedLightCrossings;_tripSpeedingEvents=_speedingEvents-1;_tripSpeedingPeak=8;
+            _tripRedLights=RedLightCrossings-1;_tripSpeedingEvents=_speedingEvents-1;_tripSpeedingPeak=8;
             FinishRoute(false);Ui<ResultsScreen>().Pick(4);await Save("results");
 
             ShowScreen(AppScreen.Main);await Save("main-after-drive");
