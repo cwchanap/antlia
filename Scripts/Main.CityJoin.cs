@@ -284,9 +284,10 @@ public partial class Main
                 foreach(var triangle in triangles)
                 {
                     bool turned=(triangle[1]-triangle[0]).Cross(triangle[2]-triangle[0])>0!=twice>0;
-                    indices.Add(Corner(triangle[0]));
-                    indices.Add(Corner(triangle[turned?2:1]));
-                    indices.Add(Corner(triangle[turned?1:2]));
+                    // Jolt measures a ray from the last corner. On faces up to 3 km long that is only exact near this corner,
+                    // so it is the one opposite the longest edge. From the far end a ray meets ground beyond the short edge.
+                    int last=Enumerable.Range(0,3).MaxBy(k=>triangle[(k+1)%3].DistanceSquaredTo(triangle[(k+2)%3]));
+                    foreach(int k in turned?new[]{2,1,0}:new[]{1,2,0})indices.Add(Corner(triangle[(last+k)%3]));
                 }
             }
             return changed?indices.ToArray():null;
