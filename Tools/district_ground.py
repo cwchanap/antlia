@@ -2,7 +2,9 @@
 import argparse
 from functools import cache
 from hashlib import sha256
+from itertools import product
 import json
+import math
 
 import numpy as np
 from pyproj import Transformer
@@ -21,6 +23,10 @@ UNDER_CITY = -.16
 WATERLINE = .025
 RIM = 900  # the hills run out over this distance from the edge of the map
 SEA_BED = .07  # under open water, where the game leaves the ground out
+VERGE = 5  # metres beside a road that the game keeps below its surface
+BEDDING = .14
+WALL = 6  # tallest retaining wall below an embankment
+CUTTING, BANK = 1.1, .65  # steepest slopes above and below a road
 SHORE = (0, 20, 150), (0, 5, 135)  # tallest land by the distance from the water, in metres
 SOURCES = {
     "district-elevation-source": "edac81f04311456ff01bb6df0cea76333c92abded838e2f902cb61aee7962ffe",
@@ -276,6 +282,29 @@ def natural():
         height[sh.contains_xy(area, x, z)] = surface+.04
     height[sh.contains_xy(sea(), x, z)] = SEA_BED
     return height
+
+
+def road_limits(roads):
+    """The highest and the lowest ground that roads of (points, width, deck) allow at each vertex."""
+    x0, z0, *_ = landscape()["metadata"]["bounds_m"]
+    high, low = (np.full(natural().shape, side*np.inf) for side in (1, -1))
+    for points, width, deck in roads:
+        reach = width/2 + VERGE
+        for x, y, z in points:
+            beside = tuple(slice(*np.maximum(0, (math.floor((v-start-reach)/STEP), math.ceil((v-start+reach)/STEP)+1)))
+                           for v, start in ((z, z0), (x, x0)))
+            high[beside] = np.minimum(high[beside], y-BEDDING)
+            if not deck:
+                low[beside] = np.maximum(low[beside], y-WALL)
+    # Let the slopes run out from the road, one cell at a time.
+    padded = np.s_[1:-1, 1:-1]
+    for _ in range(6):
+        above, below = np.pad(high, 1, constant_values=np.inf), np.pad(low, 1, constant_values=-np.inf)
+        for dz, dx in product((-1, 0, 1), repeat=2):
+            run = STEP*np.hypot(dx, dz)
+            high = np.minimum(high, np.roll(above, (dz, dx), (0, 1))[padded] + CUTTING*run)
+            low = np.maximum(low, np.roll(below, (dz, dx), (0, 1))[padded] - BANK*run)
+    return high, low
 
 
 def water_level(points):
