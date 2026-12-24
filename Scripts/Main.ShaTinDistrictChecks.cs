@@ -36,6 +36,14 @@ public partial class Main
         if(ShaTinGroundHeight(new(5792,-6976))<250 ||
             new[]{6048f,6400,7168}.Any(x=>Mathf.Abs(ShaTinGroundHeight(new(x,-7200))-ShaTinGroundHeight(new(x,-7168)))>30))
             throw new Exception("Cliff in the ground east of Tate's Cairn");
+        // The district's ground runs on over the former northern and eastern edges of the drawn terrain.
+        foreach(var at in new[]{new Vector2(10750,-7168),new(14500,-7168),new(18000,-7168),new(12288,-12500),new(12288,-8500),new(12288,-500)})
+        {
+            var across=at.X==12288?new Vector2(32,0):new Vector2(0,32);
+            if(Mathf.Abs(ShaTinGroundHeight(at-across)-ShaTinGroundHeight(at))>30)
+                throw new Exception($"Cliff in the ground at the former terrain edge {at}");
+            CheckDistrictGroundContinues(at);
+        }
         var space=GetWorld3D().DirectSpaceState;
         using(var survey=new RoadSurvey(this))
         {
@@ -51,6 +59,23 @@ public partial class Main
                 using var hit=space.IntersectRay(ray);
                 if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name!="Road_"+id)
                     throw new Exception($"Missing axle pitch on Shun Lee ramp {id}");
+            }
+            // Both grade rays must find the paving where Sai Sha Road crosses from Sha Tin District.
+            foreach(var (id,first) in new[]{("TD_60464",true),("TD_297216",false)})
+            {
+                var end=HarbourRoads[_harbourRoadIndex[id]].Points;
+                var join=first?end[0]:end[^1];
+                var arms=_districtSpeeds.Keys.Select(key=>HarbourRoads[_harbourRoadIndex[key]].Points)
+                    .Where(p=>p[0].DistanceTo(join)<.02f || p[^1].DistanceTo(join)<.02f).ToArray();
+                if(arms.Length<2)throw new Exception($"Sai Sha Road ends at {join}");
+                foreach(var p in arms)
+                {
+                    var at=join.Lerp(p[0].DistanceTo(join)<.02f?p[1]:p[^2],.5f);
+                    using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at-Vector3.Up*.2f,BusController.GradeSurface);
+                    using var hit=space.IntersectRay(ray);
+                    if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-at.Y)>.08f)
+                        throw new Exception($"Missing axle support on the Sai Sha Road join at {at}");
+                }
             }
         }
         // Both BusController grade rays must stay on the flat transition.
@@ -86,31 +111,43 @@ public partial class Main
             if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.Name!="TerrainSupport")
                 throw new Exception($"Missing ground at ({x}, {ground}, {z}) by Tseung Lam Highway");
         }
+        // North of z=-736 the open slip road 278085 runs beside the bores, 6 m down, and the ground is cut for it.
         foreach(float x in new[]{8572,8582,8596,8606})
-        foreach(float z in new[]{-784,-720,-672})CheckPark(x,z);
+        foreach(float z in new[]{-734,-720,-672})CheckPark(x,z);
         // Terrain should meet the portal walls on both sides of each bore.
         foreach(string id in new[]{"TD_278084","TD_278107","TD_278109"})
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
-            foreach(var p in road.Points.Where(p=>p.Z is >-845 and <-835 or >-526 and <-515))
+            foreach(var p in road.Points.Where(p=>p.Z is >-845 and <-835 or >-612 and <-604))
             {
                 CheckPark(p.X-road.Width/2-.5f,p.Z,slope:true);
                 CheckPark(p.X+road.Width/2+.5f,p.Z,slope:true);
             }
         }
-        var water=GetNode<MeshInstance3D>("TidalWater").Mesh.GetFaces();
-        foreach(var at in new[]{new Vector2(9300,195),new Vector2(9080,455),new Vector2(9420,35)})
+        // Junk Bay, Port Shelter off Sai Kung Town, and High Island Reservoir behind its dams.
+        foreach(var (name,spots) in new[]{
+            ("TidalWater",new[]{new Vector2(9300,195),new(9080,455),new(9420,35),new(11000,-9600),new(11500,-9300)}),
+            ("Reservoir1101480801",new[]{new Vector2(17500,-9300),new(18000,-9000),new(19000,-8500)})})
         {
-            using var ray=PhysicsRayQueryParameters3D.Create(new(at.X,2,at.Y),new(at.X,-2,at.Y),1);
-            using var hit=space.IntersectRay(ray);
-            if(!ShaTinWaterCovers(water,at) || hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.Name!="TidalWaterBed")
-                throw new Exception($"Missing Junk Bay water or bed at {at}");
+            var water=GetNode<MeshInstance3D>(name).Mesh.GetFaces();
+            float level=_shaTinWater.Single(body=>body.Name==name).Surface;
+            foreach(var at in spots)
+            {
+                using var ray=PhysicsRayQueryParameters3D.Create(new(at.X,level+2,at.Y),new(at.X,level-ShaTinWaterDepth-1,at.Y),1);
+                using var hit=space.IntersectRay(ray);
+                if(!ShaTinWaterCovers(water,at) || hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.Name!=name+"Bed")
+                    throw new Exception($"Missing {name} water or bed at {at}");
+            }
         }
+        // 80 km/h is the highest posting in the district. -TD_ rows read a two-way road against its stored direction.
         CheckSignedCabPostings(new (string,float,int)[]{
             ("TD_100649",64,50),("TD_100300",45,50),("TD_101759",40,70),
-            ("TD_278115",320,80),("TD_278115",1030,50),("TD_278128",475,80)},true);
+            ("TD_278115",320,80),("TD_278115",1030,50),("TD_278128",475,80),
+            ("TD_101300",200,70),("TD_101299",200,50),("TD_100836",200,70),("TD_101546",600,50),("-TD_101546",600,50),
+            ("TD_61847",900,50),("-TD_61847",900,50),("TD_101776",400,70),("TD_101777",400,70),
+            ("TD_277035",1200,80),("TD_276971",700,80),("TD_276982",600,50)},true);
         Hud.CheckExpandedMapFooter();
-        GD.Print("ANTILA_TSEUNG_KWAN_O_NETWORK_OK: Sau Mau Ping junction, Shun Lee ramp pitch, Junk Bay, road support, street names and 50/70/80 km/h postings");
+        GD.Print("ANTILA_SAI_KUNG_NETWORK_OK: Kowloon and Sha Tin joins, ramp pitch, former edges, sea and reservoir, road support, street names and 50/70/80 km/h postings");
     }
 
     // Every lining has its ceiling, nothing stands inside it or inside a cut, and the retaining walls are solid.
