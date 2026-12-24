@@ -60,7 +60,7 @@ public sealed class TestDriver
     public (float Steer,float Speed) Drive(Godot.Vector3 position,float heading,float steering,float speed,int closest)
     {
         var at=new Vector2(position.X,position.Z);
-        while(_reached<_line.Length-1 && Vector2.DistanceSquared(at,_line[_reached+1].At)<=Vector2.DistanceSquared(at,_line[_reached].At))_reached++;
+        while(_reached<_line.Length-1 && Vector2.Dot(at-_line[_reached+1].At,Forward(_line[_reached+1].Heading))>=0)_reached++;
         bool slow=false;
         if(_reached>=_line.Length-1)
         {
@@ -73,7 +73,7 @@ public sealed class TestDriver
         if(_reached<_line.Length-1)
         {
             // Hold the planned steering and correct what the bus is off the line, sideways and in direction.
-            var near=_line[_reached];var next=_line[_reached+1];var ahead=Forward(near.Heading);
+            var near=_line[_reached];var next=_line[_reached+1];var ahead=Forward((near.Heading+next.Heading)/2);
             float part=Math.Clamp(Vector2.Dot(at-near.At,ahead),0,1);
             float aside=Cross(at-near.At,ahead),turned=Turned(near.Heading+(next.Heading-near.Heading)*part,heading);
             // The steering wheel lags behind a little.
@@ -171,8 +171,8 @@ public sealed class TestDriver
                 {
                     var (outside,wall)=_paving(at+new Vector2(-ahead.Y,ahead.X)*probe.X-ahead*probe.Y,level);
                     float over=MathF.Max(0,outside+.2f);
-                    // The body may hang over a kerb, but not into a wall.
-                    if(wheel || wall)cost+=over<1.5f?over*over*40:float.PositiveInfinity;
+                    // The body may hang over a kerb, but must stay clear of a wall.
+                    if(wheel || wall)cost+=over<1.5f?over*over*160:float.PositiveInfinity;
                 }
                 foreach(var probe in _probes)Keep(probe,true);
                 foreach(var corner in _corners)Keep(corner,false);

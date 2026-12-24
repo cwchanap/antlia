@@ -122,7 +122,7 @@ public partial class Main
     }
 
     // Where the kerb radius at a corner is not enough: the outer side of four turns, which the bus swings out
-    // over. Widened by 1.35 m, tapering back to the normal kerb line.
+    // over. Widened by 1.75 m, tapering back to the normal kerb line.
     private static float SwingRoom(DistrictStrip strip,int point,int side)
     {
         float start=strip.Station[point];
@@ -138,7 +138,7 @@ public partial class Main
             ("TD_61572",-1)=>start,
             _=>float.PositiveInfinity
         };
-        return 1.35f*Mathf.Clamp((24-distance)/7,0,1);
+        return 1.75f*Mathf.Clamp((24-distance)/7,0,1);
     }
 
     // A kerb turns a corner on a radius, which gives the inner rear wheels of a long vehicle paving to run over.
