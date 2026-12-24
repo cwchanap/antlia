@@ -223,6 +223,15 @@ public partial class Main
         int floors=0,bad=0,obstacles=0;
         double length=0;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
+        bool Paves(Vector3 at,out Node? body,out float y)
+        {
+            ray.From=at+Vector3.Up*.35f;ray.To=at-Vector3.Up*.35f;
+            using var hit=space.IntersectRay(ray);
+            body=hit.Count==0?null:hit["collider"].AsGodotObject() as Node;
+            y=hit.Count==0?-999:hit["position"].AsVector3().Y;
+            return body!=null && body.GetParent()!=_kowloonAreaGround && (Mathf.Abs(y-at.Y)<=.16f || OnRetained(new(at.X,at.Z),y)) &&
+                (body is StaticBody3D solid && (solid.CollisionLayer&BusController.GradeSurface)!=0 || IsShaTinRoadFloor(body.GetParent()?.Name.ToString()));
+        }
         foreach(string id in sections)
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
@@ -242,16 +251,9 @@ public partial class Main
                 foreach(float offset in offsets)
                 {
                     var at=(p[i-1]+p[i])/2+side*offset;
-                    ray.From=at+Vector3.Up*.35f;ray.To=at-Vector3.Up*.35f;
-                    using var hit=space.IntersectRay(ray);
-                    var body=hit.Count==0?null:hit["collider"].AsGodotObject() as Node;
-                    float y=hit.Count==0?-999:hit["position"].AsVector3().Y;
-                    if(body==null || body.GetParent()==_kowloonAreaGround || Mathf.Abs(y-at.Y)>.16f && !OnRetained(new(at.X,at.Z),y) ||
-                        (body is not StaticBody3D solid || (solid.CollisionLayer&BusController.GradeSurface)==0) &&
-                        !IsShaTinRoadFloor(body.GetParent()?.Name.ToString()))
-                    {
-                        if(bad++<120)GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} offset {offset} {at} {body?.GetPath()} y={y}");
-                    }
+                    // A ray can slip through the hairline between two triangles. Probe 1 cm further on.
+                    if(!Paves(at,out var body,out float y) && !Paves(at+delta.Normalized()*.01f,out body,out y) && bad++<120)
+                        GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} offset {offset} {at} {body?.GetPath()} y={y}");
                     ray.From=at+Vector3.Up*.35f;ray.To=at+Vector3.Up*4.6f;
                     using var overhead=space.IntersectRay(ray);
                     if(overhead.Count>0 && obstacles++<80)
