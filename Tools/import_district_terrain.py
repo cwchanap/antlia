@@ -1,46 +1,21 @@
 """Bake the terrain, water and country parks around the finished district roads, offline. Bake the roads first."""
-from itertools import product
-import math
-
 import numpy as np
 import shapely as sh
 
 import district_ground as ground
 
-NETWORKS = ("sha-tin-district", "tseung-kwan-o")
+NETWORKS = ("sha-tin-district", "sai-kung")
 BLOCK = 40*ground.STEP  # largest piece of water, in whole cells
-VERGE = 5  # metres beside a road that the game keeps below its surface
-BEDDING = .14
-WALL = 6  # tallest retaining wall below an embankment
-CUTTING, BANK = 1.1, .65  # steepest slopes above and below a road
 
 
-def road_limits():
-    """The highest and the lowest ground that the roads allow at each vertex."""
-    x0, z0, *_ = ground.landscape()["metadata"]["bounds_m"]
-    high, low = (np.full(ground.natural().shape, side*np.inf) for side in (1, -1))
+def baked_roads():
+    """Each open stretch of the finished and retained roads, as (points, width, deck)."""
     # Retained streets only cap the hills beside them. Like a deck, they raise no embankment.
     retained = (dict(r, deck=True) for name in ("cross-harbour-runtime", "kowloon-area-roads") for r in ground.read(name)["roads"])
-    baked = (r for name in NETWORKS for r in ground.read(name)["roads"])
-    for road in (*baked, *retained):
-        if road["tunnel"] and "covered" not in road:
-            continue
-        reach = road["width"]/2 + VERGE
-        for x, y, z in (p for part in ground.open_parts(road) for p in part):
-            beside = tuple(slice(*np.maximum(0, (math.floor((v-start-reach)/ground.STEP), math.ceil((v-start+reach)/ground.STEP)+1)))
-                           for v, start in ((z, z0), (x, x0)))
-            high[beside] = np.minimum(high[beside], y-BEDDING)
-            if not road["deck"]:
-                low[beside] = np.maximum(low[beside], y-WALL)
-    # Let the slopes run out from the road, one cell at a time.
-    padded = np.s_[1:-1, 1:-1]
-    for _ in range(6):
-        above, below = np.pad(high, 1, constant_values=np.inf), np.pad(low, 1, constant_values=-np.inf)
-        for dz, dx in product((-1, 0, 1), repeat=2):
-            run = ground.STEP*np.hypot(dx, dz)
-            high = np.minimum(high, np.roll(above, (dz, dx), (0, 1))[padded] + CUTTING*run)
-            low = np.maximum(low, np.roll(below, (dz, dx), (0, 1))[padded] - BANK*run)
-    return high, low
+    for road in (*(r for name in NETWORKS for r in ground.read(name)["roads"]), *retained):
+        if not road["tunnel"] or "covered" in road:
+            for part in ground.open_parts(road):
+                yield part, road["width"], road["deck"]
 
 
 def shape_ground():
@@ -50,7 +25,7 @@ def shape_ground():
     """
     x, z = ground.lattice()
     natural = ground.natural()
-    high, low = road_limits()
+    high, low = ground.road_limits(baked_roads())
     fixed = (ground.weights() == 0) | sh.contains_xy(ground.sea(), x, z)
     height = np.where(fixed, natural, np.minimum(np.maximum(natural, low), high))
     reservoirs = {}

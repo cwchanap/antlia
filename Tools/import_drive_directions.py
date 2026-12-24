@@ -13,6 +13,8 @@ DATA = Path(__file__).resolve().parents[1] / 'Data'
 SURVEY = 'drive-direction-survey.json.gz'
 SHA256 = 'ae11bb04b870a95e1994d2111304a2425cf81ee77e8fd989e2f10dce513f6bb5'
 OUTPUT = 'drive-directions.json'
+# The Hammer Hill Road roundabout, which only a Sai Kung circuit uses. Its directions come with sai-kung-source.json.
+SAI_KUNG = {'TD_103019': -1, 'TD_103025': -1}
 
 
 def read(name):
@@ -182,7 +184,7 @@ def compile_paths():
             if source[-1] == '-TD_266883':
                 validate(['-TD_7415', '-TD_8040'] + path)
             store(source, path, arms=source not in physical)
-    return {'survey_sha256': SHA256, 'directions': signs, 'paths': paths}
+    return {'survey_sha256': SHA256, 'directions': dict(sorted((signs | SAI_KUNG).items())), 'paths': paths}
 
 
 def check_output():

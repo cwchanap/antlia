@@ -1,0 +1,110 @@
+"""Bake the Sai Kung District roads and scenery from the government extracts, offline. Bake Sha Tin first."""
+import numpy as np
+import shapely as sh
+from shapely.geometry import Polygon
+
+import district_ground as ground
+import district_network as network
+from district_scenery import compile_scenery
+
+PREFIX = "sai-kung"
+SOURCES = {
+    "sai-kung-source": "aee4ac0c91b4c5532135157063a44f83007f828f5ee96495ffa6c682ce091c56",
+    "sai-kung-building-source": "f3f2517fc7668889c6e2cd62e3fe7380dc47c77241b2c87110d7e38ef207e869",
+}
+# The signed sections that fix each guided circuit, out and back.
+DRIVES = (
+    ((100649, 116732), (100947, -100635, -100634)),  # Tseung Kwan O and Hang Hau
+    ((100300, -100298), (100878, 100952)),  # Hang Hau and Po Lam
+    ((101838, 278146), (278155, 100663, 100614)),  # Tiu Keng Leng and LOHAS Park
+    ((100733, 100164), (-100158, -100739)),  # Po Lam and Sau Mau Ping
+    ((60674, 61630, 61642), (-61641, 62383)),  # Sai Kung Town and Ma On Shan
+    ((100830, 101632, 101662), (101635, 284077)),  # HKUST and Clear Water Bay
+    ((-61852, 61572), (61863, -62195)),  # Pak Tam Chung and Wong Shek
+    ((62041, -102854), (102855, 60671)),  # Pak Sha Wan and Choi Hung
+)
+CROSS_BAY_ARCH = sh.box(9210, 0, 9420, 610)
+# Reviewed pairs whose edges meet, so that their surfaces stay within a kerb of each other.
+SHOULDERS = {
+    (163843, 163844),  # Kwun Ping Road and Shatin Pass Road, which part on a climb
+    (296806, 296808),  # Ying Yip Road
+}
+PROMENADES = (sh.box(8150, -1640, 10200, 610), sh.box(10150, -10250, 10850, -9380))  # Tseung Kwan O and Sai Kung Town
+
+
+def sha_tin_roads():
+    """The baked Sha Tin roads at their heights, with TD's levels: an unlined end of a bore is not marked in the table."""
+    levels = {r[0]: r[4] for r in ground.read("sha-tin-district-source")["roads"]}
+    return {r["id"]: network.Kept(network.points_line(r["points"]), r["width"], levels[r["id"]], r["deck"], int(r["one_way"]))
+            for r in ground.read("sha-tin-district")["roads"]}
+
+
+def adjust(net):
+    """Reviewed heights that the survey cannot give."""
+    def samples(i):
+        return zip(net.paths[i], *net.xy[net.paths[i]].T)
+
+    # The level-zero centreline of the Cross Bay Link is above open water. Fit both
+    # carriageways to one crown over the navigation channel, descending to the Wan O Road junction.
+    for i in (278114, 278115, 278128, 278103, 278088):
+        for v, x, _ in samples(i):
+            net.low[v] = max(net.low[v], np.interp(x, [8500, 8870, 9220, 9460, 9960], [6, 12, 20, 20, .35]))
+
+    # Keep the split covered sections below Tong Yin Street, with room to crest the western approach.
+    def covered(z):
+        return np.interp(z, [-855, -810, -620, -472], [-5.6, -6.4, -6.4, .35])
+
+    for i in (278084, 278107, 278109):
+        net.anchors.update({v: covered(z) for v, _, z in samples(i) if z < -500})
+    # The slip 278085 stays on that surface until its lanes have parted.
+    net.anchors.update({v: covered(z) for v, _, z in samples(278085) if z > -806})
+    # Shatin Pass Road leaves Kwun Ping Road sideways on its climb. Rise as fast, so no outer wheel sinks under the street.
+    start, street = net.paths[163844][:3], net.area.kept[163843].line
+    net.apron[163844][:3] = np.inf
+    net.anchors.update(zip(start[1:], sh.get_z(sh.line_interpolate_point(street, net.station[163844][1:3]))))
+    # Ease two hairpins. On Po Lam Road South the inner lane would climb at nearly 10%, and on 101693
+    # the lane before the bend would stand over the one after it.
+    for i, at, share in (101404, (8288, -2467), .4), (101693, (8048, -3761), .1):
+        bend = net.xy[net.paths[i]]
+        radius = np.hypot(*((bend[1:]+bend[:-1])/2 - at).T)
+        net.grade[i] = net.grade[i] * np.interp(radius, [5, 25], [share, 1])
+    return ()
+
+
+def area():
+    return network.Area(
+        ground.pinned("sai-kung-source", SOURCES), network.kowloon_roads() | sha_tin_roads(), start=101838, drives=DRIVES,
+        loose=105, lanes=frozenset({"FEI NGO SHAN ROAD", "SHATIN PASS ROAD", "JAT'S INCLINE"}),
+        shoulders=frozenset(SHOULDERS),
+        merged=frozenset({(101394, 285135)}),  # On Yu Road joining Anderson Road
+        # Po Shun Road passes 30 m from the east portals of Tseung Kwan O Tunnel, 8 m below them.
+        recessed=frozenset({101776, 101777}), adjust=adjust)
+
+
+def hillside_trees(roads):
+    """Woodland on the slopes that can be seen from a road."""
+    seen = sh.union_all([network.points_line(r["points"]).buffer(260, quad_segs=2) for r in roads if not r["tunnel"]])
+    x0, z0, x1, z1 = seen.bounds
+    points = np.mgrid[x0:x1:27, z0:z1:27].reshape(2, -1).T
+    points += np.random.default_rng(101838).uniform(-11, 11, points.shape)
+    x, z = points.T
+    sh.prepare(seen)
+    patches = (np.cos(x/63) + np.sin(z/54) > -.18) & sh.contains_xy(seen, x, z)
+    return points[patches & (ground.height_at(points, ground.natural()) > 9)]
+
+
+def main():
+    check = ground.checking(__doc__)
+    district = area()
+    table = network.compile_network(district)
+    sha_tin = Polygon(ground.read("sha-tin-district-source")["boundary"])
+    scenery = compile_scenery(
+        table["roads"], district.kept, ground.pinned("sai-kung-building-source", SOURCES)["buildings"],
+        within=lambda at: not sha_tin.contains(at), promenades=PROMENADES, hillside=hillside_trees(table["roads"]))
+    # The tied arch carries the 200 m main span over the navigation channel without columns.
+    scenery["piers"] = [p for p in scenery["piers"] if not CROSS_BAY_ARCH.contains(sh.Point(p[0], p[2]))]
+    network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery, check)
+
+
+if __name__ == "__main__":
+    main()
