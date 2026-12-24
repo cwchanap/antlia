@@ -547,9 +547,8 @@ public partial class Main
             (float[] Left,float[] Right)? insets=oppositeRoads.TryGetValue(road.Id,out var opposite) &&
                 roadsById.TryGetValue(opposite,out var peer)?ShaTinParallelInsets(road,points,right,peer,modeled[peer.Id]):null;
             uint layer=road.Tunnel?2u:1u;
-            bool followGrade=_sunTinWaiRoads.Contains(road.Id) || road.Id is "TD_56784" or "TD_58094";
             BuildShaTinStrip(model,"Road_"+road.Id,points,right,stations,-edge,.035f,edge,.035f,asphalt,layer,
-                insets:insets,followGrade:followGrade,banks:road.Elevated || road.Tunnel?null:banks);
+                insets:insets,banks:road.Elevated || road.Tunnel?null:banks);
             // Close the median at the same inset as the asphalt and edge line.
             if(road.ChunShekDivider)
                 BuildShaTinStrip(model,"Median_"+road.Id,points,right,stations,edge,.035f,edge,-3,concrete,layer,false,10,insets);
@@ -639,7 +638,7 @@ public partial class Main
 
     private static void BuildShaTinStrip(Node3D parent,string name,List<Vector3> points,Vector3[] right,float[] stations,
         float left,float leftHeight,float rightEdge,float rightHeight,Material material,uint layer,bool collidable=true,
-        float trim=0,(float[] Left,float[] Right)? insets=null,bool followGrade=false,SurfaceTool? banks=null,
+        float trim=0,(float[] Left,float[] Right)? insets=null,SurfaceTool? banks=null,
         Func<int,IEnumerable<(float From,float To)>>? parts=null)
     {
         using var surface=new SurfaceTool();
@@ -687,7 +686,7 @@ public partial class Main
         var shape=mesh.CreateTrimeshShape();
         shape.BackfaceCollision=!floor;
         var collision=new StaticBody3D {Name="Solid",Position=floor?Vector3.Down*.035f:Vector3.Zero};
-        if(followGrade)collision.CollisionLayer|=BusController.GradeSurface;
+        if(floor)collision.CollisionLayer|=BusController.GradeSurface;
         instance.AddChild(collision);
         collision.AddChild(new CollisionShape3D {Shape=shape});
     }

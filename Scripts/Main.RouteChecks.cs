@@ -453,6 +453,35 @@ public partial class Main
         GD.Print("ANTILA_ROAD_LIP_OK: every vehicle rides over a low road or ground edge and stops at the same step elsewhere (one expected test contact each above)");
     }
 
+    // The tilt comes from the road under both ends of the vehicle, also where one end is off the raised roads.
+    private async Task CheckRoadPitch()
+    {
+        var at=new Vector3(0,300,0); // clear of the world
+        const uint road=BusController.GradeSurface,flat=BusController.GroundSurface;
+        float span=VehicleProfile.Bus.PitchSpan;
+        // Each strip runs from z=Near to z=Far. The bus stands at z=0 and faces -Z.
+        foreach(var (name,strips,rise) in new (string,(uint Surface,float Near,float Top,float Far,float End)[],float)[]{
+            ("foot of a ramp",new[]{(flat,20f,0f,0f,0f),(road,0f,0f,-20f,1.6f)},span*.08f),
+            ("head of a ramp that ends in a kerb",new[]{(road,20f,-1.6f,-3f,.24f)},span*.16f),
+            ("level road above lower ground",new[]{(road,20f,0f,-3f,0f),(flat,20f,-.8f,-20f,-.8f)},0f)})
+        {
+            var ground=new Node3D {Position=at};AddChild(ground);
+            foreach(var (surface,near,top,far,end) in strips)
+            {
+                Vector3 a=new(-6,top,near),b=new(6,top,near),c=new(-6,end,far),d=new(6,end,far);
+                var strip=new StaticBody3D {CollisionLayer=1|surface};ground.AddChild(strip);
+                strip.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=new[]{a,c,b,b,c,d}}});
+            }
+            Bus.ResetAt(at,0);Bus.AutomaticTest=true;Bus.TestThrottle=0;
+            for(int i=0;i<40;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            float pitch=Bus.Rotation.X,expected=Mathf.Atan2(rise,span*2);
+            ground.QueueFree();
+            if(!Bus.IsOnFloor() || Mathf.Abs(pitch-expected)>.002f)
+                throw new Exception($"Wrong tilt on the {name}: {pitch:0.0000}, expected {expected:0.0000}");
+        }
+        GD.Print("ANTILA_ROAD_PITCH_OK: the bus takes its tilt from the road under both ends, also where one end is off it");
+    }
+
     private async Task CheckRoutes()
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
@@ -644,6 +673,7 @@ public partial class Main
         Press("restart");Vehicle=pick;Check(Bus.Profile==VehicleProfile.Bus,"R from a guided drive in a taxi must bring back the bus");
         Check(!Menu && Route==Routes[driven] && !Complete && StopLog.Count==0 && Restored(),"R from a guided drive must start the selected service fresh");
         await CheckRoadLip();
+        await CheckRoadPitch();
         BeginRoute(driven);
         // Drive through every stop with the player's steering, brakes and door interlock.
         string only=RouteArgument()??DrivenRoute;
