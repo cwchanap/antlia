@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 public partial class Main
@@ -38,6 +39,9 @@ public partial class Main
             ramp.Exists(point=>OnAustinSurfaceApproach(point,east) || OnAustinSurfaceApproach(point,-east)))
             throw new InvalidOperationException("Austin Road West warning must only appear on the eastbound surface approach");
     }
+
+    // From each sign to the eyes of a driver on the way to it, as wide as the sign.
+    private readonly List<(Vector3 From,Vector3 To,float Width)> _signSights=new();
 
     private void BuildKowloonAreaWayfinding()
     {
@@ -119,6 +123,7 @@ public partial class Main
             params (string Chinese,string English)[] destinations)
         {
             var sign=Anchor(name,sourceId,station,offset);
+            _signSights.Add((sign.Position,sign.Transform*new Vector3(-1.7f-offset,0,35),width));
             // Two 0.51 m lines per destination, with separate space for the
             // through arrow so it clears descenders in names such as Hang Hau.
             const float middle=3.55f,rowHeight=1.25f,face=.075f;

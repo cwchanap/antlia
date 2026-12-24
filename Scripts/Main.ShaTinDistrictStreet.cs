@@ -289,6 +289,7 @@ public partial class Main
     private void RegisterDistrictLamps(DistrictPiece[] tile)
     {
         var lamps=new List<Transform3D>();
+        var clearOfSigns=ClearOfSpans(_signSights.ToArray(),.3f);
         foreach(var (strip,from,to,_) in tile)
         {
             var road=HarbourRoads[strip.Index];
@@ -304,7 +305,7 @@ public partial class Main
                 var pose=new Basis(right,Vector3.Up,right.Cross(Vector3.Up));
                 var at=road.Points[i]+strip.Right[i]*DistrictEdge(strip,i,-1)-right*(strip.Spans[i]==DistrictSpan.Deck?.13f:1.1f);
                 var baseAt=new Vector2(at.X,at.Z);
-                if(_footbridges.Any(b=>baseAt.DistanceTo(Geometry2D.GetClosestPointToSegment(baseAt,b.Start,b.End))<b.Width/2+2))continue;
+                if(!clearOfSigns(baseAt) || _footbridges.Any(b=>baseAt.DistanceTo(Geometry2D.GetClosestPointToSegment(baseAt,b.Start,b.End))<b.Width/2+2))continue;
                 lamps.Add(new(pose,at));
                 next=along+36;
             }

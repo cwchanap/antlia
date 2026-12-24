@@ -23,13 +23,13 @@ public partial class Main
         var foliage=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.97f};
         var tree=ShaTinTreeMesh(false,foliage);
         var rng=new Random(61929);
+        // Crowns beside a lining that shows would reach into the tunnel. Those in front of a road sign would hide it.
         var trees=data.GetProperty("trees").EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle()))
+            .Where(ClearOfSpans(DistrictShellSpans().ToArray(),3)).Where(ClearOfSpans(_signSights.ToArray(),4.5f))
             .GroupBy(p=>HarbourSceneryCellKey(p));
-        // Crowns beside a lining that shows would reach into the tunnel.
-        var clear=ClearOfSpans(DistrictShellSpans().ToArray(),3);
         foreach(var group in trees)
         {
-            var poses=group.Where(clear).Select(p=>{
+            var poses=group.Select(p=>{
                 var pose=new Basis(Vector3.Up,rng.NextSingle()*Mathf.Tau).Scaled(Vector3.One*(.75f+rng.NextSingle()*.63f));
                 return new Transform3D(pose,new(p.X,ShaTinGroundHeight(p)-.12f,p.Y));
             }).ToArray();
