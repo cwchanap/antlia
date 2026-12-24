@@ -267,7 +267,7 @@ public partial class BusController : CharacterBody3D
         var flatForward=new Vector3(-Mathf.Sin(Rotation.Y),0,-Mathf.Cos(Rotation.Y));
         // Follow the floor grade so a long nose cannot catch a rising road triangle.
         float? grade=IsOnFloor()?RoadPitch(flatForward):null;
-        float pitch=grade??(IsOnFloor()?Mathf.Asin(flatForward.Slide(GetFloorNormal()).Normalized().Y):Rotation.X);
+        float pitch=grade??(IsOnFloor() && GetFloorNormal().Y>.7f?Mathf.Asin(flatForward.Slide(GetFloorNormal()).Normalized().Y):Rotation.X);
         Rotation=new(pitch,Rotation.Y+yaw,0);
         if (TestMove(GlobalTransform, -GlobalBasis.Z * Speed * dt, _steeringHit, .01f) && Mathf.Abs(_steeringHit.GetNormal().Y)<.6f)
             Rotation = prior;
@@ -276,7 +276,8 @@ public partial class BusController : CharacterBody3D
         var before = GlobalPosition;
         var from = GlobalTransform;var velocity = Velocity;
         MoveAndSlide();
-        if(RoadLip(from) is > 0 and var lip)
+        float lip=RoadLip(from);
+        if(lip>0)
         {
             // Redo the move from just above the edge; floor snapping settles the bus back onto it.
             GlobalTransform=from;Velocity=velocity;
@@ -285,6 +286,13 @@ public partial class BusController : CharacterBody3D
         }
         // Uphill velocity can disable automatic snapping even at a gentle crest.
         if(grade.HasValue && !IsOnFloor())ApplyFloorSnap();
+        if(lip>0 && !IsOnFloor())
+        {
+            // The edge can lie just under the nose, where the contact leans almost like a wall. It carries the vehicle all the same.
+            float slope=FloorMaxAngle;FloorMaxAngle=1.55f;
+            ApplyFloorSnap();
+            FloorMaxAngle=slope;
+        }
         Moved?.Invoke(beforeMove, GlobalTransform);
         DistanceDriven += new Vector2(GlobalPosition.X - before.X, GlobalPosition.Z - before.Z).Length();
         for (int i = 0; i < GetSlideCollisionCount(); i++)
