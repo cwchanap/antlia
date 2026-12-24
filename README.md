@@ -275,7 +275,7 @@ Verified on 6 October 2026: the westward expansion passes the complete in-engine
 
 The second HUD follow-up makes Nathan Road lane warnings heading-aware and shows exploration guidance off the service corridor. The expanded `--hud-check` passes all four heading/carriageway combinations and preserves H1 service messages; see [guidance fixes and checks](docs/ISLAND_EXPANSION.md#driving-guidance-follow-up--21-september-2026-utc).
 
-Restart now finishes pending C# resource cleanup before reloading the world. The new `--restart-check` verifies repeated reloads from map/pause, island drive, northwest drive, Kwai Chung drive, Tsuen Wan drive, west coast drive, eastern Kowloon drive and completed service, and fails on engine errors; see [restart cleanup and evidence](docs/ISLAND_EXPANSION.md#restart-cleanup--22-september-2026).
+R now restarts a drive in place, without reloading the scene, and `--route-check` covers it. This replaces the earlier reload cleanup and its `--restart-check`; see the historical [restart cleanup and evidence](docs/ISLAND_EXPANSION.md#restart-cleanup--22-september-2026).
 
 The 21 September HUD follow-up fixes the island lane warnings and caches static map roads. `./run.command --headless -- --hud-check` passes the new warning checks and existing map/camera/taxi regressions with **0 warnings / 0 errors**. Local cab-view median frame time fell from about 36 ms to 12.7 ms; see [checks, limits and rendered comparisons](docs/ISLAND_EXPANSION.md#hud-review-fixes--21-september-2026-utc).
 

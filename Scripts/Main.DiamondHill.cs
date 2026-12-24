@@ -25,7 +25,7 @@ public partial class Main
         int support=CheckSourceDriveLanes(DiamondHillDriveIndex);
         GD.Print($"ANTILA_DIAMOND_HILL_READY_OK: {ids.Length} directed sections, {points.Count} itinerary points and {support} lane-support probes");
 
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         ShowFreeDriveCard();
         Check(Menu && !Briefing && !Bus.IsPhysicsProcessing(),"Diamond Hill shortcut check must start at route select");
         PressDiamondHillShortcut();
@@ -42,7 +42,7 @@ public partial class Main
             Check(Menu && !HarbourDrive && !Bus.IsPhysicsProcessing(),"G must leave route select open when the Diamond Hill itinerary is unavailable");
         }
         finally{_harbourRoutes.Insert(DiamondHillDriveIndex,(name,points));}
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
         GD.Print("ANTILA_DIAMOND_HILL_MENU_OK: G starts from the free drive card, Tab restores the selected service, missing itinerary leaves the menu open");
 
         var initial=Bus.Position;float heading=Bus.Rotation.Y;
@@ -62,7 +62,7 @@ public partial class Main
         PressDiamondHillShortcut();
         Check(HarbourDrive && CabView && Bus.Position.DistanceTo(points[0])<3 &&
             _frontBlind!.Text=="NOT IN SERVICE" && !Hud.MapShowsService,"G must launch Diamond Hill when stopped");
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
         GD.Print("ANTILA_DIAMOND_HILL_GUARDS_OK: G blocked by map, pause, completion and motion");
     }
 

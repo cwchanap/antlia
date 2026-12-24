@@ -100,16 +100,13 @@ The long driving suite was not repeated for these HUD guidance changes. The map 
 
 ## Restart cleanup — 22 September 2026
 
+This is a historical record. Restart now resets the drive in place instead of reloading the scene, so the workaround below and `--restart-check` have been removed. The [route checks](ROUTES.md#reproduce-checks-and-views) cover restart.
+
 The next review recorded 262 `Handle is not initialized` errors while `PackedScene.Instantiate` rebuilt government buildings after an R-key restart. Play resumed, but the reload was not clean. The stack matched Godot's managed/native resource-handle swap; a similar cached-resource lifetime issue is described in [Godot issue 112067](https://github.com/godotengine/godot/issues/112067).
 
-Restart now performs `GC.Collect()` and `GC.WaitForPendingFinalizers()` before `ReloadCurrentScene`, matching the existing quit cleanup. This gives temporary C# resource wrappers a cleanup boundary before their native scene is replaced. It is a local workaround for the Godot/.NET lifetime problem, not an engine change.
+The fix ran `GC.Collect()` and `GC.WaitForPendingFinalizers()` before `ReloadCurrentScene`, matching the existing quit cleanup. This gave temporary C# resource wrappers a cleanup boundary before their native scene was replaced. It was a local workaround for the Godot/.NET lifetime problem, not an engine change.
 
-`--restart-check` exercises the real restart input path from a paused map, island free drive and completed service. Each new scene must restore KMB 1, closed doors, forward gear and active bus physics, preserve building mesh/collision counts, and pass the existing facade, paving and 107 roof-collision checks. A temporary Godot logger makes any engine error fail the run, even when scene creation recovers. Native runs also save four renders in `evidence/restart-check/`.
-
-```sh
-./run.command --headless -- --restart-check
-./run.command --disable-vsync -- --restart-check
-```
+`--restart-check` exercised the real restart input path from a paused map, island free drive and completed service. Each new scene had to restore KMB 1, closed doors, forward gear and active bus physics, preserve building mesh/collision counts, and pass the existing facade, paving and 107 roof-collision checks. A temporary Godot logger made any engine error fail the run, even when scene creation recovered. Native runs also saved four renders in `evidence/restart-check/`.
 
 The original intermittent failure is retained in `evidence/restart-fix-2026-09-22/review-runtime-settled.log` and the shorter `review-restart-error-excerpt.log`. Baseline repeat checks also sometimes passed before the change, so this is not a deterministic red/green reproduction. The native check after the change passed all three reloads with 558 building mesh nodes and 279 collision shapes, no engine errors and a 0-warning/0-error build (`native-check.log`).
 

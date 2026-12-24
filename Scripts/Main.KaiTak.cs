@@ -66,9 +66,7 @@ public partial class Main
             Check(Menu && !HarbourDrive && !Bus.IsPhysicsProcessing(),"F must leave route select open when the Kai Tak itinerary is unavailable");
         }
         finally{_harbourRoutes.Insert(KaiTakDriveIndex,(name,points));}
-        int pending=_pendingRoute;
         BeginRoute(selected);
-        _pendingRoute=pending;
         GD.Print("ANTILA_KAI_TAK_MENU_OK: F starts from the free drive card, Tab restores the selected service, missing itinerary leaves the menu open");
 
         var initial=Bus.Position;

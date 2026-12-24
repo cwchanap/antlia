@@ -65,7 +65,7 @@ public partial class Main
 
     private void CheckHingWahLinkDrive()
     {
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         using var shortcut=new InputEventKey {PhysicalKeycode=Key.Backslash,Pressed=true};
         using var map=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true};
         using var overview=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true,ShiftPressed=true};
@@ -89,7 +89,7 @@ public partial class Main
         _UnhandledInput(map);_UnhandledInput(leave);
         if(!Menu || RouteIndex!=selected || ActiveFreeDriveGuide!=null)
             throw new InvalidOperationException("The Hing Wah drive must return to the selected service");
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
         GD.Print("ANTILA_HING_WAH_LINK_GUIDE_OK: physical shortcut, signed left lane and paused local map");
     }
 
@@ -270,7 +270,7 @@ public partial class Main
             drive.Points.All(p=>Mathf.Abs(p.Y)<.05f),"The Stonecutters route must use its 31 at-grade sections in signed order");
         var main=_hasNativeWaterfrontDirections?WaterfrontLaunchPath(StonecuttersLaunchRoute()):drive.Points;
         var start=main[_hasNativeWaterfrontDirections?0:StonecuttersStartSample];
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         using var shortcut=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.Z,Pressed=true};
         using var linCheung=new InputEventKey {Keycode=Key.I,PhysicalKeycode=Key.Z,Pressed=true,ShiftPressed=true};
         using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
@@ -368,7 +368,7 @@ public partial class Main
             Check(ActiveFreeDriveGuide?.Shortcut=="Shift+Z" && CurrentStreet()=="LIN CHEUNG ROAD",
                 "Shift+Z must also work from a stopped bus");
         }
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
 
         int support=CheckSourceDriveLanes(StonecuttersDriveIndex);
         GD.Print($"ANTILA_STONECUTTERS_READY_OK: physical Z from the free drive card and stopped driving, street label, four guards, {sections.Length} signed sections and {support} lane-support probes");

@@ -301,7 +301,7 @@ public partial class Main
 
     public override void _ExitTree()
     {
-        // Join outstanding work before Godot frees or reloads this scene.
+        // Join outstanding work before Godot frees this scene.
         TakeLoad(ref _districtRequest)?.Dispose();
         foreach(var chunk in _buildingChunks)
         {

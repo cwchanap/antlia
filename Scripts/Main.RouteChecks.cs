@@ -412,7 +412,6 @@ public partial class Main
             }
         }
         Check(_walkers.All(w=>new[]{-1,0,1}.All(end=>ClearOfServiceStops(w.Center+w.Direction*w.HalfLength*end,.64f))),"walking paths must keep out of service stop queues");
-        // Exercise an interruption after the first seat fills, then retry and exchange parties.
         BeginRoute(driven);
         async Task OpenAtStop()
         {
@@ -424,6 +423,28 @@ public partial class Main
             await Frames(45);
             Check(Bus.DoorsFullyOpen,"doors did not fully open");
         }
+        // R restarts the service in place: part way through a trip, paused and from the results.
+        string cost="";
+        foreach(var from in new[]{"mid-trip","pause","results"})
+        {
+            await OpenAtStop();AdvanceService(4);
+            if(from=="pause")Press("pause");
+            if(from=="results"){PlaceOnRoute(Route.Stops[^1].Distance);Press("routes");} // far enough that the start has to stream back in
+            Check(StopIndex>0 && OnBoard>0 && !Route.Waiting[0].Visible && Elapsed>0 && Paused==(from=="pause") && Complete==(from=="results"),
+                $"the {from} restart needs a served trip");
+            var (city,bus)=(_city,Bus);
+            long memory=System.Environment.WorkingSet;
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            Press("restart");
+            if(from=="results")cost=$"{watch.Elapsed.TotalMilliseconds:0} ms, process memory {(System.Environment.WorkingSet-memory)/1048576.0:+0;-0;0} MiB";
+            Check(GetTree().CurrentScene==this && _city==city && Bus==bus,$"the {from} restart rebuilt the scene, world or bus");
+            Check(!Menu && !Paused && !Complete && !Abandoned && !MapOpen && !HarbourDrive && Route==Routes[driven] && Bus.IsPhysicsProcessing() && !Bus.DoorInterlock &&
+                Bus.Position.DistanceTo(Route.Path.At(Route.Start,Route.LaneAt(Route.Start)))<.5f,$"the {from} restart must put the bus back at the start, ready to drive");
+            Check(StopIndex==0 && Passengers==0 && OnBoard==0 && _riding.Count==0 && _departed.Count==0 && _seats.All(s=>!s.Visible) && StopLog.Count==0 && Elapsed==0 &&
+                Route.Waiting.All(w=>w.Visible && _queues[w].All(p=>p.Figure.Visible && p.Figure.Transform==p.Rest)),$"the {from} restart kept trip state");
+        }
+        GD.Print("ANTILA_RESTART_OK: in place mid-trip, paused and from the results; from the far end of the route it took "+cost);
+        // Exercise an interruption after the first seat fills, then retry and exchange parties.
         int waiting=Route.Stops[0].Passengers,parties=Math.Min(4,waiting);
         await OpenAtStop();
         AdvanceService(1.78f);

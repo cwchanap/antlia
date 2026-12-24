@@ -6,9 +6,8 @@ using System.Threading.Tasks;
 
 public partial class Main
 {
-    // The pick lasts for the session, across the scene reload that restarts a service. Services are
-    // always driven in the bus; free drive and every guided drive use the pick.
-    internal static VehicleProfile Vehicle=VehicleProfile.Bus;
+    // Services are always driven in the bus; free drive and every guided drive use the pick.
+    internal VehicleProfile Vehicle=VehicleProfile.Bus;
     internal static readonly VehicleProfile[] FreeDriveVehicles=VehicleProfile.All.Where(v=>v.Modes.HasFlag(DriveModes.FreeDrive)).ToArray();
 
     // The free drive card's vehicle row. [ and ] start the Beacon Hill drives only from a stopped drive.

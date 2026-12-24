@@ -39,7 +39,7 @@ public partial class Main
 
     private void CheckBeaconHillDrives()
     {
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
         using var map=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true};
         using var overview=new InputEventKey {PhysicalKeycode=Key.M,Pressed=true,ShiftPressed=true};
         using var leave=new InputEventKey {PhysicalKeycode=Key.Tab,Pressed=true};
@@ -67,7 +67,7 @@ public partial class Main
             _UnhandledInput(map);_UnhandledInput(leave);
             if(!Menu || RouteIndex!=selected || ActiveFreeDriveGuide!=null)throw new Exception("Beacon Hill must return to route select");
         }
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
         CheckBeaconHillSpeedLimits();
         GD.Print("ANTILA_BEACON_HILL_GUIDES_OK: two physical shortcuts, signed carriageways, branch junctions and paused maps");
     }

@@ -84,7 +84,7 @@ public partial class Main
         using var tab=new InputEventKey {Keycode=Key.Tab,PhysicalKeycode=Key.Tab,Pressed=true};
         using var map=new InputEventKey {Keycode=Key.M,PhysicalKeycode=Key.M,Pressed=true};
         using var overview=new InputEventKey {Keycode=Key.M,PhysicalKeycode=Key.M,ShiftPressed=true,Pressed=true};
-        int selected=RouteIndex,pending=_pendingRoute;
+        int selected=RouteIndex;
 
         ShowFreeDriveCard();
         int? serviceLimit=Hud.SpeedLimitBadge;
@@ -125,7 +125,7 @@ public partial class Main
         Bus.TestThrottle=0;Bus.AutomaticTest=false;
         BeginRoute(selected);_UnhandledInput(shortcut);
         Check(Started() && Passengers==0,$"physical {key} must start the declared free drive while stopped");
-        BeginRoute(selected);_pendingRoute=pending;
+        BeginRoute(selected);
     }
 
     private Task<int> CheckKowloonInfillClearance(int index)

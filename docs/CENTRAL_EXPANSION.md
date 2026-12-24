@@ -32,7 +32,6 @@ Widths, flat surface levels, waterfront apron, foliage, facades and street furni
 # Through Blender MCP: Tools/model_government_buildings.py with ISLAND=True
 ./run.command --headless -- --central-check
 ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test
-./run.command --headless -- --restart-check
 ```
 
 Keep the committed `Data/cross-harbour-source.geojson` when regenerating: it pins the existing geometry and stable-ID mapping. The importer rejects a datum that does not match over 400 shared sections. The game itself remains fully offline and does not require Python, Shapely or pyproj.
