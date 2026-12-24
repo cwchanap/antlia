@@ -68,18 +68,17 @@ public partial class Main
                 var center=b.GetProperty("center");
                 cells?.Add(FormattableString.Invariant($"{Math.Floor(center[0].GetDouble()/128)}_{Math.Floor(center[1].GetDouble()/128)}"));
                 if(b.TryGetProperty("open_top_support",out var openTopSupport)&&openTopSupport.GetBoolean())return;
-                var polygon=b.GetProperty("rings")[0].EnumerateArray()
-                    .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
+                var rings=b.GetProperty("rings").EnumerateArray().Select(ring=>ring.EnumerateArray()
+                    .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray()).ToArray();
+                var polygon=rings[0];
                 var bounds=new Rect2(polygon[0],Vector2.Zero);
                 foreach(var point in polygon)bounds=bounds.Expand(point);
                 // Courtyards remain paved; street furniture conservatively avoids the outer ring.
                 var at=new Vector2(center[0].GetSingle(),center[1].GetSingle());
                 float height=b.GetProperty("height").GetSingle();
                 _lots.Add((new(at.X,0,at.Y),height,polygon,bounds));
-                if(layout=="east-kowloon-layout" && HasShaTinCountryside &&
-                    at.X is >4100 and <5000 && at.Y is > -7150 and < -6610)
-                    RegisterShaTinBuildingSeat(b.GetProperty("id").GetInt32(),at,height,polygon,bounds);
-                else if(height>8)FitShops(b,polygon);
+                float lift=RegisterShaTinBuildingSeat(b,at,height,rings,bounds);
+                if(height>8)FitShops(b,polygon,lift);
             });
         }
         BuildShaTinBuildingFoundations();

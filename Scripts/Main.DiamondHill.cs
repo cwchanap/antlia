@@ -70,31 +70,19 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         var space=GetWorld3D().DirectSpaceState;
-        float groundRayStart=HasWongTaiSinRelief?180:.25f;
         // These hills were outside the previous inland cut. The final two samples straddle its old north seam.
-        foreach(var point in new[]{new Vector3(4300,0,-6600),new Vector3(5000,0,-5950),new Vector3(5100,0,-5150),
-            new Vector3(3450,0,-6390),new Vector3(3450,0,-6410)})
-        {
-            using var ray=PhysicsRayQueryParameters3D.Create(point+Vector3.Up*groundRayStart,point+Vector3.Down*.25f,1);
-            var hit=space.IntersectRay(ray);
-            Check(hit.Count>0 && (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name=="HarbourGround",
-                "Diamond Hill inland ground is missing at "+point);
-        }
+        foreach(var point in new[]{new Vector2(4300,-6600),new Vector2(5000,-5950),new Vector2(5100,-5150),
+            new Vector2(3450,-6390),new Vector2(3450,-6410)})
+            CheckDistrictGroundContinues(point);
         using(var seam=PhysicsRayQueryParameters3D.Create(new(3450,.5f,-6390),new(3450,.5f,-6410),1))
             Check(space.IntersectRay(seam).Count==0,"The former Wong Tai Sin north cut must be free of internal walls");
 
-        var inside=new Vector3(4953.160f,.5f,-7092.100f);
-        var outside=new Vector3(4952.745f,.5f,-7098.086f);
-        using(var boundary=PhysicsRayQueryParameters3D.Create(inside,outside,1))
-        {
-            var hit=space.IntersectRay(boundary);
-            Check(hit.Count>0 && hit["position"].AsVector3().DistanceTo((inside+outside)/2)<.6f &&
-                (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name=="KowloonBoundary",
-                "Diamond Hill's new northern district edge must retain a boundary collider");
-        }
-        using(var exterior=PhysicsRayQueryParameters3D.Create(outside,outside+Vector3.Down,1))
-            Check(space.IntersectRay(exterior).Count==0,"The ground must end outside the northern Diamond Hill district edge");
-        GD.Print("ANTILA_DIAMOND_HILL_TERRAIN_OK: five mainland probes, former north seam, new district wall and exterior");
+        // The former northern district edge crossed here.
+        var inside=new Vector2(4953.160f,-7092.100f);
+        var outside=new Vector2(4952.745f,-7098.086f);
+        Check(!BoundaryWallAt((inside+outside)/2),"Diamond Hill's former northern district edge must not keep a wall");
+        CheckDistrictGroundContinues(inside);CheckDistrictGroundContinues(outside);
+        GD.Print("ANTILA_DIAMOND_HILL_TERRAIN_OK: five district ground probes, former north seam, and continuing ground without the northern wall");
     }
 
     private async void CaptureDiamondHill()

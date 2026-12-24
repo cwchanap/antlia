@@ -1,29 +1,47 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 public partial class Main
 {
-    private sealed record ShaTinBuildingSeat(int Id,Vector2 Center,float Height,Vector2[] Ring,Rect2 Bounds,float Bottom)
+    // A surveyed lot in plan. Base is its lift; zero leaves it on the flat city.
+    private sealed record ShaTinBuildingSeat(int Id,Vector2 Center,float Height,Vector2[][] Rings,Rect2 Bounds)
     {
-        public float Base;
+        public float Base,Bottom;
+        // Roof triangles of a lifted lot, three corners each.
+        public Vector2[] Roof=Array.Empty<Vector2>();
 
         public bool Contains(Vector2 point)
         {
-            const float tolerance=.025f;
-            if(!Bounds.Grow(tolerance).HasPoint(point))return false;
-            if(Geometry2D.IsPointInPolygon(point,Ring))return true;
-            for(int i=0;i<Ring.Length;i++)
-                if(Geometry2D.GetClosestPointToSegment(point,Ring[i],Ring[(i+1)%Ring.Length]).DistanceSquaredTo(point)
-                    <tolerance*tolerance)return true;
-            return false;
+            if(!Bounds.HasPoint(point))return false;
+            bool inside=false;
+            foreach(var ring in Rings)inside^=InsideRing(ring,point);
+            return inside;
+        }
+
+        public float EdgeDistance(Vector2 point)
+        {
+            float nearest=float.PositiveInfinity;
+            foreach(var ring in Rings)
+                for(int i=0;i<ring.Length;i++)
+                {
+                    var a=ring[i];var along=ring[(i+1)%ring.Length]-a;
+                    float t=Mathf.Clamp((point-a).Dot(along)/Mathf.Max(along.LengthSquared(),1e-6f),0,1);
+                    nearest=Mathf.Min(nearest,point.DistanceSquaredTo(a+along*t));
+                }
+            return Mathf.Sqrt(nearest);
         }
     }
 
-    private readonly Dictionary<string,List<ShaTinBuildingSeat>> _shaTinBuildingSeatsByChunk=new(StringComparer.Ordinal);
+    // Every lot of the 128 m building cells that hold a lifted one.
+    private readonly Dictionary<Vector2I,List<ShaTinBuildingSeat>> _shaTinBuildingCells=new();
     private readonly Dictionary<Vector2,ShaTinBuildingSeat> _shaTinBuildingSeatsByCenter=new();
+
+    private static Vector2I ShaTinBuildingCell(Vector2 center)=>new(Mathf.FloorToInt(center.X/128),Mathf.FloorToInt(center.Y/128));
 
     private void FitTatesCairnBuildingPads(Vector3[] vertices)
     {
@@ -52,39 +70,50 @@ public partial class Main
 
     private float ShaTinBuildingBase(Vector2 center)=>_shaTinBuildingSeatsByCenter.TryGetValue(center,out var seat)?seat.Base:0;
 
-    private void RegisterShaTinBuildingSeat(int id,Vector2 center,float height,Vector2[] ring,Rect2 bounds)
+    // Returns the lift of a lot: zero unless ground under its footprint stands above .25 m.
+    private float RegisterShaTinBuildingSeat(JsonElement building,Vector2 center,float height,Vector2[][] rings,Rect2 bounds)
     {
+        var seat=new ShaTinBuildingSeat(building.GetProperty("id").GetInt32(),center,height,rings,bounds);
+        var cell=ShaTinBuildingCell(center);
+        if(!_shaTinBuildingCells.TryGetValue(cell,out var parts))_shaTinBuildingCells[cell]=parts=new();
+        parts.Add(seat);
         // Outside the road cuts, each terrain face is planar. A clipped footprint's vertices locate its extrema.
         var first=(bounds.Position-_shaTinTerrainOrigin)/_shaTinTerrainStep;
         var last=(bounds.End-_shaTinTerrainOrigin)/_shaTinTerrainStep;
+        int left=Math.Max(0,Mathf.FloorToInt(first.X)),right=Math.Min(_shaTinTerrainColumns-1,Mathf.CeilToInt(last.X));
+        int top=Math.Max(0,Mathf.FloorToInt(first.Y)),bottom=Math.Min(_shaTinTerrainRows-1,Mathf.CeilToInt(last.Y));
+        bool raised=false;
+        for(int z=top;z<=bottom;z++)for(int x=left;x<=right;x++)raised|=_shaTinGround[z*_shaTinTerrainColumns+x]>.25f;
+        if(!raised)return 0;
         float low=float.PositiveInfinity,high=float.NegativeInfinity;
-        for(int z=Mathf.FloorToInt(first.Y);z<Mathf.CeilToInt(last.Y);z++)
-        for(int x=Mathf.FloorToInt(first.X);x<Mathf.CeilToInt(last.X);x++)
+        for(int z=top;z<bottom;z++)
+        for(int x=left;x<right;x++)
         {
             var a=_shaTinTerrainOrigin+new Vector2(x,z)*_shaTinTerrainStep;
             var b=a+new Vector2(_shaTinTerrainStep,0);
             var c=a+new Vector2(0,_shaTinTerrainStep);
             var d=c+b-a;
             foreach(var triangle in new[]{new[]{a,b,c},new[]{b,d,c}})
-                foreach(var intersection in Geometry2D.IntersectPolygons(ring,triangle))
+                foreach(var intersection in Geometry2D.IntersectPolygons(rings[0],triangle))
                     foreach(var at in intersection)
                     {
                         float y=ShaTinGroundHeight(at);
+                        if(!float.IsFinite(y))continue;
                         low=Mathf.Min(low,y);high=Mathf.Max(high,y);
                     }
         }
-        if(!float.IsFinite(low) || !float.IsFinite(high))
-            throw new InvalidOperationException($"Tate's Cairn building {id} has no surveyed ground below its footprint");
-        if(high<=.25f)return;
-        var seat=new ShaTinBuildingSeat(id,center,height,ring,bounds,low-.15f){Base=high+.035f};
-        var key=FormattableString.Invariant($"diamond-hill-buildings-District_{Mathf.FloorToInt(center.X/128)}_{Mathf.FloorToInt(center.Y/128)}");
-        if(!_shaTinBuildingSeatsByChunk.TryGetValue(key,out var seats))_shaTinBuildingSeatsByChunk[key]=seats=new();
-        seats.Add(seat);
+        if(high<=.25f)return 0;
+        seat.Base=high+.035f;seat.Bottom=low-.15f;
+        seat.Roof=building.GetProperty("roof").EnumerateArray().SelectMany(triangle=>triangle.EnumerateArray())
+            .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
         _shaTinBuildingSeatsByCenter.Add(center,seat);
+        return seat.Base;
     }
 
     private void BuildShaTinBuildingFoundations()
     {
+        foreach(var cell in _shaTinBuildingCells.Where(c=>c.Value.All(part=>part.Base==0)).Select(c=>c.Key).ToArray())
+            _shaTinBuildingCells.Remove(cell);
         if(_shaTinBuildingSeatsByCenter.Count==0)return;
         var seats=_shaTinBuildingSeatsByCenter.Values;
         // These two surveyed parts share a wall and need the same base on both sides of the joint.
@@ -95,111 +124,173 @@ public partial class Main
         surface.Begin(Mesh.PrimitiveType.Triangles);
         foreach(var seat in seats)
         {
-            var ring=seat.Ring;
-            var cap=Geometry2D.TriangulatePolygon(ring);
-            if(cap.Length==0)throw new InvalidOperationException($"Cannot build the surveyed foundation of building {seat.Id}");
             Vector3 Top(Vector2 p)=>new(p.X,seat.Base,p.Y);
             Vector3 Bottom(Vector2 p)=>new(p.X,seat.Bottom,p.Y);
             void Face(Vector3 a,Vector3 b,Vector3 c)
             {
                 surface.AddVertex(a);surface.AddVertex(b);surface.AddVertex(c);
             }
-            for(int i=0;i<cap.Length;i+=3)
+            for(int i=0;i<seat.Roof.Length;i+=3)
             {
-                var a=Top(ring[cap[i]]);var b=Top(ring[cap[i+1]]);var c=Top(ring[cap[i+2]]);
+                var a=Top(seat.Roof[i]);var b=Top(seat.Roof[i+1]);var c=Top(seat.Roof[i+2]);
                 if((b-a).Cross(c-a).Y>0)(b,c)=(c,b);
                 Face(a,b,c);
             }
-            bool clockwise=Geometry2D.IsPolygonClockwise(ring);
-            for(int i=0;i<ring.Length;i++)
+            for(int r=0;r<seat.Rings.Length;r++)
             {
-                var a=ring[i];var b=ring[(i+1)%ring.Length];
-                if(clockwise)(a,b)=(b,a);
-                Face(Top(a),Bottom(a),Top(b));
-                Face(Top(b),Bottom(a),Bottom(b));
+                var ring=seat.Rings[r];
+                // Walls face out of the lot, so into its courtyards.
+                bool reverse=Geometry2D.IsPolygonClockwise(ring)!=r>0;
+                for(int i=0;i<ring.Length;i++)
+                {
+                    var a=ring[i];var b=ring[(i+1)%ring.Length];
+                    if(reverse)(a,b)=(b,a);
+                    Face(Top(a),Bottom(a),Top(b));
+                    Face(Top(b),Bottom(a),Bottom(b));
+                }
             }
         }
         surface.GenerateNormals();
         var mesh=surface.Commit();
-        var foundations=new MeshInstance3D {Name="TatesCairnFoundations",Mesh=mesh,
+        var foundations=new MeshInstance3D {Name="BuildingFoundations",Mesh=mesh,
             MaterialOverride=new StandardMaterial3D {AlbedoColor=new("807c67"),Roughness=.97f,
                 AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/pavement-stone.png"),
                 Uv1Triplanar=true,Uv1Scale=new(.15f,.15f,.15f)}};
         _city.AddChild(foundations);
         var body=new StaticBody3D {Name="FoundationSupport"};foundations.AddChild(body);
         body.AddChild(new CollisionShape3D {Shape=mesh.CreateTrimeshShape()});
-        GD.Print($"ANTILA_SHA_TIN_BUILDINGS: {seats.Count} retained LandsD parts seated on surveyed ridge terrain");
+        GD.Print($"ANTILA_SHA_TIN_BUILDINGS: {seats.Count} retained LandsD parts seated on the district hills, in {_shaTinBuildingCells.Count} building cells");
     }
 
+    // Building chunks merge a whole cell, so each triangle moves with the lot that owns it.
     private void SeatShaTinBuildingMesh(string chunkId,MeshInstance3D node)
     {
-        if(!_shaTinBuildingSeatsByChunk.TryGetValue(chunkId,out var seats))return;
+        var key=chunkId[(chunkId.LastIndexOf("District_",StringComparison.Ordinal)+9)..].Split('_','.');
+        if(!_shaTinBuildingCells.TryGetValue(new(int.Parse(key[0],CultureInfo.InvariantCulture),
+            int.Parse(key[1],CultureInfo.InvariantCulture)),out var parts))return;
         var original=node.Mesh;
-        var seated=new ArrayMesh();
         var placement=node.GlobalTransform;
-        for(int i=0;i<original.GetSurfaceCount();i++)
+        int[]? Lift(SurfaceStreams surface)
         {
-            using var arrays=original.SurfaceGetArrays(i);
-            var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            for(int j=0;j<vertices.Length;j++)
+            var indices=(int[])surface.Indices.Clone();
+            var lifts=new float[indices.Length/3];
+            bool lifted=false;
+            for(int i=0;i<lifts.Length;i++)
             {
-                var world=placement*vertices[j];
-                var seat=seats.FirstOrDefault(s=>s.Contains(new(world.X,world.Z)));
-                if(seat==null)throw new InvalidOperationException($"Unmatched Tate's Cairn building vertex at {world} in {chunkId}");
-                vertices[j].Y+=seat.Base;
+                var a=placement*surface.Vertices[indices[i*3]];
+                var b=placement*surface.Vertices[indices[i*3+1]];
+                var c=placement*surface.Vertices[indices[i*3+2]];
+                lifts[i]=ShaTinBuildingOwner(parts,a,b,c)?.Base??
+                    throw new InvalidOperationException($"Unmatched building triangle at {(a+b+c)/3} in {chunkId}");
+                lifted|=lifts[i]>0;
             }
-            arrays[(int)Mesh.ArrayType.Vertex]=vertices;
-            seated.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
-            seated.SurfaceSetMaterial(i,original.SurfaceGetMaterial(i));
+            if(!lifted)return null;
+            // Lots with different lifts must not share a vertex.
+            var moved=new Dictionary<(int Vertex,float Lift),int>();
+            var taken=new HashSet<int>();
+            var source=surface.Vertices.ToArray();
+            for(int j=0;j<indices.Length;j++)
+            {
+                int vertex=indices[j];float lift=lifts[j/3];
+                if(!moved.TryGetValue((vertex,lift),out int index))
+                {
+                    var position=source[vertex]+Vector3.Up*lift;
+                    if(taken.Add(vertex)){surface.Vertices[vertex]=position;index=vertex;}
+                    else index=surface.Add(vertex,vertex,vertex,Vector3.Right,position);
+                    moved[(vertex,lift)]=index;
+                }
+                indices[j]=index;
+            }
+            return indices;
         }
+        var seated=EditSurfaces(original,Lift);
+        if(seated==null)return;
         node.Mesh=seated;
+        original.Dispose();
+    }
+
+    private static ShaTinBuildingSeat? ShaTinBuildingOwner(List<ShaTinBuildingSeat> parts,Vector3 a,Vector3 b,Vector3 c)
+    {
+        var middle=(a+b+c)/3;var at=new Vector2(middle.X,middle.Z);
+        ShaTinBuildingSeat? first=null;
+        List<(ShaTinBuildingSeat Part,float Distance)>? near=null;
+        foreach(var part in parts)
+        {
+            if(!part.Bounds.Grow(.25f).HasPoint(at))continue;
+            float distance=part.Contains(at)?0:part.EdgeDistance(at);
+            if(distance>=.25f)continue;
+            if(first==null)first=part;
+            else (near??=new(){(first,first.Contains(at)?0:first.EdgeDistance(at))}).Add((part,distance));
+        }
+        if(near==null)return first;
+        // Neighbouring parts share walls. The roof height, the parapet band and the face direction tell them apart.
+        float low=Mathf.Min(a.Y,Mathf.Min(b.Y,c.Y)),high=Mathf.Max(a.Y,Mathf.Max(b.Y,c.Y));
+        var normal=(c-a).Cross(b-a);
+        var within=at-new Vector2(normal.X,normal.Z).Normalized()*.08f;
+        return near.OrderBy(n=>high>n.Part.Height+1.75f)
+            .ThenByDescending(n=>low>=n.Part.Height-.01f && high<=n.Part.Height+.56f)
+            .ThenByDescending(n=>n.Part.Contains(within))
+            .ThenBy(n=>n.Distance).First().Part;
     }
 
     private async Task CheckShaTinBuildingSeats()
     {
         var seats=_shaTinBuildingSeatsByCenter.Values;
-        if(seats.Count!=22 || !seats.Any(s=>s.Id==193976) || !seats.Any(s=>s.Id==82329))
-            throw new Exception("Tate's Cairn needs all 22 surveyed ridge buildings, including the Observatory and police post");
+        // One lot or more from each layer that reaches the district ground, with the Observatory and police post.
+        if(seats.Count!=254 || new[]{193976,82329,245944,44768,92563}.Any(id=>!seats.Any(s=>s.Id==id)))
+            throw new Exception($"The district hills need all 254 surveyed retained lots seated, not {seats.Count}");
         var original=Bus.Position;
         bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
+        int unmoved=0;
         try
         {
-            var center=seats.First(s=>s.Id==193976).Center;
-            PrepareWorldAt(new(center.X,0,center.Y));
-            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var space=GetWorld3D().DirectSpaceState;
-            var foundation=_city.GetNode<StaticBody3D>("TatesCairnFoundations/FoundationSupport");
+            var open=DistrictRoadClearance();
+            var foundation=_city.GetNode<StaticBody3D>("BuildingFoundations/FoundationSupport");
             var excludeFoundation=new Godot.Collections.Array<Rid>{foundation.GetRid()};
-            foreach(var seat in seats)
+            foreach(var (cell,parts) in _shaTinBuildingCells.OrderBy(c=>c.Key.X).ThenBy(c=>c.Key.Y))
             {
-                VerifyFootprintAt(seat.Center);
-                if(seat.Id is 193976 or 82329)
+                var middle=(new Vector2(cell.X,cell.Y)+Vector2.One/2)*128;
+                PrepareWorldAt(new(middle.X,0,middle.Y));
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                VerifyRoofs(cell,parts);
+                foreach(var seat in parts.Where(part=>part.Base>0))
                 {
-                    var triangles=Geometry2D.TriangulatePolygon(seat.Ring);
-                    for(int i=0;i<triangles.Length;i+=3)
-                        VerifyFootprintAt((seat.Ring[triangles[i]]+seat.Ring[triangles[i+1]]+seat.Ring[triangles[i+2]])/3);
+                    var centres=Enumerable.Range(0,seat.Roof.Length/3).Select(i=>(A:seat.Roof[i*3],B:seat.Roof[i*3+1],C:seat.Roof[i*3+2]))
+                        .OrderByDescending(t=>MathF.Abs((t.B-t.A).Cross(t.C-t.A))).Select(t=>(t.A+t.B+t.C)/3);
+                    foreach(var at in seat.Id is 193976 or 82329?centres:centres.Take(1))
+                    {
+                        float ground=ShaTinGroundHeight(at);
+                        if(ground<seat.Bottom || ground>seat.Base)
+                            throw new Exception($"Foundation misses terrain under building {seat.Id}");
+                        var floor=new Vector3(at.X,seat.Base,at.Y);
+                        VerifyHeight(seat,floor+Vector3.Up*seat.Height,"Collision_");
+                        VerifyHeight(seat,floor,"BuildingFoundations");
+                        if(ground>.25f && open(at))VerifyHeight(seat,new(at.X,ground,at.Y),"ShaTinCountrysideGround",true);
+                    }
                 }
+            }
 
-                void VerifyFootprintAt(Vector2 at)
-                {
-                    float ground=ShaTinGroundHeight(at);
-                    if(ground<seat.Bottom || ground>seat.Base)
-                        throw new Exception($"Tate's Cairn foundation misses terrain under building {seat.Id}");
-                    var floor=new Vector3(at.X,seat.Base,at.Y);
-                    VerifyHeight(floor+Vector3.Up*seat.Height,"Collision_");
-                    VerifyHeight(floor,"TatesCairnFoundations");
-                    VerifyHeight(new(at.X,ground,at.Y),"ShaTinCountrysideGround",true);
-                }
+            // A seat applies again when its chunk streams back.
+            var observatory=seats.First(s=>s.Id==193976);
+            var home=ShaTinBuildingCell(observatory.Center);
+            var chunks=ChunksIn(home);
+            PrepareWorldAt(Vector3.Zero);
+            if(chunks.Any(c=>c.Instance!=null))throw new Exception("The Observatory's building cell was not released");
+            PrepareWorldAt(new(observatory.Center.X,0,observatory.Center.Y));
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            VerifyRoofs(home,_shaTinBuildingCells[home]);
+            var point=SolidPoint(observatory);
+            VerifyHeight(observatory,new(point.X,observatory.Base+observatory.Height,point.Y),"Collision_");
 
-                void VerifyHeight(Vector3 point,string owner,bool underFoundation=false)
-                {
-                    using var ray=PhysicsRayQueryParameters3D.Create(point+Vector3.Up*.4f,point-Vector3.Up*.1f,1);
-                    if(underFoundation)ray.Exclude=excludeFoundation;
-                    using var hit=space.IntersectRay(ray);
-                    if(hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.GetParent().Name.ToString().StartsWith(owner,StringComparison.Ordinal)!=true ||
-                        MathF.Abs(hit["position"].AsVector3().Y-point.Y)>.05f)
-                        throw new Exception($"Tate's Cairn building {seat.Id} lacks {owner} collision at {point}");
-                }
+            void VerifyHeight(ShaTinBuildingSeat seat,Vector3 point,string owner,bool underFoundation=false)
+            {
+                using var ray=PhysicsRayQueryParameters3D.Create(point+Vector3.Up*.4f,point-Vector3.Up*.1f,1);
+                if(underFoundation)ray.Exclude=excludeFoundation;
+                using var hit=space.IntersectRay(ray);
+                string found=hit.Count==0?"nothing":((Node)hit["collider"].AsGodotObject()).GetParent().Name;
+                if(!found.StartsWith(owner,StringComparison.Ordinal) || MathF.Abs(hit["position"].AsVector3().Y-point.Y)>.05f)
+                    throw new Exception($"Building {seat.Id} lacks {owner} collision at {point}, found {found}");
             }
         }
         finally
@@ -207,6 +298,50 @@ public partial class Main
             try {PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
             finally {_buildingStreamingCheck=priorStreamingCheck;}
         }
-        GD.Print($"ANTILA_SHA_TIN_BUILDING_SEATS_OK: {seats.Count} surveyed roofs and terrain-connected foundations");
+        GD.Print($"ANTILA_SHA_TIN_BUILDING_SEATS_OK: {seats.Count} surveyed roofs on terrain-connected foundations and {unmoved} unmoved neighbours in {_shaTinBuildingCells.Count} building cells");
+
+        BuildingChunk[] ChunksIn(Vector2I cell)
+        {
+            var key=FormattableString.Invariant($"District_{cell.X}_{cell.Y}");
+            return _buildingChunks.Where(c=>c.Id.EndsWith(key,StringComparison.Ordinal) || c.Id.Contains(key+".") || c.Id.Contains(key+"_")).ToArray();
+        }
+
+        // Every lot of a cell, lifted or not, keeps its roof at its own height in the detail and skyline meshes.
+        void VerifyRoofs(Vector2I cell,List<ShaTinBuildingSeat> parts)
+        {
+            var chunks=ChunksIn(cell);
+            static Vector3[] Faces(MeshInstance3D mesh)
+            {
+                var placement=mesh.GlobalTransform;
+                return mesh.Mesh.GetFaces().Select(p=>placement*p).ToArray();
+            }
+            var detail=chunks.Where(c=>c.Instance!=null).SelectMany(c=>c.Instance!.FindChildren("District*","MeshInstance3D",true,false)
+                .Cast<MeshInstance3D>().SelectMany(Faces)).ToArray();
+            var skyline=chunks.SelectMany(c=>Faces(c.Proxy)).ToArray();
+            foreach(var part in parts)
+            {
+                var at=SolidPoint(part);
+                float roof=part.Base+part.Height;
+                foreach(var faces in new[]{detail,skyline})
+                    if(!Enumerable.Range(0,faces.Length/3).Any(i=>
+                    {
+                        Vector3 a=faces[i*3],b=faces[i*3+1],c=faces[i*3+2];
+                        return MathF.Abs(a.Y-roof)<.02f && MathF.Abs(b.Y-roof)<.02f && MathF.Abs(c.Y-roof)<.02f &&
+                            Geometry2D.PointIsInsideTriangle(at,new(a.X,a.Z),new(b.X,b.Z),new(c.X,c.Z));
+                    }))throw new Exception($"Building {part.Id} has no roof at {roof:0.00} m over {at}");
+                if(part.Base==0)unmoved++;
+            }
+        }
+
+        // Inside the solid footprint, just off its longest usable wall.
+        static Vector2 SolidPoint(ShaTinBuildingSeat seat)=>seat.Rings
+            .SelectMany(ring=>ring.Select((a,i)=>(A:a,B:ring[(i+1)%ring.Length])))
+            .OrderByDescending(edge=>edge.A.DistanceSquaredTo(edge.B))
+            .SelectMany(edge=>
+            {
+                var side=(edge.B-edge.A).Orthogonal().Normalized()*.3f;
+                return new[]{edge.A.Lerp(edge.B,.4f)+side,edge.A.Lerp(edge.B,.4f)-side};
+            })
+            .First(p=>seat.Contains(p) && seat.EdgeDistance(p)>.05f);
     }
 }

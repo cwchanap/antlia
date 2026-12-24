@@ -189,6 +189,7 @@ public partial class Main
         var shunLeeDecks=_kowloonAreas.Where(area=>area.Name=="Direct Shun Lee crossing")
             .SelectMany(area=>area.SourceIds).Where(_kowloonAreaDeckIds.Contains)
             .Select(id=>"Road_"+id).ToHashSet(StringComparer.Ordinal);
+        TrimKowloonBoundary();
         foreach(var mesh in _harbour.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
             string name=mesh.Name;
@@ -203,7 +204,10 @@ public partial class Main
                 mesh.MaterialOverride=ceiling;
             }
             if(name=="HarbourGround")ground=mesh;
-            if(name=="KowloonBoundary" && HasTseungKwanO)OpenSauMauPingRoad(mesh);
+            if(name=="KowloonBoundary")mesh.Mesh=BuildKowloonBoundaryMesh();
+            if(name is "HarbourGround" or "KowloonAreaGround")OpenGround(mesh);
+            // The district ground lies at the backdrop's height, so the two would flicker.
+            if(name=="KwunTongTownBackdrop")CutBackdrop(mesh);
             if(name=="KowloonAreaGround")
             {
                 if(!_hasKowloonAreaTerrain || _kowloonAreaGround!=null || mesh.Mesh==null)
@@ -236,6 +240,7 @@ public partial class Main
                 continue;
             }
             var body=new StaticBody3D {Name="Solid"};mesh.AddChild(body);
+            if(name is "HarbourGround" or "KowloonAreaGround")body.CollisionLayer|=BusController.GroundSurface;
             body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
         }
         if(_hasKowloonAreaTerrain && _kowloonAreaGround==null)
@@ -447,7 +452,7 @@ public partial class Main
         var localRoadsByCell=new Dictionary<long,List<int>>();
         var chingCheungIndexes=ChingCheungSceneryRoadIds.Select(id=>_harbourRoadIndex[id]).ToHashSet();
         var chingDeckIndexes=_chingCheungModelDeckIds.Select(id=>_harbourRoadIndex[id]).ToHashSet();
-        var chingCheungByCell=new Dictionary<long,List<int>>();
+        var districtByCell=new Dictionary<long,List<int>>();var chingCheungByCell=new Dictionary<long,List<int>>();
         var chingDecksByCell=new Dictionary<long,List<int>>();
         var chingDecks=new List<ChingDeckScenerySpan>();
         var displacedBeacon=new List<(int Index,Node3D Node,string Kind,int District)>();
@@ -461,7 +466,9 @@ public partial class Main
             AddHarbourSceneryBounds(detailsByCell,new Rect2(at,Vector2.Zero).Grow(radius+4),id);
             bool beacon=!placingBeacon && beaconIndexes.Count>0 && !ClearRoads(at,radius,beaconByCell);
             bool local=!placingLocal && localIndexes.Count>0 && !ClearRoads(at,radius,localRoadsByCell);
-            bool onGrade=chingCheungIndexes.Count>0 && !ClearRoads(at,radius,chingCheungByCell);
+            // District roads arrive after the retained layout: what stands on one, or over its cut, goes.
+            bool onGrade=!ClearRoads(at,Mathf.Min(radius,1.5f),districtByCell) ||
+                chingCheungIndexes.Count>0 && !ClearRoads(at,radius,chingCheungByCell);
             bool ching=onGrade || chingDecksByCell.ContainsKey(HarbourSceneryCellKey(at));
             // Only the candidates for removal or exact flyover intersection need a live model here.
             if(node==null)
@@ -530,6 +537,14 @@ public partial class Main
             var index=local?localRoadsByCell:beaconIndexes.Contains(roadIndex)?beaconByCell:
                 waterfrontIndexes.Contains(roadIndex)?waterfrontByCell:roadsByCell;
             IndexRoad(road.Points,halfWidth,index);
+        }
+        foreach(int roadIndex in _districtVerges.Keys)
+        {
+            var road=HarbourRoads[roadIndex];
+            bool bore=_districtBores.TryGetValue(roadIndex,out var lining);
+            for(int i=1;i<road.Points.Count;i++)
+                if(Mathf.Min(road.Points[i-1].Y,road.Points[i].Y)<1 && !(bore && lining.Lines(i-1)))
+                    IndexRoad(road.Points.GetRange(i-1,2),road.Width/2,districtByCell);
         }
         var kowloonCoastSegments=new List<(Vector2 A,Vector2 B)>();var kowloonCoastByCell=new Dictionary<long,List<int>>();
         var islandCoastSegments=new List<(Vector2 A,Vector2 B)>();var islandCoastByCell=new Dictionary<long,List<int>>();
@@ -751,6 +766,8 @@ public partial class Main
                     break;
                 case "news-kiosk":
                     kiosks--;districtKiosks[district]--;kioskSites.Remove(p);
+                    // The baked street mask keeps the pad of a kiosk that made way for a district road.
+                    if(!ClearRoads(new(p.X,p.Z),1.5f,districtByCell))break;
                     var corner=new Vector2(p.X-3,p.Z-3);
                     _harbourPaving.RemoveAll(pad=>pad.Length==4 && pad[0]==corner);
                     break;

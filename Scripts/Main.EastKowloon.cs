@@ -25,20 +25,15 @@ public partial class Main
                 Shape=new BoxShape3D{Size=new(1.2f,1.2f,1.2f)},Transform=new(Basis.Identity,seam),CollisionMask=1};
             Check(space.IntersectShape(query,1).Count==0,"Old north cut still has internal collision at "+seam);
         }
+        // The former outer wall ran along Z=-6075. The hills now carry on past it.
         foreach(float x in new[]{315f,420f,500f})
         {
-            using var ray=PhysicsRayQueryParameters3D.Create(new(x,.6f,-6069),new(x,.6f,-6081),1);
-            var hit=space.IntersectRay(ray);
-            Check(hit.Count>0 && Mathf.Abs(hit["position"].AsVector3().Z+6075)<.5f &&
-                (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name=="KowloonBoundary",
-                "Northern Kowloon City outer wall is missing at X="+x);
+            Check(!BoundaryWallAt(new(x,-6075)),"Northern Kowloon City outer wall still stands at X="+x);
+            foreach(float z in new[]{-6075f,-6081})CheckDistrictGroundContinues(new(x,z));
         }
-        foreach(var outside in new[]{new Vector3(350,0,-6080),new Vector3(244,0,-6040)})
-        {
-            using var ray=PhysicsRayQueryParameters3D.Create(outside+Vector3.Up*.2f,outside+Vector3.Down*.2f,1);
-            Check(space.IntersectRay(ray).Count==0,"Ground extends beyond the reviewed northern patch at "+outside);
-        }
-        GD.Print("ANTILA_KOWLOON_CITY_NORTH_OK: five ground, three former-seam clearance, three outer wall and two exterior probes");
+        foreach(var past in new[]{new Vector2(350,-6080),new Vector2(244,-6040),new Vector2(455,-6020),new Vector2(475,-6010),new Vector2(548,-6001)})
+            CheckDistrictGroundContinues(past);
+        GD.Print("ANTILA_KOWLOON_CITY_NORTH_OK: five city ground and three former-seam clearance probes; open former wall with district ground at eleven points");
     }
 
     private Vector3 FindEastBoundaryProbe()

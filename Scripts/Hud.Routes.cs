@@ -14,7 +14,7 @@ public partial class Hud
     private Rect2 _routeBounds=new(-1000,-1200,2000,1500);
     private float RouteScale=>_routeArea.Size.X/_routeBounds.Size.X;
     public Vector2 Virtual(Vector2 p)=>p*new Vector2(1440,900)/GetViewportRect().Size;
-    private static string TitleCase(string name)=>CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
+    internal static string TitleCase(string name)=>CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     internal static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
     // Real stop names run long; shorten them to the space there is.
     private string Elide(string text,float width,int size,Font? font=null)

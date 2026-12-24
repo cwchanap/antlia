@@ -3,12 +3,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 public partial class Main
 {
     private const string ShaTinLandscapePath="res://Data/sha-tin-landscape.json";
+    private const string DistrictLandscapePath="res://Data/district-landscape.json";
     private const float ShaTinTrailHalfWidth=.65f;
-    private const float ShaTinRiverSurfaceHeight=.025f,ShaTinRiverBedHeight=-.9f;
+    private const float ShaTinWaterDepth=.925f,ShaTinRiverBedHeight=.025f-ShaTinWaterDepth;
     private const float ShaTinBankTolerance=.004f;
     private sealed class ShaTinPolygon
     {
@@ -16,7 +18,7 @@ public partial class Main
         public readonly Vector2[] Shell;
         public readonly Vector2[][] Holes;
         // Bucket edges by northing. Ground and tree placement query the
-        // several-kilometre coast and country parks at every survey sample.
+        // several-kilometre country parks at every survey sample.
         private readonly Dictionary<int,List<(Vector2 A,Vector2 B)>> _edges=new();
         private static int Row(float z)=>Mathf.FloorToInt(z/64);
 
@@ -48,250 +50,213 @@ public partial class Main
         }
     }
 
-    private sealed record ShaTinWaterBody(string NodeName,bool IsReservoir,ShaTinPolygon Polygon,
-        Vector2[] Outline,float SurfaceHeight,float BedHeight,
-        Dictionary<Vector2I,List<(Vector2 From,Vector2 To)>> BoundaryCells);
+    // Simple polygons without holes, cut on the terrain lattice. All sea and channel water is one body.
+    private sealed record ShaTinWaterBody(string Name,bool IsReservoir,float Surface,Vector2[][] Pieces)
+    {
+        public float Bed=>Surface-ShaTinWaterDepth;
+    }
 
-    private Rect2 _shaTinLandscapeBounds;
+    // The water in one lattice cell. Parts is null where water fills the cell.
+    private sealed record ShaTinWaterCell(ShaTinWaterBody Body,List<Vector2[]>? Parts)
+    {
+        // Edges of the parts other than the cell's own border, which only cuts the water.
+        public readonly List<(Vector2 From,Vector2 To)> Shores=new();
+
+        public bool Contains(Vector2 at)=>Parts==null || Parts.Any(part=>Geometry2D.IsPointInPolygon(at,part));
+
+        public bool IsBank(Vector2 a,Vector2 b)
+        {
+            const float tolerance=ShaTinBankTolerance*ShaTinBankTolerance;
+            foreach(var (from,to) in Shores)
+                if(a.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(a,from,to))<=tolerance &&
+                   b.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(b,from,to))<=tolerance)return true;
+            return false;
+        }
+    }
+
     private ShaTinPolygon[] _shaTinCountryParks=Array.Empty<ShaTinPolygon>();
     private ShaTinWaterBody[] _shaTinWater=Array.Empty<ShaTinWaterBody>();
-    private ShaTinWaterBody _shaTinRiver=null!;
+    private readonly Dictionary<Vector2I,ShaTinWaterCell> _shaTinWaterCells=new();
+    private Vector2[][] _districtCoast=Array.Empty<Vector2[]>();
     private Vector2[][] _shaTinTrails=Array.Empty<Vector2[]>();
 
-    // Read each survey once. The selector needs the shorelines before the
-    // first drive builds the water, parks and terrain.
+    // The selector needs the shorelines before the first drive builds the water, parks and terrain.
     private void LoadDistrictLandscape()
     {
-        using var north=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-landscape.json"));
-        using var east=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/tseung-kwan-o-landscape.json"));
+        using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(DistrictLandscapePath));
+        var data=document.RootElement;
+        if(data.GetProperty("metadata").GetProperty("version").GetInt32()!=1)
+            throw new InvalidOperationException("Unsupported district landscape version");
         static Vector2 Point(JsonElement p)=>new(p[0].GetSingle(),p[1].GetSingle());
-        static Rect2 Bounds(JsonElement data)
+        static Vector2[] Points(JsonElement line)=>line.EnumerateArray().Select(Point).ToArray();
+        _shaTinWater=data.GetProperty("water").EnumerateArray().Select(body=>new ShaTinWaterBody(
+            body.GetProperty("name").GetString()!,body.GetProperty("reservoir").GetBoolean(),body.GetProperty("surface").GetSingle(),
+            body.GetProperty("pieces").EnumerateArray().Select(Points).ToArray())).ToArray();
+        _districtCoast=data.GetProperty("coast").EnumerateArray().Select(Points).ToArray();
+        _shaTinCountryParks=data.GetProperty("parks").EnumerateArray().Select(part=>
         {
-            var box=data.GetProperty("metadata").GetProperty("bounds_m");
-            var start=Point(box);var end=new Vector2(box[2].GetSingle(),box[3].GetSingle());
-            if(!start.IsFinite() || !end.IsFinite() || start.X>=end.X || start.Y>=end.Y)
-                throw new InvalidOperationException("Invalid district landscape bounds");
-            return new(start,end-start);
-        }
-        static Vector2[] Ring(JsonElement ring)=>ring.EnumerateArray().Append(ring[0]).Select(Point).ToArray();
-        static IEnumerable<ShaTinPolygon> Parks(JsonElement data,Rect2 bounds)
-        {
-            foreach(var part in data.GetProperty("parks").EnumerateArray())
-            {
-                var rings=part[1].EnumerateArray().Select(Ring).ToArray();
-                var park=new ShaTinPolygon(rings[0],rings[1..]);
-                if(!bounds.Encloses(park.Bounds))throw new InvalidOperationException("Park outside its survey");
-                yield return park;
-            }
-        }
-        _shaTinLandscapeBounds=Bounds(north.RootElement);
-        _tseungKwanOBounds=Bounds(east.RootElement);
-        _districtShore=Ring(north.RootElement.GetProperty("river"));
-        _easternShore=east.RootElement.GetProperty("water").EnumerateArray().Select(Ring).ToArray();
-        _shaTinCountryParks=Parks(north.RootElement,_shaTinLandscapeBounds)
-            .Concat(Parks(east.RootElement,_tseungKwanOBounds)).ToArray();
-        _footbridges=east.RootElement.GetProperty("footbridges").EnumerateArray().Select(row=>
+            var rings=part.EnumerateArray().Select(ring=>ring.EnumerateArray().Append(ring[0]).Select(Point).ToArray()).ToArray();
+            return new ShaTinPolygon(rings[0],rings[1..]);
+        }).ToArray();
+        _footbridges=data.GetProperty("footbridges").EnumerateArray().Select(row=>
             new Footbridge(row.GetProperty("id").GetInt32(),Point(row.GetProperty("start")),
                 Point(row.GetProperty("end")),row.GetProperty("width").GetSingle())).ToArray();
+        if(_shaTinWater.Length==0 || _districtCoast.Length==0 || _shaTinCountryParks.Length==0)
+            throw new InvalidOperationException("Incomplete district landscape");
     }
 
     private void LoadShaTinLandscape()
     {
         using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinLandscapePath));
         var root=document.RootElement;
-        var metadata=root.GetProperty("metadata");
-        if(metadata.GetProperty("version").GetInt32()!=1)
+        if(root.GetProperty("metadata").GetProperty("version").GetInt32()!=1)
             throw new InvalidOperationException("Invalid Sha Tin countryside landscape version");
-        var start=_shaTinLandscapeBounds.Position;var end=_shaTinLandscapeBounds.End;
-
-        Vector2[] Points(JsonElement line,int minimum)
+        var bounds=_builtGround!.Bounds;
+        Vector2[] Points(JsonElement line)
         {
             var points=line.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
-            if(points.Length<minimum || points.Any(p=>!p.IsFinite() || p.X<start.X || p.X>end.X || p.Y<start.Y || p.Y>end.Y))
+            if(points.Length<2 || points.Any(p=>!p.IsFinite() || !bounds.HasPoint(p)))
                 throw new InvalidOperationException("Invalid Sha Tin countryside landscape geometry");
             return points;
         }
-        IEnumerable<ShaTinPolygon> Polygons(JsonElement feature)
-        {
-            foreach(var part in feature.GetProperty("rings").EnumerateArray())
-            {
-                var rings=part.EnumerateArray().Select(ring=>Points(ring,4)).ToArray();
-                if(rings.Length==0 || rings.Any(ring=>ring[0]!=ring[^1]))
-                    throw new InvalidOperationException("An official Sha Tin polygon has an open ring");
-                yield return new ShaTinPolygon(rings[0],rings[1..]);
-            }
-        }
-
         var hiking=root.GetProperty("trails");
-        var hydrography=root.GetProperty("hydrography").EnumerateArray()
-            .ToDictionary(row=>row.GetProperty("id").GetString()!,StringComparer.Ordinal);
-        _shaTinRiver=LoadWater("1103515596","CHA","ShingMunRiver");
-        _shaTinWater=new[]{_shaTinRiver,LoadWater("1103515611","RES","ShaTinReservoir1103515611"),
-            LoadWater("1103515610","RES","ShaTinReservoir1103515610")}
-            .Concat(_easternShore.Select((ring,i)=>WaterBody(i==1?"JunkBay":$"EasternWater{i}",
-                new ShaTinPolygon(ring,Array.Empty<Vector2[]>()),false))).ToArray();
-        _shaTinTrails=hiking.EnumerateArray().SelectMany(row=>row.GetProperty("paths").EnumerateArray())
-            .Select(line=>Points(line,2)).ToArray();
-        if(_shaTinCountryParks.Length==0 || _shaTinTrails.Length==0)
-            throw new InvalidOperationException("Incomplete Sha Tin countryside landscape");
+        _shaTinTrails=hiking.EnumerateArray().SelectMany(row=>row.GetProperty("paths").EnumerateArray()).Select(Points).ToArray();
+        if(_shaTinTrails.Length==0)throw new InvalidOperationException("Incomplete Sha Tin countryside landscape");
         GD.Print($"ANTILA_SHA_TIN_LANDSCAPE: {_shaTinCountryParks.Length} country park polygons and {hiking.GetArrayLength()} AFCD hiking trails");
+    }
 
-        ShaTinWaterBody LoadWater(string id,string kind,string name)
-        {
-            if(!hydrography.TryGetValue(id,out var row) || row.GetProperty("kind").GetString()!=kind)
-                throw new InvalidOperationException($"Missing Sha Tin water survey {id}");
-            var polygon=kind=="CHA"?new ShaTinPolygon(_districtShore,Array.Empty<Vector2[]>()):
-                Polygons(row).Single();
-            if(polygon.Holes.Length!=0)throw new InvalidOperationException($"Unexpected island in Sha Tin water survey {id}");
-            return WaterBody(name,polygon,kind=="RES");
-        }
+    // Positive for a ring that runs from +X towards +Z.
+    private static float PlanArea(IReadOnlyList<Vector2> ring)
+    {
+        float twice=0;
+        for(int i=1;i<ring.Count-1;i++)twice+=(ring[i]-ring[0]).Cross(ring[i+1]-ring[0]);
+        return twice/2;
+    }
 
-        ShaTinWaterBody WaterBody(string name,ShaTinPolygon polygon,bool reservoir)
+    // One lattice cell touches at most one piece of one body, so the lattice indexes the water.
+    private void IndexShaTinWater()
+    {
+        _shaTinWaterCells.Clear();
+        var grid=_districtGround!;
+        foreach(var body in _shaTinWater)
         {
-            var outline=polygon.Shell[..^1];
-            var boundary=new Dictionary<Vector2I,List<(Vector2 From,Vector2 To)>>();
-            for(int i=0;i<outline.Length;i++)
+            var full=new ShaTinWaterCell(body,null);
+            foreach(var piece in body.Pieces)
             {
-                var from=outline[i];var to=outline[(i+1)%outline.Length];
-                var padding=Vector2.One*ShaTinBankTolerance;
-                var first=ShaTinWaterCell(from.Min(to)-padding);var last=ShaTinWaterCell(from.Max(to)+padding);
-                for(int z=first.Y;z<=last.Y;z++)for(int x=first.X;x<=last.X;x++)
-                {
-                    var key=new Vector2I(x,z);
-                    if(!boundary.TryGetValue(key,out var edges))boundary[key]=edges=new();
-                    edges.Add((from,to));
-                }
+                var low=piece[0];var high=piece[0];
+                foreach(var p in piece){low=low.Min(p);high=high.Max(p);}
+                // The margin keeps a piece that ends on a lattice line out of the next cell.
+                var first=grid.Cell(low+Vector2.One*.02f);var last=grid.Cell(high-Vector2.One*.02f);
+                IndexShaTinWaterPart(full,piece,new(first,last-first+Vector2I.One));
             }
-            float surface=reservoir?ShaTinReservoirLevel(polygon):ShaTinRiverSurfaceHeight;
-            float bed=reservoir?surface-(ShaTinRiverSurfaceHeight-ShaTinRiverBedHeight):ShaTinRiverBedHeight;
-            return new(name,reservoir,polygon,outline,surface,bed,boundary);
         }
     }
 
-    private float ShaTinReservoirLevel(ShaTinPolygon polygon)
+    // Halve the cells until water fills them or one cell is left, so that no cell clips a long outline.
+    private void IndexShaTinWaterPart(ShaTinWaterCell full,Vector2[] part,Rect2I cells)
     {
-        // The median of the LandsD grid samples inside the surveyed shoreline gives the reservoir's plateau.
-        var first=ShaTinWaterCell(polygon.Bounds.Position);
-        var last=ShaTinWaterCell(polygon.Bounds.End);
-        var samples=new List<float>();
-        for(int z=Math.Max(0,first.Y);z<=Math.Min(_shaTinTerrainRows-1,last.Y);z++)
-        for(int x=Math.Max(0,first.X);x<=Math.Min(_shaTinTerrainColumns-1,last.X);x++)
+        var grid=_districtGround!;
+        float area=Mathf.Abs(PlanArea(part));
+        if(area<.05f)return;
+        bool filled=area>cells.Area*grid.Step*grid.Step-.5f;
+        if(filled || cells.Size==Vector2I.One)
         {
-            var at=_shaTinTerrainOrigin+new Vector2(x,z)*_shaTinTerrainStep;
-            if(polygon.Contains(at))samples.Add(_shaTinSurvey[z*_shaTinTerrainColumns+x]);
+            for(int z=cells.Position.Y;z<cells.End.Y;z++)for(int x=cells.Position.X;x<cells.End.X;x++)
+                AddShaTinWaterCell(full,new(x,z),filled?null:part);
+            return;
         }
-        if(samples.Count==0)throw new InvalidOperationException("The Sha Tin reservoir has no interior survey samples");
-        samples.Sort();
-        return ShaTinModelHeight(samples[samples.Count/2]);
+        var half=cells.Size.X>=cells.Size.Y?new Vector2I(cells.Size.X/2,0):new Vector2I(0,cells.Size.Y/2);
+        var size=cells.Size.X>=cells.Size.Y?new Vector2I(half.X,cells.Size.Y):new Vector2I(cells.Size.X,half.Y);
+        foreach(var side in new[]{new Rect2I(cells.Position,size),new Rect2I(cells.Position+half,cells.Size-half)})
+        {
+            var low=grid.Origin+(Vector2)side.Position*grid.Step;var high=grid.Origin+(Vector2)side.End*grid.Step;
+            foreach(var piece in Geometry2D.IntersectPolygons(part,new[]{low,new(high.X,low.Y),high,new(low.X,high.Y)}))
+                IndexShaTinWaterPart(full,piece,side);
+        }
+    }
+
+    private void AddShaTinWaterCell(ShaTinWaterCell full,Vector2I key,Vector2[]? part)
+    {
+        var body=full.Body;
+        bool known=_shaTinWaterCells.TryGetValue(key,out var cell);
+        if(known && cell!.Body!=body)throw new InvalidOperationException($"{cell.Body.Name} and {body.Name} share the lattice cell {key}");
+        if(part==null){_shaTinWaterCells[key]=full;return;}
+        if(!known)_shaTinWaterCells[key]=cell=new(body,new());
+        if(cell!.Parts==null)return;
+        cell.Parts.Add(part);
+        var grid=_districtGround!;
+        bool OnCellBorder(float a,float b,float origin)
+        {
+            float line=(a-origin)/grid.Step;
+            return Mathf.Abs(a-b)<.005f && Mathf.Abs(line-Mathf.Round(line))*grid.Step<.005f;
+        }
+        for(int i=0;i<part.Length;i++)
+        {
+            var from=part[i];var to=part[(i+1)%part.Length];
+            if(!OnCellBorder(from.X,to.X,grid.Origin.X) && !OnCellBorder(from.Y,to.Y,grid.Origin.Y))cell.Shores.Add((from,to));
+        }
     }
 
     private bool ShaTinCountryParkAt(Vector2 at)=>_shaTinCountryParks.Any(park=>park.Contains(at));
-    private bool ShaTinRiverAt(Vector2 at)
-    {
-        foreach(var water in _shaTinWater)
-            if(!water.IsReservoir && water.Polygon.Contains(at))return true;
-        return false;
-    }
-    private bool ShaTinWaterAt(Vector2 at)=>_shaTinWater.Any(water=>water.Polygon.Contains(at));
-
-    private Vector2I ShaTinWaterCell(Vector2 at)
-    {
-        var cell=(at-_shaTinTerrainOrigin)/_shaTinTerrainStep;
-        return new(Mathf.FloorToInt(cell.X),Mathf.FloorToInt(cell.Y));
-    }
-
-    // Output rings use a as their origin to keep triangulation stable on the narrow bank fragments.
-    private bool TryClipShaTinWaterTriangle(Vector2 a,Vector2 b,Vector2 c,out ShaTinWaterBody water,
-        out Godot.Collections.Array<Vector2[]> dry)
-    {
-        water=null!;
-        dry=null!;
-        var low=a.Min(b).Min(c);var high=a.Max(b).Max(c);
-        var bounds=new Rect2(low,high-low);
-        foreach(var body in _shaTinWater)
-        {
-            if(!body.Polygon.Bounds.Intersects(bounds,true))continue;
-            var first=ShaTinWaterCell(low);var last=ShaTinWaterCell(high);
-            for(int z=first.Y;z<=last.Y;z++)for(int x=first.X;x<=last.X;x++)
-                if(body.BoundaryCells.ContainsKey(new(x,z)))
-                {
-                    water=body;
-                    dry=Geometry2D.ClipPolygons(new[]{Vector2.Zero,b-a,c-a},body.Outline.Select(at=>at-a).ToArray());
-                    return true;
-                }
-            if(!body.Polygon.Contains((a+b+c)/3))continue;
-            water=body;
-            dry=new();
-            return true;
-        }
-        return false;
-    }
-
-    private bool IsShaTinWaterBank(ShaTinWaterBody water,Vector2 a,Vector2 b)
-    {
-        if(!water.BoundaryCells.TryGetValue(ShaTinWaterCell((a+b)*.5f),out var edges))return false;
-        const float toleranceSquared=ShaTinBankTolerance*ShaTinBankTolerance;
-        foreach(var (from,to) in edges)
-            if(a.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(a,from,to))<=toleranceSquared &&
-               b.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(b,from,to))<=toleranceSquared)return true;
-        return false;
-    }
+    private bool ShaTinWaterAt(Vector2 at)=>
+        _builtGround!=null && _shaTinWaterCells.TryGetValue(_builtGround.Cell(at),out var cell) && cell.Contains(at);
+    private bool ShaTinRiverAt(Vector2 at)=>
+        _builtGround!=null && _shaTinWaterCells.TryGetValue(_builtGround.Cell(at),out var cell) && !cell.Body.IsReservoir && cell.Contains(at);
 
     private bool NearShaTinReservoir(Vector2 at,float distance)
     {
+        var grid=_builtGround!;
         var pad=Vector2.One*distance;
-        var first=ShaTinWaterCell(at-pad);var last=ShaTinWaterCell(at+pad);
-        foreach(var water in _shaTinWater)
+        var first=grid.Cell(at-pad);var last=grid.Cell(at+pad);
+        for(int z=first.Y;z<=last.Y;z++)for(int x=first.X;x<=last.X;x++)
         {
-            if(!water.IsReservoir || !water.Polygon.Bounds.Grow(distance).HasPoint(at))continue;
-            if(water.Polygon.Contains(at))return true;
-            for(int z=first.Y;z<=last.Y;z++)for(int x=first.X;x<=last.X;x++)
-                if(water.BoundaryCells.TryGetValue(new(x,z),out var edges))
-                    foreach(var (a,b) in edges)
-                        if(at.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(at,a,b))<distance*distance)return true;
+            if(!_shaTinWaterCells.TryGetValue(new(x,z),out var cell) || !cell.Body.IsReservoir)continue;
+            if(cell.Parts==null)
+            {
+                var low=grid.Origin+new Vector2(x,z)*grid.Step;
+                if(at.DistanceSquaredTo(at.Clamp(low,low+Vector2.One*grid.Step))<distance*distance)return true;
+            }
+            else if(cell.Contains(at) || cell.Shores.Any(e=>
+                at.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(at,e.From,e.To))<distance*distance))return true;
         }
         return false;
     }
 
+    // One surface mesh and one bed collider for each body.
     private void BuildShaTinWater(ShaTinWaterBody body,ShaderMaterial material)
     {
-        using var surface=new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
-        void AddPolygon(SurfaceTool tool,Vector2[] world,float height)
+        var vertices=new List<Vector3>();var indices=new List<int>();
+        foreach(var piece in body.Pieces)
         {
-            var origin=world[0];
-            var indices=Geometry2D.TriangulatePolygon(world.Select(at=>at-origin).ToArray());
-            if(indices.Length==0)throw new InvalidOperationException($"Cannot triangulate the surveyed {body.NodeName} outline");
-            Vector3 Point(int index)=>new(world[index].X,height,world[index].Y);
-            for(int i=0;i<indices.Length;i+=3)
+            var triangles=Geometry2D.TriangulatePolygon(piece.Select(at=>at-piece[0]).ToArray());
+            if(triangles.Length==0)throw new InvalidOperationException($"Cannot triangulate {body.Name} at {piece[0]}");
+            int first=vertices.Count;
+            vertices.AddRange(piece.Select(at=>new Vector3(at.X,body.Surface,at.Y)));
+            for(int i=0;i<triangles.Length;i+=3)
             {
-                var a=Point(indices[i]);var b=Point(indices[i+1]);var c=Point(indices[i+2]);
-                if((b-a).Cross(c-a).Y>0)(b,c)=(c,b);
-                Triangle(tool,a,b,c);
+                int a=first+triangles[i],b=first+triangles[i+1],c=first+triangles[i+2];
+                if((vertices[b]-vertices[a]).Cross(vertices[c]-vertices[a]).Y>0)(b,c)=(c,b);
+                indices.Add(a);indices.Add(b);indices.Add(c);
             }
         }
-        AddPolygon(surface,body.Outline,body.SurfaceHeight);
-        var water=surface.Commit();
-        AddChild(new MeshInstance3D {Name=body.NodeName,Mesh=water,MaterialOverride=material,
+        var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex]=vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal]=Enumerable.Repeat(Vector3.Up,vertices.Count).ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV]=vertices.Select(p=>new Vector2(p.X,p.Z)/2).ToArray();
+        arrays[(int)Mesh.ArrayType.Index]=indices.ToArray();
+        var surface=new ArrayMesh();surface.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        AddChild(new MeshInstance3D {Name=body.Name,Mesh=surface,MaterialOverride=material,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
-        var start=_shaTinTerrainOrigin;
-        var horizontal=new Vector2(_shaTinTerrainColumns-1,0)*_shaTinTerrainStep;
-        var vertical=new Vector2(0,_shaTinTerrainRows-1)*_shaTinTerrainStep;
-        using var bed=new SurfaceTool();
-        bed.Begin(Mesh.PrimitiveType.Triangles);
-        foreach(var part in Geometry2D.IntersectPolygons(body.Outline,new[]{start,start+horizontal,start+horizontal+vertical,start+vertical}))
-            AddPolygon(bed,part,body.BedHeight);
-        var support=new StaticBody3D {Name=body.NodeName+"Bed"};
-        support.AddChild(new CollisionShape3D {Shape=bed.Commit().CreateTrimeshShape()});
+        var drop=Vector3.Down*ShaTinWaterDepth;
+        var support=new StaticBody3D {Name=body.Name+"Bed"};
+        support.AddChild(new CollisionShape3D {Shape=new ConcavePolygonShape3D {Data=indices.Select(i=>vertices[i]+drop).ToArray()}});
         AddChild(support);
-        if(body.IsReservoir)
-            GD.Print($"ANTILA_SHA_TIN_RESERVOIR: {body.NodeName}; {water.SurfaceGetArrayLen(0)/3} faces at game height {body.SurfaceHeight:0.00} m");
-        else GD.Print($"ANTILA_DISTRICT_WATER: {body.NodeName}, {water.SurfaceGetArrayLen(0)/3} visual faces");
+        GD.Print($"ANTILA_DISTRICT_WATER: {body.Name}, {indices.Count/3} faces at game height {body.Surface:0.00} m");
     }
 
     private void CheckShaTinRiver(PhysicsDirectSpaceState3D space)
     {
-        var water=GetNodeOrNull<MeshInstance3D>("ShingMunRiver")?.Mesh;
+        var water=GetNodeOrNull<MeshInstance3D>("TidalWater")?.Mesh;
         if(water==null)throw new InvalidOperationException("Missing the surveyed Shing Mun River surface");
         var faces=water.GetFaces();
 
@@ -306,7 +271,7 @@ public partial class Main
             using var hit=space.IntersectRay(ray);
             var support=hit.Count>0?hit["collider"].AsGodotObject() as Node:null;
             if(ShaTinRiverAt(point)!=wet || ShaTinWaterCovers(faces,point)!=wet ||
-                (wet?(support?.Name!="ShingMunRiverBed" || MathF.Abs(hit["position"].AsVector3().Y-ShaTinRiverBedHeight)>.01f):
+                (wet?(support?.Name!="TidalWaterBed" || MathF.Abs(hit["position"].AsVector3().Y-ShaTinRiverBedHeight)>.01f):
                     support?.GetParent()?.Name!="ShaTinCountrysideGround"))
                 throw new InvalidOperationException($"Shing Mun River surface or support fails at {point}");
         }
@@ -325,33 +290,91 @@ public partial class Main
         return false;
     }
 
-    private void CheckShaTinReservoirs(PhysicsDirectSpaceState3D space)
+    private async Task CheckDistrictWater(PhysicsDirectSpaceState3D space)
     {
-        var probes=new[]{
-            (Name:"ShaTinReservoir1103515611",Level:67.2f,Wet:new Vector2[]{new(-1073,-8596),new(-1200,-8640),new(-806,-8533)},Dry:new Vector2(-1090,-8535)),
-            (Name:"ShaTinReservoir1103515610",Level:105.6f,Wet:new Vector2[]{new(-1520,-6741),new(-1428,-6900),new(-1391,-6946)},Dry:new Vector2(-1380,-6910)),
-        };
-        foreach(var (name,level,wet,dry) in probes)
+        if(DistrictMapCoast().Sum(line=>line.Length-1)!=18550)
+            throw new InvalidOperationException("The map coast needs all 18550 shoreline edges");
+        var levels=new Dictionary<string,float> {["TidalWater"]=.025f,["Reservoir1100143493"]=147.32f,["Reservoir1101480801"]=43.2f,
+            ["Reservoir1103515611"]=67.2f,["Reservoir1103515610"]=45.34f,["Reservoir1103515607"]=153.19f};
+        if(_shaTinWater.Length!=levels.Count || _shaTinWater.Any(body=>!levels.TryGetValue(body.Name,out float level) ||
+            Mathf.Abs(body.Surface-level)>.001f || body.IsReservoir!=(body.Name!="TidalWater")))
+            throw new InvalidOperationException("Unexpected water bodies or levels");
+        var roads=DistrictRoadClearance();
+        using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
+        (Vector3 At,string Name) Cast(Vector3 from,Vector3 to)
         {
-            var mesh=GetNodeOrNull<MeshInstance3D>(name)?.Mesh;
-            if(mesh==null)throw new InvalidOperationException($"Missing surveyed reservoir {name}");
-            var water=_shaTinWater.Single(body=>body.NodeName==name);
-            var faces=mesh.GetFaces();
-            if(faces.Length==0 || faces.Any(p=>Mathf.Abs(p.Y-level)>.01f))
-                throw new InvalidOperationException($"Reservoir {name} misses its surveyed elevation");
-            foreach(var at in wet.Append(dry))
+            ray.From=from;ray.To=to;
+            using var hit=space.IntersectRay(ray);
+            if(hit.Count==0)return (Vector3.Inf,"");
+            var body=(Node)hit["collider"].AsGodotObject();
+            return (hit["position"].AsVector3(),body.Name=="TerrainSupport"?body.GetParent().Name:body.Name);
+        }
+        static Vector3 At(Vector2 p,float y)=>new(p.X,y,p.Y);
+        int banks=0,cuts=0;
+        float lattice=_builtGround!.Step;
+        foreach(var body in _shaTinWater)
+        {
+            var faces=GetNode<MeshInstance3D>(body.Name).Mesh.GetFaces();
+            if(faces.Length==0 || faces.Any(p=>Mathf.Abs(p.Y-body.Surface)>.001f))
+                throw new InvalidOperationException($"{body.Name} misses its level");
+            // Folded or dropped triangles would change the area.
+            double drawn=0,baked=body.Pieces.Sum(piece=>(double)Mathf.Abs(PlanArea(piece)));
+            for(int i=0;i<faces.Length;i+=3)drawn+=(faces[i+1]-faces[i]).Cross(faces[i+2]-faces[i]).Length()/2;
+            if(Math.Abs(drawn-baked)>baked*.001)
+                throw new InvalidOperationException($"{body.Name} covers {drawn:0} m² of its {baked:0} m²");
+            var cells=_shaTinWaterCells.Where(cell=>cell.Value.Body==body).OrderBy(cell=>cell.Key.Y).ThenBy(cell=>cell.Key.X).ToArray();
+            // Along a sample of the banks: water above its bed on one side, dry ground on the other, a wall between.
+            var shores=cells.SelectMany(cell=>cell.Value.Shores).Where(edge=>edge.From.DistanceSquaredTo(edge.To)>36).ToArray();
+            int tested=0;
+            for(int i=0;i<shores.Length;i+=Math.Max(1,shores.Length/150))
             {
-                bool submerged=at!=dry;
-                using var ray=PhysicsRayQueryParameters3D.Create(new(at.X,level+40,at.Y),new(at.X,level-30,at.Y),1);
-                using var hit=space.IntersectRay(ray);
-                var support=hit.Count>0?hit["collider"].AsGodotObject() as Node:null;
-                if(water.Polygon.Contains(at)!=submerged || ShaTinWaterCovers(faces,at)!=submerged ||
-                    (submerged?(support?.Name!=name+"Bed" || Mathf.Abs(hit["position"].AsVector3().Y-water.BedHeight)>.01f):
-                        support?.GetParent()?.Name!="ShaTinCountrysideGround"))
-                    throw new InvalidOperationException($"Reservoir water or terrain support fails at {at}");
+                var (from,to)=shores[i];
+                var middle=(from+to)/2;var out_=(to-from).Orthogonal().Normalized()*.6f;
+                var wet=middle+out_;var dry=middle-out_;
+                if(ShaTinWaterAt(dry))(wet,dry)=(dry,wet);
+                // Slivers, necks, and the ground that roads cut and fill, have no bank of their own to probe.
+                bool OnShore(Vector2 at)=>_shaTinWaterCells.TryGetValue(_builtGround.Cell(at),out var near) && near.Shores.Any(e=>
+                    at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,e.From,e.To))<.2f);
+                if(!ShaTinWaterAt(wet) || ShaTinWaterAt(dry) || OnShore(wet) || OnShore(dry) || !roads(middle))continue;
+                float ground=ShaTinGroundHeight(dry);
+                if(ground<body.Surface)throw new InvalidOperationException($"{body.Name} stands above the ground beside it at {At(dry,ground)}");
+                var bed=Cast(At(wet,body.Surface+.3f),At(wet,body.Bed-1));
+                var shore=Cast(At(dry,ground+.1f),At(dry,ground-.1f));
+                var wall=Cast(At(wet,body.Surface-.3f),At(dry,body.Surface-.3f));
+                if(bed.Name!=body.Name+"Bed" || Mathf.Abs(bed.At.Y-body.Bed)>.01f || !ShaTinWaterCovers(faces,wet) ||
+                    shore.Name!="ShaTinCountrysideGround" || Mathf.Abs(shore.At.Y-ground)>.02f || ShaTinWaterCovers(faces,dry) ||
+                    wall.Name!="ShaTinCountrysideGround")
+                    throw new InvalidOperationException($"{body.Name} bank at {middle}: water {bed.Name} {bed.At.Y}, ground {shore.Name} {shore.At.Y}, wall {wall.Name}");
+                tested++;
+            }
+            if(tested<20)throw new InvalidOperationException($"Too few banks of {body.Name} to test, {tested}");
+            banks+=tested;
+            // Lattice cuts through open water carry no bank faces.
+            var full=cells.Where(cell=>cell.Value.Parts==null).Select(cell=>cell.Key).ToHashSet();
+            var pairs=full.SelectMany(cell=>new[]{(cell,cell+Vector2I.Right),(cell,cell+Vector2I.Down)}).Where(pair=>full.Contains(pair.Item2)).ToArray();
+            for(int i=0;i<pairs.Length;i+=Math.Max(1,pairs.Length/150))
+            {
+                var (a,b)=pairs[i];
+                var from=_builtGround.Origin+((Vector2)a+Vector2.One*.5f)*lattice;
+                var to=_builtGround.Origin+((Vector2)b+Vector2.One*.5f)*lattice;
+                if(!roads(from) || !roads(to))continue;
+                var hit=Cast(At(from,body.Surface-.3f),At(to,body.Surface-.3f));
+                if(hit.Name!="")throw new InvalidOperationException($"{hit.Name} stands in {body.Name} between {from} and {to}");
+                cuts++;
             }
         }
-        GD.Print("ANTILA_SHA_TIN_RESERVOIRS_OK: two surveyed levels, six water and bed probes, and two dry banks");
+        // The bed holds a vehicle, in the river channel and in a reservoir.
+        foreach(var (at,name) in new[]{(new Vector2(513,-9360),"TidalWater"),(new Vector2(-2691,-9918),"Reservoir1100143493")})
+        {
+            float bed=_shaTinWater.Single(body=>body.Name==name).Bed;
+            Bus.ResetAt(At(at,bed+.2f),Mathf.Pi/2);
+            Bus.SetPaused(false);Bus.AutomaticTest=true;Bus.TestThrottle=0;Bus.TestBrake=1;
+            for(int tick=0;tick<90;tick++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            if(!Bus.IsOnFloor() || Mathf.Abs(Bus.Position.Y-bed)>.2f)
+                throw new InvalidOperationException($"The bed of {name} does not hold the bus at {Bus.Position}");
+        }
+        Bus.AutomaticTest=false;Bus.TestBrake=0;Bus.SetPaused(true);
+        GD.Print($"ANTILA_DISTRICT_WATER_OK: 18550 shoreline edges, 6 levels, {banks} banks, {cuts} open-water cuts, two beds hold the bus");
     }
 
     private void BuildShaTinLandscape()
@@ -369,12 +392,12 @@ public partial class Main
         {
             var a=new Vector2(from.X,from.Z);var b=new Vector2(to.X,to.Z);
             var low=a.Min(b);var bounds=new Rect2(low,a.Max(b)-low).Grow(width/2+clearance);
-            if(!bounds.Intersects(_shaTinLandscapeBounds))return;
+            if(!bounds.Intersects(_builtGround!.Bounds))return;
             AddHarbourSceneryBounds(streetIndex,bounds,streets.Count);
             streets.Add((a,b,width));
         }
-        foreach(var road in HarbourRoads.Where(road=>!road.Tunnel))
-            for(int i=1;i<road.Points.Count;i++)RecordStreet(road.Points[i-1],road.Points[i],road.Width);
+        foreach(var (from,to,width) in OpenRoadSpans())RecordStreet(from,to,width);
+        foreach(var (from,to,width) in DistrictShellSpans())RecordStreet(from,to,width);
         foreach(var (a,b,width) in _shaTinPortalSpans)RecordStreet(a,b,width);
 
         bool ClearOfStreets(Vector2 at)
