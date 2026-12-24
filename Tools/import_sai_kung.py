@@ -35,33 +35,31 @@ def sha_tin_roads():
 
 
 def adjust(net):
-    """Reviewed heights around the Cross Bay Link, the covered Tseung Lam Highway and the Wan Po Road slip."""
+    """Reviewed heights that the survey cannot give."""
     def samples(i):
         return zip(net.paths[i], *net.xy[net.paths[i]].T)
 
     # The level-zero centreline of the Cross Bay Link is above open water. Fit both
-    # carriageways to one crown, descending to the Wan O Road junction.
+    # carriageways to one crown over the navigation channel, descending to the Wan O Road junction.
     for i in (278114, 278115, 278128, 278103, 278088):
         for v, x, _ in samples(i):
             net.low[v] = max(net.low[v], np.interp(x, [8500, 8870, 9220, 9460, 9960], [6, 12, 20, 20, .35]))
+
     # Keep the split covered sections below Tong Yin Street, with room to crest the western approach.
+    def covered(z):
+        return np.interp(z, [-855, -810, -620, -472], [-5.6, -6.4, -6.4, .35])
+
     for i in (278084, 278107, 278109):
-        net.anchors.update({v: np.interp(z, [-855, -810, -620, -472], [-5.6, -6.4, -6.4, .35]) for v, _, z in samples(i) if z < -500})
-    # Northbound Wan Po Road and its slip lane share pavement for the last part of the climb. Fit both ribbons
-    # to a single inclined plane through the merge so the edge of the slip lane cannot catch a wheel.
-    for i in (149357, 149363):
-        end = net.xy[net.paths[i][-1]]
-        for v, *at in samples(i):
-            distance = (np.array(at) - end) @ [.36, .93295]
-            if 50 < distance < 88:
-                net.anchors[v] = 3.35 + (79 - distance)*.076
-    # The LOHAS Park Road flyovers fork between its two street carriageways. Climb only once their ribbons have parted.
-    for deck, street in ((273084, 282126), (273085, 261593)):
-        fork, = set(net.paths[deck][[0, -1]]) & set(net.paths[street][[0, -1]])
-        along = net.station[deck] if net.paths[deck][0] == fork else net.station[deck][-1]-net.station[deck]
-        low = net.paths[deck][along <= 150]
-        net.high[low] = np.minimum(net.high[low], 1.6)
-    # Ease the hairpin on Ngan O Road.
+        net.anchors.update({v: covered(z) for v, _, z in samples(i) if z < -500})
+    # The slip 278085 stays on that surface until its lanes have parted.
+    net.anchors.update({v: covered(z) for v, _, z in samples(278085) if z > -800})
+    # Shatin Pass Road leaves Kwun Ping Road sideways on its climb. Rise with it so no outer wheel sinks under the street.
+    start = net.paths[163844][:3]
+    net.apron[163844][:3] = np.inf
+    net.anchors.update(zip(start[1:], net.anchors[start[0]] + np.array([.24, .44])))
+    # On Yu Road comes in beside Anderson Road a little below it, where their asphalt edges already overlap.
+    net.low[net.paths[285135][[16, 17]]] = 111.4, 111.3
+    # Ease the hairpin on Po Lam Road South, or its inner lane climbs at nearly 10%.
     bend = net.xy[net.paths[101404]]
     radius = np.hypot(*((bend[1:]+bend[:-1])/2 - (8288, -2467)).T)
     net.grade[101404] = net.grade[101404] * np.interp(radius, [5, 25], [.4, 1])
@@ -72,11 +70,10 @@ def area():
     return network.Area(
         ground.pinned("sai-kung-source", SOURCES), network.kowloon_roads() | sha_tin_roads(), start=101838, drives=DRIVES,
         loose=105, lanes=frozenset({"FEI NGO SHAN ROAD", "SHATIN PASS ROAD", "JAT'S INCLINE"}),
-        shoulders=frozenset({(100943, 100944), (101038, 101039), (100704, 109461), (296806, 296808)}),
-        # Wan Po Road under the tunnel flyover, two Hiram's Highway slips, On Yu Road beside Anderson Road
-        # and one LOHAS Park Road flyover.
-        merged=frozenset({(101848, 111961), (100869, 101957), (101299, 275045), (101394, 285135), (273084, 282126)}),
-        adjust=adjust)
+        shoulders=frozenset({(296806, 296808)}),  # Ying Yip Road
+        merged=frozenset({(101394, 285135)}),  # On Yu Road joining Anderson Road
+        # Po Shun Road passes 30 m from the east portals of Tseung Kwan O Tunnel, 8 m below them.
+        recessed=frozenset({101776, 101777}), adjust=adjust)
 
 
 def hillside_trees(roads):

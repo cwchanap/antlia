@@ -65,6 +65,7 @@ class Area:
     shoulders: frozenset = frozenset()  # carriageways that share a shoulder
     twins: frozenset = frozenset()  # hillside streets whose two carriageways share one surface
     merged: frozenset = frozenset()  # forks whose arms share a surface although their first fits differ
+    recessed: frozenset = frozenset()  # bores whose mouths a lower road cuts out of the hill
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
 
 
@@ -357,10 +358,20 @@ class Network:
         below = bore[np.unique(ground.buildings().query(sh.points(self.xy[bore]), predicate="dwithin", distance=4.3)[0])]
         self.high[below] = np.minimum(self.high[below], self.ground[below]-BORE)
 
-    def lining(self, i, heights):
+    def cut_ground(self, heights):
+        """The ground above each vertex once the roads around the bores are cut into the hills."""
+        bores = sh.multipoints(self.xy[[v for i, path in self.paths.items() if self.level[i] < 0 for v in path]])
+        # Not the bores' own open ends: each cut would move its mouth further in.
+        rows = [(np.column_stack((self.xy[path, 0], heights[path], self.xy[path, 1])), self.width[i], False)
+                for i, path in self.paths.items() if self.level[i] >= 0]
+        rows += [(np.array(road.line.coords)[:, [0, 2, 1]], road.width, True) for road in self.area.kept.values() if road.level >= 0]
+        high, _ = ground.road_limits(row for row in rows if sh.dwithin(bores, sh.linestrings(row[0][:, [0, 2]]), 200))
+        return ground.height_at(self.xy, np.minimum(ground.natural(), high))
+
+    def lining(self, i, heights, over):
         """The first and the last point of the part of a bore that lies below the ground."""
         path, station = self.paths[i], self.station[i]
-        deep = np.maximum(0, self.ground[path])-heights >= BORE
+        deep = np.maximum(0, over[path])-heights >= BORE
         for end, away in ((path[0], station), (path[-1], station[-1]-station)):
             if len(self.junctions[end]) > 2 and any(self.level[j] >= 0 for j in self.junctions[end]):
                 deep &= away > FORK
@@ -736,7 +747,7 @@ def compile_network(area):
         places = (f"{network.owner[v]} at {network.xy[v].round().tolist()}, {conflict.short[v]:.2f} m short" for v in conflict.vertices[:6])
         raise ValueError(f"{conflict}: {'; '.join(places)}") from conflict
     vertices = np.round(np.column_stack((network.xy[:, 0], heights, network.xy[:, 1])), 4)
-    roads = []
+    roads, cut = [], network.cut_ground(vertices[:, 1]) if area.recessed else None
     for i, name, chinese, way, level, _ in area.survey["roads"]:
         path = network.paths[i]
         dx, dy, dz = np.diff(vertices[path], axis=0).T
@@ -744,7 +755,7 @@ def compile_network(area):
             raise ValueError(f"Excessive grade at {i}")
         limits = speed_limits(traffic.lines[i], area.survey["postings"].get(str(i), []))
         afloat = np.isfinite(network.water[path]).mean()
-        lined = level < 0 and network.lining(i, vertices[path, 1])
+        lined = level < 0 and network.lining(i, vertices[path, 1], cut if i in area.recessed else network.ground)
         roads.append(dict(id=i, name=name or "ACCESS ROAD", one_way=way == 3, width=network.width[i],
                           deck=bool(level > 0 or level == 0 and afloat > 0), tunnel=bool(lined), limits=limits,
                           points=vertices[path].tolist()))
