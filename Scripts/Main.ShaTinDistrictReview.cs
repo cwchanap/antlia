@@ -44,11 +44,12 @@ public partial class Main
             await Save("picker-game");
             if(east)
             {
-                foreach(string name in new[]{"hang-hau","tiu-keng-leng","po-lam"})
+                string[] others={"hang-hau","tiu-keng-leng","po-lam","sai-kung-town","hkust","pak-tam-chung","pak-sha-wan"};
+                foreach(string name in others)
                 {
                     Press(Key.Right);await Save(name+"-picker");
                 }
-                for(int i=0;i<3;i++)Press(Key.Left);
+                for(int i=0;i<others.Length;i++)Press(Key.Left);
             }
             Press(east?Key.F1:Key.F5);
             while(IsLoading)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -61,7 +62,8 @@ public partial class Main
             Press(Key.Enter);await Save("circuit");
             Press(Key.M);Press(Key.M,true);await Save("overview");Press(Key.M);
             Camera.Far=5100;
-            var starts=east?new[]{(Key.F1,"tseung-kwan-o"),(Key.F2,"hang-hau"),(Key.F3,"tiu-keng-leng"),(Key.F4,"po-lam")}:
+            var starts=east?new[]{(Key.F1,"tseung-kwan-o"),(Key.F2,"hang-hau"),(Key.F3,"tiu-keng-leng"),(Key.F4,"po-lam"),
+                    (Alt|Key.Key1,"sai-kung-town"),(Alt|Key.Key2,"hkust"),(Alt|Key.Key3,"pak-tam-chung"),(Alt|Key.Key4,"pak-sha-wan")}:
                 new[]{(Key.F5,"sha-tin-centre"),(Key.F6,"fo-tan"),(Key.F7,"university"),(Key.F8,"ma-on-shan"),(Key.F9,"tai-wai")};
             foreach(var (key,name) in starts)
             {
@@ -101,7 +103,8 @@ public partial class Main
             {
                 // Read the bilingual boards from a bus lane, including any
                 // intervening streetlights or trees.
-                foreach(var (name,node) in new[]{("po-ning-road","PoNingEast"),("sau-mau-ping-road","SauMauPingEast")})
+                foreach(var (name,node) in new[]{("po-ning-road","PoNingEast"),("sau-mau-ping-road","SauMauPingEast"),
+                    ("sai-sha-turn","SaiShaTurn"),("wong-shek-turn","WongShekTurn"),("hirams-fork","HiramsFork"),("hkust-turn","HkustTurn")})
                 {
                     var sign=GetNode<Node3D>("KowloonAreaWayfinding/"+node).GlobalTransform;
                     var eye=sign*new Vector3(5.7f,2.3f,23);
@@ -123,7 +126,20 @@ public partial class Main
                 ("junk-bay",new(9800,237,1120),new(9000,18,-1150)),
                 ("town-centre",new(9190,216,-711),new(9040,25,-1510)),
                 ("hang-hau-centre",new(9875,185,-1980),new(9510,10,-2520)),
-                ("po-lam-valley",new(7765,255,-3560),new(8750,12,-2970))
+                ("po-lam-valley",new(7765,255,-3560),new(8750,12,-2970)),
+                ("sai-kung-waterfront",new(10900,45,-9350),new(10350,8,-9800)),
+                ("port-shelter",new(9900,260,-8900),new(11200,0,-10300)),
+                ("hirams-highway",new(9180,55,-7620),new(8960,3,-7730)),
+                ("hkust",new(9750,210,-4450),new(9250,95,-4800)),
+                ("clear-water-bay-beach",new(12350,90,1150),new(11800,12,850)),
+                ("clear-water-bay-peninsula",new(13100,380,1700),new(12100,72,-300)),
+                ("tai-mong-tsai-road",new(11700,70,-10550),new(11150,5,-11000)),
+                ("pak-tam-chung",new(15250,90,-11300),new(15600,3,-11700)),
+                ("wong-shek",new(17150,60,-15420),new(16900,3,-15560)),
+                ("high-island-reservoir",new(21000,220,-7200),new(20550,40,-7600)),
+                ("fei-ngo-shan",new(4900,480,-7000),new(3400,0,-4300)),
+                ("tseung-kwan-o-tunnel",new(7266,67,-2473),new(7308,61,-2501)),
+                ("lam-tin-tunnel",new(8357,10,-204),new(8321,4,-239))
             }:new (string,Vector3,Vector3)[]{
                 ("bypass-entrance",outside+Vector3.Up*2.5f,bore[2]+Vector3.Up*3.3f),
                 ("bypass-interior",inside+Vector3.Up*2.5f,GradeReviewPoint(bore,118)+Vector3.Up*2.4f),
