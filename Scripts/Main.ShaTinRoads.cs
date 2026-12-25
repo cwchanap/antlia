@@ -700,13 +700,23 @@ public partial class Main
     {
         var at=new Vector2(position.X,position.Z);
         if(!ShaTinTunnelCells.TryGetValue(ShaTinTerrainBin(at),out var near))return false;
+        bool PastJoint((Vector3 From,Vector3 To,float Width) span,Vector3 joint)
+        {
+            bool starts=span.From.DistanceTo(joint)<.01f;
+            if(!starts && span.To.DistanceTo(joint)>=.01f)return false;
+            var away=(starts?span.To:span.From)-joint;
+            return (position-joint).Dot(away.Slide(Vector3.Up))<=0;
+        }
         foreach(int span in near)
         {
             var (from,to,width)=_shaTinTunnelSpans[span];
             var start=new Vector2(from.X,from.Z);
             var axis=new Vector2(to.X-from.X,to.Z-from.Z);
             float along=(at-start).Dot(axis)/axis.LengthSquared();
-            if(along<0 || along>1 || at.DistanceSquaredTo(start+axis*along)>=width*width/4)continue;
+            float past=along;along=Mathf.Clamp(along,0,1);
+            if(at.DistanceSquaredTo(start+axis*along)>=width*width/4)continue;
+            // On the outside of a bend a point is past the ends of both spans. A portal has only one, and stays flat.
+            if(past!=along && !near.Exists(other=>other!=span && PastJoint(_shaTinTunnelSpans[other],past<0?from:to)))continue;
             float overFloor=position.Y-Mathf.Lerp(from.Y,to.Y,along);
             if(overFloor>=0 && overFloor<ShaTinTunnelHeight)return true;
         }

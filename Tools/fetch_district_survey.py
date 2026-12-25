@@ -204,11 +204,8 @@ def road_extracts(td, cache):
         inside = {i for i, (_, line) in sections.items() if line.intersects(districts[code])}
         chosen[area] = (inside - taken) | links[area]
         taken |= chosen[area]
-    movements = []
-    for a, _ in archive_rows(td, "TURN"):
-        path = [int(a[f"Edge{i}FID"]) for i in range(1, 9) if a[f"Edge{i}FID"].isdigit()]
-        if a["NO_TURN"] == "-1" and taken.issuperset(path):
-            movements.append([int(a["TURN_ID"]), *path])
+    movements = [[int(a["TURN_ID"]), *(int(a[f"Edge{i}FID"]) for i in range(1, 9) if a[f"Edge{i}FID"].isdigit())]
+                 for a, _ in archive_rows(td, "TURN") if a["NO_TURN"] == "-1"]
     access = {table: [a for a, _ in archive_rows(td, table)] for table in ("PERMIT", "PROHIBITION", "VEHICLE_RESTRICTION")}
     postings = defaultdict(list)
     for a, row in archive_rows(td, "SPEED_LIMIT"):
@@ -217,31 +214,31 @@ def road_extracts(td, cache):
         postings[int(a["ROAD_ROUTE_ID"])].append(dict(
             properties={k: a[k] for k in ("SPEED_LIMIT", "ROAD_ROUTE_ID", "BOUND", "SPEED_LIMIT_ID")},
             geometry=dict(coordinates=lines)))
-    surveys = {}
+    # Guided circuits also use the roads that the game already had, so their turn and access records come along.
+    surveys, known = {}, retained
     for area, code in AREAS.items():
         new, rows = chosen[area], []
+        known = known | new
         for i in sorted(new):
             a, line = sections[i]
             points = np.round(sh.get_coordinates(LineString(game_xz(line.coords)).simplify(.08)), 3)
             names = ("" if a[k] in UNNAMED else a[k] for k in ("STREET_ENAME", "STREET_CNAME"))
             rows.append([i, *names, a["TRAVEL_DIRECTION"], a["ELEVATION"], points.tolist()])
-        # Guided circuits can continue through the nearest retained streets.
-        ends = sh.union_all([sections[i][1] for i in links[area]])
-        nearby = {i for i in retained & sections.keys() if sections[i][1].dwithin(ends, 600)}
         shell = max(sh.get_parts(districts[code]), key=lambda p: p.area).exterior
         surveys[area] = dict(
             metadata=dict(version=1, provider="HKSAR Government • TD street centrelines, directions, turns, vehicle restrictions "
                           "and speed limits. Home Affairs Department district boundary.", **TERMS,
                           td_terms="https://data.gov.hk/en/terms-and-conditions",
                           method="Every TD section in the district that the game does not already have, plus reviewed connecting "
-                          "sections. CSDI native order, local XZ metres, simplified to 0.08 m before rounding to millimetres.",
+                          "sections. CSDI native order, local XZ metres, simplified to 0.08 m before rounding to millimetres. "
+                          "Turn and access records also cover the sections that the game already had.",
                           boundary=boundary_receipt, roads=road_receipt, archive=archives),
             boundary=np.round(sh.get_coordinates(LineString(game_xz(shell.coords)).simplify(.3)), 2).tolist(),
             links={name: sorted(ids) for name, ids in LINKS[area].items()},
             fields=["route_id", "street_ename", "street_cname", "travel_direction", "elevation", "points_xz"], roads=rows,
-            access={table: [access_record(a) for a in records if int(a["ROAD_ROUTE_ID"]) in new]
+            access={table: [access_record(a) for a in records if int(a["ROAD_ROUTE_ID"]) in known]
                     for table, records in access.items()},
-            prohibited_turns=sorted(m for m in movements if new.intersection(m[1:]) or nearby.issuperset(m[1:])),
+            prohibited_turns=sorted(m for m in movements if known.issuperset(m[1:])),
             postings={str(i): postings[i] for i in sorted(new & postings.keys())})
     return surveys, districts, sections
 

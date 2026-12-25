@@ -44,9 +44,9 @@ Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/
 
 | Extract | Content | SHA-256 |
 | --- | --- | --- |
-| [sha-tin-district-source.json](../Data/sha-tin-district-source.json) | [HAD district boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0), [TD centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) (2,994 sections), 1,153 prohibited turns, speed postings on 332 sections, 181 prohibitions, 34 vehicle restrictions | `052bcbd1fd35ea5c3563d7d155ee2b06f2e38c081248fe80e102382f207b9b11` |
+| [sha-tin-district-source.json](../Data/sha-tin-district-source.json) | [HAD district boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0), [TD centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) (2,994 sections), speed postings on 332 sections. For these and the retained roads: 4,120 prohibited turns, 628 prohibitions, 153 vehicle restrictions | `333e737b211d5eddfb84955a8310af4854e4fb29a3863bdc62467b83f71d4a7e` |
 | [sha-tin-district-building-source.json](../Data/sha-tin-district-building-source.json) | 7,970 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0) | `789632e64a407678c7a40708041dafed3094cb0515d87465270dec4a318e904a` |
-| [sai-kung-source.json](../Data/sai-kung-source.json) | TD centrelines of Sai Kung District. This bake only reads where they leave Sha Tin | `aee4ac0c91b4c5532135157063a44f83007f828f5ee96495ffa6c682ce091c56` |
+| [sai-kung-source.json](../Data/sai-kung-source.json) | TD centrelines of Sai Kung District. This bake only reads where they leave Sha Tin | `174ddd03714900c278e820470612baebf9401b60e74d06c52e8bfcb262f5ff17` |
 | [district-elevation-source.json](../Data/district-elevation-source.json) | 287,068 height controls from CEDD basemap layers 393 (contours) and 382 (spot heights) | `edac81f04311456ff01bb6df0cea76333c92abded838e2f902cb61aee7962ffe` |
 | [district-landscape-source.json](../Data/district-landscape-source.json) | CEDD basemap layers 408 and 411 (water), 517 (country parks), 409 (sites), 397 (sports), 402 (footbridges) | `e02f9ff8190c15e8f5bff4fbb3abe34cd1a7cc2ac0e5ae68bb4dd81c62363770` |
 
@@ -67,7 +67,7 @@ The bake also reads retained data: the Lion Rock survey grid and roads, the Sun 
 
 Paths use TD's travel order, in local metres, simplified to 8 cm. Widths are authored: two-way sections are 7.4 m and one-way sections 6.8 m. Speed limits come from TD postings (30 km/h 0.34 km, 70 km/h 32.9 km, 80 km/h 54.1 km, 100 km/h 9.4 km) and default to 50 km/h (223.5 km). A posting drawn for one direction applies to both.
 
-The bake checks each of the five circuits against one-way directions, prohibited turns and bus access records (4.6 m height, 11 m length, 24 t). Free drive does not enforce turn or access restrictions.
+The bake checks each of the five circuits against one-way directions, prohibited turns and bus access records (4.6 m height, 11 m length, 24 t), also on the retained roads that they use. A limit on one direction of a retained road closes it both ways, because those roads do not keep TD's point order. Free drive does not enforce turn or access restrictions.
 
 The district meets the retained Tai Wai roads at 41 joins and the retained Kowloon streets at 8, at the heights those roads already had. Where a new road leaves an older street on a slope, the game seats the edge of its asphalt on that street.
 
