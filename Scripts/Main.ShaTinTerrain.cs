@@ -148,7 +148,8 @@ public partial class Main
 
     private static float ShaTinModelHeight(float surveyHeight)=>Mathf.Max(0,surveyHeight-8)*.8f;
     private float ShaTinSurveyHeight(Vector2 at)=>ShaTinModelHeight(_lionRockSurvey!.HeightAt(at));
-    private float ShaTinGroundHeight(Vector2 at)=>_builtGround?.HeightAt(at)??float.NaN;
+    // A few district roads run on past the grid, over the flat city.
+    private float ShaTinGroundHeight(Vector2 at)=>_builtGround?.HeightAt(at) is {} height?float.IsFinite(height)?height:0:float.NaN;
     private static float ShaTinFeather(float t){t=Mathf.Clamp(t,0,1);return t*t*(3-2*t);}
     private static Vector2I ShaTinTerrainBin(Vector2 at)=>new(Mathf.FloorToInt(at.X/ShaTinTerrainBinSize),Mathf.FloorToInt(at.Y/ShaTinTerrainBinSize));
 

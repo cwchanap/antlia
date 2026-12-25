@@ -65,6 +65,7 @@ public partial class Main
 
     private void RegisterBatch(SceneryBatch batch)
     {
+        if(!batch.Poses.All(pose=>pose.IsFinite()))throw new Exception("Scenery batch without a finite position");
         var at=batch.Poses[0].Origin;
         var bounds=new Rect2(at.X,at.Z,0,0);
         foreach(var pose in batch.Poses)bounds=bounds.Expand(new(pose.Origin.X,pose.Origin.Z));
