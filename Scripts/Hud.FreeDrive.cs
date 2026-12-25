@@ -37,7 +37,7 @@ public partial class Hud
         float end=1380;
         if(Game.FreeDriveCircuitKey is {} key)
         {
-            string circuit=(key<=Key.F9?$"{key} or Shift+{1+(key-Key.F1)}":Main.KeyName(key))+" circuit";
+            string circuit=(key is >=Key.F1 and <=Key.F9?$"{key} or Shift+{1+(key-Key.F1)}":Main.KeyName(key))+" circuit";
             end-=Kit.Bold.Width(circuit,18);
             Bold(circuit,end,718,18,UiKit.Muted);
             end-=16;

@@ -83,7 +83,10 @@ public sealed class TestDriver
         // On open road, steer for a point in the left lane some way ahead.
         int target=Math.Max(1,closest);
         while(target<_path.Length-2 && _station[target]<_station[closest]+MathF.Max(7,speed*1.2f))target++;
-        var along=Vector2.Normalize(_path[target+1]-_path[target-1]);
+        var along=_path[target+1]-_path[target-1];
+        // Where the path folds back on itself both neighbours can be the same point.
+        if(along.Length()<.001f)along=_path[target+1]-_path[target];
+        along=Vector2.Normalize(along);
         var aim=_path[target]+new Vector2(along.Y,-along.X)*Lane-at;
         float error=Turned(heading,MathF.Atan2(-aim.X,-aim.Y));
         // The next curves limit the speed to a gentle sideways push.
