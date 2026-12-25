@@ -195,6 +195,7 @@ public partial class Main
 
     private void BuildSunTinWaiStreets(Node3D district)
     {
+        var clearOfSigns=ClearOfSpans(_signSights.ToArray(),.3f);
         var paving=new StandardMaterial3D {AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/paving.png"),Roughness=.95f};
         var curb=Material("b8b5ac");
         var stripe=Material("e5ddbf");
@@ -225,6 +226,7 @@ public partial class Main
             for(float d=25;d<path.Length-16;d+=37)
             {
                 var at=path.At(d,-half-1.2f);
+                if(!clearOfSigns(new(at.X,at.Z)))continue;
                 var lamp=new Node3D {Position=at,Rotation=new(0,path.Heading(d),0)};
                 district.AddChild(lamp);
                 Box(lamp,new(0,3.85f,0),new(.14f,8.1f,.14f),"707c7c");
