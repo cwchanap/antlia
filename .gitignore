@@ -17,3 +17,4 @@ Assets/Models/passenger_*
 # Run evidence and prior asset states are kept locally, not committed.
 evidence/
 Art/before-*/
+build/

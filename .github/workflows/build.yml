@@ -20,101 +20,14 @@ jobs:
       fail-fast: false
       matrix:
         shard: [core, harbour, shatin, tko, saikung]
-    env:
-      DVC_NO_ANALYTICS: "1"
-      GODOT_VERSION: "4.6.2"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: ./.github/actions/setup-game
+        id: setup
         with:
-          version: "0.13.9"
-          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5" # Linux x86_64
-          python-version: "3.12"
-          enable-cache: false
-      - name: Install DVC
-        run: |
-          uv venv --python 3.12 "$RUNNER_TEMP/dvc-env"
-          uv pip install --python "$RUNNER_TEMP/dvc-env/bin/python" --require-hashes \
-            --build-constraints requirements-dvc.txt -r requirements-dvc.txt
-          echo "$RUNNER_TEMP/dvc-env/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        id: cache
-        with:
-          path: .dvc/cache
-          key: dvc-cache-v1-${{ hashFiles('**/*.dvc', '.dvc/config') }}
-          restore-keys: dvc-cache-v1-
-      - name: Try offline restore
-        id: offline
-        run: |
-          if dvc checkout && status=$(dvc status --json) && [[ "$status" == '{}' ]]; then
-            echo "restored=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Pull missing assets as Drive Viewer
-        if: steps.offline.outputs.restored != 'true'
-        env:
-          GDRIVE_NON_INTERACTIVE: "1"
-          GDRIVE_CREDENTIALS_DATA: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
-        run: |
-          set +x
-          if [[ -z "$GDRIVE_CREDENTIALS_DATA" ]]; then
-            echo "::error::DVC cache miss. This run needs GDRIVE_CREDENTIALS_DATA with the Drive Viewer JSON. Fork PRs cannot read repository secrets."
-            exit 1
-          fi
-          # Only the pull needs the key. GitHub may not mask fragments of JSON in diagnostics.
-          viewer_json="$GDRIVE_CREDENTIALS_DATA"
-          unset GDRIVE_CREDENTIALS_DATA
-          dvc remote modify --local gdrive_storage gdrive_use_service_account true
-          # Drive listings can lag behind newly uploaded objects.
-          for delay in 0 15 45; do
-            sleep "$delay"
-            if GDRIVE_CREDENTIALS_DATA="$viewer_json" dvc pull -j 4 >/dev/null 2>&1; then
-              break
-            fi
-            if [[ "$delay" == 45 ]]; then
-              echo "::error::Drive pull failed after three attempts. Check the Viewer key, folder access and asset availability."
-              exit 1
-            fi
-            echo "::warning::Drive pull failed. Retrying."
-          done
-          unset viewer_json
-          # Leave subsequent offline commands independent of Viewer credentials.
-          dvc remote modify --local --unset gdrive_storage gdrive_use_service_account
-          test "$(dvc status --json)" = '{}'
-      - name: Prune unused local objects
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: dvc gc -w -f
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: steps.cache.outputs.cache-hit != 'true'
-        with:
-          path: .dvc/cache
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
-        with:
-          dotnet-version: 8.0.x
-      - name: Install Godot .NET
-        working-directory: ${{ runner.temp }}
-        run: |
-          package=Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64
-          curl --retry 3 -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$package.zip"
-          echo "3f945f0e28a0bb36b8502df28450a9b89080b3e2e90d831a48e89bd8830fc7d6f958e44097400167e2809945ed1e05cd54c42ac0a62bd08c457c0dd9f8307b99  $package.zip" | sha512sum -c -
-          unzip -q "$package.zip"
-          echo "GODOT_BIN=$PWD/$package/Godot_v${GODOT_VERSION}-stable_mono_linux.x86_64" >> "$GITHUB_ENV"
-      # Godot skips unchanged assets by checksum, so a partial hit reimports only what changed.
-      # It does not notice importer code changes, so their hash is part of the fallback prefix.
-      # `**/*.dvc` also matches the .dvc directory; Godot ignores Art/.
-      - name: Name the Godot import cache
-        id: import-key
-        run: echo "prefix=godot-import-${GODOT_VERSION}-${{ hashFiles('project.godot', 'addons/**', 'Tools/remap_shared_glb_textures.gd', 'Scripts/HarbourTileCodec.gd', 'Scripts/Main.TerrainMasks.cs', 'Scripts/Main.HarbourPages.cs') }}-" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        id: import
-        with:
-          path: |
-            .godot/*
-            !.godot/mono
-          key: ${{ steps.import-key.outputs.prefix }}${{ hashFiles('**/*.dvc', '**/*.import', '**/*.antmask', '!.dvc/**', '!Art/**') }}
-          restore-keys: ${{ steps.import-key.outputs.prefix }}
+          drive-credentials: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
       - name: Build, import and run the self-test shard
         run: ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test --shard=${{ matrix.shard }}
       - name: Check map guides
@@ -128,9 +41,9 @@ jobs:
         if: matrix.shard == 'core'
         run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --vehicle-check'
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: steps.import.outputs.cache-hit != 'true'
+        if: steps.setup.outputs.import-cache-hit != 'true'
         with:
           path: |
             .godot/*
             !.godot/mono
-          key: ${{ steps.import.outputs.cache-primary-key }}
+          key: ${{ steps.setup.outputs.import-cache-key }}
