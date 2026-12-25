@@ -692,13 +692,14 @@ public partial class Main
     }
 
     // Built on first use, after every lining is known. The long tunnels hold thousands of spans.
+    // Indexed a metre wide of the road, for the walls of the lining.
     private Dictionary<Vector2I,List<int>>? _shaTinTunnelCells;
+    private Dictionary<Vector2I,List<int>> ShaTinTunnelCells=>_shaTinTunnelCells??=ShaTinTerrainIndex(_shaTinTunnelSpans,1);
 
     private bool InsideShaTinTunnel(Vector3 position)
     {
         var at=new Vector2(position.X,position.Z);
-        _shaTinTunnelCells??=ShaTinTerrainIndex(_shaTinTunnelSpans,0);
-        if(!_shaTinTunnelCells.TryGetValue(ShaTinTerrainBin(at),out var near))return false;
+        if(!ShaTinTunnelCells.TryGetValue(ShaTinTerrainBin(at),out var near))return false;
         foreach(int span in near)
         {
             var (from,to,width)=_shaTinTunnelSpans[span];

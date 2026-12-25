@@ -187,9 +187,9 @@ public partial class Main
             void Vertex(Vector3 p,Vector3 normal,float x,float along,bool cap=false)
             {
                 p=SeatOnStreet(strip,along,p);
-                // Level with the flat city's ground, the asphalt would flicker through it, and a few
-                // centimetres below, it would disappear. Seat it just above.
-                if(p.Y>-.06f && p.Y<.012f && !DistrictGroundAt(new(p.X,p.Z)))p.Y=.012f;
+                // Level with the flat city's ground, the asphalt would flicker through it, and just
+                // below, it would disappear. Seat it just above. The ground opens where a road is 3.5 cm down.
+                if(p.Y>=-.035f && p.Y<.012f && !DistrictGroundAt(new(p.X,p.Z)))p.Y=.012f;
                 float paint=Mathf.Min(start?along:100,end?station[^1]-along:100);
                 floor.SetUV(new(x,along));floor.SetUV2(new(half,cap?0:paint));floor.SetNormal(normal);
                 floor.AddVertex(p-origin+Vector3.Up*(cap?.03f:.035f));

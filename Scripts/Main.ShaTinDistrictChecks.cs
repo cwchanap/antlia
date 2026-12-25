@@ -108,16 +108,38 @@ public partial class Main
         GD.Print("ANTILA_TSEUNG_KWAN_O_NETWORK_OK: Sau Mau Ping junction, Shun Lee ramp pitch, Junk Bay, road support, street names and 50/70/80 km/h postings");
     }
 
+    // The first bore ends inside the triangle and leaves a notch in it. The trim line of the second crosses the notch.
+    private static void CheckBoreTrim()
+    {
+        static BoreCut Bore(Rect2 plan,Vector3 from,Vector3 to)
+            =>new(new[]{plan.Position,new(plan.End.X,plan.Position.Y),plan.End,new(plan.Position.X,plan.End.Y)},plan,new[]{from,to});
+        var cuts=new List<BoreCut>
+        {
+            Bore(new(2.5f,-2,3,8),new(4,-1,-2),new(4,-1,6)),
+            Bore(new(-1,3.5f,3,3),new(-1,-6,5),new(2,-6,5))
+        };
+        float left=0;
+        foreach(var ring in TrimToBores(cuts,new(0,2,0),new(16,-2,0),new(0,-1,16)))
+        {
+            var corners=Geometry2D.TriangulatePolygon(ring);
+            if(corners.Length==0)throw new InvalidOperationException("The ground beside two bores cannot be triangulated");
+            for(int i=0;i<corners.Length;i+=3)
+                left+=Mathf.Abs((ring[corners[i+1]]-ring[corners[i]]).Cross(ring[corners[i+2]]-ring[corners[i]]))/2;
+        }
+        // The first takes 3 x 6 m of the 128 m2. The second lies too deep to take any.
+        if(Mathf.Abs(left-110)>.01f)throw new InvalidOperationException($"The ground beside two bores covers {left:0.00} m2, not 110");
+    }
+
     // Every lining has its ceiling, nothing stands inside it, inside a cut or in an open road alongside it,
     // and the retaining walls are solid.
     private void CheckDistrictBores()
     {
+        CheckBoreTrim();
         using var survey=new RoadSurvey(this);
         var space=GetWorld3D().DirectSpaceState;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         var buildings=new Vector3(float.PositiveInfinity,0,0);
         int lined=0,beside=0,clear=0,walls=0,bad=0;
-        var linings=ShaTinTerrainIndex(_shaTinTunnelSpans,1);
         // True where the span runs into or along a lining at about its height, so a wall could stand across it.
         bool Beside(Vector3 a,Vector3 b,float reach)
         {
@@ -127,7 +149,7 @@ public partial class Main
             {
                 var at=a.Lerp(b,t)+side*across;
                 var plan=new Vector2(at.X,at.Z);
-                if(linings.TryGetValue(ShaTinTerrainBin(plan),out var near) && near.Any(k=>
+                if(ShaTinTunnelCells.TryGetValue(ShaTinTerrainBin(plan),out var near) && near.Any(k=>
                 {
                     var (from,to,width)=_shaTinTunnelSpans[k];
                     var (floor,distance)=OnSpan(from,to,plan);

@@ -85,11 +85,10 @@ public partial class Main
     // walls, and gives each part its foot: the building's own, or the roof of the lining underneath.
     private IEnumerable<(float Start,float End,float Foot)> OverBores(Vector2 a,Vector2 b,float bottom,float top)
     {
-        _shaTinTunnelCells??=ShaTinTerrainIndex(_shaTinTunnelSpans,0);
         float Roof(Vector2 at)
         {
             float roof=bottom;
-            if(!_shaTinTunnelCells.TryGetValue(ShaTinTerrainBin(at),out var near))return roof;
+            if(!ShaTinTunnelCells.TryGetValue(ShaTinTerrainBin(at),out var near))return roof;
             foreach(int index in near)
             {
                 var (from,to,width)=_shaTinTunnelSpans[index];
@@ -113,7 +112,7 @@ public partial class Main
         var origin=new Vector2(a.X,a.Z);
         var ab=new Vector2(b.X,b.Z)-origin;var ac=new Vector2(c.X,c.Z)-origin;
         var bounds=new Rect2(origin,Vector2.Zero).Expand(origin+ab).Expand(origin+ac);
-        float twice=ab.Cross(ac);
+        float twice=ab.Cross(ac),reach=bounds.Size.Length()+1;
         var dry=new List<Vector2[]> {new[]{Vector2.Zero,ab,ac}};
         foreach(var cut in cuts)
         {
@@ -122,20 +121,18 @@ public partial class Main
             float first=a.Y-cut.Floor(origin);
             float second=b.Y-cut.Floor(origin+ab)-first,third=c.Y-cut.Floor(origin+ac)-first;
             var slope=new Vector2(second*ac.Y-third*ab.Y,ab.X*third-ac.X*second)/twice;
-            float level=ShaTinTrimHeight-first;
+            float level=ShaTinTrimHeight-first,steep=slope.Length();
+            // The side of the trim line where the face is below the ceiling. A ring can be concave after the first cut.
+            var up=steep>1e-4f?slope/steep:Vector2.Right;
+            var on=up*(steep>1e-4f?Mathf.Clamp(level/steep,-reach,reach):level<0?-reach:reach);
+            var back=up*(2*reach);var side=back.Orthogonal();
+            var low=new[]{on-side,on+side,on+side-back,on-side-back};
             var outline=cut.Outline.Select(p=>p-origin).ToArray();
             var next=new List<Vector2[]>();
             foreach(var ring in dry)
             {
-                List<Vector2> above=new(),below=ring.ToList();
-                if(slope.LengthSquared()>1e-8f)
-                {
-                    var on=slope*(level/slope.LengthSquared());
-                    (above,below)=SplitConvex(below,on,on+slope.Orthogonal());
-                }
-                else if(level<0)(above,below)=(below,above);
-                if(below.Count>=3)next.AddRange(Geometry2D.ClipPolygons(below.ToArray(),outline));
-                if(above.Count>=3)next.Add(above.ToArray());
+                foreach(var below in Geometry2D.IntersectPolygons(ring,low))next.AddRange(Geometry2D.ClipPolygons(below,outline));
+                next.AddRange(Geometry2D.ClipPolygons(ring,low));
             }
             dry=next;
         }
