@@ -562,19 +562,20 @@ class UnitTest(unittest.TestCase):
                 drive(**access)
 
     def test_access_limits_on_retained_roads(self):
-        area = import_sha_tin_district.area()
-        records = {int(row["ROAD_ROUTE_ID"]) for rows in area.survey["access"].values() for row in rows}
-        self.assertGreater(len(records & area.kept.keys()), 200, "access records of the retained roads")
-        turns = {tuple(row[1:]) for row in area.survey["prohibited_turns"]}
-        self.assertGreater(sum(area.kept.keys() >= set(turn) for turn in turns), 2000, "turns between retained roads")
-        # The first and fifth circuits run through Tai Wai on streets that the game already had.
-        for i in (58101, 164488):
-            for bound in ("0", "1", "-1"):
-                limit = dict(ROAD_ROUTE_ID=str(i), BOUND=bound, MAX_HEIGHT="4.2m")
-                access = area.survey["access"] | dict(VEHICLE_RESTRICTION=[limit])
-                closed = dataclasses.replace(area, survey=area.survey | dict(access=access))
-                with self.subTest(section=i, bound=bound), self.assertRaisesRegex(ValueError, "cannot follow"):
-                    network.Traffic(closed).circuits()
+        # Circuits through Tai Wai, Sau Mau Ping, Ma On Shan and Choi Hung use streets that the game already had.
+        for importer, sections in (import_sha_tin_district, (58101, 164488)), (import_sai_kung, (100164, 61642, 102855)):
+            area = importer.area()
+            records = {int(row["ROAD_ROUTE_ID"]) for rows in area.survey["access"].values() for row in rows}
+            self.assertGreater(len(records & area.kept.keys()), 200, "access records of the retained roads")
+            turns = {tuple(row[1:]) for row in area.survey["prohibited_turns"]}
+            self.assertGreater(sum(area.kept.keys() >= set(turn) for turn in turns), 2000, "turns between retained roads")
+            for i in sections:
+                for bound in ("0", "1", "-1"):
+                    limit = dict(ROAD_ROUTE_ID=str(i), BOUND=bound, MAX_HEIGHT="4.2m")
+                    access = area.survey["access"] | dict(VEHICLE_RESTRICTION=[limit])
+                    closed = dataclasses.replace(area, survey=area.survey | dict(access=access))
+                    with self.subTest(section=i, bound=bound), self.assertRaisesRegex(ValueError, "cannot follow"):
+                        network.Traffic(closed).circuits()
 
     def test_long_turn_bans(self):
         area = import_sha_tin_district.area()
