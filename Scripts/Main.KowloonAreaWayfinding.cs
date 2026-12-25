@@ -122,7 +122,7 @@ public partial class Main
             AddSign("SaiKungRoundabout","TD_60481",170,-7,5.6f,true,("↖ 北潭涌","↖ Pak Tam Chung"),("↑ 西貢市中心","↑ Sai Kung Town"));
             AddSign("MaOnShanApproach","TD_60496",460,-7,5.1f,true,("馬鞍山","Ma On Shan"));
             AddSign("SaiKungLeaving","TD_60964",110,-7,5.1f,true,("西貢","Sai Kung"));
-            AddSign("NganYingTurn","TD_101408",55,-7,5.6f,true,("↖ 清水灣","↖ Clear Water Bay"),("↗ 彩虹","↗ Choi Hung"));
+            AddSign("NganYingTurn","TD_101408",27,-7,5.6f,true,("↖ 清水灣","↖ Clear Water Bay"),("↗ 彩虹","↗ Choi Hung"));
             AddSign("HkustTurn","TD_101597",900,-7,5.7f,true,("↗ 香港科技大學","↗ HKUST"),("↑ 彩虹","↑ Choi Hung"));
             AddSign("TaiAuMunTurn","-TD_100807",215,-7,5.6f,true,("↗ 清水灣","↗ Clear Water Bay"));
             AddSign("WongShekTurn","-TD_61852",350,-7,5.7f,true,("↖ 黃石","↖ Wong Shek"),("↑ 萬宜水庫","↑ High Island Reservoir"));
