@@ -95,7 +95,7 @@ The driving screen keeps to icons and short figures: the next stop or street in 
 | Escape | Pause / resume a drive; on other screens, go back one level |
 | Tab | End the route early and show its results; from a free or guided drive, return to the Free drive screen; from the results, return to the route list |
 | R | Reset to your chosen Free drive start, restart or repeat a service, or leave a guided drive for the selected service |
-| F12 | Save the current view to `evidence/` |
+| F12 | Save the current view to `evidence/`. A released build saves to `%APPDATA%\Godot\app_userdata\Antila - Kowloon Bus\screenshots` |
 
 Traffic lights control fourteen junctions: ten on Nathan Road from Peking Road to Jordan Road, plus Canton / Haiphong, Canton / Austin, Chatham / Granville and Chatham / Mody. Brake behind the white stop line on red or red-and-amber; amber means stop if safe. The signal pill on the HUD shows the next applicable signal's lamps and its distance from the bus nose. Taxis wait at signals; the bus remains under your control, with red-light crossings recorded on the results screen.
 
@@ -310,7 +310,7 @@ Pull requests, pushes to `main` and manual runs of **Game build and self-test** 
 
 ## Windows releases
 
-**Weekly Windows release** builds a Windows x86-64 zip every Monday at 08:17 Hong Kong time and publishes it on the [releases page](https://github.com/cwchanap/antlia/releases). A scheduled run is skipped when `main` has not changed since the last release. Run the workflow by hand in GitHub Actions to release at any time; a manual run on another branch builds and tests the zip without publishing it. Before publishing, a Windows runner starts the packaged game and runs `--route-check`.
+**Weekly Windows release** builds a Windows x86-64 zip every Monday at 08:17 Hong Kong time and publishes it on the [releases page](https://github.com/cwchanap/antlia/releases). A scheduled run is skipped when `main` has not changed since the last release. Run the workflow by hand in GitHub Actions to release at any time; a manual run on another branch builds and tests the zip without publishing it. Before publishing, a Windows runner starts the packaged game and runs `--loading-check` and `--route-check`.
 
 Unzip and run `Antila\Antila.exe`. The build is unsigned, so Windows SmartScreen may ask for confirmation. The export preset is `export_presets.cfg`. Exports leave out folders marked `.gdignore`, so the font and icons read at run time carry `importer="keep"` sidecars; a new icon needs one too.
 
