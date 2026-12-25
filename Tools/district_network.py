@@ -167,7 +167,9 @@ class Traffic:
         # The stock bus fits a 4.6 m clearance and an 11 m length limit.
         banned += [row for row in survey["access"]["VEHICLE_RESTRICTION"]
                    if any(float(row.get(k, "99").rstrip("m ")) < v for k, v in (("MAX_HEIGHT", 4.6), ("MAX_LENGTH", 11), ("MAX_WEIGHT", 24)))]
-        closed = {way*int(row["ROAD_ROUTE_ID"]) for row in banned for way in (1, -1) if row["BOUND"] in ("0", str(way))}
+        # Most retained roads run against TD's point order, so a limit on one bound closes them both ways.
+        closed = {way*i for i, bound in ((int(row["ROAD_ROUTE_ID"]), row["BOUND"]) for row in banned) for way in (1, -1)
+                  if i in self.area.kept or bound in ("0", str(way))}
         longer = [row[1:] for row in survey["prohibited_turns"] if len(row) > 3]
         for stops in self.area.drives:
             outward, homeward = (self.trace(list(arm)) for arm in stops)

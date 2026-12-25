@@ -4,6 +4,7 @@ The checks also cover the retained eastern roads and the terrain, water and coas
 areas share. Run from anywhere with the geodata environment. No network or game is needed.
 """
 from collections import defaultdict
+import dataclasses
 from functools import cache
 from itertools import combinations, pairwise
 import math
@@ -24,6 +25,7 @@ import district_ground as ground
 import district_network as network
 from fetch_district_survey import access_record
 from import_map import ORIGIN
+import import_sha_tin_district
 from import_sha_tin_district import SHOULDERS
 
 # Everything the three importers read from Data. They must not need a previous bake.
@@ -522,6 +524,21 @@ class UnitTest(unittest.TestCase):
                        dict(VEHICLE_RESTRICTION=[section | dict(MAX_LENGTH="10")])):
             with self.assertRaisesRegex(ValueError, "cannot follow"):
                 drive(**access)
+
+    def test_access_limits_on_retained_roads(self):
+        area = import_sha_tin_district.area()
+        records = {int(row["ROAD_ROUTE_ID"]) for rows in area.survey["access"].values() for row in rows}
+        self.assertGreater(len(records & area.kept.keys()), 200, "access records of the retained roads")
+        turns = {tuple(row[1:]) for row in area.survey["prohibited_turns"]}
+        self.assertGreater(sum(area.kept.keys() >= set(turn) for turn in turns), 2000, "turns between retained roads")
+        # The first and fifth circuits run through Tai Wai on streets that the game already had.
+        for i in (58101, 164488):
+            for bound in ("0", "1", "-1"):
+                limit = dict(ROAD_ROUTE_ID=str(i), BOUND=bound, MAX_HEIGHT="4.2m")
+                access = area.survey["access"] | dict(VEHICLE_RESTRICTION=[limit])
+                closed = dataclasses.replace(area, survey=area.survey | dict(access=access))
+                with self.subTest(section=i, bound=bound), self.assertRaisesRegex(ValueError, "cannot follow"):
+                    network.Traffic(closed).circuits()
 
     def test_verges_under_decks(self):
         old = {1: network.Kept(network.points_line([(5, 0, 0), (5, 0, 20)]), 7, 0)}

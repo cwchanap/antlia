@@ -139,7 +139,7 @@ public partial class Main
         var space=GetWorld3D().DirectSpaceState;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         var buildings=new Vector3(float.PositiveInfinity,0,0);
-        int lined=0,beside=0,clear=0,walls=0,bad=0;
+        int lined=0,beside=0,clear=0,walls=0,lanes=0,bad=0;
         // True where the span runs into or along a lining at about its height, so a wall could stand across it.
         bool Beside(Vector3 a,Vector3 b,float reach)
         {
@@ -158,6 +158,8 @@ public partial class Main
             }
             return false;
         }
+        // True where another road's lining carries on from this end.
+        bool OtherLining(Vector3 end)=>_shaTinTunnelSpans.Count(s=>s.From.DistanceTo(end)<.01f || s.To.DistanceTo(end)<.01f)>1;
         void Fail(string message){if(bad++<60)GD.Print("ANTILA_DISTRICT_BORE_FAULT: "+message);}
         (string Name,Vector3 At) Hit(Vector3 from,Vector3 to)
         {
@@ -186,6 +188,22 @@ public partial class Main
                     bool roofed=name.StartsWith("ShaTinCeiling_",StringComparison.Ordinal) && Mathf.Abs(at.Y-middle.Y-ShaTinTunnelHeight)<=.05f;
                     if(InsideShaTinTunnel(middle+Vector3.Up*2)!=covered || (covered?!roofed:own))
                         Fail($"{id} span {i} at {middle}, lined={covered}, overhead {name} at y={at.Y:0.00}");
+                }
+                // The outer lanes of a bend lie past the ends of both spans. A portal has only one.
+                if(covered)foreach(int end in new[]{i,i+1})
+                {
+                    if(end==i && i>lining.First)continue; // the same joint as the end of the last span
+                    bool joint=end>lining.First && end<lining.Last;
+                    var on=(b-a).Slide(Vector3.Up).Normalized();
+                    if(joint)on=(on+(p[end+1]-p[end]).Slide(Vector3.Up).Normalized()).Normalized();
+                    foreach(int sign in new[]{-1,1})
+                    {
+                        var lane=p[end]+on.Cross(Vector3.Up)*(sign*(road.Width/2-.3f))+Vector3.Up*2;
+                        if(!joint)lane+=on*(end==i?-.05f:.05f);
+                        if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])))
+                            Fail($"{id} {(joint?"bend":"portal")} {end}: the outer lane at {lane} is {(joint?"not ":"")}taken as covered");
+                        lanes++;
+                    }
                 }
                 bool alongside=!covered && (bore || !road.Tunnel) && Beside(a,b,road.Width/2-.3f);
                 if(!covered && !sunk && !alongside)continue;
@@ -225,7 +243,7 @@ public partial class Main
             }
         PrepareWorldAt(Bus.Position);
         if(bad>0)throw new Exception($"Found {bad} faults in the district tunnels and cuts");
-        GD.Print($"ANTILA_DISTRICT_BORES_OK: {_districtBores.Count} tunnel roads, {lined} lined spans, {beside} open spans beside a lining, {clear} rays through bores and cuts, {walls} along retaining walls");
+        GD.Print($"ANTILA_DISTRICT_BORES_OK: {_districtBores.Count} tunnel roads, {lined} lined spans, {beside} open spans beside a lining, {lanes} outer lanes at bends and portals, {clear} rays through bores and cuts, {walls} along retaining walls");
     }
 
     private void CheckDistrictRoads(IEnumerable<string> ids,IEnumerable<(int Upper,int Lower,Vector2 Point)> crossings,

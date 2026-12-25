@@ -10,9 +10,9 @@ import import_sun_tin_wai as estate
 
 PREFIX = "sha-tin-district"
 SOURCES = {
-    "sha-tin-district-source": "052bcbd1fd35ea5c3563d7d155ee2b06f2e38c081248fe80e102382f207b9b11",
+    "sha-tin-district-source": "333e737b211d5eddfb84955a8310af4854e4fb29a3863bdc62467b83f71d4a7e",
     "sha-tin-district-building-source": "789632e64a407678c7a40708041dafed3094cb0515d87465270dec4a318e904a",
-    "sai-kung-source": "aee4ac0c91b4c5532135157063a44f83007f828f5ee96495ffa6c682ce091c56",  # for the roads that lead on into Sai Kung
+    "sai-kung-source": "174ddd03714900c278e820470612baebf9401b60e74d06c52e8bfcb262f5ff17",  # for the roads that lead on into Sai Kung
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
