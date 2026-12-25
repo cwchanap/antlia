@@ -1,0 +1,121 @@
+name: Weekly Windows release
+on:
+  schedule:
+    - cron: "17 0 * * 1" # Mondays 08:17 Hong Kong time
+  workflow_dispatch:
+  pull_request: # temporary: verifies this workflow before merge
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - name: Skip a scheduled run with nothing new
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '[.[] | select(.tag_name | startswith("weekly-"))][0].tag_name // empty')
+            if [[ -n "$latest" ]] && [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$latest" --jq .sha)" == "$GITHUB_SHA" ]]; then
+              echo "::notice::$latest already has this commit; nothing to release."
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-game
+        with:
+          drive-credentials: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
+      - name: Install Windows export templates
+        working-directory: ${{ runner.temp }}
+        run: |
+          package=Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz
+          curl --retry 3 -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$package"
+          echo "8a250be6faf45fd3e590d2c5f68c7a77a7b0a6c2c97cd67cf5322ca9cecec66e8b37749e2544dfa3b03bab18d38e58532561b3d8a27e19be2e0097d9977cfeec  $package" | sha512sum -c -
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono"
+          mkdir -p "$templates"
+          unzip -q -j "$package" 'templates/windows_*_x86_64*' templates/version.txt -d "$templates"
+          rm "$package"
+      - name: Build, import and export
+        run: |
+          dotnet build Antila.csproj --nologo
+          "$GODOT_BIN" --headless --editor --path . --import --quit > /dev/null
+          mkdir -p build/Antila
+          "$GODOT_BIN" --headless --path . --export-release "Windows Desktop" build/Antila/Antila.exe
+          test -s build/Antila/Antila.exe && test -s build/Antila/Antila.pck && test -s build/Antila/data_Antila_windows_x86_64/Antila.dll
+      - name: Package
+        run: |
+          cp README.md build/Antila/
+          cp Assets/Fonts/OFL.txt build/Antila/LICENSE-Cabin-font.txt
+          cp Assets/Icons/LICENSE build/Antila/LICENSE-Lucide-icons.txt
+          (cd build && zip -qr Antila-windows-x86_64.zip Antila)
+          du -sh build/Antila build/Antila-windows-x86_64.zip
+          # GitHub refuses release files of 2 GiB or more.
+          if (( $(stat -c %s build/Antila-windows-x86_64.zip) >= 2147483648 )); then
+            echo "::error::The zip is too large for a GitHub release asset."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: build/Antila-windows-x86_64.zip
+          compression-level: 0
+          retention-days: 3
+
+  smoke:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+      - name: Drive a route with the packaged game
+        shell: bash
+        run: |
+          7z x -y Antila-windows-x86_64.zip > /dev/null
+          status=0
+          ./Antila/Antila.exe --headless --fixed-fps 60 --single-threaded-scene -- --route-check > smoke.log 2>&1 || status=$?
+          cat smoke.log
+          if (( status != 0 )) || ! grep -q ANTILA_ROUTE_CHECKS_OK smoke.log; then
+            echo "::error::The packaged game failed the route check (exit $status)."
+            exit 1
+          fi
+
+  publish:
+    needs: [build, smoke]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="weekly-$(date -u +%F).$GITHUB_RUN_NUMBER"
+          gh release create "$tag" Antila-windows-x86_64.zip --target "$GITHUB_SHA" \
+            --title "Antila $tag" --generate-notes \
+            --notes "Windows 64-bit. Unzip and run \`Antila\\Antila.exe\`. The build is unsigned, so Windows SmartScreen may ask you to confirm."
