@@ -174,10 +174,10 @@ class Traffic:
         for stops in self.area.drives:
             outward, homeward = (self.trace(list(arm)) for arm in stops)
             lap = outward + homeward
-            ids = [abs(a) for a in lap + lap[:2]]
+            ids = [abs(a) for a in lap]*2
             if any(b not in self.moves[a] for a, b in pairwise(lap + lap[:1])):
                 raise ValueError(f"The arms of the drive from {lap[0]} do not meet")
-            if closed & set(lap) or any(ids[k:k+3] in longer for k in range(len(lap))):
+            if closed & set(lap) or any(ids[k:k+len(turn)] == turn for turn in longer for k in range(len(lap))):
                 raise ValueError(f"A bus cannot follow the drive from {lap[0]}")
             drives.append([outward, homeward])
         return drives

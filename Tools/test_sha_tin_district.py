@@ -540,6 +540,17 @@ class UnitTest(unittest.TestCase):
                 with self.subTest(section=i, bound=bound), self.assertRaisesRegex(ValueError, "cannot follow"):
                     network.Traffic(closed).circuits()
 
+    def test_long_turn_bans(self):
+        area = import_sha_tin_district.area()
+        lap = [abs(a) for arm in table("sha-tin-district")["drives"][0] for a in arm]
+        # TD bans some turns over five sections. The second span runs from the end of the lap into its start.
+        for size in (3, 5):
+            for start in (0, len(lap)-size+1):
+                turn = (lap*2)[start:start+size]
+                banned = dataclasses.replace(area, survey=area.survey | dict(prohibited_turns=area.survey["prohibited_turns"] + [[0, *turn]]))
+                with self.subTest(turn=turn), self.assertRaisesRegex(ValueError, "cannot follow"):
+                    network.Traffic(banned).circuits()
+
     def test_verges_under_decks(self):
         old = {1: network.Kept(network.points_line([(5, 0, 0), (5, 0, 20)]), 7, 0)}
         # Only a high deck keeps both rails over the street it crosses.
