@@ -186,12 +186,15 @@ public partial class Main
             var line=HarbourRoads[arm.Index].Points;
             int step=from==0?1:-1,i=from;
             bool street=true;
-            while(i+step>=0 && i+step<line.Count && Mathf.Abs(arm.Station[i]-arm.Station[from])<reach)
+            float Far(int k)=>Mathf.Abs(arm.Station[k]-arm.Station[from]);
+            while(i+step>=0 && i+step<line.Count && Far(i)<reach)
             {
                 street&=arm.Spans[Math.Min(i,i+step)]==DistrictSpan.Street;
                 i+=step;
             }
-            return (line[i].Y,street);
+            // The reach mostly ends between two points.
+            float past=i==from?0:Mathf.Max(0,Far(i)-reach);
+            return (past>0?Mathf.Lerp(line[i].Y,line[i-step].Y,past/(Far(i)-Far(i-step))):line[i].Y,street);
         }
         bool Level(float reach)
         {
@@ -206,10 +209,11 @@ public partial class Main
         int side=right.X*toOther.X+right.Z*toOther.Y>0?1:-1;
         var (spans,_,cells)=EveryRoadSpan();
         var widths=new List<(int Point,float Extra)>();
-        for(int i=0;i<points.Count;i++)
+        // Outward from the node. The flare closes at the first point past it.
+        for(int i=end,step=end==0?1:-1;i>=0 && i<points.Count;i+=step)
         {
             float u=(end==0?strip.Station[i]:length-strip.Station[i])-corner;
-            if(u>=tangent)continue;
+            if(u>=tangent){widths.Add((i,0));break;}
             // From where the arc leaves the other road's edge the width is held: the rest lies on that road. At corners
             // sharper than 60 degrees a notch stays open between the two arms, clear of the buildings there.
             float back=Mathf.Max(u,tangent*Mathf.Cos(angle))-tangent;
@@ -227,11 +231,8 @@ public partial class Main
         }
         Vector3 Kerb((int Point,float Extra) row,float part)=>points[row.Point]+strip.Right[row.Point]*side*(half+row.Extra*part);
         for(int k=0;k<widths.Count;k++)
-        {
-            var row=widths[k];var next=widths[Math.Min(k+1,widths.Count-1)];
             foreach(float part in new[]{.5f,1})
-                if(Crosses(Kerb(row,part)) || Crosses((Kerb(row,part)+Kerb(next,part))/2))return;
-        }
+                if(widths[k].Extra>0 && Crosses(Kerb(widths[k],part)) || k>0 && Crosses((Kerb(widths[k-1],part)+Kerb(widths[k],part))/2))return;
         foreach(var (i,extra) in widths)
             strip.Flare[i]=side<0?new(Mathf.Max(extra,strip.Flare[i].X),strip.Flare[i].Y):new(strip.Flare[i].X,Mathf.Max(extra,strip.Flare[i].Y));
     }
@@ -415,6 +416,8 @@ public partial class Main
         }
         BuildDistrictWalls(district,concrete);
         GD.Print($"ANTILA_DISTRICT_STREETS: {strips.Count} streets in {pieces.Length} pieces, {_districtBores.Count} tunnel roads and {_districtWalls.Count} retaining walls");
+        // Only the test drives read them later.
+        if(!SelfTest)strips.Clear();
     }
 
     private void RegisterDistrictLamps(DistrictPiece[] tile)

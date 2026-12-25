@@ -3,7 +3,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
-    <!-- Godot runs the Debug build, whose world building and checks take much longer without this. -->
+    <!-- Godot runs the Debug build, whose world building and checks take much longer without this.
+         To step through it in a debugger, build with -p:Optimize=false. -->
     <Optimize>true</Optimize>
   </PropertyGroup>
   <!-- Archived review scripts can contain old copies of the game's partial classes. -->
