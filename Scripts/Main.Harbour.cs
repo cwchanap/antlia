@@ -443,7 +443,6 @@ public partial class Main
         var displacedLocal=new List<(Vector3 Position,float Radius,Node3D Node,string Kind,int District)>();
         var chingCandidates=new List<(Vector3 Position,float Radius,Node3D Node,string Kind,int District,bool OnGrade)>();
         bool placingBeacon=false,placingLocal=false;
-        var clearOfSigns=ClearOfSpans(_signSights.ToArray(),.3f);
         void RegisterDetail(Vector3 p,float radius,Node3D? node,string kind,int district=-1,float yaw=0,float scale=1)
         {
             int id=_islandDetails.Count;_islandDetails.Add((p,radius));
@@ -451,8 +450,8 @@ public partial class Main
             AddHarbourSceneryBounds(detailsByCell,new Rect2(at,Vector2.Zero).Grow(radius+4),id);
             bool beacon=!placingBeacon && beaconIndexes.Count>0 && !ClearRoads(at,radius,beaconByCell);
             bool local=!placingLocal && localIndexes.Count>0 && !ClearRoads(at,radius,localRoadsByCell);
-            // District roads arrive after the retained layout: what stands on one, or over its cut, goes, and so does a lamp in front of a road sign.
-            bool onGrade=!ClearRoads(at,Mathf.Min(radius,1.5f),districtByCell) || kind=="lamp" && !clearOfSigns(at) ||
+            // District roads arrive after the retained layout: what stands on one, or over its cut, goes.
+            bool onGrade=!ClearRoads(at,Mathf.Min(radius,1.5f),districtByCell) ||
                 chingCheungIndexes.Count>0 && !ClearRoads(at,radius,chingCheungByCell);
             bool ching=onGrade || chingDecksByCell.ContainsKey(HarbourSceneryCellKey(at));
             // Only the candidates for removal or exact flyover intersection need a live model here.
