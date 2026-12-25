@@ -720,7 +720,10 @@ public partial class Main : Node3D
     private async void Capture()
     {
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-        string path=ProjectSettings.GlobalizePath($"res://evidence/{(CabView?"cab":"chase")}.png");
+        // An exported game has no writable project folder.
+        string folder=ProjectSettings.GlobalizePath(OS.HasFeature("editor")?"res://evidence":"user://screenshots");
+        DirAccess.MakeDirRecursiveAbsolute(folder);
+        string path=$"{folder}/{(CabView?"cab":"chase")}.png";
         GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print("CAPTURE_SAVED: "+path);
     }

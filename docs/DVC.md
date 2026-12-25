@@ -59,7 +59,7 @@ Keep the Actions secret `GDRIVE_CREDENTIALS_DATA` as raw Viewer JSON. The restor
 
 ### Updating CI dependencies
 
-Pin actions to full commit SHAs and record the release tags in comments. When updating uv, also update the SHA-256 checksum for the Linux x86_64 release archive in `.github/actions/setup-game/action.yml`, which the CI and release workflows share.
+Pin actions to full commit SHAs and record the release tags in comments. When updating uv, also update the SHA-256 checksum for the Linux x86_64 release archive in `.github/actions/setup-game/action.yml`, which the CI and release workflows share. A Godot upgrade changes the editor checksum there and the export template checksum in `.github/workflows/release.yml`.
 
 Edit `requirements-dvc.in` and regenerate the lock with the uv version pinned in CI. The lock also constrains setuptools for the source build of `antlr4-python3-runtime`.
 
