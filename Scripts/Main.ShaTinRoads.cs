@@ -764,7 +764,8 @@ public partial class Main
         using var data=JsonDocument.Parse(FileAccess.GetFileAsBytes(ShaTinProfilePath));
         var rows=data.RootElement.GetProperty("roads");
         if(rows.GetArrayLength()!=_shaTinRoads.Count || rows.EnumerateArray().Zip(_shaTinRoads).Any(pair=>
-            "TD_"+pair.First.GetProperty("id").GetInt32()!=pair.Second.Id || pair.First.GetProperty("points").GetArrayLength()!=pair.Second.Points.Count ||
+            "TD_"+pair.First.GetProperty("id").GetInt32()!=pair.Second.Id || pair.First.GetProperty("level").GetInt32()!=pair.Second.SourceLevel ||
+            Mathf.Abs(pair.First.GetProperty("width").GetSingle()-pair.Second.Width)>.001f || pair.First.GetProperty("points").GetArrayLength()!=pair.Second.Points.Count ||
             pair.First.GetProperty("points").EnumerateArray().Zip(pair.Second.Points).Any(p=>
                 new Vector3(p.First[0].GetSingle(),p.First[1].GetSingle(),p.First[2].GetSingle()).DistanceTo(p.Second)>.01f)))
             throw new Exception("Stale Sha Tin road profiles; run --sha-tin-profiles-bake, then rebake the district");

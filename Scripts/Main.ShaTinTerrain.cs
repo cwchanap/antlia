@@ -98,7 +98,8 @@ public partial class Main
         var sunTinWai=extension.RootElement;
         LoadSunTinWai(sunTinWai);
         LoadShaTinRoads(sunTinWai.GetProperty("roads"));
-        if(!HasShaTinRoads)return;
+        // The profile bake needs no more than these roads. The district is still laid against the old profiles.
+        if(!HasShaTinRoads || OS.GetCmdlineUserArgs().Contains("--sha-tin-profiles-bake"))return;
         if(_harbourRoutes.Count!=ShaTinDriveIndex || _harbourRouteSources.Count!=ShaTinDriveIndex)
             throw new Exception("The Sha Tin route must follow the retained free drives");
         _harbourRoutes.Add((ShaTinDriveName,SourcePath(_shaTinOutwardIds)));
