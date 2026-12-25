@@ -9,7 +9,7 @@ from district_scenery import compile_scenery
 
 PREFIX = "sai-kung"
 SOURCES = {
-    "sai-kung-source": "aee4ac0c91b4c5532135157063a44f83007f828f5ee96495ffa6c682ce091c56",
+    "sai-kung-source": "174ddd03714900c278e820470612baebf9401b60e74d06c52e8bfcb262f5ff17",
     "sai-kung-building-source": "f3f2517fc7668889c6e2cd62e3fe7380dc47c77241b2c87110d7e38ef207e869",
 }
 # The signed sections that fix each guided circuit, out and back.
@@ -18,7 +18,7 @@ DRIVES = (
     ((100300, -100298), (100878, 100952)),  # Hang Hau and Po Lam
     ((101838, 278146), (278155, 100663, 100614)),  # Tiu Keng Leng and LOHAS Park
     ((100733, 100164), (-100158, -100739)),  # Po Lam and Sau Mau Ping
-    ((60674, 61630, 61642), (-61641, 62383)),  # Sai Kung Town and Ma On Shan
+    ((60674, 61642), (-61641, 62383)),  # Sai Kung Town and Ma On Shan
     ((100830, 101632, 101662), (101635, 284077)),  # HKUST and Clear Water Bay
     ((-61852, 61572), (61863, -62195)),  # Pak Tam Chung and Wong Shek
     ((62041, -102854), (102855, 60671)),  # Pak Sha Wan and Choi Hung

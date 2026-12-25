@@ -47,7 +47,7 @@ The network covers Sai Kung District: Tseung Kwan O with Hang Hau, Po Lam, Tiu K
 
 The 845 sections of the earlier Tseung Kwan O package are all here with the same lengths and widths. Some of their heights changed, because they are now fitted to the surveyed ground.
 
-The eight circuits follow one-way directions, prohibited turns and bus access records. Free drive does not enforce turn or access restrictions.
+The eight circuits follow one-way directions, prohibited turns and bus access records, also on the retained roads that they use. Free drive does not enforce turn or access restrictions.
 
 ## Sources
 
@@ -55,7 +55,7 @@ Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/
 
 | Extract | Content | SHA-256 |
 | --- | --- | --- |
-| [sai-kung-source.json](../Data/sai-kung-source.json) | [HAD district boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0), [TD centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) (2,111 sections), 688 prohibited turns, speed postings on 187 sections, 101 prohibitions, 20 vehicle restrictions | `aee4ac0c91b4c5532135157063a44f83007f828f5ee96495ffa6c682ce091c56` |
+| [sai-kung-source.json](../Data/sai-kung-source.json) | [HAD district boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0), [TD centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) (2,111 sections), speed postings on 187 sections. For these and the retained roads: 4,737 prohibited turns, 729 prohibitions, 173 vehicle restrictions | `174ddd03714900c278e820470612baebf9401b60e74d06c52e8bfcb262f5ff17` |
 | [sai-kung-building-source.json](../Data/sai-kung-building-source.json) | 15,695 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0) | `f3f2517fc7668889c6e2cd62e3fe7380dc47c77241b2c87110d7e38ef207e869` |
 
 The terrain, water and coast come from the two extracts shared with Sha Tin, and the TD route archives are the same edition. See [Sha Tin sources](SHA_TIN_DISTRICT.md#sources).
