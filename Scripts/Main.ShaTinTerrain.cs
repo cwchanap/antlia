@@ -111,7 +111,7 @@ public partial class Main
 
     private void BuildShaTinCountryside()
     {
-        if(_lionRockSurvey==null)return;
+        if(_lionRockSurvey==null){BuildKowloonAreaWayfinding();return;}
         // Defer all models until the first drive.
         using var district=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-scenery.json"));
         using var east=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/tseung-kwan-o-scenery.json"));

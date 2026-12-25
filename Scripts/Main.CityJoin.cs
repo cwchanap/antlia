@@ -298,26 +298,38 @@ public partial class Main
     // Triangles that fill the area between rings and have no corners besides theirs.
     private static IEnumerable<Vector2[]> FillRings(Vector2[][] rings)
     {
-        var at=rings.SelectMany(ring=>ring).ToArray();
+        // Rings that touch share the corner there.
+        var at=new List<Vector2>();
+        int Corner(Vector2 p)
+        {
+            int known=at.FindIndex(other=>other.DistanceTo(p)<.001f);
+            if(known<0){known=at.Count;at.Add(p);}
+            return known;
+        }
         var lines=new List<(int A,int B)>();
         foreach(var ring in rings)
+        for(int i=0;i<ring.Length;i++)
         {
-            int first=lines.Count;
-            for(int i=0;i<ring.Length;i++)lines.Add((first+i,first+(i+1)%ring.Length));
+            int a=Corner(ring[i]),b=Corner(ring[(i+1)%ring.Length]);
+            if(a!=b && !lines.Contains((a,b)) && !lines.Contains((b,a)))lines.Add((a,b));
         }
         bool Inside(Vector2 p)=>rings.Count(ring=>InsideRing(ring,p))%2==1;
         double Side(int a,int b,int p)=>((double)at[b].X-at[a].X)*((double)at[p].Y-at[a].Y)-((double)at[b].Y-at[a].Y)*((double)at[p].X-at[a].X);
         bool Cross(int a,int b,int c,int d)=>a!=c && a!=d && b!=c && b!=d && Side(a,b,c)>0!=Side(a,b,d)>0 && Side(c,d,a)>0!=Side(c,d,b)>0;
         bool Touches(int a,int b,int p)=>p!=a && p!=b && Geometry2D.GetClosestPointToSegment(at[p],at[a],at[b]).DistanceTo(at[p])<.001f;
-        var corners=Enumerable.Range(0,at.Length).ToArray();
+        bool Within(int a,int b,int c,int p)
+        {
+            double ab=Side(a,b,p),bc=Side(b,c,p),ca=Side(c,a,p);
+            return ab>=0 && bc>=0 && ca>=0 || ab<=0 && bc<=0 && ca<=0;
+        }
+        var corners=Enumerable.Range(0,at.Count).ToArray();
         // The shortest lines that cross no other one leave only triangles.
         foreach(var (a,b) in corners.SelectMany(a=>corners.Skip(a+1).Select(b=>(a,b))).OrderBy(line=>at[line.a].DistanceSquaredTo(at[line.b])).ToArray())
             if(Inside((at[a]+at[b])/2) && !lines.Contains((a,b)) && !lines.Contains((b,a)) &&
                 !corners.Any(p=>Touches(a,b,p)) && !lines.Any(line=>Cross(a,b,line.A,line.B)))lines.Add((a,b));
         var next=lines.Select(line=>(Low:Math.Min(line.A,line.B),High:Math.Max(line.A,line.B))).ToLookup(line=>line.Low,line=>line.High);
         foreach(int a in corners)foreach(int b in next[a])foreach(int c in next[b].Intersect(next[a]))
-            if(Inside((at[a]+at[b]+at[c])/3) && !corners.Any(p=>p!=a && p!=b && p!=c &&
-                Side(a,b,p)>0==Side(b,c,p)>0 && Side(b,c,p)>0==Side(c,a,p)>0))yield return new[]{at[a],at[b],at[c]};
+            if(Inside((at[a]+at[b]+at[c])/3) && !corners.Any(p=>p!=a && p!=b && p!=c && Within(a,b,c,p)))yield return new[]{at[a],at[b],at[c]};
     }
 
     // Opens the flat ground where a district road runs below it. The faces there are up to 3 km long, and an edge that
@@ -397,6 +409,18 @@ public partial class Main
             using var ray=PhysicsRayQueryParameters3D.Create(from,to,1);
             using var hit=space.IntersectRay(ray);
             return hit.Count==0?null:(hit["collider"].AsGodotObject() as Node)!.GetParent().Name.ToString();
+        }
+
+        // Two holes that meet at a corner, in both directions.
+        foreach(int turn in new[]{1,-1})
+        {
+            Vector2[] Box(float x,float y,float size)
+            {
+                var box=new Vector2[]{new(x,y),new(x+size,y),new(x+size,y+size),new(x,y+size)};
+                return turn>0?box:box.Reverse().ToArray();
+            }
+            float filled=FillRings(new[]{Box(0,0,10),Box(2,2,3),Box(5,5,3)}).Sum(t=>Mathf.Abs((t[1]-t[0]).Cross(t[2]-t[0]))/2);
+            Check(Mathf.Abs(filled-82)<.01f,$"Ground around two touching holes covers {filled:0.00} m2, not 82");
         }
 
         // The openings, against the uncut ground of the shipped model.
