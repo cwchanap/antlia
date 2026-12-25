@@ -3,7 +3,6 @@ on:
   schedule:
     - cron: "17 0 * * 1" # Mondays 08:17 Hong Kong time
   workflow_dispatch:
-  pull_request: # temporary: verifies this workflow before merge
 
 permissions:
   contents: read
