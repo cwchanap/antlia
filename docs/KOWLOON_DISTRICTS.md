@@ -1,6 +1,6 @@
 # Yau Tsim Mong, Kowloon City and Sham Shui Po
 
-This package fills the gaps between the game's Kowloon and the government map in three districts: Yau Tsim Mong (with Tsim Sha Tsui), Kowloon City and Sham Shui Po. It adds every Transport Department (TD) centreline section, Lands Department building and recreation ground that the game did not already have. It has no new start points or guided circuits: drive into it from the streets the game already had.
+This package fills the gaps between the game's Kowloon and the government map in three districts: Yau Tsim Mong (with Tsim Sha Tsui), Kowloon City and Sham Shui Po. It adds the Transport Department (TD) centreline sections that the game did not already have, and the Lands Department buildings and recreation grounds there is room for beside the streets. What is left out is listed under [known limits](#known-limits). It has no new start points or guided circuits: drive into it from the streets the game already had.
 
 | In the district tables | |
 | --- | ---: |
@@ -9,7 +9,7 @@ This package fills the gaps between the game's Kowloon and the government map in
 | One-way / two-way sections | 1,192 / 285 |
 | Bridge deck sections | 380 (75.62 km) |
 | Tunnel sections | 21 (18.29 km) |
-| Grade-separated crossings | 710 |
+| Grade-separated crossings | 722 |
 | Building parts | 261 |
 | Park outlines | 145 |
 | Planted trees | 2,435 |
@@ -37,17 +37,17 @@ The older Kowloon streets lie on flat ground at height 0, so these roads are fit
 - Where a road passes 4.5 m or more below a street, the street stays whole above it on a lid. Shallower than that, the two share one surface at street level.
 - Where a road goes down through the ground, the table lists the opening to cut out of it and the retaining walls. A wall also guards the edge of a street that a cut takes away.
 - Where a road runs through an existing building, the game cuts a passage through it, 9 m high so that the bus's chase camera stays under the ceiling. Below ground, and through older retaining walls, the passage takes only 5.2 m.
-- A new ramp that would stand in the lanes of an older street is laid down on it, as far as grades allow, and the two meet at street level. Where that would put more than 100 m of flyover on the ground, the flyover stays up and its ramp stands in one lane of the older street instead, unless a bus route or a guided drive uses that lane or less than 2.6 m would be left to pass it. Where ramps beside or across one another would together leave less than 3.2 m, they are laid down at that spot, which takes the two Argyle Street flyovers to the ground. A road still keeps a bus's headroom over anything dug more than 25 cm below ground.
+- A new ramp that would stand in the lanes of an older street is laid down on it, as far as grades allow, and the two meet at street level. Where that would put more than 100 m of flyover on the ground, the flyover stays up and its ramp stands in one lane of the older street instead, unless a bus route or a guided drive uses that lane or less than 2.6 m would be left to pass it. Where ramps beside or across one another would together leave less than 3.2 m, they are laid down at that spot. The Argyle Street flyovers instead stay up: their ramps come down between the two carriageways, over a 28 m turn from one to the other (TD_108032), which is therefore closed. Both carriageways keep at least 7 m. A road still keeps a bus's headroom over anything dug more than 25 cm below ground.
 - A raised ramp has a barrier along every edge that no road joins, and its side reaches the ground until a bus fits under it.
 - Two slip roads are drawn 4.6 m wide rather than 6.8 m, so that they keep clear of an older street's lane: a ramp onto Lin Cheung Road, and a fork from the sunk carriageway beside it. The Fat Kwong Street Flyover is drawn 6.4 m wide, so that a bus can pass it in Man Yue Street.
 
 ## Known limits
 
 - Road heights, widths, tunnel depths and bridge structure are estimates or authored.
-- Many flyovers are level junctions. The older city is one flat layer with little room for their ramps beside its streets. About 300 of the 850 places where TD has a road on a higher level cross another are level in the game, and 13.9 of the 75.6 km that TD places above ground lies at street level (24.6 km below 4 m).
+- Many flyovers are level junctions. The older city is one flat layer with little room for their ramps beside its streets. About 270 of the 840 places where TD has a road on a higher level cross another are level in the game, and 13.9 of the 75.6 km that TD places above ground lies at street level (24.6 km below 4 m).
 - Ramps of the long flyovers stand in one lane of older streets over about 1.2 km, so a driver on the street steers around them.
 - The Cheong Wan Road flyovers in Hung Hom and one East Kowloon Corridor ramp meet the roads they would pass over at street level, because they cannot clear them and still come down beside an older street.
-- Kowloon Park keeps the game's walk and gates: seven building parts that stand on them are left out (the Hong Kong Scout Centre's two, Kowloon Mosque, Park Lane Shopper's Boulevard and three unnamed), and the park's trees keep off the other buildings.
+- 105 of the 366 Lands Department records are not built. 96 lie mostly on the carriageway or 2.8 m footway that the game gives an older street, which leaves no piece of 30 m² or more, and two lie under new flyovers. The other seven stand on Kowloon Park's walk and gates, which the game keeps (the Hong Kong Scout Centre's two, Kowloon Mosque, Park Lane Shopper's Boulevard and three unnamed). The park's trees keep off the other buildings.
 - Tunnels and underpasses that are too shallow to pass under a street run at street level there. Of the 20.6 km that TD places below ground, 2.6 km are at street level in the game, including the ends of ramps. The largest case is the west end of the Kai Tak Tunnel, where all four carriageways come up about 300 m early.
 - Metropolis Drive inside the Hung Hom station podium (sections 104603 and 104639) and the ramp out of the Austin Road West underpass (260911) are left out, because the flat city cannot hold them.
 - Trunk Road T2 and the Shing Fung Road underpass are left out: TD's data gives them no connection at either end.

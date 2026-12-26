@@ -182,12 +182,20 @@ public partial class Main
             {
                 var at=underside+basis.Z*(size.Z*(step/10f-.5f))+basis.X*(size.X*side);
                 using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.2f,at+Vector3.Down*.2f,1);
-                using var hit=space.IntersectRay(ray);
-                if(hit.Count==0)continue;
-                string? floor=(hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString();
-                if((IsKowloonAreaRoadFloor(floor) || IsShaTinRoadFloor(floor)) &&
-                   (districtRoads || !floor!.StartsWith("DistrictRoad_",StringComparison.Ordinal)))
-                    rise=Mathf.Max(rise,hit["position"].AsVector3().Y-at.Y+.01f);
+                var passed=new Godot.Collections.Array<Rid>();
+                while(true)
+                {
+                    ray.Exclude=passed;
+                    using var hit=space.IntersectRay(ray);
+                    if(hit.Count==0)break;
+                    string? floor=(hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString();
+                    // An older floor can lie under a district one that does not count.
+                    if(!districtRoads && floor?.StartsWith("DistrictRoad_",StringComparison.Ordinal)==true)
+                    { passed.Add(hit["rid"].AsRid());continue; }
+                    if(IsKowloonAreaRoadFloor(floor) || IsShaTinRoadFloor(floor))
+                        rise=Mathf.Max(rise,hit["position"].AsVector3().Y-at.Y+.01f);
+                    break;
+                }
             }
         return rise;
     }

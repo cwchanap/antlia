@@ -212,8 +212,11 @@ public partial class Main
     {
         const float lip=.35f,length=2;
         var stations=new List<Transform3D>();
-        for(float along=(length-bus.Z)/2;along<=(bus.Z-length)/2+.01f;along+=length)
+        float end=(bus.Z-length)/2;
+        // The last station closes on the far end of the bus, overlapping the one before.
+        for(int station=0;station<=Mathf.CeilToInt(2*end/length);station++)
         {
+            float along=Mathf.Min(end,station*length-end);
             var at=path[index];var heading=Vector3.Zero;float left=Mathf.Abs(along);int step=along<0?-1:1;
             for(int j=index+step;j>=0 && j<path.Count && left>=0;j+=step)
             {
@@ -235,6 +238,9 @@ public partial class Main
         return false;
     }
 
+    // A 28 m turn between the carriageways of Argyle Street, where the ramps of its flyovers now stand.
+    private const string ClosedTurn="TD_108032";
+
     private async Task CheckHarbourClearance()
     {
         // Each tile corner and the entire bus footprint fit inside BuildingLoadRadius.
@@ -246,6 +252,7 @@ public partial class Main
         var samples=new Dictionary<Vector2I,List<(int Road,int Point)>>();
         for(int j=0;j<RetainedHarbourRoadCount;j++)
         {
+            if(ids[j]==ClosedTurn)continue;
             var path=HarbourRoads[j].Points;
             for(int i=1;i<path.Count-1;i++)
             {

@@ -246,7 +246,7 @@ public partial class Main
                         var lane=p[end]+on.Cross(Vector3.Up)*(sign*(road.Width/2-.3f))+Vector3.Up*2;
                         if(!joint)lane+=on*(end==i?-.05f:.05f);
                         // Twin tubes of the flat city meet at their mouths, where one lining covers the other's outer lane.
-                        if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])) && (joint || index<_kowloonDistrictRoadStart))
+                        if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])) && (joint || index<_kowloonDistrictRoadStart || !InsideShaTinTunnel(lane)))
                             Fail($"{id} {(joint?"bend":"portal")} {end}: the outer lane at {lane} is {(joint?"not ":"")}taken as covered");
                         lanes++;
                     }
@@ -349,7 +349,8 @@ public partial class Main
             // A road level with the flat city's ground shares its height, and either can answer first. One that is
             // on its way into a cut lies up to 3.5 cm below the ground there, and the bus rides on the ground.
             if(hit.Count>0 && hit["collider"].AsGodotObject() is CollisionObject3D ground &&
-                (ground.CollisionLayer&BusController.GroundSurface)!=0 && hit["position"].AsVector3().Y-at.Y is >-.005f and <.04f)
+                (ground.CollisionLayer&BusController.GroundSurface)!=0 &&
+                hit["position"].AsVector3().Y-at.Y is var lift && lift>-.005f && lift<(flatCity?.04f:.005f))
             {
                 hit.Dispose();
                 ray.Exclude=new Godot.Collections.Array<Rid>{ground.GetRid()};
@@ -367,8 +368,7 @@ public partial class Main
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
             var p=road.Points;
-            // The ramp out of the Austin Road West underpass is steeper than the other streets.
-            float grade=id=="TD_260911"?.125f:road.Width<=HillLaneWidth+.01f?HillLaneMaximumGrade:ShaTinMaximumGrade;
+            float grade=road.Width<=HillLaneWidth+.01f?HillLaneMaximumGrade:ShaTinMaximumGrade;
             if(p.Any(at=>!bounds.HasPoint(new(at.X,at.Z))))throw new Exception($"Road {id} falls outside the map");
             // Probe the centreline, both lanes and both sides of each bus.
             // A lane centre alone misses narrowing on tight corners.

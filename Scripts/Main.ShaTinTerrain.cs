@@ -71,6 +71,8 @@ public partial class Main
     private float[] _shaTinGround=>_builtGround!.Heights;
     public bool HasShaTinDrive=>HasHarbourDrive(ShaTinDriveIndex);
     private int RetainedHarbourRoadCount=>HarbourRoads.Count-_shaTinRoads.Count-_districtSpeeds.Count;
+    // Every road but the Kowloon district streets, which are added last.
+    private int RoadsBeforeKowloonCount=>_kowloonDistrictRoadStart<0?HarbourRoads.Count:_kowloonDistrictRoadStart;
 
     // The city joins need the district ground and water while the harbour is built.
     private void LoadDistrictGround()
@@ -130,7 +132,7 @@ public partial class Main
         BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
         BuildDistrictScenery(district.RootElement,"Sha Tin");
         BuildDistrictScenery(east.RootElement,"Sai Kung");
-        BuildDistrictScenery(kowloon.RootElement,"Kowloon");
+        BuildDistrictScenery(kowloon.RootElement,"Kowloon",flatCity:true);
         BuildTownFootbridges();
         BuildCrossBayLink();
     }

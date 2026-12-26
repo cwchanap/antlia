@@ -10,7 +10,6 @@ import numpy as np
 from scipy.cluster.hierarchy import DisjointSet
 from scipy.sparse import csr_matrix, identity
 from scipy.sparse.csgraph import dijkstra
-from scipy.spatial import cKDTree
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
@@ -85,6 +84,7 @@ class Area:
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
     flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
     keep_clear: frozenset = frozenset()  # retained streets, besides the guided ones, where no new ramp may stand
+    closed: frozenset = frozenset()  # retained turns between carriageways that a flyover's ramps cut through
 
 
 def points_line(points):
@@ -742,7 +742,7 @@ class Network:
             return found
 
         # A lip that a vehicle rides over, or a ramp beside the street, takes no room from it.
-        across = low & (rise > MAX_LIP) & (offset-half[at] < width[k]/2)
+        across = low & (rise > MAX_LIP) & (offset-half[at] < width[k]/2) & ~np.array([i in self.area.closed for i in self.area.kept])[k]
         return lowest(which), set(at[which & stops].tolist()), lowest(narrowed(k, along, side, half[at], width[k], across))
 
     def clear_streets(self, h, links, sideways, over):

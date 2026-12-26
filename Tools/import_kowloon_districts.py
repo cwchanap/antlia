@@ -30,6 +30,9 @@ OMITTED = {
 # Road, and a fork from a sunk carriageway that stays up to cross another. Narrowed, their edges keep clear of it.
 # The Fat Kwong Street Flyover comes down the middle of Man Yue Street.
 NARROWED = ((9675, 4.6), (260979, 4.6), (102598, 6.4))
+# The Argyle Street flyovers come down between the carriageways, over a turn from one to the other. Traffic on both
+# still has 7 m beside them (Main.HarbourClearance.cs).
+CLOSED = frozenset({108032})
 CITY_LEVEL = .02  # the streets of the flat city lie on its ground
 # Cheong Wan Road's flyovers in Hung Hom cannot clear both the Cross-Harbour Tunnel approach and the older street
 # 12 m beside it, so they meet both at street level. An East Kowloon Corridor ramp cannot come down onto the older
@@ -94,7 +97,7 @@ def area():
     for row in source["roads"]:
         row[4] = LEVELS.get(row[0], row[4])
     return network.Area(source, kept(), start=0, beyond=tuple(LineString(p) for p in source["beyond"]), loose=90, widths=NARROWED, flush=FLUSH,
-                        adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()))
+                        adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()), closed=CLOSED)
 
 
 def main():
