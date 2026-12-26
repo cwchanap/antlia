@@ -66,7 +66,7 @@ Use the Python environment from [the geodata requirements](../Tools/requirements
 python Tools/import_kowloon_districts.py
 ```
 
-Add `--check` to compare with the committed files without writing. `Tools/fetch_kowloon_survey.py --td-dir /path/to/archives` downloads the extracts again and needs a network. New extracts have new hashes, so review them and update the pinned values before baking.
+Add `--check` to compare with the committed files without writing. `Tools/fetch_kowloon_survey.py --td-dir /path/to/archives` downloads the extracts again and needs a network. New extracts have new hashes, so review them and update the pinned values before baking. `python Tools/test_districts.py` rebakes these tables from a clean copy, after the other districts', and compares them.
 
 ## Checks
 

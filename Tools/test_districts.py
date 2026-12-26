@@ -1,4 +1,4 @@
-"""Rebuild the Sha Tin and Sai Kung District tables offline and check what the game relies on in them.
+"""Rebuild the district tables offline and check what the game relies on in those of Sha Tin and Sai Kung.
 
 The checks also cover the retained eastern roads and the terrain, water and coast that all
 areas share. Run from anywhere with the geodata environment. No network or game is needed.
@@ -28,15 +28,19 @@ from import_map import ORIGIN
 import import_sai_kung
 import import_sha_tin_district
 
-# Everything the four importers read from Data. They must not need a previous bake.
+# Everything the importers read from Data. They must not need a previous bake.
 INPUTS = ("cross-harbour-runtime.json", "district-elevation-source.json", "district-landscape-source.json",
           "drive-directions.json", "east-kowloon-open-spaces.json", "kowloon-area-public-spaces.json",
           "kowloon-area-roads.json", "kowloon-area-terrain.json", "sai-kung-building-source.json", "sai-kung-source.json", "sha-tin-district-building-source.json",
           "sha-tin-district-source.json", "sha-tin-landscape.json", "sha-tin-road-profiles.json", "sha-tin-roads.json",
           "sha-tin-terrain.json", "sun-tin-wai-building-source.geojson", "sun-tin-wai-road-source.geojson",
+          "cross-harbour-source.geojson", "nathan-road.json", "kowloon-districts-source.json",
+          "kowloon-districts-building-source.json", "kowloon-districts-landscape-source.json",
           *(path.name for path in sorted(ground.DATA.glob("*-layout.json"))))
-IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_district_terrain.py", "import_sun_tin_wai.py")  # in this order
-OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "district-terrain", "district-landscape", "sun-tin-wai")
+IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_district_terrain.py", "import_sun_tin_wai.py",
+             "import_kowloon_districts.py")  # in this order
+OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "district-terrain", "district-landscape", "sun-tin-wai",
+           "kowloon-districts", "kowloon-districts-scenery")
 UNDRAWN = -.16  # a cell with four such corners is left out
 
 # What differs between the packages. The game asserts the counts of distinct joins as well.
@@ -137,6 +141,7 @@ class RebuildTest(unittest.TestCase):
             (project / "Data").mkdir()
             for name in INPUTS:
                 shutil.copyfile(ground.DATA / name, project / "Data" / name)
+            shutil.copytree(ground.DATA / "bus-routes", project / "Data" / "bus-routes")
             for importer in IMPORTERS:
                 subprocess.run([sys.executable, project / "Tools" / importer], cwd=project, check=True, stdout=subprocess.DEVNULL)
             for name in OUTPUTS:
