@@ -285,7 +285,8 @@ public partial class Main
                     // The edge of a sunk road, or the shore wall, can stand just behind a retaining wall.
                     if(name.StartsWith("DistrictStructure_",StringComparison.Ordinal) || name.StartsWith("KowloonSeawall/",StringComparison.Ordinal))
                         (name,at)=Hit(at-side.Normalized()*.01f,from-side);
-                    if(!name.StartsWith("DistrictWall_",StringComparison.Ordinal))
+                    // An older underpass wall may stand in front of a new one.
+                    if(!name.StartsWith("DistrictWall_",StringComparison.Ordinal) && !name.StartsWith("TrenchWall",StringComparison.Ordinal))
                         Fail($"retaining wall missing at {from}, found {name} at {at}");
                     walls++;
                 }

@@ -236,8 +236,8 @@ public partial class Main
     {
         var seats=_shaTinBuildingSeatsByCenter.Values;
         // One lot or more from each layer that reaches the district ground, with the Observatory and police post.
-        if(seats.Count!=276 || new[]{193976,82329,245944,44768,92563}.Any(id=>!seats.Any(s=>s.Id==id)))
-            throw new Exception($"The district hills need all 276 surveyed retained lots seated, not {seats.Count}");
+        if(seats.Count!=271 || new[]{193976,82329,245944,44768,92563}.Any(id=>!seats.Any(s=>s.Id==id)))
+            throw new Exception($"The district hills need all 271 surveyed retained lots seated, not {seats.Count}");
         var original=Bus.Position;
         bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
         int unmoved=0;

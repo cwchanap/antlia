@@ -261,7 +261,9 @@ public partial class Main
                         if(road.Elevated || road.Tunnel)
                         {
                             float rise=MeasureAreaProfileBodyFit(space,pose.Origin,tangent,size);
-                            if(rise>.12f)throw new Exception($"{id} requires {rise:0.000} m of floor lift at {p}");
+                            // A new district road may lap an older one with a lip, up to what a vehicle rides over.
+                            if(rise>.12f && (rise>.35f || MeasureAreaProfileBodyFit(space,pose.Origin,tangent,size,districtRoads:false)>.12f))
+                                throw new Exception($"{id} requires {rise:0.000} m of floor lift at {p}");
                             pose.Origin+=Vector3.Up*rise;
                         }
                         query.Transform=pose;
@@ -275,6 +277,11 @@ public partial class Main
                             ((name.StartsWith("DeckLeft_",StringComparison.Ordinal) || name.StartsWith("DeckRight_",StringComparison.Ordinal)) &&
                              contacts.Contains("Road_"+name[(name.IndexOf('_')+1)..]));
                         if(contacts.All(Pavement) && space.IntersectShape(query,1).Count==0)
+                        {support++;continue;}
+                        // A new district road may lap an older one with a lip, up to what a vehicle rides over.
+                        static bool NewRoad(string name)=>name.StartsWith("DistrictRoad_",StringComparison.Ordinal);
+                        query.Transform=new(tangent,pose.Origin+Vector3.Up*.35f);
+                        if(contacts.Any(NewRoad) && contacts.All(name=>NewRoad(name) || Pavement(name)) && space.IntersectShape(query,1).Count==0)
                         {support++;continue;}
                         obstructions.Add($"{id} point {i}, offset {offset:0.00} m at {p}: {string.Join(",",contacts)}");
                     }

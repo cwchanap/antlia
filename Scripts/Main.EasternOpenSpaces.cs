@@ -19,6 +19,7 @@ public partial class Main
     };
 
     private Node3D _eastRecreation = null!;
+    private const float ParkFixtureRoom=3;
     private bool _hasShamShuiPoRecreation;
     private readonly List<(string Site,Vector3 Position,float Radius)> _eastRecreationProps = new();
     private readonly List<(Rect2 Bounds,Vector2[] Polygon)> _eastParkReservations = new();
@@ -63,11 +64,13 @@ public partial class Main
             body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
         }
         using var fixtures=JsonDocument.Parse(fields["fixtures"]);
+        var openGround=ClearOfKowloonStreets(ParkFixtureRoom);
         foreach(var fixture in fixtures.RootElement.EnumerateArray())
         {
             var xy=fixture.GetProperty("position");var at=new Vector3(xy[0].GetSingle(),0,xy[1].GetSingle());
             float radius=fixture.GetProperty("radius").GetSingle(),scale=fixture.GetProperty("scale").GetSingle();
             if(!ClearOfSceneryReservations(at,radius))continue;
+            if(!openGround(new(at.X,at.Z))){_eastFixturesOnNewStreets.Add(fixture.GetProperty("site").GetString()!);continue;}
             PlaceScenery(fixture.GetProperty("asset").GetString()!,at,fixture.GetProperty("yaw").GetSingle(),Vector3.One*scale,900);
             _islandDetails.Add((at,radius));_eastRecreationProps.Add((fixture.GetProperty("site").GetString()!,at,radius));
         }
@@ -268,7 +271,11 @@ public partial class Main
         var southwest=metadata.GetProperty("supplemental_site_source");
         Check(southwest.GetProperty("feature_count").GetInt32()==193 && southwest.GetProperty("site_fragment_count").GetInt32()==2,
             "Both source-backed southwest waterfront spaces must be loaded");
-        Check(_eastRecreationProps.Count==root.GetProperty("fixtures").GetArrayLength(),"Eastern park furniture must remain clear of every service stop");
+        var openGround=ClearOfKowloonStreets(ParkFixtureRoom);
+        int onNewStreets=root.GetProperty("fixtures").EnumerateArray().Select(fixture=>fixture.GetProperty("position"))
+            .Count(xy=>!openGround(new(xy[0].GetSingle(),xy[1].GetSingle())));
+        Check(_eastRecreationProps.Count==root.GetProperty("fixtures").GetArrayLength()-onNewStreets,
+            "Eastern park furniture must remain clear of every service stop, and only a new street may take its place");
         int reservationCount=root.GetProperty("gardens").EnumerateArray().Sum(g=>g.GetProperty("rings").GetArrayLength()+g.GetProperty("access").GetArrayLength());
         Check(_eastParkReservations.Count==reservationCount,"Every sourced park interior and access corridor must reserve roadside scenery");
         Vector2[] Points(JsonElement ring)=>ring.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
@@ -284,7 +291,8 @@ public partial class Main
             var rings=Rings(s.GetProperty("rings"));
             return (Track:s.GetProperty("kind").GetString()=="track",Rings:rings,Bounds:Around(rings));
         }).ToArray();
-        var carriageways=HarbourRoads.SelectMany(r=>Enumerable.Range(1,r.Points.Count-1).Where(j=>r.Points[j].Y>-6)
+        // New streets took the place of any furniture near them, so only the older roads need measuring.
+        var carriageways=HarbourRoads.Take(RetainedHarbourRoadCount).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1).Where(j=>r.Points[j].Y>-6)
             .Select(j=>(A:new Vector2(r.Points[j-1].X,r.Points[j-1].Z),B:new Vector2(r.Points[j].X,r.Points[j].Z),Half:Mathf.Max(12,r.Width)/2))).ToArray();
         float widest=_eastRecreationProps.Select(prop=>prop.Radius).DefaultIfEmpty().Max();
         using var paving=HarbourSurveyImage();

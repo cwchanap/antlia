@@ -9,10 +9,10 @@ This package fills the gaps between the game's Kowloon and the government map in
 | One-way / two-way sections | 1,192 / 285 |
 | Bridge deck sections | 380 (75.62 km) |
 | Tunnel sections | 21 (18.29 km) |
-| Grade-separated crossings | 768 |
-| Building parts | 268 |
+| Grade-separated crossings | 660 |
+| Building parts | 261 |
 | Park outlines | 145 |
-| Planted trees | 2,434 |
+| Planted trees | 2,435 |
 | Bridge piers | 1,095 |
 
 A section counts as already present when its route id is in the game, or 85% of its length lies within 6 m of a game road on the same TD level. The extract also follows a few roads out of the three districts, so that they lead somewhere: the Western Harbour Crossing to Connaught Road Central, Kwai Chung Road with Castle Peak Road, and Prince Edward Road East with Chuk Yuen Road.
@@ -37,15 +37,22 @@ The older Kowloon streets lie on flat ground at height 0, so these roads are fit
 - Where a road passes 4.5 m or more below a street, the street stays whole above it on a lid. Shallower than that, the two share one surface at street level.
 - Where a road goes down through the ground, the table lists the opening to cut out of it and the retaining walls. A wall also guards the edge of a street that a cut takes away.
 - Where a road runs through an existing building, the game cuts a passage 5.2 m high through it.
+- A new ramp that would stand in the lanes of an older street is laid down on it, as far as grades allow, and the two meet at street level. A road still keeps a bus's headroom over anything dug more than 25 cm below ground.
+- Two slip roads are drawn 4.6 m wide rather than 6.8 m, so that they keep clear of an older street's lane: a ramp onto Lin Cheung Road, and a fork from the sunk carriageway beside it.
 
 ## Known limits
 
 - Road heights, widths, tunnel depths and bridge structure are estimates or authored.
+- Some flyovers are level junctions. The older city is one flat layer with no room for their ramps beside its streets, so about 7 km of new road that would otherwise be up on a deck runs low, and about 100 crossings that would be grade separations are not.
+- The road tables still put a new ramp or edge in one lane over about 180 m of older streets, and in both over 4 m.
+- The Cheong Wan Road flyovers in Hung Hom and one East Kowloon Corridor ramp meet the roads they would pass over at street level, because they cannot clear them and still come down beside an older street.
+- Kowloon Park keeps the game's walk and gates: seven building parts that stand on them are left out, and the park's trees keep off the other buildings.
 - Tunnels and underpasses that are too shallow to pass under a street run at street level there. Of the 20.6 km that TD places below ground, 2.6 km are at street level in the game, including the ends of ramps. The largest case is the west end of the Kai Tak Tunnel, where all four carriageways come up about 300 m early.
 - Metropolis Drive inside the Hung Hom station podium (sections 104603 and 104639) and the ramp out of the Austin Road West underpass (260911) are left out, because the flat city cannot hold them.
 - Trunk Road T2 and the Shing Fung Road underpass are left out: TD's data gives them no connection at either end.
-- Beside some underpass mouths the cut takes part of the edge of an older street, so it is narrower there: up to about 2.5 m at Fat Kwong Street and 2.3 m at Concorde Road. A wall stands along the edge where the drop is more than 35 cm.
-- Where roads are squeezed together they can overlap with a step of up to 36 cm.
+- Beside some underpass mouths the cut takes part of the edge of an older street, so it is narrower there: up to about 2.6 m at Concorde Road and 2.5 m at Fat Kwong Street. A wall stands along the edge where the drop is more than 35 cm.
+- Where roads are squeezed together they can overlap with a step of up to 36 cm. This includes the edge of a few older roads beside a new one, where the clearance checks allow a lip of up to 35 cm from a new road.
+- A new street takes the place of park furniture that stood within 9 m of its centreline.
 - Building fronts, trees and planting are authored. Turn and access restrictions are not enforced in free drive.
 
 The game raises Jolt's body limit to 32,768 (`project.godot`) for the added road pieces.

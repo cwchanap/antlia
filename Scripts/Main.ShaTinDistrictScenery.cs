@@ -17,6 +17,12 @@ public partial class Main
             var low=new Vector2(b[0].GetSingle(),b[1].GetSingle());
             var high=new Vector2(b[2].GetSingle(),b[3].GetSingle());
             var buildings=cell.GetProperty("buildings").Clone();
+            // The authored trees of Kowloon Park keep off the buildings that stand in it.
+            foreach(var building in buildings.EnumerateArray())
+            {
+                var ring=building.GetProperty("rings")[0].EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
+                if(ring.Any(p=>Geometry2D.IsPointInPolygon(p,_park)))_parkBuildings.Add(ring);
+            }
             count+=buildings.GetArrayLength();
             RegisterScenery(new Rect2(low,high-low),2150,()=>BuildShaTinBlock(buildings,material,extension:true));
         }

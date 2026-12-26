@@ -42,13 +42,19 @@ public partial class Main
         }
     }
 
-    private Passage[]? _passages,_passageFaces;
+    private Passage[]? _passages,_passageFaces,_snugPassages;
     private Dictionary<Vector2I,List<int>> _passageCells=null!;
+
+    // The older parks were furnished before these streets existed. Like their checks, this takes a street as 12 m wide at least.
+    // A road overhead leaves the ground below it free.
+    private Func<Vector2,bool> ClearOfKowloonStreets(float reach)=>_kowloonDistrictRoadStart<0?_=>true:ClearOfSpans(
+        HarbourRoads.Skip(_kowloonDistrictRoadStart).SelectMany(road=>road.Points.Zip(road.Points.Skip(1),
+            (from,to)=>(From:from,To:to,Width:Mathf.Max(12,road.Width)))).Where(span=>Mathf.Min(span.From.Y,span.To.Y)<4.4f).ToArray(),reach);
 
     private Passage[] Passages()
     {
         if(_passages!=null)return _passages;
-        var cut=new List<Passage>();var faces=new List<Passage>();
+        var cut=new List<Passage>();var faces=new List<Passage>();var snug=new List<Passage>();
         var spans=new List<(Vector3 From,Vector3 To,float Width)>();
         if(_kowloonDistrictRoadStart>=0)
             for(int index=_kowloonDistrictRoadStart;index<HarbourRoads.Count;index++)
@@ -58,17 +64,21 @@ public partial class Main
                 for(int i=1;i<p.Count;i++)
                 {
                     if(new Vector2(p[i].X-p[i-1].X,p[i].Z-p[i-1].Z).Length()<.01f)continue;
-                    // Run on past a bend, which would otherwise keep a wedge of wall on its outside.
-                    float back=i>1?half/2:0,front=i<p.Count-1?half/2:0;
                     // A lined tunnel keeps its own roof, so the passage over it clears the whole concrete box.
                     float height=_districtBores.TryGetValue(index,out var bore) && bore.Lines(i-1)?ShaTinShellHeight+.1f:PassageHeight;
+                    // Run on past a bend, which would otherwise keep a wedge of wall on its outside.
+                    float back=i>1?half/2:0,front=i<p.Count-1?half/2:0;
                     cut.Add(Passage.Over(p[i-1],p[i],height,half,back,front));
                     faces.Add(Passage.Over(p[i-1],p[i],height,half,back,front,.05f));
+                    // An older retaining wall gives up only what the road itself needs.
+                    float edge=road.Width/2;
+                    snug.Add(Passage.Over(p[i-1],p[i],height,edge,i>1?edge/2:0,i<p.Count-1?edge/2:0));
                     spans.Add((p[i-1],p[i],half*2+half));
                 }
             }
         _passageCells=ShaTinTerrainIndex(spans,0);
         _passageFaces=faces.ToArray();
+        _snugPassages=snug.ToArray();
         return _passages=cut.ToArray();
     }
 
@@ -132,7 +142,7 @@ public partial class Main
     {
         var ids=_districtSpeeds.Keys.Skip(_shaTinSectionCount+_saiKungSectionCount).ToArray();
         var crossings=_districtCrossings.Skip(_shaTinCrossingCount+_saiKungCrossingCount).ToArray();
-        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=768)throw new Exception("Incomplete Kowloon district streets");
+        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=660)throw new Exception("Incomplete Kowloon district streets");
         CheckDistrictRoads(ids,crossings,
             new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),596)},180892,flatCity:true);
         GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");
@@ -208,10 +218,13 @@ public partial class Main
     }
 
     // Applies the passages to one building or wall mesh: visible, proxy or collision.
-    // Only the roads that reach lower than below cut it.
+    // Only the roads that reach lower than below cut it. Those cuts are into older retaining walls, which give up only
+    // what the road itself needs, so that no gap opens beside a wall that the road merely passes, and get no new faces.
     private void CutBuildingPassages(MeshInstance3D node,float below=float.MaxValue)
     {
+        bool wall=below<float.MaxValue;
         var passages=Passages();
+        if(wall)passages=_snugPassages!;
         if(passages.Length==0 || node.Mesh==null)return;
         var placement=node.GlobalTransform;var local=placement.AffineInverse();
         var box=placement*node.Mesh.GetAabb();
@@ -220,7 +233,8 @@ public partial class Main
         for(int z=first.Y;z<=last.Y;z++)for(int x=first.X;x<=last.X;x++)
             if(_passageCells.TryGetValue(new(x,z),out var cell))near.UnionWith(cell);
         var plan=new Rect2(box.Position.X,box.Position.Z,box.Size.X,box.Size.Z);
-        near.RemoveWhere(k=>passages[k].Low>=below || !passages[k].Bounds.Intersects(plan,true));
+        // A tunnel under a retaining wall meets only its foot, with the concrete above its lining, and leaves it whole.
+        near.RemoveWhere(k=>passages[k].Low>=below || wall && passages[k].Low+passages[k].Height<box.Position.Y+.5f || !passages[k].Bounds.Intersects(plan,true));
         if(near.Count==0)return;
         var order=near.Order().ToArray();
         var original=node.Mesh;
@@ -261,7 +275,7 @@ public partial class Main
                 if(cut){changed=true;foreach(var piece in pieces)Emit(piece,null);}
                 // A flat roof over the road closes the passage below it.
                 var up=(triangle[2].At-triangle[0].At).Cross(triangle[1].At-triangle[0].At).Normalized();
-                if(up.Y<.9f)continue;
+                if(wall || up.Y<.9f)continue;
                 foreach(int k in reached)
                     foreach(var (face,normal) in PassageFaces(triangle,passages[k]))
                     {
