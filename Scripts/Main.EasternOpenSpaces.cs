@@ -292,7 +292,7 @@ public partial class Main
             return (Track:s.GetProperty("kind").GetString()=="track",Rings:rings,Bounds:Around(rings));
         }).ToArray();
         // New streets took the place of any furniture near them, so only the older roads need measuring.
-        var carriageways=HarbourRoads.Take(RetainedHarbourRoadCount).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1).Where(j=>r.Points[j].Y>-6)
+        var carriageways=HarbourRoads.Take(RoadsBeforeKowloonCount).SelectMany(r=>Enumerable.Range(1,r.Points.Count-1).Where(j=>r.Points[j].Y>-6)
             .Select(j=>(A:new Vector2(r.Points[j-1].X,r.Points[j-1].Z),B:new Vector2(r.Points[j].X,r.Points[j].Z),Half:Mathf.Max(12,r.Width)/2))).ToArray();
         float widest=_eastRecreationProps.Select(prop=>prop.Radius).DefaultIfEmpty().Max();
         using var paving=HarbourSurveyImage();

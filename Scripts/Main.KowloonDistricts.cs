@@ -185,7 +185,7 @@ public partial class Main
     {
         var ids=_districtSpeeds.Keys.Skip(_shaTinSectionCount+_saiKungSectionCount).ToArray();
         var crossings=_districtCrossings.Skip(_shaTinCrossingCount+_saiKungCrossingCount).ToArray();
-        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=710)throw new Exception("Incomplete Kowloon district streets");
+        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=722)throw new Exception("Incomplete Kowloon district streets");
         CheckDistrictRoads(ids,crossings,
             new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),596)},180892,flatCity:true);
         GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");

@@ -148,7 +148,7 @@ public partial class Main
                 if(garden.GetProperty("access").EnumerateArray().Any(poly=>Inside(p,poly) || EdgeDistance(p,poly)<prop.Radius-.01f))
                     throw new Exception("Pocket garden entrance obstructed: "+id);
                 // New streets took the place of any furniture near them, so only the older roads need measuring.
-                if(HarbourRoads.Take(RetainedHarbourRoadCount).Any(r=>Enumerable.Range(1,r.Points.Count-1).Any(j=>r.Points[j].Y>-6 &&
+                if(HarbourRoads.Take(RoadsBeforeKowloonCount).Any(r=>Enumerable.Range(1,r.Points.Count-1).Any(j=>r.Points[j].Y>-6 &&
                     p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,new(r.Points[j-1].X,r.Points[j-1].Z),new(r.Points[j].X,r.Points[j].Z)))<Mathf.Max(12,r.Width)/2+prop.Radius)))
                     throw new Exception("Pocket garden furniture enters a road: "+id);
             }

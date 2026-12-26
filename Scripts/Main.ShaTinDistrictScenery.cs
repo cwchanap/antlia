@@ -5,7 +5,7 @@ using System.Text.Json;
 
 public partial class Main
 {
-    private void BuildDistrictScenery(JsonElement data,string district)
+    private void BuildDistrictScenery(JsonElement data,string district,bool flatCity=false)
     {
         BuildDistrictParks(data);
         BuildDistrictPiers(data.GetProperty("piers"));
@@ -38,7 +38,7 @@ public partial class Main
             var poses=group.Select(p=>{
                 var pose=new Basis(Vector3.Up,rng.NextSingle()*Mathf.Tau).Scaled(Vector3.One*(.75f+rng.NextSingle()*.63f));
                 // Under the flat city the district ground lies below the city's own.
-                float height=district==KowloonDistricts?Mathf.Max(0,ShaTinGroundHeight(p)):ShaTinGroundHeight(p);
+                float height=flatCity?Mathf.Max(0,ShaTinGroundHeight(p)):ShaTinGroundHeight(p);
                 return new Transform3D(pose,new(p.X,height-.12f,p.Y));
             }).ToArray();
             RegisterBatch(new SceneryBatch(tree,poses,1550,80,Colors:poses.Select(_=>
