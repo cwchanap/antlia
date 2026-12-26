@@ -45,6 +45,8 @@ public partial class Main
     private Rect2 _districtExtent;
     // Openings in the flat city, where a road runs below it: a plan outline, then the islands of ground in it.
     private readonly List<Vector2[][]> _districtOpenings=new();
+    // Parts of the flat city left whole over a road far enough below it: plan outlines.
+    private readonly List<Vector2[]> _districtLids=new();
     private int _shaTinSectionCount,_shaTinCrossingCount;
     internal bool HasShaTinDistrict=>_districtReturns.Count>=TseungKwanOIndex-ShaTinCentreIndex;
     internal bool HasSaiKung=>_districtReturns.Count==DistrictTours.Length;
@@ -82,6 +84,10 @@ public partial class Main
         _shaTinSectionCount=_districtSpeeds.Count;
         _shaTinCrossingCount=_districtCrossings.Count;
         LoadDistrictNetwork("sai-kung",PakShaWanIndex-TseungKwanOIndex+1);
+        _saiKungSectionCount=_districtSpeeds.Count-_shaTinSectionCount;
+        _saiKungCrossingCount=_districtCrossings.Count-_shaTinCrossingCount;
+        _kowloonDistrictRoadStart=HarbourRoads.Count;
+        LoadDistrictNetwork(KowloonDistricts,0);
         LoadDistrictLandscape();
     }
 
@@ -123,6 +129,9 @@ public partial class Main
         foreach(var opening in data.GetProperty("openings").EnumerateArray())
             _districtOpenings.Add(opening.EnumerateArray().Select(ring=>ring.EnumerateArray()
                 .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray()).ToArray());
+        if(data.TryGetProperty("lids",out var lids))
+            foreach(var lid in lids.EnumerateArray())
+                _districtLids.Add(lid.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray());
         foreach(var wall in data.GetProperty("walls").EnumerateArray())
         {
             var points=wall.EnumerateArray().Select(p=>new Vector3(p[0].GetSingle(),p[2].GetSingle(),p[1].GetSingle())).ToArray();

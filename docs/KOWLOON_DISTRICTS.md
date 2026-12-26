@@ -1,0 +1,69 @@
+# Yau Tsim Mong, Kowloon City and Sham Shui Po
+
+This package fills the gaps between the game's Kowloon and the government map in three districts: Yau Tsim Mong (with Tsim Sha Tsui), Kowloon City and Sham Shui Po. It adds every Transport Department (TD) centreline section, Lands Department building and recreation ground that the game did not already have. It has no new start points or guided circuits: drive into it from the streets the game already had.
+
+| In the district tables | |
+| --- | ---: |
+| Road sections | 1,477 |
+| Centreline length | 180.89 km |
+| One-way / two-way sections | 1,192 / 285 |
+| Bridge deck sections | 380 (75.62 km) |
+| Tunnel sections | 21 (18.29 km) |
+| Grade-separated crossings | 768 |
+| Building parts | 268 |
+| Park outlines | 145 |
+| Planted trees | 2,434 |
+| Bridge piers | 1,095 |
+
+A section counts as already present when its route id is in the game, or 85% of its length lies within 6 m of a game road on the same TD level. The extract also follows a few roads out of the three districts, so that they lead somewhere: the Western Harbour Crossing to Connaught Road Central, Kwai Chung Road with Castle Peak Road, and Prince Edward Road East with Chuk Yuen Road.
+
+## Sources
+
+Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK terms](https://data.gov.hk/en/terms-and-conditions). The extracts were retrieved on 25 December 2026 UTC. Their metadata keeps request URLs, times and response hashes. The importer refuses an extract whose SHA-256 differs from the pinned one.
+
+| Extract | Content | SHA-256 |
+| --- | --- | --- |
+| [kowloon-districts-source.json](../Data/kowloon-districts-source.json) | [HAD district boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0), [TD centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) (1,480 sections), turns, access records and speed postings | `11d26ea115c8b3fcaa66d86edd67009c3164460db0a52f6d8a328c2d600925c0` |
+| [kowloon-districts-building-source.json](../Data/kowloon-districts-building-source.json) | 366 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0) | `a98543b91072350c9a66d1c6a3cc69c1d4c2ddbd1b194e4148242589e6adf09c` |
+| [kowloon-districts-landscape-source.json](../Data/kowloon-districts-landscape-source.json) | 139 sites and 365 courts from CEDD basemap layers 409 and 397 | `754d40bb2f021884b5e64ebb0b3c42392d923adea864149fb69fa6f38cdd51fe` |
+
+The TD route archives are the same edition that [Sha Tin](SHA_TIN_DISTRICT.md#sources) lists.
+
+## Fitting a flat city
+
+The older Kowloon streets lie on flat ground at height 0, so these roads are fitted around that ground rather than on terrain:
+
+- Level roads lie 2 cm above the ground. Bridges and tunnels take their heights from the clearances they need.
+- Where a road passes 4.5 m or more below a street, the street stays whole above it on a lid. Shallower than that, the two share one surface at street level.
+- Where a road goes down through the ground, the table lists the opening to cut out of it and the retaining walls. A wall also guards the edge of a street that a cut takes away.
+- Where a road runs through an existing building, the game cuts a passage 5.2 m high through it.
+
+## Known limits
+
+- Road heights, widths, tunnel depths and bridge structure are estimates or authored.
+- Tunnels and underpasses that are too shallow to pass under a street run at street level there. Of the 20.6 km that TD places below ground, 2.6 km are at street level in the game, including the ends of ramps. The largest case is the west end of the Kai Tak Tunnel, where all four carriageways come up about 300 m early.
+- Metropolis Drive inside the Hung Hom station podium (sections 104603 and 104639) and the ramp out of the Austin Road West underpass (260911) are left out, because the flat city cannot hold them.
+- Trunk Road T2 and the Shing Fung Road underpass are left out: TD's data gives them no connection at either end.
+- Beside some underpass mouths the cut takes part of the edge of an older street, so it is narrower there: up to about 2.5 m at Fat Kwong Street and 2.3 m at Concorde Road. A wall stands along the edge where the drop is more than 35 cm.
+- Where roads are squeezed together they can overlap with a step of up to 36 cm.
+- Building fronts, trees and planting are authored. Turn and access restrictions are not enforced in free drive.
+
+The game raises Jolt's body limit to 32,768 (`project.godot`) for the added road pieces.
+
+## Rebuild
+
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). Bake Sha Tin and Sai Kung first, because these districts join their roads. The importer works offline and takes about three minutes.
+
+```sh
+python Tools/import_kowloon_districts.py
+```
+
+Add `--check` to compare with the committed files without writing. `Tools/fetch_kowloon_survey.py --td-dir /path/to/archives` downloads the extracts again and needs a network. New extracts have new hashes, so review them and update the pinned values before baking.
+
+## Checks
+
+```sh
+./run.command --headless --fixed-fps 60 --single-threaded-scene -- --kowloon-districts-check
+```
+
+This checks the counts above, the joins with older streets, lane and body clearance, headroom at crossings and through building passages, that older streets over underpasses still have a floor, the tunnel bores and the openings in the city ground. The full `--self-test` runs it in the `shatin` shard.
