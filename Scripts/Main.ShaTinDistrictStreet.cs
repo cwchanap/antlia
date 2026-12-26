@@ -415,6 +415,7 @@ public partial class Main
                 linedEnds[road.Points[bore.First]]==1,linedEnds[road.Points[bore.Last]]==1);
         }
         BuildDistrictWalls(district,concrete);
+        BuildDistrictLids(district,concrete);
         GD.Print($"ANTILA_DISTRICT_STREETS: {strips.Count} streets in {pieces.Length} pieces, {_districtBores.Count} tunnel roads and {_districtWalls.Count} retaining walls");
         // Only the test drives read them later.
         if(!SelfTest)strips.Clear();

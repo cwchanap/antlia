@@ -117,6 +117,7 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 - The northern countryside extends across Lion Rock and Tate’s Cairn into Sha Tin District. The 8.08 km return drive uses both Lion Rock Tunnel bores and the Che Kung Miu Road roundabout in Tai Wai. Press **=** to start and **M** then **Enter** for the guide. [Sha Tin countryside sources and verification](docs/SHA_TIN_COUNTRYSIDE.md)
 - Press **comma** to enter the Tai Wai Station interchange under The Wai, pass Che Kung Temple and Chun Shek, and climb to Sun Tin Wai. Press **M** then **Enter** to see the return along Sha Tin Tau Road and complete the 3.98 km loop. [Sun Tin Wai drive and sources](docs/SHA_TIN_COUNTRYSIDE.md#tai-wai-station-to-sun-tin-wai)
 - [Sai Kung District](docs/SAI_KUNG.md) has 257.47 km of streets, with eight starting points and eight guided circuits: Tseung Kwan O and Hang Hau, the Clear Water Bay peninsula and HKUST, Sai Kung Town, Hiram's Highway, Pak Tam Chung, Wong Shek and High Island Reservoir. Drive in from Choi Hung, through the Tseung Kwan O or Lam Tin tunnels, over Po Lam Road or from Ma On Shan along Sai Sha Road.
+- [Yau Tsim Mong, Kowloon City and Sham Shui Po](docs/KOWLOON_DISTRICTS.md) gain the 180.89 km of roads, flyovers and tunnels that the government map has and the game lacked, with the missing buildings, parks and sports grounds.
 - [Sha Tin District](docs/SHA_TIN_DISTRICT.md) has 320.29 km of streets, including the Tate's Cairn, Shing Mun and Tsing Sha tunnels, with four starting points and five guided circuits. It shares one terrain, water and coast table with Sai Kung. Follow both banks of the Shing Mun River, pass Sha Tin Racecourse, take Tolo Highway towards the university or head east through Ma On Shan to Wu Kai Sha.
 - A 426 m drive through Diamond Hill Station Public Transport Interchange and a 930 m drive from Prince Edward Road East to Choi Hung. Press **4** or **5** from the Free drive screen or while stopped. [Surveyed alignments and rebuild instructions](docs/WONG_TAI_SIN_DISTRICT.md#diamond-hill-interchange-and-choi-hung-connections)
 - A connected 6.111 km Kowloon City → To Kwa Wan → Whampoa → Hung Hom drive, adding 1,507 government road sections and 6,840 building parts. Press **P while stopped**; [sources, terrain limits and checks](docs/EAST_KOWLOON_EXPANSION.md).
@@ -166,7 +167,7 @@ The original Kowloon importer expects the WGS84 snapshot recorded in `Data/natha
 .venv-geodata/bin/python Tools/import_kowloon_infill.py /path/to/CENTERLINE.kmz --turn-archive /path/to/TURN.kmz
 ```
 
-The expansion contains **13,666 road sections** covering approximately 1,274.46 km of horizontal centrelines. The 7,852 base roads, 636 Kowloon additions, 3,067 Sha Tin sections and 2,111 Sai Kung sections are counted once by road ID. This excludes the original 437 Nathan Road side-road sections.
+The expansion contains **15,143 road sections** covering approximately 1,455.35 km of horizontal centrelines. The 7,852 base roads, 636 Kowloon additions, 3,067 Sha Tin sections, 2,111 Sai Kung sections and 1,477 sections that complete three Kowloon districts are counted once by road ID. This excludes the original 437 Nathan Road side-road sections.
 
 The first 29 free-drive guides use [surveyed road directions](Data/drive-direction-survey.json.gz) and [turn records](https://static.data.gov.hk/td/road-network-v2/TURN.kmz) © HKSAR Government / Transport Department, retrieved 11 December 2026 Pacific time. Run `python3 Tools/import_drive_directions.py --check` offline with the project's geodata dependencies. See [data provenance, playable routes and checks](docs/MAP_REVIEW_FIXES.md#free-drive-directions).
 
@@ -175,6 +176,8 @@ The [Sun Tin Wai road extract](Data/sun-tin-wai-road-source.geojson) adds 34 TD 
 The [Sai Kung District sources and checks](docs/SAI_KUNG.md) cover the 23 December 2026 UTC extracts from the Home Affairs Department, Transport Department and Lands Department. The district has 2,111 road sections and 15,714 building parts. Its terrain, water, coast, country parks and footbridges come from the table shared with Sha Tin. Road heights, widths and tunnel depths are estimated or authored, and building fronts are generated. Map data © HKSAR Government under the [CSDI](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) terms.
 
 The [Sha Tin District sources and checks](docs/SHA_TIN_DISTRICT.md) cover the 23 December 2026 UTC extracts from the Home Affairs Department, Transport Department and Lands Department, including the CEDD basemap. The district has 2,994 road sections and 7,988 building parts. Road heights, widths and tunnel depths are estimated or authored, and building fronts are generated. Map data © HKSAR Government under the [CSDI](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) terms.
+
+The [Yau Tsim Mong, Kowloon City and Sham Shui Po sources and checks](docs/KOWLOON_DISTRICTS.md) cover the 25 December 2026 UTC extracts from the Home Affairs Department, Transport Department and Lands Department, including the CEDD basemap. They add 1,477 road sections, 268 building parts and 145 park parts that the game did not already have. Road heights, widths and tunnel depths are estimated or authored, and building fronts are generated. Map data © HKSAR Government under the [CSDI](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) terms. `Tools/import_kowloon_districts.py` rebuilds them offline, after the Sha Tin and Sai Kung tables.
 
 To rebuild these offline, run `Tools/import_sha_tin_district.py`, `Tools/import_sai_kung.py`, `Tools/import_district_terrain.py` and `Tools/import_sun_tin_wai.py` in that order with the geodata environment, then `python Tools/test_districts.py`. Only `Tools/fetch_district_survey.py`, which refreshes the extracts, needs a network.
 
@@ -303,6 +306,8 @@ Verified on 13 September 2026: the full self-test passes both tunnel directions,
 ./run.command -- --audio-review
 python3 Tools/generate_audio.py --check-review
 ```
+
+For the three completed Kowloon districts, run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --kowloon-districts-check`. [What it checks](docs/KOWLOON_DISTRICTS.md#checks).
 
 For Sai Kung District, run `./run.command --headless --fixed-fps 60 --single-threaded-scene -- --sai-kung-check`. Use `./run.command --windowed --resolution 1440x900 -- --sai-kung-review` for the selector, GPS, road and skyline captures. [What these check](docs/SAI_KUNG.md#checks).
 

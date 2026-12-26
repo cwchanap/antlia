@@ -33,6 +33,7 @@ public partial class Main : Node3D
     private readonly Vector2[] _park = {new(-26,-368),new(-193,-361),new(-378,-570),new(-415,-903),new(-63,-920)};
     private ShaderMaterial _terrain = null!;
     private readonly List<Vector3> _parkPath = new(){new(-80,0,-430),new(-145,0,-520),new(-180,0,-660),new(-328,0,-720),new(-328,0,-835),new(-100,0,-880)};
+    private readonly List<Vector2[]> _parkBuildings = new();
     private readonly Dictionary<string, StandardMaterial3D> _materials = new();
     private readonly Dictionary<Vector3,BoxMesh> _boxMeshes = new();
     private readonly Dictionary<string, PackedScene?> _assetScenes = new();
@@ -82,6 +83,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--kowloon-city-north-check");
         SelfTest |= args.Contains("--sai-kung-check") || args.Contains("--sai-kung-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
+        SelfTest |= args.Contains("--kowloon-districts-check");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
         SelfTest |= args.Contains("--vehicle-check");
         Map = new RoadMap();
@@ -560,7 +562,7 @@ public partial class Main : Node3D
             {
                 trees.Add(p);float size=.85f+rng.NextSingle()*.65f;
                 float rotation=rng.NextSingle()*Mathf.Tau;
-                if(!NearParkEntrance(p,7) && LotClear(new(p.X,p.Z),size*5))
+                if(!NearParkEntrance(p,7) && LotClear(new(p.X,p.Z),size*5) && !_parkBuildings.Any(ring=>InsideLot(new(p.X,p.Z),ring,size*5)))
                     PlaceScenery("banyan",p,rotation,new(size,size*1.15f,size));
             }
         }
@@ -1025,6 +1027,7 @@ public partial class Main : Node3D
                 await CheckCityJoin();
                 await CheckShaTinRoads();
                 CheckDistrictNetwork();
+                CheckKowloonDistricts();
                 await CheckDistrictDrives();
             }
             // The drives of Sai Kung District take two shards: Tseung Kwan O, and the four long loops of the country.
@@ -1051,6 +1054,13 @@ public partial class Main : Node3D
             {
                 if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check"))CheckSaiKung();
                 await CheckDistrictDrives(east:true);
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--kowloon-districts-check"))
+            {
+                CheckKowloonDistricts();
+                CheckDistrictBores();
+                await CheckCityJoin();
                 QuitGame();return;
             }
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-drives")){await CheckDistrictDrives();QuitGame();return;}

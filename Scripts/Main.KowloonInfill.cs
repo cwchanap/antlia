@@ -172,7 +172,7 @@ public partial class Main
         return sampled;
     }
 
-    private float MeasureAreaProfileBodyFit(PhysicsDirectSpaceState3D space,Vector3 center,Basis basis,Vector3 size)
+    private float MeasureAreaProfileBodyFit(PhysicsDirectSpaceState3D space,Vector3 center,Basis basis,Vector3 size,bool districtRoads=true)
     {
         // The front and rear of a long bus can sit above the tangent at the middle of a concave ramp.
         var underside=center-basis.Y*(size.Y/2);
@@ -185,7 +185,8 @@ public partial class Main
                 using var hit=space.IntersectRay(ray);
                 if(hit.Count==0)continue;
                 string? floor=(hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString();
-                if(IsKowloonAreaRoadFloor(floor) || IsShaTinRoadFloor(floor))
+                if((IsKowloonAreaRoadFloor(floor) || IsShaTinRoadFloor(floor)) &&
+                   (districtRoads || !floor!.StartsWith("DistrictRoad_",StringComparison.Ordinal)))
                     rise=Mathf.Max(rise,hit["position"].AsVector3().Y-at.Y+.01f);
             }
         return rise;

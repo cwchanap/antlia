@@ -167,7 +167,8 @@ public partial class Main
         void CheckGround(Vector3 at)
         {
             using var hit=Ray(at+Vector3.Up,at+Vector3.Down);
-            Check(hit.Count>0 && Mathf.Abs(hit["position"].AsVector3().Y)<.03f && MeshName(hit)=="HarbourGround",
+            Check(hit.Count>0 && Mathf.Abs(hit["position"].AsVector3().Y)<.03f && MeshName(hit) is { } floor &&
+                (floor=="HarbourGround" || floor.ToString().StartsWith("DistrictRoad_",StringComparison.Ordinal)),
                 $"Sham Shui Po waterfront needs continuous ground at {at}");
         }
         foreach(var at in new[]{new Vector3(-3150,0,-2800),new Vector3(-3600,0,-3300),new Vector3(-2690,0,-3100)})
@@ -194,8 +195,8 @@ public partial class Main
             using var sea=Ray(at+Vector3.Up,at+Vector3.Down*3);
             Check(sea.Count==0,$"Surveyed water must have no ground or sea-surface collider at {at}");
         }
-        int retainedFixtures=_eastRecreationProps.Count(fixture=>fixture.Site!=KwunTongSittingOutArea &&
-            WongTaiSinFollowUpSites.All(site=>site.Id!=fixture.Site));
+        int retainedFixtures=_eastRecreationProps.Select(fixture=>fixture.Site).Concat(_eastFixturesOnNewStreets)
+            .Count(id=>id!=KwunTongSittingOutArea && WongTaiSinFollowUpSites.All(site=>site.Id!=id));
         Check(_hasShamShuiPoRecreation && retainedFixtures==4752,
             "The waterfront expansion must retain the 4,752 approved recreation fixtures");
         GD.Print("ANTILA_SHAM_SHUI_PO_WATERFRONT_GROUND_OK: three district land probes, public road apron, two repaired dry pockets, two open former wall crossings, charted seawall, three visible collision-free water probes and 4752 retained recreation fixtures");

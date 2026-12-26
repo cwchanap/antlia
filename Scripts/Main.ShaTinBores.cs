@@ -174,8 +174,9 @@ public partial class Main
                     kept=stop;
                 }
             }
-            StreetQuad(surface,points[i-1]-right[i-1]*outer+lid,points[i]-right[i]*outer+lid,
-                points[i-1]+right[i-1]*outer+lid,points[i]+right[i]*outer+lid,roof);
+            if(!Overhangs(points[i-1],points[i],ShaTinShellHeight,ShaTinShellHeight,strip.Index))
+                StreetQuad(surface,points[i-1]-right[i-1]*outer+lid,points[i]-right[i]*outer+lid,
+                    points[i-1]+right[i-1]*outer+lid,points[i]+right[i]*outer+lid,roof);
             foreach(int end in new[]{i-1,i})
             {
                 if(end!=bore.First && end!=bore.Last)continue;
@@ -288,6 +289,36 @@ public partial class Main
         if(!gone)yield return (start,1);
     }
 
+    // True where structure from bottom to top above the line a to b would stand in the headroom of another road.
+    // Only pairs with a street of the new districts ask: those are fitted into a flat city, where some roads
+    // cross too low over one another.
+    private bool Overhangs(Vector3 a,Vector3 b,float bottom,float top,int own)
+    {
+        if(_kowloonDistrictRoadStart<0)return false;
+        var (spans,road,cells)=EveryRoadSpan();
+        for(int k=0;k<=4;k++)
+        {
+            var at=a.Lerp(b,k/4f);
+            var plan=new Vector2(at.X,at.Z);
+            if(!cells.TryGetValue(ShaTinTerrainBin(plan),out var near))continue;
+            foreach(int index in near)
+            {
+                if(road[index]==own || Math.Max(own,road[index])<_kowloonDistrictRoadStart || CarriesOn(own,road[index]))continue;
+                var (from,to,width)=spans[index];
+                var (height,distance)=OnSpan(from,to,plan);
+                if(distance<width/2-.1f && height<at.Y+top-.35f && height>at.Y+bottom-4.6f)return true;
+            }
+        }
+        return false;
+    }
+
+    // True where a tunnel roof from a to b would hang into another road. Right are the unit sides at both ends.
+    private bool RoofCrosses(Vector3 a,Vector3 b,Vector3 rightA,Vector3 rightB,int own)
+    {
+        float edge=HarbourRoads[own].Width/2;
+        return new[]{-edge,0,edge}.Any(offset=>Overhangs(a+rightA*offset,b+rightB*offset,ShaTinTunnelHeight,ShaTinTunnelHeight,own));
+    }
+
     // The parts of a side wall from a to b that stand in no other road's carriageway.
     private IEnumerable<(float From,float To)> ClearWall(Vector3 a,Vector3 b,int own)
         =>Stretches(a,b,t=>Paved(a.Lerp(b,t),own));
@@ -312,7 +343,7 @@ public partial class Main
                 for(int k=0;k<4;k++)
                 {
                     Vector3 c=near.Lerp(far,k/4f),d=near.Lerp(far,(k+1)/4f);
-                    if(Paved(c) || Paved(d))continue;
+                    if(Paved(c) || Paved(d) || Overhangs(c,d,-.7f,0,strip.Index))continue;
                     var inside=points[i-1].Lerp(points[i],k/4f)+right[i-1].Lerp(right[i],k/4f)*inner;
                     var beyond=points[i-1].Lerp(points[i],(k+1)/4f)+right[i-1].Lerp(right[i],(k+1)/4f)*inner;
                     StreetQuad(surface,inside+drop,beyond+drop,c+drop,d+drop,grey);
@@ -324,7 +355,15 @@ public partial class Main
         var from=points[i-1]+right[i-1]*DistrictEdge(strip,i-1,-1);var to=points[i]+right[i]*DistrictEdge(strip,i,-1);
         var fromFar=points[i-1]+right[i-1]*DistrictEdge(strip,i-1,1);var toFar=points[i]+right[i]*DistrictEdge(strip,i,1);
         var soffit=Vector3.Down*strip.Depth[i-1];var next=Vector3.Down*strip.Depth[i];var top=Vector3.Up*ShaTinWallTop;
-        StreetQuad(surface,fromFar+soffit,toFar+next,from+soffit,to+next,grey);
+        float foot=-Mathf.Max(strip.Depth[i-1],strip.Depth[i]);
+        // The underside in four lengths across, so that a road beside this one takes away only its own side.
+        for(int k=0;k<4;k++)
+        {
+            Vector3 near=from.Lerp(fromFar,k/4f),far=from.Lerp(fromFar,(k+1)/4f);
+            Vector3 nearTo=to.Lerp(toFar,k/4f),farTo=to.Lerp(toFar,(k+1)/4f);
+            if(Overhangs(near,nearTo,foot,0,strip.Index) || Overhangs(far,farTo,foot,0,strip.Index))continue;
+            StreetQuad(surface,far+soffit,farTo+next,near+soffit,nearTo+next,grey);
+        }
         // Include the actual edge barriers in the streamed collision body. A deck leaves every merging
         // arm open. A road that crosses a cut has no arm there, so it keeps both parapets.
         bool bridge=!road.Elevated;
@@ -339,8 +378,8 @@ public partial class Main
                 StreetQuad(surface,p,q,low,far,grey);
             }
         }
-        if(bridge || (mask&1)!=0)Upright(from+top,to+top,from+soffit,to+next);
-        if(bridge || (mask&2)!=0)Upright(fromFar+top,toFar+top,fromFar+soffit,toFar+next);
+        if((bridge || (mask&1)!=0) && !Overhangs(from,to,foot,ShaTinWallTop,strip.Index))Upright(from+top,to+top,from+soffit,to+next);
+        if((bridge || (mask&2)!=0) && !Overhangs(fromFar,toFar,foot,ShaTinWallTop,strip.Index))Upright(fromFar+top,toFar+top,fromFar+soffit,toFar+next);
         if(!bridge)return true;
         // Where the embankment stops short of the cut, face its end.
         foreach(var (end,beyond) in new[]{(i-1,i-2),(i,i)})
@@ -351,6 +390,41 @@ public partial class Main
             Upright(a,b,DistrictFoot(a),DistrictFoot(b));
         }
         return true;
+    }
+
+    // The flat city's ground is a one-sided sheet. Where it stays whole over a road, this is its underside.
+    private void BuildDistrictLids(Node3D parent,Material concrete)
+    {
+        var color=new Color("8a8b85");
+        const float Soffit=-.06f;
+        for(int k=0;k<_districtLids.Count;k++)
+        {
+            var ring=_districtLids[k];
+            var triangles=Geometry2D.TriangulatePolygon(ring);
+            if(triangles.Length==0)throw new InvalidOperationException("District lid does not triangulate at "+ring[0]);
+            using var surface=new SurfaceTool();
+            surface.Begin(Mesh.PrimitiveType.Triangles);
+            Vector3 At(Vector2 p,float y)=>new(p.X,y,p.Y);
+            for(int i=0;i<triangles.Length;i+=3)
+            {
+                Vector3 a=At(ring[triangles[i]],Soffit),b=At(ring[triangles[i+1]],Soffit),c=At(ring[triangles[i+2]],Soffit);
+                if((c-a).Cross(b-a).Y>0)(b,c)=(c,b);
+                surface.SetNormal(Vector3.Down);surface.SetColor(color);
+                // The edges below carry texture positions, so these must too.
+                foreach(var corner in new[]{a,b,c}){surface.SetUV(Vector2.Zero);surface.AddVertex(corner);}
+            }
+            // Its edges, seen from the open cuts beside it.
+            for(int i=0;i<ring.Length;i++)
+            {
+                Vector2 from=ring[i],to=ring[(i+1)%ring.Length];
+                StreetQuad(surface,At(from,Soffit),At(to,Soffit),At(from,0),At(to,0),color);
+                StreetQuad(surface,At(to,Soffit),At(from,Soffit),At(to,0),At(from,0),color);
+            }
+            surface.Index();
+            var lid=new MeshInstance3D {Name="DistrictLid_"+k,Mesh=surface.Commit(),MaterialOverride=concrete};
+            parent.AddChild(lid);
+            RegisterRoadCollision(lid,true);
+        }
     }
 
     // Retaining walls around the open cuts, .25 m thick, from their foot to a parapet above the city.

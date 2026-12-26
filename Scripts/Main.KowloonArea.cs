@@ -477,7 +477,9 @@ public partial class Main
                     }
                     if(float.IsNaN(hit.Y))
                         throw new Exception($"{name}: {id} lacks collision support at {sample}");
-                    if(modeled && Mathf.Abs(sample.Y)>.05f && (Mathf.Abs(hit.Y-sample.Y)>.12f || !ReviewedFloor(hit.Name)))
+                    // A newer street may lie on this one, no higher than the bus rides over.
+                    bool newer=hit.Name?.StartsWith("DistrictRoad_",StringComparison.Ordinal)==true && hit.Y-sample.Y>-.12f && hit.Y-sample.Y<.35f;
+                    if(modeled && Mathf.Abs(sample.Y)>.05f && !newer && (Mathf.Abs(hit.Y-sample.Y)>.12f || !ReviewedFloor(hit.Name)))
                         throw new Exception($"{name}: {id} lacks its reviewed road surface at {sample}");
                     support++;
                 }
