@@ -28,7 +28,8 @@ OMITTED = {
 }
 # Two slip roads that run into the lane of an older street where their heights still differ: a ramp onto Lin Cheung
 # Road, and a fork from a sunk carriageway that stays up to cross another. Narrowed, their edges keep clear of it.
-NARROWED = ((9675, 4.6), (260979, 4.6))
+# The Fat Kwong Street Flyover comes down the middle of Man Yue Street.
+NARROWED = ((9675, 4.6), (260979, 4.6), (102598, 6.4))
 CITY_LEVEL = .02  # the streets of the flat city lie on its ground
 # Cheong Wan Road's flyovers in Hung Hom cannot clear both the Cross-Harbour Tunnel approach and the older street
 # 12 m beside it, so they meet both at street level. An East Kowloon Corridor ramp cannot come down onto the older

@@ -180,7 +180,12 @@ public partial class Main
                 using var ray=PhysicsRayQueryParameters3D.Create(lot.Center+Vector3.Up*(roof+2),lot.Center+Vector3.Up*(roof-1),1);
                 var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
                 if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-roof)>.05f)
+                {
+                    // A new street's passage through a low building opens its roof.
+                    var top=new Vector3(lot.Center.X,roof,lot.Center.Z);
+                    if(Passages().Any(passage=>passage.Planes.All(plane=>plane.DistanceTo(top)<=0)))continue;
                     throw new Exception($"Surveyed roof collision mismatch at {lot.Center}, roof={roof}");
+                }
                 checkedRoofs++;
             }
         }

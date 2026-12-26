@@ -9,7 +9,7 @@ This package fills the gaps between the game's Kowloon and the government map in
 | One-way / two-way sections | 1,192 / 285 |
 | Bridge deck sections | 380 (75.62 km) |
 | Tunnel sections | 21 (18.29 km) |
-| Grade-separated crossings | 723 |
+| Grade-separated crossings | 710 |
 | Building parts | 261 |
 | Park outlines | 145 |
 | Planted trees | 2,435 |
@@ -37,13 +37,14 @@ The older Kowloon streets lie on flat ground at height 0, so these roads are fit
 - Where a road passes 4.5 m or more below a street, the street stays whole above it on a lid. Shallower than that, the two share one surface at street level.
 - Where a road goes down through the ground, the table lists the opening to cut out of it and the retaining walls. A wall also guards the edge of a street that a cut takes away.
 - Where a road runs through an existing building, the game cuts a passage through it, 9 m high so that the bus's chase camera stays under the ceiling. Below ground, and through older retaining walls, the passage takes only 5.2 m.
-- A new ramp that would stand in the lanes of an older street is laid down on it, as far as grades allow, and the two meet at street level. Where that would put more than 100 m of flyover on the ground, the flyover stays up and its ramp stands in one lane of the older street instead, unless a bus route or a guided drive uses that lane or less than 2.6 m would be left to pass it. A road still keeps a bus's headroom over anything dug more than 25 cm below ground.
-- Two slip roads are drawn 4.6 m wide rather than 6.8 m, so that they keep clear of an older street's lane: a ramp onto Lin Cheung Road, and a fork from the sunk carriageway beside it.
+- A new ramp that would stand in the lanes of an older street is laid down on it, as far as grades allow, and the two meet at street level. Where that would put more than 100 m of flyover on the ground, the flyover stays up and its ramp stands in one lane of the older street instead, unless a bus route or a guided drive uses that lane or less than 2.6 m would be left to pass it. Where ramps beside or across one another would together leave less than 3.2 m, they are laid down at that spot, which takes the two Argyle Street flyovers to the ground. A road still keeps a bus's headroom over anything dug more than 25 cm below ground.
+- A raised ramp has a barrier along every edge that no road joins, and its side reaches the ground until a bus fits under it.
+- Two slip roads are drawn 4.6 m wide rather than 6.8 m, so that they keep clear of an older street's lane: a ramp onto Lin Cheung Road, and a fork from the sunk carriageway beside it. The Fat Kwong Street Flyover is drawn 6.4 m wide, so that a bus can pass it in Man Yue Street.
 
 ## Known limits
 
 - Road heights, widths, tunnel depths and bridge structure are estimates or authored.
-- Many flyovers are level junctions. The older city is one flat layer with little room for their ramps beside its streets. About 290 of the 850 places where TD has a road on a higher level cross another are level in the game, and 13.6 of the 75.6 km that TD places above ground lies at street level (24.2 km below 4 m).
+- Many flyovers are level junctions. The older city is one flat layer with little room for their ramps beside its streets. About 300 of the 850 places where TD has a road on a higher level cross another are level in the game, and 13.9 of the 75.6 km that TD places above ground lies at street level (24.6 km below 4 m).
 - Ramps of the long flyovers stand in one lane of older streets over about 1.2 km, so a driver on the street steers around them.
 - The Cheong Wan Road flyovers in Hung Hom and one East Kowloon Corridor ramp meet the roads they would pass over at street level, because they cannot clear them and still come down beside an older street.
 - Kowloon Park keeps the game's walk and gates: seven building parts that stand on them are left out (the Hong Kong Scout Centre's two, Kowloon Mosque, Park Lane Shopper's Boulevard and three unnamed), and the park's trees keep off the other buildings.
@@ -74,3 +75,5 @@ Add `--check` to compare with the committed files without writing. `Tools/fetch_
 ```
 
 This checks the counts above, the joins with older streets, lane and body clearance, headroom at crossings and through building passages, that older streets over underpasses still have a floor, the tunnel bores and the openings in the city ground. The full `--self-test` runs it in the `shatin` shard.
+
+Two older checks allow for these streets. Harbour bus clearance (`--harbour-clearance-check`) accepts a new ramp in one lane of an older street where a bus following the street can still get past it at one offset. The building roof check passes over a roof that a new street's passage reaches through.

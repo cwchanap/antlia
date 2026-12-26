@@ -35,6 +35,8 @@ HALF_BUS = 1.25  # each side of a bus in the middle of a street's lane, a quarte
 UNDERPASS = 4.4  # a bus passes under a road this far above the street
 LONG_DECK = 100  # metres of raised road that are worth a ramp standing in one lane of a flat city's street
 BY_RAMP = 2.6  # of a street that a bus needs to get past such a ramp
+PAST_RAMPS = 3.2  # of a street that must stay clear of all its ramps together
+BUS_LENGTH = 12  # ramps closer than half of this along a street cannot be steered between
 GUIDED_LANE = 1.8  # from the centre of a street to the left, where the game's guided drives run
 SUNK = .25  # a road any shallower counts as at street level
 LANES = 6.75  # between the centrelines of roads whose lanes overlap
@@ -709,7 +711,8 @@ class Network:
 
     def blocked(self, h):
         """Vertices whose road stands in a lane of a retained street, proud of its surface and too low to pass under,
-        with the height of the lowest such street; and those of them in a street that no ramp may stand in."""
+        with the height of the lowest such street; those of them in a street that no ramp may stand in; and, with
+        their streets' heights, the vertices where the ramps together leave a bus too little room."""
         roads = list(self.area.kept.values())
         index = sh.STRtree([road.line for road in roads])
         points = sh.points(self.xy)
@@ -722,19 +725,25 @@ class Network:
         height = sh.get_z(sh.line_interpolate_point(lines, along))
         inner, outer = width[k]/4-HALF_BUS, width[k]/4+HALF_BUS
         rise = h[at]-height
-        which = ((along > .01) & (along < sh.length(lines)-.01) & (offset-half[at] < outer) & (offset+half[at] > inner)
-                 & (rise > FLUSH) & (rise < UNDERPASS))
+        low = (along > .01) & (along < sh.length(lines)-.01) & (rise > FLUSH) & (rise < UNDERPASS)
+        which = low & (offset-half[at] < outer) & (offset+half[at] > inner)
         # A guided drive along one direction keeps left of the centre, so a ramp right of that leaves it alone.
         way = np.array([np.nan if road.way is None else road.way for road in roads])[k]
         ahead = sh.get_coordinates(sh.line_interpolate_point(lines, along+1))-sh.get_coordinates(sh.line_interpolate_point(lines, along-1))
         aside = self.xy[at]-sh.get_coordinates(sh.line_interpolate_point(lines, along))
-        right = way*(aside[:, 1]*ahead[:, 0]-aside[:, 0]*ahead[:, 1])/np.maximum(np.linalg.norm(ahead, axis=1), 1e-9)
+        side = (aside[:, 1]*ahead[:, 0]-aside[:, 0]*ahead[:, 1])/np.maximum(np.linalg.norm(ahead, axis=1), 1e-9)
+        right = way*side
         driven = (way == 0) | (right-half[at] < HALF_BUS-GUIDED_LANE) & (right+half[at] > -HALF_BUS-GUIDED_LANE)
         stops = driven | np.array([i in self.area.keep_clear for i in self.area.kept])[k] | (width[k]/2+offset-half[at] < BY_RAMP)
-        found = {}
-        for v, y in zip(at[which].tolist(), height[which].tolist()):
-            found[v] = min(y, found.get(v, math.inf))
-        return found, set(at[which & stops].tolist())
+        def lowest(rows):
+            found = {}
+            for v, y in zip(at[rows].tolist(), height[rows].tolist()):
+                found[v] = min(y, found.get(v, math.inf))
+            return found
+
+        # A lip that a vehicle rides over, or a ramp beside the street, takes no room from it.
+        across = low & (rise > MAX_LIP) & (offset-half[at] < width[k]/2)
+        return lowest(which), set(at[which & stops].tolist()), lowest(narrowed(k, along, side, half[at], width[k], across))
 
     def clear_streets(self, h, links, sideways, over):
         """Lay a flat city's new road down on a retained street where it would otherwise stand in its lanes, as far
@@ -764,7 +773,7 @@ class Network:
 
         def in_lanes(h, caps, skip):
             """The heights that vertices standing in a lane have to come down to."""
-            found, must = self.blocked(h)
+            found, must, _ = self.blocked(h)
             # A road comes down as far as those above allow, but never below ground: a street beside an older
             # trench would then run into the trench's coping.
             return {v: cap for v, y in found.items()
@@ -797,6 +806,11 @@ class Network:
                     spared |= group
                 else:
                     h, caps = low, trial
+        # One ramp may stand in a lane, but several together can close a street. Lay them there and nowhere else.
+        while dipped := {v: cap for v, y in self.blocked(h)[2].items()
+                         if v not in self.anchors and (cap := max(y+.02, .02, lowest[v])) < caps[v]}:
+            caps[list(dipped)] = list(dipped.values())
+            h = np.minimum(h, -slopes.raised(-caps))
         # Ease the new bends, keeping only what the lowered roads can still hold.
         self.high = np.minimum(self.high, -slopes.raised(-caps))
         # Nor may easing push a road into the ground, which would cut a new opening in the flat city.
@@ -863,6 +877,25 @@ class Network:
             within = value - stiffness*(value - np.clip(value, low, high))
             excess = value - within
         return np.clip(h, self.low, self.high)
+
+
+def narrowed(street, along, side, half, width, across):
+    """Which of the ramp vertices standing across their streets leave a bus too little of one to get past,
+    counting every ramp alongside."""
+    narrow = np.zeros(len(street), dtype=bool)
+    order = np.flatnonzero(across)
+    order = order[np.lexsort((along[order], street[order]))]
+    for rows in np.split(order, np.flatnonzero(np.diff(street[order]))+1):
+        if not len(rows):
+            continue
+        s, edge = along[rows], width[rows[0]]/2
+        left, right = np.clip(side[rows]-half[rows], -edge, edge), np.clip(side[rows]+half[rows], -edge, edge)
+        for n, v in enumerate(rows):
+            near = np.arange(*np.searchsorted(s, (s[n]-BUS_LENGTH/2, s[n]+BUS_LENGTH/2)))
+            near = near[np.argsort(left[near])]
+            reach = np.maximum.accumulate(np.concatenate(([-edge], right[near])))
+            narrow[v] = (np.append(left[near], edge)-reach).max() < PAST_RAMPS
+    return narrow
 
 
 def verge_masks(roads, kept):

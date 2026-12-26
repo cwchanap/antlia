@@ -340,10 +340,11 @@ public partial class Main
         bool OnGround(int side)
         {
             var at=(points[i-1]+right[i-1]*DistrictEdge(strip,i-1,side)+points[i]+right[i]*DistrictEdge(strip,i,side))/2;
-            return DistrictGroundAt(new(at.X,at.Z));
+            var plan=new Vector2(at.X,at.Z);
+            return !DistrictGroundAt(plan) && !OpenCutAt(plan); // the flat city's own ground, whole
         }
-        if(kind==DistrictSpan.Deck && _kowloonDistrictRoadStart>=0 && strip.Index>=_kowloonDistrictRoadStart &&
-            Mathf.Max(points[i-1].Y,points[i].Y)<LaidDeck && OnGround(-1) && OnGround(1))return false;
+        bool kowloon=_kowloonDistrictRoadStart>=0 && strip.Index>=_kowloonDistrictRoadStart;
+        if(kind==DistrictSpan.Deck && kowloon && Mathf.Max(points[i-1].Y,points[i].Y)<LaidDeck && OnGround(-1) && OnGround(1))return false;
         if(kind==DistrictSpan.Sunk)
         {
             // Close the gap between the asphalt and the retaining wall at the edge of the opening.
@@ -391,15 +392,21 @@ public partial class Main
                 StreetQuad(surface,p,q,low,far,grey);
             }
         }
-        void Parapet(Vector3 a,Vector3 b)
+        // In the flat city a ramp can stand in a street's lane, where the verges leave its edge open. Above the
+        // height of a lip it is guarded wherever no road joins it, and closed down to the ground until a bus fits under.
+        bool raised=kowloon && !bridge && Mathf.Min(points[i-1].Y,points[i].Y)>LaidDeck;
+        void Parapet(Vector3 a,Vector3 b,int side)
         {
             // Another road at the deck's own level merges there. One passing below takes only the face under the deck.
             if(Overhangs(a,b,4.6f-DeckLevel,ShaTinWallTop,strip.Index))return;
             bool below=Overhangs(a,b,foot,0,strip.Index);
-            Upright(a+top,b+top,below?a:a+soffit,below?b:b+next);
+            // The headroom of a road sunk into the ground can reach up beside the ramp.
+            float height=Mathf.Max(a.Y,b.Y);
+            bool ramp=raised && height<4.4f && OnGround(side) && !Overhangs(a,b,-height,.1f-height,strip.Index);
+            Upright(a+top,b+top,ramp?new(a.X,0,a.Z):below?a:a+soffit,ramp?new(b.X,0,b.Z):below?b:b+next);
         }
-        if(bridge || (mask&1)!=0)Parapet(from,to);
-        if(bridge || (mask&2)!=0)Parapet(fromFar,toFar);
+        if(bridge || raised || (mask&1)!=0)Parapet(from,to,-1);
+        if(bridge || raised || (mask&2)!=0)Parapet(fromFar,toFar,1);
         if(!bridge)return true;
         // Where the embankment stops short of the cut, face its end.
         foreach(var (end,beyond) in new[]{(i-1,i-2),(i,i)})
