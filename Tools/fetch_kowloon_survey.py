@@ -106,6 +106,7 @@ def road_extract(td, cache):
     wanted = {i: line for i, (_, line) in rows.items()
               if i not in held | UNCONNECTED and (i in links or line.intersection(local_home).length > 1)}
     chosen = sorted(wanted.keys() - present(wanted, {i: rows[i][0]["ELEVATION"] for i in wanted}, roads))
+    picked = set(chosen)
 
     out = []
     for i in chosen:
@@ -116,17 +117,17 @@ def road_extract(td, cache):
     # Where a new section meets one that the game has, the drive can carry on into the city.
     ends = np.array([p for r in out for p in (r[5][0], r[5][-1])])
     index = sh.STRtree(sh.points(ends))
-    rest = [np.round(sh.get_coordinates(line)[[0, -1]], 3).tolist() for i, (_, line) in rows.items() if i not in set(chosen)]
+    rest = [np.round(sh.get_coordinates(line)[[0, -1]], 3).tolist() for i, (_, line) in rows.items() if i not in picked]
     beyond = [pair for pair in rest if index.query(sh.points(pair), predicate="dwithin", distance=.05).size]
 
-    known = set(chosen) | held
+    known = picked | held
     movements = [[int(a["TURN_ID"]), *(int(a[f"Edge{i}FID"]) for i in range(1, 9) if a[f"Edge{i}FID"].isdigit())]
                  for a, _ in archive_rows(td, "TURN") if a["NO_TURN"] == "-1"]
-    access = {table: [access_record(a) for a, _ in archive_rows(td, table) if int(a["ROAD_ROUTE_ID"]) in set(chosen)]
+    access = {table: [access_record(a) for a, _ in archive_rows(td, table) if int(a["ROAD_ROUTE_ID"]) in picked]
               for table in ("PERMIT", "PROHIBITION", "VEHICLE_RESTRICTION")}
     postings = defaultdict(list)
     for a, row in archive_rows(td, "SPEED_LIMIT"):
-        if int(a["ROAD_ROUTE_ID"]) not in set(chosen):
+        if int(a["ROAD_ROUTE_ID"]) not in picked:
             continue
         lines = [[[float(v) for v in p.split(",")[:2]] for p in body.split()]
                  for body in re.findall(r"<coordinates>(.*?)</coordinates>", row, re.S)]

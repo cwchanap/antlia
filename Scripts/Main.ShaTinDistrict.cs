@@ -47,7 +47,8 @@ public partial class Main
     private readonly List<Vector2[][]> _districtOpenings=new();
     // Parts of the flat city left whole over a road far enough below it: plan outlines.
     private readonly List<Vector2[]> _districtLids=new();
-    private int _shaTinSectionCount,_shaTinCrossingCount;
+    // The sections and crossings of the two districts, loaded first and in this order. The Kowloon package's follow.
+    private int _shaTinSectionCount,_shaTinCrossingCount,_saiKungSectionCount,_saiKungCrossingCount;
     internal bool HasShaTinDistrict=>_districtReturns.Count>=TseungKwanOIndex-ShaTinCentreIndex;
     internal bool HasSaiKung=>_districtReturns.Count==DistrictTours.Length;
     // The original mask is georeferenced. Only the map camera grows with the district.
