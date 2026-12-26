@@ -598,7 +598,11 @@ public partial class Main
                 =>i=>ClearWall(line[i-1]+sides[i-1]*offset,line[i]+sides[i]*offset,own);
             BuildShaTinStrip(model,"ShaTinWallLeft_"+name,line,sides,along,-edge,ShaTinTunnelHeight,-edge,.035f,tiles,2,parts:Wall(-edge));
             BuildShaTinStrip(model,"ShaTinWallRight_"+name,line,sides,along,edge,.035f,edge,ShaTinTunnelHeight,tiles,2,parts:Wall(edge));
-            BuildShaTinStrip(model,"ShaTinCeiling_"+name,line,sides,along,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2);
+            IEnumerable<(float,float)> Ceiling(int i)
+            {
+                if(!RoofCrosses(line[i-1],line[i],sides[i-1],sides[i],own))yield return (0,1);
+            }
+            BuildShaTinStrip(model,"ShaTinCeiling_"+name,line,sides,along,edge,ShaTinTunnelHeight,-edge,ShaTinTunnelHeight,concrete,2,parts:Ceiling);
         }
         void Portal(Vector3 at,Vector3 forward,string suffix)
         {

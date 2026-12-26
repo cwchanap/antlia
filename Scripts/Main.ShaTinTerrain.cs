@@ -115,6 +115,7 @@ public partial class Main
         // Defer all models until the first drive.
         using var district=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-scenery.json"));
         using var east=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sai-kung-scenery.json"));
+        using var kowloon=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{KowloonDistricts}-scenery.json"));
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
         BuildShaTinTerrain();
@@ -129,6 +130,7 @@ public partial class Main
         BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
         BuildDistrictScenery(district.RootElement,"Sha Tin");
         BuildDistrictScenery(east.RootElement,"Sai Kung");
+        BuildDistrictScenery(kowloon.RootElement,"Kowloon");
         BuildTownFootbridges();
         BuildCrossBayLink();
     }

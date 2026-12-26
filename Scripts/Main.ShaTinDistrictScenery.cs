@@ -68,7 +68,8 @@ public partial class Main
             };
             var vertices=surface.GetProperty("vertices").EnumerateArray().Select(p=>{
                 var at=new Vector2(p[0].GetSingle(),p[1].GetSingle());
-                return new Vector3(at.X,ShaTinGroundHeight(at)+lift,at.Y);
+                // Under the flat city the district ground lies below the city's own.
+                return new Vector3(at.X,Mathf.Max(0,ShaTinGroundHeight(at))+lift,at.Y);
             }).ToArray();
             mesh.SetColor(new Color(paint));
             var triangles=surface.GetProperty("triangles");

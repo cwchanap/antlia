@@ -194,9 +194,10 @@ def bridge_piers(roads, outlines):
     return columns
 
 
-def compile_scenery(roads, kept, buildings, *, within, promenades, hillside, podiums=(), planted=None):
-    """The scenery table of one district. `within` selects its courts and gardens, and `planted` has trees of its own."""
-    land = ground.landscape()
+def compile_scenery(roads, kept, buildings, *, within, promenades, hillside, podiums=(), planted=None, land=None, occupied=()):
+    """The scenery table of one district. `within` selects its courts and gardens, and `planted` has trees of its own.
+    `land` replaces the shared courts, gardens and footbridges, and `occupied` outlines are kept clear of planting."""
+    land = land or ground.landscape()
     outlines = [pavement(points_line(r["points"]), r["width"], r["tunnel"], r.get("covered")) for r in roads]
     reach = sh.box(*sh.total_bounds(sh.union_all([p for parts in outlines for p in parts]))).buffer(600)
     outlines += [pavement(road.line, road.width, road.level < 0) for road in kept.values() if road.line.intersects(reach)]
@@ -204,6 +205,7 @@ def compile_scenery(roads, kept, buildings, *, within, promenades, hillside, pod
     obstacles = Obstacles(streets + shore_tiles())
     cells, lots = building_cells(buildings, obstacles, podiums)
     sites, sports = ([row for row in land[k] if within(Polygon(row[2][0]).representative_point())] for k in ("sites", "sports"))
+    lots = [*lots, *occupied]
     surfaces, planting, courts, parks = public_spaces(sites, sports, Obstacles([*obstacles.index.geometries, *lots]), promenades)
 
     # Only plant on dry ground with space both above and below the crown.

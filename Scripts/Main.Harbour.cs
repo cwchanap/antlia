@@ -223,6 +223,9 @@ public partial class Main
                 RegisterRoadCollision(mesh,deckRail,!name.StartsWith("Deck"));
                 continue;
             }
+            // Underpasses of the new districts run out below this shore and through these trench and tunnel walls.
+            if(name=="KowloonSeawall" || name.StartsWith("TrenchWall") || name.StartsWith("TrenchCoping") || name.StartsWith("CoveredWall"))
+                CutBuildingPassages(mesh,-.5f);
             var body=new StaticBody3D {Name="Solid"};mesh.AddChild(body);
             if(name is "HarbourGround" or "KowloonAreaGround")body.CollisionLayer|=BusController.GroundSurface;
             body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});

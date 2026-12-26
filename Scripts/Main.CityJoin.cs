@@ -147,11 +147,11 @@ public partial class Main
             if(Has(Mesh.ArrayType.TexUV2))_uv2=arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array().ToList();
         }
 
-        // Adds a vertex that blends three others by their weights.
-        public int Add(int a,int b,int c,Vector3 weight,Vector3 position)
+        // Adds a vertex that blends three others by their weights, facing its own way if a normal is given.
+        public int Add(int a,int b,int c,Vector3 weight,Vector3 position,Vector3? normal=null)
         {
             Vertices.Add(position);
-            _normals?.Add((_normals[a]*weight.X+_normals[b]*weight.Y+_normals[c]*weight.Z).Normalized());
+            _normals?.Add(normal??(_normals[a]*weight.X+_normals[b]*weight.Y+_normals[c]*weight.Z).Normalized());
             if(_tangents!=null)
             {
                 Vector3 Tangent(int i)=>new(_tangents[i*4],_tangents[i*4+1],_tangents[i*4+2]);
@@ -195,8 +195,14 @@ public partial class Main
             var result=new ArrayMesh();
             for(int i=0;i<surfaces.Length;i++)
             {
+                // A cut can take every face of a surface, which cannot be added empty.
+                var faces=surfaces[i][(int)Mesh.ArrayType.Index];
+                if(faces.VariantType!=Variant.Type.Nil && faces.AsInt32Array().Length==0)continue;
                 result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,surfaces[i]);
-                result.SurfaceSetMaterial(i,mesh.SurfaceGetMaterial(i));
+                // Passed on without a C# wrapper: a released building chunk disposes the wrapper of a material that
+                // its cached scene still holds, and asking Godot for that wrapper again logs an error.
+                using var material=mesh.Call(Mesh.MethodName.SurfaceGetMaterial,i);
+                result.Call(ArrayMesh.MethodName.SurfaceSetMaterial,result.GetSurfaceCount()-1,material);
             }
             return result;
         }

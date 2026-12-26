@@ -26,6 +26,9 @@ LANE_WIDTH = 6
 MAX_SAMPLE = 4
 JOIN_TOLERANCE = .02
 HEADROOM = 6.25  # between the surfaces of crossing roads
+LID_DEPTH = 4.75  # a road any shallower under a flat city's street shares the street's surface instead
+MAX_LIP = .35  # as in the game: the highest drop a vehicle rides over
+LID_REACH = 4.5  # a road this far below a flat city's street passes under it, which stays whole
 FLUSH = .05  # above or below a retained street that a new road overlaps
 LANES = 6.75  # between the centrelines of roads whose lanes overlap
 EASING = .18  # what the final fit can take from the headroom at a crossing
@@ -64,12 +67,13 @@ class Area:
     loose: int = 0  # reviewed stubs, private roads and map limits that have no legal round trip
     lanes: frozenset = frozenset()  # streets too narrow and steep for buses
     inverted: frozenset = frozenset()  # crossings with the TD levels the wrong way round
-    flush: frozenset = frozenset()  # new roads that cross a retained street on its surface, too close to their join to bridge it
+    flush: frozenset = frozenset()  # crossings on one surface, too close to a join to bridge: a new road, then the other
     shoulders: frozenset = frozenset()  # carriageways that share a shoulder
     twins: frozenset = frozenset()  # hillside streets whose two carriageways share one surface
     merged: frozenset = frozenset()  # forks whose arms share a surface although their first fits differ
     recessed: frozenset = frozenset()  # bores whose mouths a lower road cuts out of the hill
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
+    flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
 
 
 def points_line(points):
@@ -355,8 +359,12 @@ class Network:
             steepest = np.maximum(steepest, .35 - .07*dijkstra(graph, indices=np.flatnonzero(afloat), min_only=True))
         for v, height, limit in zip(index, np.maximum(np.minimum(straight, depth), steepest), np.maximum(depth, steepest)):
             self.desired[v] = height
-            self.high[v] = min(self.high[v], limit+.3)
+            if not self.area.flat:
+                self.high[v] = min(self.high[v], limit+.3)
         # The approaches dive earlier where a building stands close to the mouth.
+        # A flat city's underpasses are too short to be held to this.
+        if self.area.flat:
+            return
         bore = np.array(list(index))
         below = bore[np.unique(ground.buildings().query(sh.points(self.xy[bore]), predicate="dwithin", distance=4.3)[0])]
         self.high[below] = np.minimum(self.high[below], self.ground[below]-BORE)
@@ -381,7 +389,7 @@ class Network:
 
     def crossings(self):
         """Actual crossings, never a shared end, with the samples that need headroom."""
-        spans, over = [], []
+        spans, over, self.beside_retained = [], [], []
         fixed = {i: road for i, road in self.area.kept.items()}
         ids = [*self.lines, *fixed]
         geometry = np.array([*self.lines.values(), *(sh.force_2d(road.line) for road in fixed.values())])
@@ -396,7 +404,8 @@ class Network:
                 if any(math.dist(p, q) < .2 for q in ends[a] & ends[b]):
                     continue
                 if level[i] == level[j]:
-                    if ends[a] & ends[b]:
+                    # Ends that round apart still meet.
+                    if ends[a] & ends[b] or all(any(math.dist(p, q) < .2 for q in ends[k]) for k in (a, b)):
                         continue
                     raise ValueError(f"Unreviewed crossing between {i} and {j} at {p.round()}")
                 upper, lower = (i, j) if (level[i] > level[j]) != bool({(i, j), (j, i)} & self.area.inverted) else (j, i)
@@ -404,18 +413,23 @@ class Network:
                 near = {k: self.paths[k][np.linalg.norm(self.xy[self.paths[k]]-p, axis=1) <= 8] for k in (i, j) if k in self.paths}
                 if any(not len(n) for n in near.values()):
                     raise ValueError("Missing bridge samples")
-                if (i, j) in self.area.flush:
-                    self.low[near[i]] = self.high[near[i]] = fixed[j].line.interpolate(fixed[j].line.project(sh.Point(p))).z
+                if (i, j) in self.area.flush or j in near and (j, i) in self.area.flush:
+                    if j in near:
+                        over += [link for t in near[i] for v in near[j] for link in ((t, v, 0.0), (v, t, 0.0))]
+                    else:
+                        self.low[near[i]] = self.high[near[i]] = fixed[j].line.interpolate(fixed[j].line.project(sh.Point(p))).z
                     continue
                 spans.append([upper, lower, *p.round(3).tolist()])
                 if j in near:
                     over += [(t, v, HEADROOM) for t in near[upper] for v in near[lower]]
                 else:
                     height, room = fixed[j].line.interpolate(fixed[j].line.project(sh.Point(p))).z, HEADROOM-EASING
-                    if upper == i:
-                        self.low[near[i]] = np.maximum(self.low[near[i]], height+room)
+                    floor, ceiling = (height+room, np.inf) if upper == i else (-np.inf, height-room)
+                    if self.area.flat:
+                        self.beside_retained.append(((i, j) if upper == i else (j, i), near[i], floor, ceiling, height))
                     else:
-                        self.high[near[i]] = np.minimum(self.high[near[i]], height-room)
+                        self.low[near[i]] = np.maximum(self.low[near[i]], floor)
+                        self.high[near[i]] = np.minimum(self.high[near[i]], ceiling)
         return sorted(spans), over
 
     def forks(self, beside, steps):
@@ -479,7 +493,10 @@ class Network:
         # A street does not reach past its ends.
         overlap = np.where((along > .01) & (along < sh.length(lines)-.01), width+half[at]+.35-sh.distance(lines, points[at]), 0)
         streets, shared = defaultdict(list), dict(self.anchors)
-        for v, share, y in zip(at, overlap, height):
+        for v, share, y, n in zip(at, overlap, height, k):
+            # A flat city holds a flyover above the streets that run below it, whatever the first fit made of it.
+            if self.area.flat and roads[n].level != self.level[self.owner[v]]:
+                continue
             if share > 0 and v not in self.anchors:
                 streets[v].append((share, y))
 
@@ -499,14 +516,50 @@ class Network:
             pending += [n for n, _ in steps[v] if n not in shared and meet(n, shared[v], 1, 0)]
         return shared
 
+    def surfacing(self, h, links):
+        """Where a flat city's ground street lies over a new road of another level that is too shallow to pass below it,
+        the two share one surface, as far along as that keeps the road shallow."""
+        spans = [LineString([a, b]) for road in self.area.kept.values() for a, b in pairwise(road.line.coords)
+                 if max(abs(a[2]), abs(b[2])) < .05]
+        widths = np.array([road.width/2 for road in self.area.kept.values() for a, b in pairwise(road.line.coords)
+                           if max(abs(a[2]), abs(b[2])) < .05])
+        at, k = sh.STRtree(spans).query(sh.points(self.xy), predicate="dwithin", distance=widths.max())
+        distance = sh.distance(np.array(spans)[k], sh.points(self.xy[at]))
+        # Only a road whose centreline the street covers: one that just clips its edge is free to dive, behind a wall.
+        under = {int(v) for v in at[distance < widths[k]] if self.level[self.owner[v]] != 0}
+        # Carriageways side by side at one height move together, or one would stand inside the other's bore.
+        half = np.array([self.width[i]/2 for i in self.owner])
+        a, b = sh.STRtree(sh.points(self.xy)).query(sh.points(self.xy), predicate="dwithin", distance=2*half.max())
+        close = (np.hypot(*(self.xy[a]-self.xy[b]).T) < half[a]+half[b]) & (abs(h[a]-h[b]) < .5) & (self.owner[a] != self.owner[b])
+        beside = defaultdict(set)
+        for v, w in zip(a[close].tolist(), b[close].tolist()):
+            beside[v].add(w)
+        steps, pending = both_ways(links), [v for v in under if -LID_DEPTH < h[v] < -.05]
+        found = set(pending)
+        while pending:
+            v = pending.pop()
+            near = under & within(steps, v, LID_DEPTH).keys()
+            if v in under:  # not from a twin's vertex, or the pairs would hand it down the whole tunnel
+                near |= beside[v]
+            pending += near - found
+            found |= near
+        return dict.fromkeys(found - self.anchors.keys(), 0.0)
+
     def hold(self, shared, links):
-        """Fix the heights shared with the retained streets, raised where a new road needs more length to climb to them."""
+        """Fix the heights shared with the retained streets, raised where a new road needs more length to climb to them.
+        In a flat city, a road that cannot climb to a street passes it at its own height."""
         slopes, v, y = Slopes(len(self.xy), links, []), np.array(list(shared)), np.array(list(shared.values()))
         known = np.full(len(self.xy), -np.inf)
         known[list(self.anchors)] = -np.array(list(self.anchors.values()))
         within_reach = np.minimum(y, -slopes.raised(known)[v])
         known[v] = within_reach
         eased = slopes.raised(known)[v]
+        if self.area.flat:
+            unreachable = [int(n) for n in v[abs(eased-y) > .15] if n not in self.anchors]
+            if unreachable:
+                for n in unreachable:
+                    del shared[n]
+                return self.hold(shared, links)
         if abs(eased-y).max() > .15:
             worst = abs(eased-y).argmax()
             raise ValueError(f"{self.owner[v[worst]]} cannot follow the retained street at {self.xy[v[worst]].round()}")
@@ -526,23 +579,133 @@ class Network:
                 links.append((u, v, float(climb)))
         return links
 
+    def parting(self, links, over):
+        """The headroom to ask for: between new roads, and as the lowest and highest heights beside retained ones.
+        A flat city asks only what the grades can give: where two roads cannot part, they meet on one surface, and
+        where they cannot meet either, their heights stay free."""
+        low, high = self.low, self.high
+        if not self.area.flat:
+            return over, low, high
+        groups = defaultdict(lambda: ([], []))
+        for top, base, gap in over:
+            groups[int(self.owner[top]), int(self.owner[base]), gap < 0][0].append((top, base, gap))
+        for pair, vertices, floor, ceiling, level in self.beside_retained:
+            groups[(*pair, False)][1].append((vertices, floor, ceiling, level))
+
+        slopes = Slopes(len(self.xy), links, [])
+
+        def lowest(rows, start, high):
+            """The lowest profile from these heights that gives these clearances, unless one rises above the highest."""
+            top, base, gap = (np.array(column) for column in zip(*rows)) if rows else (np.zeros(0, int),)*2 + (np.zeros(0),)
+            h = slopes.raised(start)
+            for _ in range(80):
+                if (h > high+1e-4).any():
+                    break
+                target = h[base]+gap
+                short = target > h[top]+1e-6
+                if not short.any():
+                    return h
+                np.maximum.at(h, top[short], target[short])
+                h = slopes.raised(h)
+
+        def limited(batch, low, high, level):
+            low, high = low.copy(), high.copy()
+            for _, (_, bounds) in batch:
+                for vertices, floor, ceiling, surface in bounds:
+                    low[vertices] = np.maximum(low[vertices], surface if level else floor)
+                    high[vertices] = np.minimum(high[vertices], surface if level else ceiling)
+            return low, high
+
+        kept = []
+        # The lowest profile with the clearances kept so far, from which each larger set starts.
+        floor = lowest([], low, high)
+
+        def take(rows, bounds):
+            nonlocal low, high, floor
+            found = floor is not None and lowest(kept + rows, np.maximum(floor, bounds[0]), bounds[1])
+            if found is None or found is False:
+                return False
+            kept.extend(rows)
+            (low, high), floor = bounds, found
+            return True
+
+        failed = []
+
+        def part(rows):
+            """Keep every clearance of a pair of roads that can be kept, halving the set around those that cannot."""
+            if not rows or take(rows, (low, high)):
+                return
+            if len(rows) > 1:
+                part(rows[:len(rows)//2])
+                part(rows[len(rows)//2:])
+            else:
+                failed.extend(rows)
+
+        def add(batch):
+            rows = [row for _, (group, _) in batch for row in group]
+            if take(rows, limited(batch, low, high, False)):
+                return
+            if len(batch) > 1:
+                add(batch[:len(batch)//2])
+                add(batch[len(batch)//2:])
+            else:
+                if not take([], limited(batch, low, high, False)):
+                    take([], limited(batch, low, high, True))
+                part(rows)
+
+        # Clearances first: lanes level only where that leaves a road room to pass over another.
+        ordered = sorted(groups.items(), key=lambda item: (item[0][2], item[0]))
+        for start in range(0, len(ordered), 64):
+            add(ordered[start:start+64])
+        for top, base, _ in failed:
+            take([(top, base, 0.0), (base, top, 0.0)], (low, high))
+        return kept, low, high
+
     def fit(self):
         """Heights for every vertex. TD elevation is a relative level, not a height in metres."""
         reviewed = [(top, base, STACKED) for top, base in self.area.adjust(self)]
         for v, y in self.anchors.items():
             self.desired[v] = self.low[v] = self.high[v] = y
         links = self.climbs({})
-        spans, over = self.crossings()
+        spans, wanted = self.crossings()
+        over, low, high = self.parting(links, wanted)
         slopes = Slopes(len(self.xy), links, over)
-        self.bore_levels(slopes.raised(self.low, slopes.top, slopes.base))
-        h = slopes.fit(self.desired, self.low, self.high, self.shallow, self.cut)
+        self.bore_levels(slopes.raised(low, slopes.top, slopes.base))
+        over, low, high = self.parting(links, wanted)
+        h = Slopes(len(self.xy), links, over).fit(self.desired, low, high, self.shallow, self.cut)
         shared = self.meet_retained(h, links)
+        if self.area.flat:
+            shared |= self.surfacing(h, links)
         links = self.climbs(shared)
         self.hold(shared, links)
         sideways, stacked = self.neighbours(h, links, over)
         stacked += reviewed
-        h = Slopes(len(self.xy), links+sideways, over+stacked).fit(self.desired, self.low, self.high, self.shallow, self.cut)
-        return self.settle(h, links, sideways, over+stacked), spans
+        # A flat city also gives up the shared surface of side-by-side carriageways that the grades cannot hold.
+        if self.area.flat:
+            joined = links
+            wanted = wanted + stacked + [(a, b, -cost) for u, v, cost in sideways for a, b in ((u, v), (v, u))]
+        else:
+            joined, wanted = links+sideways, wanted+stacked
+        over, self.low, self.high = self.parting(joined, wanted)
+        h = Slopes(len(self.xy), joined, over).fit(self.desired, self.low, self.high, self.shallow, self.cut)
+        if self.area.flat:
+            # Levelling lanes to a centimetre would tear a ramp off the neighbour that could only stay near it.
+            sideways = [link for link in sideways if abs(h[link[0]]-h[link[1]]) < .25]
+        h = self.settle(h, links, sideways, over)
+        if self.area.flat:
+            # Only the roads that did part are grade separations.
+            spans = [span for span in spans if self.separated(h, *span[:4])]
+        return h, spans
+
+    def separated(self, h, upper, lower, x, z):
+        """Whether one road passes over the other at this crossing with room for a bus below."""
+        def height(i):
+            if i not in self.paths:
+                line = self.area.kept[i].line
+                return line.interpolate(line.project(sh.Point(x, z))).z
+            return h[self.paths[i][np.linalg.norm(self.xy[self.paths[i]]-(x, z), axis=1).argmin()]]
+
+        return height(upper) - height(lower) > HEADROOM-.5
 
     def beside(self, v, point, edges):
         """The height of a road beside this point, as shares of the heights of this vertex and of the next one toward the point."""
@@ -679,13 +842,28 @@ def bridges(roads, crossings):
             top.setdefault("bridges", []).append([int(run[0]), int(run[-1])+1])
 
 
-def city_cuts(roads, kept):
+def below_lids(line):
+    """The parts of a road far enough below the ground for a street to stay whole above them."""
+    for a, b in pairwise(np.array(line)):
+        if min(a[1], b[1]) > -LID_REACH:
+            continue
+        if max(a[1], b[1]) > -LID_REACH:
+            reach = a+(b-a)*(-LID_REACH-a[1])/(b[1]-a[1])
+            a, b = (a, reach) if a[1] < b[1] else (reach, b)
+        yield LineString([(a[0], a[2]), (b[0], b[2])])
+
+
+def city_cuts(roads, kept, flat=False):
     """Openings to cut from the flat city ground, where a road or the lining of a bore passes through it.
 
     Each is an outline, then the islands of ground in it. Returns them with the retaining walls along
-    the open cuts, as [x, z, foot of the wall].
+    the open cuts, as [x, z, foot of the wall], and the lids: in a flat city, the parts of a retained
+    street that stay whole over a road far enough below it.
     """
-    passages, cuts, floors = [], [], []
+    passages, cuts, floors, lids = [], [], [], []
+    spans = [LineString([a[:2], b[:2]]).buffer(k.width/2, cap_style="flat") for k in kept.values()
+             for a, b in pairwise(k.line.coords) if max(abs(a[2]), abs(b[2])) < .05] if flat else []
+    ground_streets = sh.STRtree(spans)
     for road in roads:
         points, half = road["points"], road["width"]/2+RIM
         parts = [(points, -.035)]
@@ -707,32 +885,72 @@ def city_cuts(roads, kept):
                     bends = [sh.Point(p[0], p[2]).buffer(half) for p in (line[0], line[-1])
                              if p[1] < -.4 and p in (points[0], points[-1])]
                     cut = sh.union_all([sh.force_2d(points_line(line)).buffer(half, cap_style="flat"), *bends])
+                    deep = list(below_lids(line)) if flat and top < 0 else []
+                    if deep:
+                        # One outline along each deep run, whose bends leave no wedges between its spans.
+                        under = sh.line_merge(sh.union_all(deep)).buffer(half+.1, cap_style="flat", join_style="mitre")
+                        lid = cut.intersection(under).intersection(
+                            sh.union_all([spans[n] for n in ground_streets.query(under, predicate="intersects")]))
+                        if lid.area > 1:
+                            lids.append(lid)
+                            cut = cut.difference(lid)
+                    if flat:
+                        # A street keeps every part of itself with no road beneath, which would be a hole in it.
+                        own = sh.union_all([sh.force_2d(points_line(line)).buffer(road["width"]/2-.02, cap_style="flat"), *bends])
+                        over = sh.union_all([spans[n] for n in ground_streets.query(cut, predicate="intersects")])
+                        # Touching edges can leave a line behind, which has no boundary to wall.
+                        cut = sh.union_all([part for part in sh.get_parts(cut.difference(over.difference(own))) if part.geom_type == "Polygon"])
                     passages.append(cut)
                     if top < 0:
                         cuts.append(cut)
                         floors.append(points_line(line))
-    # Closing by 2 cm removes the hairlines where two passages meet.
-    joined = sh.union_all(passages).buffer(.02, join_style="mitre").buffer(-.02, join_style="mitre").simplify(.02)
+    # Closing by 2 cm removes the hairlines where two passages meet. A flat city's lids leave notches beside
+    # their cuts too, too narrow to mesh, so it closes wider.
+    close = .3 if flat else .02
+    joined = sh.union_all(passages).buffer(close, join_style="mitre").buffer(-close, join_style="mitre").simplify(.02)
+    # A flat city's lids also leave slivers of cut, too thin for the ground to be meshed around.
     openings = [[np.round(ring.coords[:-1], 2).tolist() for ring in (part.exterior, *part.interiors)]
-                for part in sh.get_parts(joined) if not part.is_empty]
+                for part in sh.get_parts(joined) if not part.is_empty and (not flat or part.area > 1)]
+    covers = [np.round(part.exterior.coords[:-1], 2).tolist()
+              for part in sh.get_parts(sh.union_all(lids).simplify(.02)) if part.geom_type == "Polygon" and part.area > 1]
     if not cuts:
-        return openings, []
+        return openings, [], covers
     # Leave the streets open where they come down into a cut.
     near = sh.union_all(cuts).buffer(20)
     lines = [(points_line(r["points"]), r["width"]) for r in roads] + [(k.line, k.width) for k in kept.values()]
     streets = [span.buffer(width/2-.05, cap_style="flat") for line, width in lines if line.intersects(near)
                for a, b in pairwise(line.coords) if min(a[2], b[2]) < 1.5 and (span := LineString([a[:2], b[:2]])).intersects(near)]
-    edge = sh.line_merge(sh.union_all(cuts).boundary.difference(sh.union_all(streets).buffer(.01)))
     index, walls, reach = sh.STRtree(floors), [], max(r["width"] for r in roads)/2+1
+
+    def depth(xz):
+        """The level of the lowest road in a cut beside each point."""
+        low = np.zeros(len(xz))
+        at, k = index.query(sh.points(xz), predicate="dwithin", distance=reach)
+        level = sh.get_z(sh.line_interpolate_point(index.geometries[k], sh.line_locate_point(index.geometries[k], sh.points(xz[at]))))
+        np.minimum.at(low, at, level)
+        return low
+
+    rim = sh.union_all(cuts).boundary
+    edge = rim.difference(sh.union_all(streets).buffer(.01))
+    if flat:
+        # A cut that takes the edge of a ground street is walled off from it where the drop is deep enough to
+        # fall into, clear of the road down in the cut.
+        own = [sh.force_2d(line).buffer(width/2-.05, cap_style="flat") for line, width in lines[:len(roads)] if line.intersects(near)]
+        beside = sh.union_all([spans[n] for n in ground_streets.query(rim, predicate="intersects")])
+        guards = []
+        for part in sh.get_parts(sh.line_merge(rim.intersection(beside).difference(sh.union_all(own)))):
+            if part.geom_type != "LineString":
+                continue
+            xz = sh.get_coordinates(sh.segmentize(part, 2))
+            deep = np.flatnonzero(depth(xz) < -MAX_LIP)
+            guards += [LineString(xz[run]) for run in np.split(deep, np.flatnonzero(np.diff(deep) > 1)+1) if len(run) > 1]
+        edge = sh.union_all([edge, *guards])
+    edge = sh.line_merge(edge)
     for wall in sh.get_parts(edge):
         if wall.length > .5:
             xz = sh.get_coordinates(sh.segmentize(wall, 8))
-            foot = np.zeros(len(xz))
-            at, k = index.query(sh.points(xz), predicate="dwithin", distance=reach)
-            level = sh.get_z(sh.line_interpolate_point(index.geometries[k], sh.line_locate_point(index.geometries[k], sh.points(xz[at]))))
-            np.minimum.at(foot, at, level)
-            walls.append(np.round(np.column_stack((xz, foot-.5)), 2).tolist())
-    return openings, walls
+            walls.append(np.round(np.column_stack((xz, depth(xz)-.5)), 2).tolist())
+    return openings, walls, covers
 
 
 def speed_limits(road, events):
@@ -779,8 +997,9 @@ def compile_network(area):
             roads[-1] |= dict(zh=chinese, covered=lined)
     verge_masks(roads, area.kept)
     bridges(roads, crossings)
-    openings, walls = city_cuts(roads, area.kept)
-    return dict(roads=roads, crossings=crossings, drives=traffic.circuits(), openings=openings, walls=walls)
+    openings, walls, lids = city_cuts(roads, area.kept, area.flat)
+    table = dict(roads=roads, crossings=crossings, drives=traffic.circuits(), openings=openings, walls=walls)
+    return table | (dict(lids=lids) if area.flat else {})
 
 
 def publish(prefix, sources, table, scenery, check):

@@ -1,0 +1,279 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public partial class Main
+{
+    // The rest of Yau Tsim Mong, Kowloon City and Sham Shui Po Districts: streets in the flat city with the buildings
+    // and parks that the older layouts left out. See docs/KOWLOON_DISTRICTS.md.
+    private const string KowloonDistricts="kowloon-districts";
+    // Those layouts were fitted before these streets existed. Where a street runs through a baked building, a passage
+    // is cut for it, this high above the road and this far beyond its edge.
+    private const float PassageHeight=5.2f,PassageMargin=1;
+    // The roads of the two districts and of the Kowloon package, in the order they are loaded.
+    private int _saiKungSectionCount,_saiKungCrossingCount,_kowloonDistrictRoadStart=-1;
+
+    // A span of road as the room over it: inside where a point is behind all six planes.
+    private readonly record struct Passage(Plane[] Planes,Rect2 Bounds,float Low,float Height)
+    {
+        public Plane Right=>Planes[0];
+        public Plane Left=>Planes[1];
+        // Height above the road's own slope, less the clearance.
+        public Plane Top=>Planes[4];
+
+        // Shrunk by the inset, so that faces built on its sides and ceiling are not cut away again.
+        public static Passage Over(Vector3 from,Vector3 to,float height,float half,float back,float front,float inset=0)
+        {
+            var run=new Vector3(to.X-from.X,0,to.Z-from.Z);
+            var along=run.Normalized();
+            var side=along.Cross(Vector3.Up);
+            var slope=new Vector3(0,1,0)-along*((to.Y-from.Y)/run.Length());
+            float foot=slope.Dot(from);
+            var planes=new[]
+            {
+                new Plane(side,side.Dot(from)+half-inset),new Plane(-side,-side.Dot(from)+half-inset),
+                new Plane(-along,-along.Dot(from)+back-inset),new Plane(along,along.Dot(to)+front-inset),
+                new Plane(slope,foot+height-inset),new Plane(-slope,-foot+1)
+            };
+            var low=new Vector2(Mathf.Min(from.X,to.X),Mathf.Min(from.Z,to.Z));
+            var high=new Vector2(Mathf.Max(from.X,to.X),Mathf.Max(from.Z,to.Z));
+            return new(planes,new Rect2(low,high-low).Grow(half+Mathf.Max(back,front)),Mathf.Min(from.Y,to.Y),height);
+        }
+    }
+
+    private Passage[]? _passages,_passageFaces;
+    private Dictionary<Vector2I,List<int>> _passageCells=null!;
+
+    private Passage[] Passages()
+    {
+        if(_passages!=null)return _passages;
+        var cut=new List<Passage>();var faces=new List<Passage>();
+        var spans=new List<(Vector3 From,Vector3 To,float Width)>();
+        if(_kowloonDistrictRoadStart>=0)
+            for(int index=_kowloonDistrictRoadStart;index<HarbourRoads.Count;index++)
+            {
+                var road=HarbourRoads[index];var p=road.Points;
+                float half=road.Width/2+PassageMargin;
+                for(int i=1;i<p.Count;i++)
+                {
+                    if(new Vector2(p[i].X-p[i-1].X,p[i].Z-p[i-1].Z).Length()<.01f)continue;
+                    // Run on past a bend, which would otherwise keep a wedge of wall on its outside.
+                    float back=i>1?half/2:0,front=i<p.Count-1?half/2:0;
+                    // A lined tunnel keeps its own roof, so the passage over it clears the whole concrete box.
+                    float height=_districtBores.TryGetValue(index,out var bore) && bore.Lines(i-1)?ShaTinShellHeight+.1f:PassageHeight;
+                    cut.Add(Passage.Over(p[i-1],p[i],height,half,back,front));
+                    faces.Add(Passage.Over(p[i-1],p[i],height,half,back,front,.05f));
+                    spans.Add((p[i-1],p[i],half*2+half));
+                }
+            }
+        _passageCells=ShaTinTerrainIndex(spans,0);
+        _passageFaces=faces.ToArray();
+        return _passages=cut.ToArray();
+    }
+
+    // A corner of a piece of one mesh triangle, with its weights on that triangle's corners.
+    private readonly record struct Corner(Vector3 At,Vector3 Weight)
+    {
+        public Corner Toward(Corner to,float t)=>new(At.Lerp(to.At,t),Weight.Lerp(to.Weight,t));
+    }
+
+    // The parts of a convex polygon in front of a plane and behind it.
+    private static (List<Corner> Front,List<Corner> Behind) SplitByPlane(List<Corner> polygon,Plane plane)
+    {
+        var front=new List<Corner>();var behind=new List<Corner>();
+        for(int i=0;i<polygon.Count;i++)
+        {
+            var a=polygon[i];var b=polygon[(i+1)%polygon.Count];
+            float da=plane.DistanceTo(a.At),db=plane.DistanceTo(b.At);
+            if(da>=0)front.Add(a);
+            if(da<=0)behind.Add(a);
+            if(da>0 && db<0 || da<0 && db>0)
+            {
+                var cut=a.Toward(b,da/(da-db));
+                front.Add(cut);behind.Add(cut);
+            }
+        }
+        return (front,behind);
+    }
+
+    private static float PolygonArea(List<Corner> polygon)
+    {
+        var sum=Vector3.Zero;
+        for(int i=2;i<polygon.Count;i++)sum+=(polygon[i-1].At-polygon[0].At).Cross(polygon[i].At-polygon[0].At);
+        return sum.Length()/2;
+    }
+
+    // Cuts the passage out of every piece. False where none of them reaches into it.
+    private static bool CutPassage(ref List<List<Corner>> pieces,Passage passage)
+    {
+        bool cut=false;
+        var kept=new List<List<Corner>>(pieces.Count);
+        foreach(var piece in pieces)
+        {
+            if(passage.Planes.Any(plane=>piece.All(c=>plane.DistanceTo(c.At)>=-.001f))){kept.Add(piece);continue;}
+            var outside=new List<List<Corner>>();
+            var inside=piece;
+            foreach(var plane in passage.Planes)
+            {
+                var (front,behind)=SplitByPlane(inside,plane);
+                if(front.Count>2 && PolygonArea(front)>1e-4f)outside.Add(front);
+                inside=behind;
+                if(inside.Count<3)break;
+            }
+            if(inside.Count<3 || PolygonArea(inside)<1e-4f){kept.Add(piece);continue;}
+            kept.AddRange(outside);cut=true;
+        }
+        pieces=kept;
+        return cut;
+    }
+
+    private void CheckKowloonDistricts()
+    {
+        var ids=_districtSpeeds.Keys.Skip(_shaTinSectionCount+_saiKungSectionCount).ToArray();
+        var crossings=_districtCrossings.Skip(_shaTinCrossingCount+_saiKungCrossingCount).ToArray();
+        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=768)throw new Exception("Incomplete Kowloon district streets");
+        CheckDistrictRoads(ids,crossings,
+            new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),596)},180892,flatCity:true);
+        GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");
+        CheckStreetsOverOpenings();
+    }
+
+    // Over an underpass, each lane of an older street must keep a floor: the ground, a lid or a road just below.
+    private void CheckStreetsOverOpenings()
+    {
+        using var survey=new RoadSurvey(this);
+        var space=GetWorld3D().DirectSpaceState;
+        var openings=_districtOpenings.Select(rings=>(Rings:rings,Bounds:rings[0].Skip(1)
+            .Aggregate(new Rect2(rings[0][0],Vector2.Zero),(box,p)=>box.Expand(p)))).ToArray();
+        bool Open(Vector2 at)=>openings.Any(o=>o.Bounds.HasPoint(at) && Geometry2D.IsPointInPolygon(at,o.Rings[0]) &&
+            !o.Rings.Skip(1).Any(island=>Geometry2D.IsPointInPolygon(at,island))) ||
+            _districtLids.Any(lid=>Geometry2D.IsPointInPolygon(at,lid));
+        var streets=HarbourRoads.Take(RetainedHarbourRoadCount).Where(road=>!road.Tunnel && !road.Elevated).Select(road=>(road.Name,road.Points,road.Width))
+            .Concat(Map.SideRoads.Select(road=>(road.Name,road.Points,Width:12f)));
+        var holes=new List<string>();int probes=0;
+        foreach(var (name,points,width) in streets)
+            for(int i=1;i<points.Count;i++)
+            {
+                Vector3 a=points[i-1],b=points[i];
+                if(Mathf.Abs(a.Y)>.05f || Mathf.Abs(b.Y)>.05f)continue;
+                var side=(b-a).Cross(Vector3.Up).Normalized();
+                int steps=Mathf.Max(1,Mathf.CeilToInt(a.DistanceTo(b)/2));
+                for(int step=0;step<steps;step++)
+                foreach(float lane in new[]{-1f,0,1})
+                {
+                    var at=a.Lerp(b,(step+.5f)/steps)+side*lane*width/4;
+                    if(!Open(new(at.X,at.Z)))continue;
+                    probes++;
+                    using var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.5f,at+Vector3.Down*.35f,1);
+                    using var hit=space.IntersectRay(ray);
+                    if(hit.Count==0)holes.Add($"{name} at {at}");
+                }
+            }
+        if(holes.Count>0)
+            throw new Exception($"Older streets over district openings: {holes.Count} of {probes} probes without a floor, {string.Join("; ",holes.Take(8))}");
+        GD.Print($"ANTILA_KOWLOON_DISTRICTS_OPENINGS_OK: {probes} probes of older streets over underpasses have a floor");
+    }
+
+    // The soffit of a passage under a roof, and its two side walls, from the part of that roof over it.
+    private static IEnumerable<(List<Corner> Polygon,Vector3 Normal)> PassageFaces(Corner[] roof,Passage passage)
+    {
+        var over=roof.ToList();
+        foreach(var plane in passage.Planes.Take(4))
+        {
+            over=SplitByPlane(over,plane).Behind;
+            if(over.Count<3)yield break;
+        }
+        if(PolygonArea(over)<.01f)yield break;
+        float Ceiling(Vector3 at)=>at.Y-passage.Top.DistanceTo(at)/passage.Top.Normal.Y;
+        Corner Level(Corner c,float y)=>new(new(c.At.X,y,c.At.Z),c.Weight);
+        if(over.All(c=>c.At.Y>Ceiling(c.At)+.05f))
+        {
+            var soffit=over.Select(c=>Level(c,Ceiling(c.At))).Reverse().ToList();
+            yield return (soffit,Vector3.Down);
+        }
+        foreach(var side in new[]{passage.Right,passage.Left})
+        for(int i=0;i<over.Count;i++)
+        {
+            var a=over[i];var b=over[(i+1)%over.Count];
+            if(Mathf.Abs(side.DistanceTo(a.At))>.01f || Mathf.Abs(side.DistanceTo(b.At))>.01f)continue;
+            float floorA=Ceiling(a.At)-passage.Height,floorB=Ceiling(b.At)-passage.Height;
+            float topA=Mathf.Min(a.At.Y,Ceiling(a.At)),topB=Mathf.Min(b.At.Y,Ceiling(b.At));
+            if(topA<floorA+.5f && topB<floorB+.5f)continue;
+            var wall=new List<Corner>{Level(a,topA),Level(b,topB),Level(b,floorB-.2f),Level(a,floorA-.2f)};
+            // Front faces run clockwise, and these look into the passage.
+            if((wall[2].At-wall[0].At).Cross(wall[1].At-wall[0].At).Dot(-side.Normal)<0)wall.Reverse();
+            yield return (wall,-side.Normal);
+        }
+    }
+
+    // Applies the passages to one building or wall mesh: visible, proxy or collision.
+    // Only the roads that reach lower than below cut it.
+    private void CutBuildingPassages(MeshInstance3D node,float below=float.MaxValue)
+    {
+        var passages=Passages();
+        if(passages.Length==0 || node.Mesh==null)return;
+        var placement=node.GlobalTransform;var local=placement.AffineInverse();
+        var box=placement*node.Mesh.GetAabb();
+        var near=new HashSet<int>();
+        var first=ShaTinTerrainBin(new(box.Position.X,box.Position.Z));var last=ShaTinTerrainBin(new(box.End.X,box.End.Z));
+        for(int z=first.Y;z<=last.Y;z++)for(int x=first.X;x<=last.X;x++)
+            if(_passageCells.TryGetValue(new(x,z),out var cell))near.UnionWith(cell);
+        var plan=new Rect2(box.Position.X,box.Position.Z,box.Size.X,box.Size.Z);
+        near.RemoveWhere(k=>passages[k].Low>=below || !passages[k].Bounds.Intersects(plan,true));
+        if(near.Count==0)return;
+        var order=near.Order().ToArray();
+        var original=node.Mesh;
+        var cutMesh=EditSurfaces(original,surface=>
+        {
+            var indices=new List<int>(surface.Indices.Length);
+            bool changed=false;
+            for(int i=0;i<surface.Indices.Length;i+=3)
+            {
+                var source=new[]{surface.Indices[i],surface.Indices[i+1],surface.Indices[i+2]};
+                Corner[] triangle={
+                    new(placement*surface.Vertices[source[0]],Vector3.Right),
+                    new(placement*surface.Vertices[source[1]],Vector3.Up),
+                    new(placement*surface.Vertices[source[2]],Vector3.Back)};
+                var bounds=new Rect2(new(triangle[0].At.X,triangle[0].At.Z),Vector2.Zero)
+                    .Expand(new(triangle[1].At.X,triangle[1].At.Z)).Expand(new(triangle[2].At.X,triangle[2].At.Z));
+                var reached=order.Where(k=>passages[k].Bounds.Intersects(bounds,true)).ToArray();
+                var pieces=new List<List<Corner>>{triangle.ToList()};
+                bool cut=false;
+                foreach(int k in reached)cut|=CutPassage(ref pieces,passages[k]);
+                if(!cut){indices.AddRange(source);}
+                void Emit(List<Corner> polygon,Vector3? normal)
+                {
+                    var corners=polygon.Select(c=>
+                    {
+                        if(normal==null)
+                            for(int k=0;k<3;k++)
+                                if(c.At.DistanceSquaredTo(triangle[k].At)<1e-6f)return source[k];
+                        return surface.Add(source[0],source[1],source[2],c.Weight,local*c.At,
+                            normal is { } n?(local.Basis*n).Normalized():null);
+                    }).ToArray();
+                    for(int k=2;k<corners.Length;k++)
+                    {
+                        indices.Add(corners[0]);indices.Add(corners[k-1]);indices.Add(corners[k]);
+                    }
+                    changed=true;
+                }
+                if(cut){changed=true;foreach(var piece in pieces)Emit(piece,null);}
+                // A flat roof over the road closes the passage below it.
+                var up=(triangle[2].At-triangle[0].At).Cross(triangle[1].At-triangle[0].At).Normalized();
+                if(up.Y<.9f)continue;
+                foreach(int k in reached)
+                    foreach(var (face,normal) in PassageFaces(triangle,passages[k]))
+                    {
+                        var parts=new List<List<Corner>>{face};
+                        foreach(int other in reached)CutPassage(ref parts,_passageFaces![other]);
+                        foreach(var part in parts)Emit(part,normal);
+                    }
+            }
+            return changed?indices.ToArray():null;
+        });
+        if(cutMesh==null)return;
+        node.Mesh=cutMesh;
+        original.Dispose();
+    }
+}

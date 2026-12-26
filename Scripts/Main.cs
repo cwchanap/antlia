@@ -82,6 +82,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--kowloon-city-north-check");
         SelfTest |= args.Contains("--sai-kung-check") || args.Contains("--sai-kung-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
+        SelfTest |= args.Contains("--kowloon-districts-check");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
         SelfTest |= args.Contains("--vehicle-check");
         Map = new RoadMap();
@@ -1025,6 +1026,7 @@ public partial class Main : Node3D
                 await CheckCityJoin();
                 await CheckShaTinRoads();
                 CheckDistrictNetwork();
+                CheckKowloonDistricts();
                 await CheckDistrictDrives();
             }
             // The drives of Sai Kung District take two shards: Tseung Kwan O, and the four long loops of the country.
@@ -1051,6 +1053,13 @@ public partial class Main : Node3D
             {
                 if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check"))CheckSaiKung();
                 await CheckDistrictDrives(east:true);
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--kowloon-districts-check"))
+            {
+                CheckKowloonDistricts();
+                CheckDistrictBores();
+                await CheckCityJoin();
                 QuitGame();return;
             }
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-drives")){await CheckDistrictDrives();QuitGame();return;}

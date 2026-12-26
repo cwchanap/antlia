@@ -107,6 +107,7 @@ public partial class Main
             // Godot's glTF importer replaces Blender's .001 suffix separator with an underscore.
             chunk.Proxy=cells[row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
             SeatShaTinBuildingMesh(chunk.Id,chunk.Proxy);
+            CutBuildingPassages(chunk.Proxy); // before compaction: a cut proxy keeps its own shading
             // Godot already welded the corners of these flat, untextured buildings for
             // shadow rendering. Reuse that geometry and derive each face normal in the shader.
             // Adjusted ridge meshes have no matching shadow mesh and keep their original shading.
@@ -147,12 +148,16 @@ public partial class Main
         foreach(var mesh in model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
             SeatShaTinBuildingMesh(chunk.Id,mesh);
+            CutBuildingPassages(mesh);
             var geometry=mesh.Mesh;
             if(mesh.Name.ToString().StartsWith("Collision"))
             {
                 mesh.Visible=false;
-                var shape=geometry.CreateTrimeshShape();chunk.Resources.Add(shape);
-                var body=new StaticBody3D();mesh.AddChild(body);body.AddChild(new CollisionShape3D {Shape=shape});
+                if(geometry.GetSurfaceCount()>0)
+                {
+                    var shape=geometry.CreateTrimeshShape();chunk.Resources.Add(shape);
+                    var body=new StaticBody3D();mesh.AddChild(body);body.AddChild(new CollisionShape3D {Shape=shape});
+                }
                 mesh.Mesh=null!;geometry.Dispose();
             }
             else

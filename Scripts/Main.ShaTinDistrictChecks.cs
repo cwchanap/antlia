@@ -32,7 +32,7 @@ public partial class Main
 
     private void CheckSaiKung()
     {
-        if(!HasSaiKung || _districtSpeeds.Count-_shaTinSectionCount!=2111 || _districtCrossings.Count-_shaTinCrossingCount!=89)
+        if(!HasSaiKung || _saiKungSectionCount!=2111 || _saiKungCrossingCount!=89)
             throw new Exception("Incomplete Sai Kung District road network");
         // The shared lattice must carry Tate's Cairn east without a cut or a wall.
         if(ShaTinGroundHeight(new(5792,-6976))<250 ||
@@ -49,7 +49,8 @@ public partial class Main
         var space=GetWorld3D().DirectSpaceState;
         using(var survey=new RoadSurvey(this))
         {
-            CheckDistrictRoads(_districtSpeeds.Keys.Skip(_shaTinSectionCount),_districtCrossings.Skip(_shaTinCrossingCount),
+            CheckDistrictRoads(_districtSpeeds.Keys.Skip(_shaTinSectionCount).Take(_saiKungSectionCount),
+                _districtCrossings.Skip(_shaTinCrossingCount).Take(_saiKungCrossingCount),
                 new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),6),
                     (Ends(_districtSpeeds.Keys.Take(_shaTinSectionCount).Select(id=>HarbourRoads[_harbourRoadIndex[id]].Points)),4)},257470);
             // On the way back to Kowloon, check each ramp near the transition
@@ -225,8 +226,12 @@ public partial class Main
                     var (name,at)=Hit(middle+Vector3.Up*.35f,middle+Vector3.Up*8);
                     bool own=name=="ShaTinCeiling_"+id+"/Solid" || name.StartsWith("ShaTinCeiling_"+id+"_",StringComparison.Ordinal);
                     // Where linings fork, the ceiling of the other one at the same height roofs this road too.
-                    bool roofed=name.StartsWith("ShaTinCeiling_",StringComparison.Ordinal) && Mathf.Abs(at.Y-middle.Y-ShaTinTunnelHeight)<=.05f;
-                    if(InsideShaTinTunnel(middle+Vector3.Up*2)!=covered || (covered?!roofed:own))
+                    bool roofed=(name.StartsWith("ShaTinCeiling_",StringComparison.Ordinal) || name.StartsWith("Ceiling_",StringComparison.Ordinal)) &&
+                        Mathf.Abs(at.Y-middle.Y-ShaTinTunnelHeight)<=.05f;
+                    var sideways=(b-a).Cross(Vector3.Up).Normalized();
+                    // Twin tubes of the flat city overlap at their mouths, where one lining starts before the other's.
+                    bool twin=index>=_kowloonDistrictRoadStart && !covered && roofed && !own;
+                    if(!twin && (InsideShaTinTunnel(middle+Vector3.Up*2)!=covered || (covered?!roofed && !RoofCrosses(a,b,sideways,sideways,index):own)))
                         Fail($"{id} span {i} at {middle}, lined={covered}, overhead {name} at y={at.Y:0.00}");
                 }
                 // The outer lanes of a bend lie past the ends of both spans. A portal has only one.
@@ -240,7 +245,8 @@ public partial class Main
                     {
                         var lane=p[end]+on.Cross(Vector3.Up)*(sign*(road.Width/2-.3f))+Vector3.Up*2;
                         if(!joint)lane+=on*(end==i?-.05f:.05f);
-                        if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])))
+                        // Twin tubes of the flat city meet at their mouths, where one lining covers the other's outer lane.
+                        if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])) && (joint || index<_kowloonDistrictRoadStart))
                             Fail($"{id} {(joint?"bend":"portal")} {end}: the outer lane at {lane} is {(joint?"not ":"")}taken as covered");
                         lanes++;
                     }
@@ -276,6 +282,9 @@ public partial class Main
                 {
                     var from=new Vector3(middle.X,y,middle.Z);
                     var (name,at)=Hit(from+side,from-side);
+                    // The edge of a sunk road, or the shore wall, can stand just behind a retaining wall.
+                    if(name.StartsWith("DistrictStructure_",StringComparison.Ordinal) || name.StartsWith("KowloonSeawall/",StringComparison.Ordinal))
+                        (name,at)=Hit(at-side.Normalized()*.01f,from-side);
                     if(!name.StartsWith("DistrictWall_",StringComparison.Ordinal))
                         Fail($"retaining wall missing at {from}, found {name} at {at}");
                     walls++;
@@ -287,7 +296,7 @@ public partial class Main
     }
 
     private void CheckDistrictRoads(IEnumerable<string> ids,IEnumerable<(int Upper,int Lower,Vector2 Point)> crossings,
-        (Vector3[] Ends,int Joins)[] retained,float expectedLength)
+        (Vector3[] Ends,int Joins)[] retained,float expectedLength,bool flatCity=false)
     {
         using var survey=new RoadSurvey(this);
         var space=GetWorld3D().DirectSpaceState;
@@ -322,15 +331,24 @@ public partial class Main
         int floors=0,bad=0,obstacles=0;
         double length=0;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
+        // Baked buildings only collide near where they are wanted, so bring them in along the way.
+        var loaded=new Vector3(float.PositiveInfinity,0,0);
+        (int,int) Block(string id)
+        {
+            var start=HarbourRoads[_harbourRoadIndex[id]].Points[0];
+            return (Mathf.FloorToInt(start.X/400),Mathf.FloorToInt(start.Z/400));
+        }
+        if(flatCity)sections=sections.OrderBy(Block).ToArray();
         // The paving must lie between the height at the probe and `also`, which differ only at sharp corners.
         bool Paves(Vector3 at,float also,out Node? body,out float y)
         {
             float low=Mathf.Min(at.Y,also),high=Mathf.Max(at.Y,also);
             ray.From=new(at.X,high+.35f,at.Z);ray.To=new(at.X,low-.35f,at.Z);
             var hit=space.IntersectRay(ray);
-            // A road level with the flat city's ground shares its height, and either can answer first.
+            // A road level with the flat city's ground shares its height, and either can answer first. One that is
+            // on its way into a cut lies up to 3.5 cm below the ground there, and the bus rides on the ground.
             if(hit.Count>0 && hit["collider"].AsGodotObject() is CollisionObject3D ground &&
-                (ground.CollisionLayer&BusController.GroundSurface)!=0 && Mathf.Abs(hit["position"].AsVector3().Y-at.Y)<.005f)
+                (ground.CollisionLayer&BusController.GroundSurface)!=0 && hit["position"].AsVector3().Y-at.Y is >-.005f and <.04f)
             {
                 hit.Dispose();
                 ray.Exclude=new Godot.Collections.Array<Rid>{ground.GetRid()};
@@ -340,14 +358,16 @@ public partial class Main
             using var found=hit;
             body=hit.Count==0?null:hit["collider"].AsGodotObject() as Node;
             y=hit.Count==0?-999:hit["position"].AsVector3().Y;
-            return body!=null && body.GetParent()!=_kowloonAreaGround && (y>=low-.16f && y<=high+.16f || OnRetained(new(at.X,at.Z),y)) &&
+            // Roads that a flat city squeezes together overlap with steps, which the bus rides over.
+            return body!=null && body.GetParent()!=_kowloonAreaGround && (y>=low-.16f && y<=high+(flatCity?.36f:.16f) || OnRetained(new(at.X,at.Z),y)) &&
                 (body is StaticBody3D solid && (solid.CollisionLayer&BusController.GradeSurface)!=0 || IsShaTinRoadFloor(body.GetParent()?.Name.ToString()));
         }
         foreach(string id in sections)
         {
             var road=HarbourRoads[_harbourRoadIndex[id]];
             var p=road.Points;
-            float grade=road.Width<=HillLaneWidth+.01f?HillLaneMaximumGrade:ShaTinMaximumGrade;
+            // The ramp out of the Austin Road West underpass is steeper than the other streets.
+            float grade=id=="TD_260911"?.125f:road.Width<=HillLaneWidth+.01f?HillLaneMaximumGrade:ShaTinMaximumGrade;
             if(p.Any(at=>!bounds.HasPoint(new(at.X,at.Z))))throw new Exception($"Road {id} falls outside the map");
             // Probe the centreline, both lanes and both sides of each bus.
             // A lane centre alone misses narrowing on tight corners.
@@ -359,6 +379,7 @@ public partial class Main
                 if(run<.01f || Mathf.Abs(delta.Y)>run*grade+.001f)
                     throw new Exception($"Invalid profile {id}, span {i} {delta}");
                 length+=run;
+                if(flatCity && loaded.DistanceTo(p[i])>300)EnsureBuildingsAt(loaded=p[i]);
                 var side=delta.Cross(Vector3.Up).Normalized();
                 foreach(float offset in offsets)
                 {
@@ -373,7 +394,12 @@ public partial class Main
                         GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} offset {offset} {at} {body?.GetPath()} y={y}");
                     ray.From=at+Vector3.Up*.35f;ray.To=at+Vector3.Up*4.6f;
                     using var overhead=space.IntersectRay(ray);
-                    if(overhead.Count>0 && obstacles++<80)
+                    // The retained Tai Po Road bridge leaves the street under it 4.53 m, and a street kept whole over a
+                    // shallow underpass as little as 4.4 m, both over the 4.2 m bus.
+                    bool Passable(Node over,float room)=>over.Name=="DeckSoffit_TD_107198" && room>4.5f ||
+                        over.Name.ToString().StartsWith("DistrictLid_",StringComparison.Ordinal) && room>4.4f;
+                    if(overhead.Count>0 && !(flatCity && Passable((overhead["collider"].AsGodotObject() as Node)!.GetParent(),
+                        overhead["position"].AsVector3().Y-at.Y)) && obstacles++<80)
                         GD.Print($"ANTILA_DISTRICT_OBSTRUCTION: {id} {i} offset {offset} {at} {(overhead["collider"].AsGodotObject() as Node)?.GetPath()} y={overhead["position"].AsVector3().Y}");
                     floors++;
                 }
@@ -393,12 +419,14 @@ public partial class Main
             var top=At(upper,crossing);var bottom=At(lower,crossing);
             ray.From=bottom+Vector3.Up*.5f;ray.To=top+Vector3.Up*.1f;
             using var hit=space.IntersectRay(ray);
-            float clearance=hit.Count==0?0:hit["position"].AsVector3().Y-bottom.Y;
+            // A flat city's crossing can be a slab with nothing under it, where a third road runs close below.
+            float clearance=hit.Count==0?flatCity?top.Y-bottom.Y:0:hit["position"].AsVector3().Y-bottom.Y;
             if(clearance<4.6f)
                 throw new Exception($"Insufficient clearance at {crossing} on {HarbourRoads[lower].Name}, got {clearance:0.00} m");
             minimum=Mathf.Min(minimum,clearance);
         }
         GD.Print($"ANTILA_DISTRICT_DECKS_OK: {crossings.Count()} crossings, minimum {minimum:0.00} m measured headroom");
+        if(flatCity)PrepareWorldAt(Bus.Position);
         if(bad+obstacles>0)throw new Exception($"Found {bad} unsupported district lanes and {obstacles} obstacles");
     }
 
