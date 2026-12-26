@@ -74,6 +74,12 @@ def kept():
             | baked_roads("sha-tin-district") | baked_roads("sai-kung"))
 
 
+def bus_route_roads():
+    """The retained streets that a bus service drives: no ramp may stand in their lanes."""
+    return frozenset(int(section.lstrip("-")[3:]) for path in (ground.DATA / "bus-routes").glob("*.json")
+                     for section in json.loads(path.read_bytes())["sections"] if section != "NATHAN")
+
+
 def adjust(net):
     """The districts are flat reclaimed and built-up ground, unlike the hills of the other two."""
     flat = [v for i, path in net.paths.items() if net.level[i] == 0 for v in path if net.ground[v] < .05]
@@ -87,7 +93,7 @@ def area():
     for row in source["roads"]:
         row[4] = LEVELS.get(row[0], row[4])
     return network.Area(source, kept(), start=0, beyond=tuple(LineString(p) for p in source["beyond"]), loose=90, widths=NARROWED, flush=FLUSH,
-                        adjust=adjust, flat=True)
+                        adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()))
 
 
 def main():

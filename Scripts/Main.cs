@@ -577,7 +577,7 @@ public partial class Main : Node3D
                 if(Map.ClearOfRoads(tree,1.2f) && trees.All(t=>t.DistanceTo(tree)>22))
                 {
                     trees.Add(tree);PlaceScenery("banyan",tree,heading,new(.5f,.8f,.5f));
-                    Box(this,tree+Vector3.Up*.025f,new(1.6f,.03f,1.6f),"4a4e40");
+                    if(ClearOfKowloonCarriageways(tree))Box(this,tree+Vector3.Up*.025f,new(1.6f,.03f,1.6f),"4a4e40");
                 }
             }
         }

@@ -223,7 +223,7 @@ public partial class Main
         bool Crosses(Vector3 at)
         {
             var plan=new Vector2(at.X,at.Z);
-            return cells.TryGetValue(ShaTinTerrainBin(plan),out var near) && near.Any(span=>
+            return cells.TryGetValue(ShaTinTerrainBin(plan,RoadBinSize),out var near) && near.Any(span=>
             {
                 var (height,distance)=OnSpan(spans[span].From,spans[span].To,plan);
                 return distance<spans[span].Width/2+.2f && Mathf.Abs(height-at.Y) is >.2f and <3;

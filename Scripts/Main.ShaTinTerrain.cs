@@ -154,9 +154,9 @@ public partial class Main
     // A few district roads run on past the grid, over the flat city.
     private float ShaTinGroundHeight(Vector2 at)=>_builtGround?.HeightAt(at) is {} height?float.IsFinite(height)?height:0:float.NaN;
     private static float ShaTinFeather(float t){t=Mathf.Clamp(t,0,1);return t*t*(3-2*t);}
-    private static Vector2I ShaTinTerrainBin(Vector2 at)=>new(Mathf.FloorToInt(at.X/ShaTinTerrainBinSize),Mathf.FloorToInt(at.Y/ShaTinTerrainBinSize));
+    private static Vector2I ShaTinTerrainBin(Vector2 at,float size=ShaTinTerrainBinSize)=>new(Mathf.FloorToInt(at.X/size),Mathf.FloorToInt(at.Y/size));
 
-    private static Dictionary<Vector2I,List<int>> ShaTinTerrainIndex(IReadOnlyList<(Vector3 From,Vector3 To,float Width)> spans,float padding)
+    private static Dictionary<Vector2I,List<int>> ShaTinTerrainIndex(IReadOnlyList<(Vector3 From,Vector3 To,float Width)> spans,float padding,float size=ShaTinTerrainBinSize)
     {
         var cells=new Dictionary<Vector2I,List<int>>();
         for(int i=0;i<spans.Count;i++)
@@ -164,7 +164,7 @@ public partial class Main
             var (from,to,width)=spans[i];
             var a=new Vector2(from.X,from.Z);var b=new Vector2(to.X,to.Z);
             var pad=Vector2.One*(width/2+padding);
-            var first=ShaTinTerrainBin(a.Min(b)-pad);var last=ShaTinTerrainBin(a.Max(b)+pad);
+            var first=ShaTinTerrainBin(a.Min(b)-pad,size);var last=ShaTinTerrainBin(a.Max(b)+pad,size);
             for(int z=first.Y;z<=last.Y;z++)for(int x=first.X;x<=last.X;x++)
             {
                 var key=new Vector2I(x,z);

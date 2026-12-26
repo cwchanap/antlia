@@ -37,7 +37,9 @@ public partial class Main
         {
             var poses=group.Select(p=>{
                 var pose=new Basis(Vector3.Up,rng.NextSingle()*Mathf.Tau).Scaled(Vector3.One*(.75f+rng.NextSingle()*.63f));
-                return new Transform3D(pose,new(p.X,ShaTinGroundHeight(p)-.12f,p.Y));
+                // Under the flat city the district ground lies below the city's own.
+                float height=district==KowloonDistricts?Mathf.Max(0,ShaTinGroundHeight(p)):ShaTinGroundHeight(p);
+                return new Transform3D(pose,new(p.X,height-.12f,p.Y));
             }).ToArray();
             RegisterBatch(new SceneryBatch(tree,poses,1550,80,Colors:poses.Select(_=>
                 new Color("a2b88e").Lerp(new Color("ecf2ce"),rng.NextSingle())).ToArray()));

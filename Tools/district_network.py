@@ -33,6 +33,9 @@ LID_REACH = 4.5  # a road this far below a flat city's street passes under it, w
 FLUSH = .05  # above or below a retained street that a new road overlaps
 HALF_BUS = 1.25  # each side of a bus in the middle of a street's lane, a quarter of the width off the centre
 UNDERPASS = 4.4  # a bus passes under a road this far above the street
+LONG_DECK = 100  # metres of raised road that are worth a ramp standing in one lane of a flat city's street
+BY_RAMP = 2.6  # of a street that a bus needs to get past such a ramp
+GUIDED_LANE = 1.8  # from the centre of a street to the left, where the game's guided drives run
 SUNK = .25  # a road any shallower counts as at street level
 LANES = 6.75  # between the centrelines of roads whose lanes overlap
 EASING = .18  # what the final fit can take from the headroom at a crossing
@@ -79,6 +82,7 @@ class Area:
     recessed: frozenset = frozenset()  # bores whose mouths a lower road cuts out of the hill
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
     flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
+    keep_clear: frozenset = frozenset()  # retained streets, besides the guided ones, where no new ramp may stand
 
 
 def points_line(points):
@@ -705,7 +709,7 @@ class Network:
 
     def blocked(self, h):
         """Vertices whose road stands in a lane of a retained street, proud of its surface and too low to pass under,
-        with the height of the lowest such street."""
+        with the height of the lowest such street; and those of them in a street that no ramp may stand in."""
         roads = list(self.area.kept.values())
         index = sh.STRtree([road.line for road in roads])
         points = sh.points(self.xy)
@@ -720,14 +724,22 @@ class Network:
         rise = h[at]-height
         which = ((along > .01) & (along < sh.length(lines)-.01) & (offset-half[at] < outer) & (offset+half[at] > inner)
                  & (rise > FLUSH) & (rise < UNDERPASS))
+        # A guided drive along one direction keeps left of the centre, so a ramp right of that leaves it alone.
+        way = np.array([np.nan if road.way is None else road.way for road in roads])[k]
+        ahead = sh.get_coordinates(sh.line_interpolate_point(lines, along+1))-sh.get_coordinates(sh.line_interpolate_point(lines, along-1))
+        aside = self.xy[at]-sh.get_coordinates(sh.line_interpolate_point(lines, along))
+        right = way*(aside[:, 1]*ahead[:, 0]-aside[:, 0]*ahead[:, 1])/np.maximum(np.linalg.norm(ahead, axis=1), 1e-9)
+        driven = (way == 0) | (right-half[at] < HALF_BUS-GUIDED_LANE) & (right+half[at] > -HALF_BUS-GUIDED_LANE)
+        stops = driven | np.array([i in self.area.keep_clear for i in self.area.kept])[k] | (width[k]/2+offset-half[at] < BY_RAMP)
         found = {}
         for v, y in zip(at[which].tolist(), height[which].tolist()):
             found[v] = min(y, found.get(v, math.inf))
-        return found
+        return found, set(at[which & stops].tolist())
 
     def clear_streets(self, h, links, sideways, over):
         """Lay a flat city's new road down on a retained street where it would otherwise stand in its lanes, as far
-        as the fixed heights allow. The grades then bring its ramps down too. Heights only fall, so this ends."""
+        as the fixed heights allow. The grades then bring its ramps down too. A long flyover that this would put on
+        the ground stays up instead, with its ramp in one lane, unless the street has to stay clear."""
         slopes = Slopes(len(self.xy), links, [])
         fixed = np.full(len(self.xy), -np.inf)
         fixed[list(self.anchors)] = list(self.anchors.values())
@@ -744,12 +756,47 @@ class Network:
         for top, base in sunk:
             fixed[top] = max(fixed[top], min(h[base]+room, h[top]))
         lowest, caps = slopes.raised(fixed), np.full(len(self.xy), np.inf)
-        # A road comes down as far as those allow, but never below ground: a street beside an older trench would
-        # then run into the trench's coping.
-        while found := {v: cap for v, y in self.blocked(h).items()
-                        if v not in self.anchors and (cap := max(y+.02, .02, lowest[v])) < caps[v]}:
-            caps[list(found)] = list(found.values())
-            h = np.minimum(h, -slopes.raised(-caps))
+        a, b = np.array([pair for path in self.paths.values() for pair in pairwise(path)]).T
+        length = np.linalg.norm(self.xy[a]-self.xy[b], axis=1)
+
+        def raised_length(h):
+            return length[np.minimum(h[a], h[b]) >= UNDERPASS].sum()
+
+        def in_lanes(h, caps, skip):
+            """The heights that vertices standing in a lane have to come down to."""
+            found, must = self.blocked(h)
+            # A road comes down as far as those above allow, but never below ground: a street beside an older
+            # trench would then run into the trench's coping.
+            return {v: cap for v, y in found.items()
+                    if v not in skip and (cap := max(y+.02, .02, lowest[v])) < caps[v]}, must
+
+        def lay(h, caps, start, skip):
+            """Bring these down, and whatever that then pulls into a lane, until nothing more stands in one."""
+            low, caps, new, stops = h, caps.copy(), start, False
+            while new:
+                caps[list(new)] = list(new.values())
+                low = np.minimum(h, -slopes.raised(-caps))
+                new, must = in_lanes(low, caps, skip)
+                stops = stops or bool(must & new.keys())
+            return low, caps, stops
+
+        spared = set(self.anchors)
+        while wanted := in_lanes(h, caps, spared)[0]:
+            groups = DisjointSet(wanted)
+            for u, v, _ in links:
+                if u in wanted and v in wanted:
+                    groups.merge(u, v)
+            # Each stretch that stands in a lane is tried on its own, to see how much it would take down with it.
+            for group in groups.subsets():
+                start = {v: wanted[v] for v in group if wanted[v] < caps[v]}
+                if not start:
+                    continue
+                must = in_lanes(h, caps, spared)[1]
+                low, trial, stops = lay(h, caps, start, spared | (wanted.keys()-group))
+                if raised_length(h)-raised_length(low) > LONG_DECK and not (stops or must & start.keys()):
+                    spared |= group
+                else:
+                    h, caps = low, trial
         # Ease the new bends, keeping only what the lowered roads can still hold.
         self.high = np.minimum(self.high, -slopes.raised(-caps))
         # Nor may easing push a road into the ground, which would cut a new opening in the flat city.

@@ -53,7 +53,8 @@ public partial class Main
             if(b.At<to)Add(b.Point,b.Street,b.At);else Add(Cut(to),b.Street,to);
         }
         route.Path.Smooth();
-        var shared=_kerbGrid;_kerbGrid=BuildKerbGrid(CellsAlong(route.Path));
+        // The services run on the retained streets: a new district's road beside one is no part of its kerb side.
+        var shared=_kerbGrid;_kerbGrid=BuildKerbGrid(CellsAlong(route.Path),retainedOnly:true);
         FitKerbLanes(route.Path);
         _kerbGrid=shared;
         // Nathan Road keeps its modelled lane, easing into the fitted kerb lane beyond the corridor.
@@ -97,10 +98,10 @@ public partial class Main
         return cells;
     }
 
-    private KerbGrid BuildKerbGrid(HashSet<(int,int)>? only=null)
+    private KerbGrid BuildKerbGrid(HashSet<(int,int)>? only=null,bool retainedOnly=false)
     {
         var grid=new KerbGrid();
-        foreach(var r in HarbourRoads)
+        foreach(var r in retainedOnly && _kowloonDistrictRoadStart>=0?HarbourRoads.Take(_kowloonDistrictRoadStart):HarbourRoads)
             for(int j=1;j<r.Points.Count;j++)
             {
                 var a=r.Points[j-1];var b=r.Points[j];
