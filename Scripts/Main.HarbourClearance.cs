@@ -205,6 +205,36 @@ public partial class Main
         =>name=="HarbourGround" || name.StartsWith("Road_",StringComparison.Ordinal) ||
           name.StartsWith("CoveredRoad_",StringComparison.Ordinal);
 
+    // A new district ramp may stand in one lane of a street, where a bus following the street can still get past:
+    // at one offset across it, with nothing higher than a lip anywhere along the bus's length. A street that bends
+    // beside a ramp is followed round, which one rigid box the length of the bus would not.
+    private bool RoomBeside(PhysicsDirectSpaceState3D space,List<Vector3> path,int index,float width,Vector3 bus)
+    {
+        const float lip=.35f,length=2;
+        var stations=new List<Transform3D>();
+        for(float along=(length-bus.Z)/2;along<=(bus.Z-length)/2+.01f;along+=length)
+        {
+            var at=path[index];var heading=Vector3.Zero;float left=Mathf.Abs(along);int step=along<0?-1:1;
+            for(int j=index+step;j>=0 && j<path.Count && left>=0;j+=step)
+            {
+                var next=path[j];float run=at.DistanceTo(next);
+                heading=(next-at)*step;
+                at=at.MoveToward(next,left);left-=run;
+            }
+            if(heading==Vector3.Zero)heading=(path[index]-path[index-step])*step;
+            stations.Add(new(Basis.LookingAt(heading.Normalized(),Vector3.Up),at+Vector3.Up*(.04f+lip+(bus.Y-lip)/2)));
+        }
+        using var slice=new BoxShape3D {Size=new(bus.X,bus.Y-lip,length)};
+        using var past=new PhysicsShapeQueryParameters3D {Shape=slice,CollisionMask=Bus.CollisionMask};
+        for(float offset=(bus.X-width)/2;offset<=(width-bus.X)/2;offset+=.25f)
+            if(stations.All(station=>
+            {
+                past.Transform=station.Translated(station.Basis.X*offset);
+                return space.IntersectShape(past,1).Count==0;
+            }))return true;
+        return false;
+    }
+
     private async Task CheckHarbourClearance()
     {
         // Each tile corner and the entire bus footprint fit inside BuildingLoadRadius.
@@ -232,7 +262,7 @@ public partial class Main
         const float extra=.39f;
         using var envelope=new BoxShape3D {Size=size+Vector3.Up*extra};
         using var screen=new PhysicsShapeQueryParameters3D {Shape=envelope,CollisionMask=Bus.CollisionMask};
-        int count=0,margin=0,support=0;
+        int count=0,margin=0,support=0,beside=0;
         var obstructions=new List<string>();
         bool prior=_buildingStreamingCheck;_buildingStreamingCheck=true;
         try
@@ -252,12 +282,12 @@ public partial class Main
                     // single-lane K51 fork its centre is the actual travel line.
                     if(_kowloonAreaDeckIds.Contains(id) && signed.TryGetValue(id,out var directions))
                         offsets=road.Width<5?new[]{0f}:directions.Select(sign=>sign*BusLaneCenterOffset(road.Width,true)).ToArray();
-                    foreach(float offset in offsets)
+                    // What a bus at this offset runs into: nothing where it passes.
+                    (string[] Contacts,bool Margin,bool Support) Sweep(float offset)
                     {
                         var pose=new Transform3D(tangent,p+tangent.X*offset+Vector3.Up*(floor-p.Y+.04f))*stock.Transform;
                         screen.Transform=new(tangent,pose.Origin+tangent.Y*(extra/2));
-                        count++;
-                        if(space.IntersectShape(screen,1).Count==0)continue;
+                        if(space.IntersectShape(screen,1).Count==0)return (Array.Empty<string>(),false,false);
                         if(road.Elevated || road.Tunnel)
                         {
                             float rise=MeasureAreaProfileBodyFit(space,pose.Origin,tangent,size);
@@ -268,7 +298,7 @@ public partial class Main
                         }
                         query.Transform=pose;
                         var body=space.IntersectShape(query);
-                        if(body.Count==0){margin++;continue;}
+                        if(body.Count==0)return (Array.Empty<string>(),true,false);
                         string[] contacts=body.Select(hit=>(hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString()??"unknown").ToArray();
                         // Verify that the contact is confined to the bottom 12 cm of
                         // the body, the same support allowance as the area profile test.
@@ -277,12 +307,24 @@ public partial class Main
                             ((name.StartsWith("DeckLeft_",StringComparison.Ordinal) || name.StartsWith("DeckRight_",StringComparison.Ordinal)) &&
                              contacts.Contains("Road_"+name[(name.IndexOf('_')+1)..]));
                         if(contacts.All(Pavement) && space.IntersectShape(query,1).Count==0)
-                        {support++;continue;}
+                            return (Array.Empty<string>(),false,true);
                         // A new district road may lap an older one with a lip, up to what a vehicle rides over.
                         static bool NewRoad(string name)=>name.StartsWith("DistrictRoad_",StringComparison.Ordinal);
                         query.Transform=new(tangent,pose.Origin+Vector3.Up*.35f);
                         if(contacts.Any(NewRoad) && contacts.All(name=>NewRoad(name) || Pavement(name)) && space.IntersectShape(query,1).Count==0)
-                        {support++;continue;}
+                            return (Array.Empty<string>(),false,true);
+                        return (contacts,false,false);
+                    }
+                    bool? room=null;
+                    foreach(float offset in offsets)
+                    {
+                        count++;
+                        var (contacts,onMargin,onPavement)=Sweep(offset);
+                        if(onMargin)margin++;
+                        if(onPavement)support++;
+                        if(contacts.Length==0)continue;
+                        if(!road.Elevated && !road.Tunnel && contacts.All(name=>name.StartsWith("District",StringComparison.Ordinal)) && (room??=RoomBeside(space,points,i,road.Width,size)))
+                        {beside++;continue;}
                         obstructions.Add($"{id} point {i}, offset {offset:0.00} m at {p}: {string.Join(",",contacts)}");
                     }
                 }
@@ -293,7 +335,7 @@ public partial class Main
             try {PrepareWorldAt(Bus.Position);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
             finally {_buildingStreamingCheck=prior;}
         }
-        GD.Print($"ANTILA_HARBOUR_CLEARANCE: {count} poses, {margin} margin only, {support} pavement contacts, {obstructions.Count} obstructions");
+        GD.Print($"ANTILA_HARBOUR_CLEARANCE: {count} poses, {margin} margin only, {support} pavement contacts, {beside} beside a new ramp, {obstructions.Count} obstructions");
         if(obstructions.Count>0)throw new Exception("Harbour obstructions: "+string.Join("; ",obstructions));
         GD.Print($"ANTILA_HARBOUR_CLEARANCE_OK: {count} bus envelope queries");
     }

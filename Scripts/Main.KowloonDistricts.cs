@@ -62,7 +62,15 @@ public partial class Main
     private (Vector3 From,Vector3 To,float Width)[] KowloonGroundSpans()=>_kowloonDistrictRoadStart<0?Array.Empty<(Vector3,Vector3,float)>():
         _kowloonGroundSpans??=HarbourRoads.Skip(_kowloonDistrictRoadStart).SelectMany(road=>road.Points.Zip(road.Points.Skip(1),
             (from,to)=>(From:from,To:to,road.Width))).Where(span=>Mathf.Min(span.From.Y,span.To.Y)<4.4f && (Mathf.Max(span.From.Y,span.To.Y)>-.25f ||
-            !DistrictGroundAt(new((span.From.X+span.To.X)/2,(span.From.Z+span.To.Z)/2)))).ToArray();
+            OpenCutAt(new((span.From.X+span.To.X)/2,(span.From.Z+span.To.Z)/2)))).ToArray();
+
+    private (Rect2 Bounds,Vector2[][] Rings)[]? _openCuts;
+
+    // True where the flat city's ground is cut open for a sunk road.
+    private bool OpenCutAt(Vector2 at)=>(_openCuts??=_districtOpenings.Select(rings=>
+            (rings[0].Aggregate(new Rect2(rings[0][0],Vector2.Zero),(box,p)=>box.Expand(p)),rings)).ToArray())
+        .Any(cut=>cut.Bounds.HasPoint(at) && Geometry2D.IsPointInPolygon(at,cut.Rings[0]) &&
+            !cut.Rings.Skip(1).Any(island=>Geometry2D.IsPointInPolygon(at,island)));
 
     // The older scenery was laid out before these streets existed.
     private bool ClearOfKowloonCarriageways(Vector3 at)
@@ -177,7 +185,7 @@ public partial class Main
     {
         var ids=_districtSpeeds.Keys.Skip(_shaTinSectionCount+_saiKungSectionCount).ToArray();
         var crossings=_districtCrossings.Skip(_shaTinCrossingCount+_saiKungCrossingCount).ToArray();
-        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=723)throw new Exception("Incomplete Kowloon district streets");
+        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=710)throw new Exception("Incomplete Kowloon district streets");
         CheckDistrictRoads(ids,crossings,
             new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),596)},180892,flatCity:true);
         GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");
