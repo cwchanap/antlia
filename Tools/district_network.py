@@ -10,6 +10,7 @@ import numpy as np
 from scipy.cluster.hierarchy import DisjointSet
 from scipy.sparse import csr_matrix, identity
 from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
@@ -30,6 +31,9 @@ LID_DEPTH = 4.75  # a road any shallower under a flat city's street shares the s
 MAX_LIP = .35  # as in the game: the highest drop a vehicle rides over
 LID_REACH = 4.5  # a road this far below a flat city's street passes under it, which stays whole
 FLUSH = .05  # above or below a retained street that a new road overlaps
+HALF_BUS = 1.25  # each side of a bus in the middle of a street's lane, a quarter of the width off the centre
+UNDERPASS = 4.4  # a bus passes under a road this far above the street
+SUNK = .25  # a road any shallower counts as at street level
 LANES = 6.75  # between the centrelines of roads whose lanes overlap
 EASING = .18  # what the final fit can take from the headroom at a crossing
 BEND = .05  # change of grade at one vertex. From .09 on, a tyre of the game's bus hangs 15 cm over the road
@@ -66,6 +70,7 @@ class Area:
     beyond: tuple = ()  # lines of the neighbouring district, which has its own survey
     loose: int = 0  # reviewed stubs, private roads and map limits that have no legal round trip
     lanes: frozenset = frozenset()  # streets too narrow and steep for buses
+    widths: tuple = ()  # (section, width) of reviewed sections narrower than their kind
     inverted: frozenset = frozenset()  # crossings with the TD levels the wrong way round
     flush: frozenset = frozenset()  # crossings on one surface, too close to a join to bridge: a new road, then the other
     shoulders: frozenset = frozenset()  # carriageways that share a shoulder
@@ -269,7 +274,7 @@ class Network:
         self.area, self.lines = area, lines
         self.names = {r[0]: r[1] for r in area.survey["roads"]}
         self.level = {r[0]: r[4] for r in area.survey["roads"]}
-        self.width = {r[0]: LANE_WIDTH if r[1] in area.lanes else 7.4 if r[3] == 1 else 6.8 for r in area.survey["roads"]}
+        self.width = {r[0]: LANE_WIDTH if r[1] in area.lanes else 7.4 if r[3] == 1 else 6.8 for r in area.survey["roads"]} | dict(area.widths)
         samples = {i: section_samples(line) for i, line in lines.items()}
         # Some TD junctions differ by a millimetre after projection.
         ends = [p for xy in samples.values() for p in (xy[0], xy[-1])]
@@ -693,9 +698,66 @@ class Network:
             sideways = [link for link in sideways if abs(h[link[0]]-h[link[1]]) < .25]
         h = self.settle(h, links, sideways, over)
         if self.area.flat:
+            h = self.clear_streets(h, links, sideways, over)
             # Only the roads that did part are grade separations.
             spans = [span for span in spans if self.separated(h, *span[:4])]
         return h, spans
+
+    def blocked(self, h):
+        """Vertices whose road stands in a lane of a retained street, proud of its surface and too low to pass under,
+        with the height of the lowest such street."""
+        roads = list(self.area.kept.values())
+        index = sh.STRtree([road.line for road in roads])
+        points = sh.points(self.xy)
+        half = np.array([self.width[i]/2 for i in self.owner])
+        width = np.array([road.width for road in roads])
+        at, k = index.query(points, predicate="dwithin", distance=width.max()/2+half.max())
+        lines = index.geometries[k]
+        along = sh.line_locate_point(lines, points[at])
+        offset = sh.distance(lines, points[at])
+        height = sh.get_z(sh.line_interpolate_point(lines, along))
+        inner, outer = width[k]/4-HALF_BUS, width[k]/4+HALF_BUS
+        rise = h[at]-height
+        which = ((along > .01) & (along < sh.length(lines)-.01) & (offset-half[at] < outer) & (offset+half[at] > inner)
+                 & (rise > FLUSH) & (rise < UNDERPASS))
+        found = {}
+        for v, y in zip(at[which].tolist(), height[which].tolist()):
+            found[v] = min(y, found.get(v, math.inf))
+        return found
+
+    def clear_streets(self, h, links, sideways, over):
+        """Lay a flat city's new road down on a retained street where it would otherwise stand in its lanes, as far
+        as the fixed heights allow. The grades then bring its ramps down too. Heights only fall, so this ends."""
+        slopes = Slopes(len(self.xy), links, [])
+        fixed = np.full(len(self.xy), -np.inf)
+        fixed[list(self.anchors)] = list(self.anchors.values())
+        # A road over or along a sunk one cannot meet it at street level, so it stays high enough for a bus under it,
+        # with something to spare for the lower road falling between two vertices.
+        room = UNDERPASS+.15
+        half = np.array([self.width[i]/2 for i in self.owner])
+        below = np.flatnonzero(h < -SUNK)
+        # The spans between vertices reach a little further than the vertices do.
+        near = cKDTree(self.xy[below]).query_ball_point(self.xy, half+half.max()+.25)
+        sunk = [(top, base) for top, found in enumerate(near) for base in below[found]
+                if self.owner[top] != self.owner[base] and h[top]-h[base] >= UNDERPASS
+                and np.linalg.norm(self.xy[top]-self.xy[base]) < half[top]+half[base]+.25]
+        for top, base in sunk:
+            fixed[top] = max(fixed[top], min(h[base]+room, h[top]))
+        lowest, caps = slopes.raised(fixed), np.full(len(self.xy), np.inf)
+        # A road comes down as far as those allow, but never below ground: a street beside an older trench would
+        # then run into the trench's coping.
+        while found := {v: cap for v, y in self.blocked(h).items()
+                        if v not in self.anchors and (cap := max(y+.02, .02, lowest[v])) < caps[v]}:
+            caps[list(found)] = list(found.values())
+            h = np.minimum(h, -slopes.raised(-caps))
+        # Ease the new bends, keeping only what the lowered roads can still hold.
+        self.high = np.minimum(self.high, -slopes.raised(-caps))
+        # Nor may easing push a road into the ground, which would cut a new opening in the flat city.
+        self.low = np.maximum(np.minimum(self.low, self.high), np.minimum(h, 0))
+        over = [(top, base, gap) for top, base, gap in over if h[top]-h[base] >= gap-EASING]
+        over += [(top, base, min(room, h[top]-h[base])+EASING) for top, base in sunk]
+        sideways = [link for link in sideways if abs(h[link[0]]-h[link[1]]) < .25]
+        return self.settle(h, links, sideways, over)
 
     def separated(self, h, upper, lower, x, z):
         """Whether one road passes over the other at this crossing with room for a bus below."""
@@ -889,6 +951,9 @@ def city_cuts(roads, kept, flat=False):
                     if deep:
                         # One outline along each deep run, whose bends leave no wedges between its spans.
                         under = sh.line_merge(sh.union_all(deep)).buffer(half+.1, cap_style="flat", join_style="mitre")
+                        # The lid covers a deep bend too, or a street over it would lose a bite to the next section.
+                        under = under.union(sh.union_all([sh.Point(p[0], p[2]).buffer(half+.1) for p in (line[0], line[-1])
+                                                          if p[1] < -LID_REACH and p in (points[0], points[-1])]))
                         lid = cut.intersection(under).intersection(
                             sh.union_all([spans[n] for n in ground_streets.query(under, predicate="intersects")]))
                         if lid.area > 1:
@@ -944,7 +1009,9 @@ def city_cuts(roads, kept, flat=False):
             xz = sh.get_coordinates(sh.segmentize(part, 2))
             deep = np.flatnonzero(depth(xz) < -MAX_LIP)
             guards += [LineString(xz[run]) for run in np.split(deep, np.flatnonzero(np.diff(deep) > 1)+1) if len(run) > 1]
-        edge = sh.union_all([edge, *guards])
+        # A sliver of cut too small to be opened in the ground needs no wall around it.
+        opened = sh.union_all([part for part in sh.get_parts(joined) if part.area > 1]).buffer(RIM+.1)
+        edge = sh.union_all([edge, *guards]).intersection(opened)
     edge = sh.line_merge(edge)
     for wall in sh.get_parts(edge):
         if wall.length > .5:

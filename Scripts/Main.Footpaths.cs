@@ -261,7 +261,8 @@ public partial class Main
                         lastProbe=p;
                     }
                     query.Transform=new(Basis.Identity,p+Vector3.Up);
-                    Check(GetWorld3D().DirectSpaceState.IntersectShape(query,1).Count==0,"park entrance must pass through an open wall gap");
+                    var blocking=GetWorld3D().DirectSpaceState.IntersectShape(query,1);
+                    Check(blocking.Count==0,$"park entrance must pass through an open wall gap: {(blocking.Count>0?(blocking[0]["collider"].AsGodotObject() as Node)?.GetPath():null)} at {p}");
                     var uv=(new Vector2(p.X,p.Z)-Map.Bounds.Position)/Map.Bounds.Size;
                     var surface=mask.GetPixel((int)(uv.X*mask.GetWidth()),(int)(uv.Y*mask.GetHeight()));
                     Check(surface.G>.99f && surface.R<.01f,"park entry path must be paved and clear of the road");

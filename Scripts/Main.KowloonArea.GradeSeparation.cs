@@ -436,7 +436,7 @@ public partial class Main
                 using var hit=space.IntersectRay(roof);
                 if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-KowloonAreaCeilingY)>.12f ||
                     (hit["collider"].AsGodotObject() as Node)?.GetParent() is not MeshInstance3D ceiling ||
-                    (ceiling.Name!="Ceiling_"+(junction?.Name??id) &&
+                    (ceiling.Name!="Ceiling_"+(junction?.Name??id) && !ceiling.Name.ToString().StartsWith("ShaTinCeiling_",StringComparison.Ordinal) &&
                         !IsKowloonAreaSharedTunnelMesh(id,ceiling.Name,"Ceiling_")) || ceiling.Layers!=2)
                     throw new Exception($"Kowloon area {id} lacks the reviewed inside ceiling at {point}");
                 using var upperRay=PhysicsRayQueryParameters3D.Create(new(point.X,.25f,point.Z),new(point.X,-.25f,point.Z),1);
@@ -493,6 +493,7 @@ public partial class Main
             using var hit=space.IntersectRay(wall);
             if(hit.Count>0 && (hit["collider"].AsGodotObject() as Node)?.GetParent() is MeshInstance3D panel &&
                 panel.Name.ToString().StartsWith(meshPrefix,StringComparison.Ordinal) && panel.Layers==layer)continue;
+            if(SharedWithNewerStreet(space,hit,point+side*(sign*(width/2+.35f))))continue;
             if(hit.Count==0 && covered && _kowloonAreaSharedTunnelWalls.ContainsKey(id))
             {
                 // At the covered fork, a missing inner wall must open into another surveyed driveway.
@@ -509,6 +510,17 @@ public partial class Main
             }
             throw new Exception($"Kowloon area {id} lacks its {meshPrefix} collision at {origin}");
         }
+    }
+
+    // A newer street may run beside this one in the same cut or tunnel. Then its wall, or its road, takes the older wall's place.
+    private static bool SharedWithNewerStreet(PhysicsDirectSpaceState3D space,Godot.Collections.Dictionary wall,Vector3 seam)
+    {
+        static string Mesh(Godot.Collections.Dictionary hit)=>hit.Count==0?"":
+            (hit["collider"].AsGodotObject() as Node)?.GetParent()?.Name.ToString()??"";
+        string name=Mesh(wall);
+        if(name.StartsWith("ShaTinWall",StringComparison.Ordinal) || name.StartsWith("DistrictWall_",StringComparison.Ordinal))return true;
+        using var down=PhysicsRayQueryParameters3D.Create(seam+Vector3.Up*.5f,seam+Vector3.Down*.5f,1);
+        return Mesh(space.IntersectRay(down)).StartsWith("DistrictRoad_",StringComparison.Ordinal);
     }
 
     private void CheckKowloonAreaInteriorView(string id,Vector3 inside,Vector3? open)

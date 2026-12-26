@@ -9,6 +9,8 @@ public partial class Main
 {
     private Node3D _recreation = null!;
     private readonly List<(string Site,Vector3 Position,float Radius)> _recreationProps = new();
+    // The sites of furniture that a new street took the place of.
+    private readonly List<string> _fixturesOnNewStreets=new(),_eastFixturesOnNewStreets=new();
     private Rect2 _recreationBounds;
 
     private void BuildMongKokOpenSpaces()
@@ -32,11 +34,13 @@ public partial class Main
             mesh.Visible=false;var body=new StaticBody3D();mesh.AddChild(body);
             body.AddChild(new CollisionShape3D {Shape=mesh.Mesh.CreateTrimeshShape()});
         }
+        var openGround=ClearOfKowloonStreets(ParkFixtureRoom);
         foreach(var fixture in root.GetProperty("fixtures").EnumerateArray())
         {
             var xy=fixture.GetProperty("position");var at=new Vector3(xy[0].GetSingle(),0,xy[1].GetSingle());
             float radius=fixture.GetProperty("radius").GetSingle(),scale=fixture.GetProperty("scale").GetSingle();
             if(!ClearOfSceneryReservations(at,radius))continue;
+            if(!openGround(new(at.X,at.Z))){_fixturesOnNewStreets.Add(fixture.GetProperty("site").GetString()!);continue;}
             PlaceScenery(fixture.GetProperty("asset").GetString()!,at,fixture.GetProperty("yaw").GetSingle(),Vector3.One*scale,900);
             _islandDetails.Add((at,radius));_recreationProps.Add((fixture.GetProperty("site").GetString()!,at,radius));
         }
@@ -47,7 +51,7 @@ public partial class Main
     {
         using var data=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/mong-kok-open-spaces.json"));
         var root=data.RootElement;
-        if(root.GetProperty("sites").GetArrayLength()!=9 || _recreationProps.Count!=root.GetProperty("fixtures").GetArrayLength())
+        if(root.GetProperty("sites").GetArrayLength()!=9 || _recreationProps.Count+_fixturesOnNewStreets.Count!=root.GetProperty("fixtures").GetArrayLength())
             throw new Exception("Mong Kok recreation sites or furniture lost");
         using var mask=RecreationMaskForChecks();
         int samples=0;
@@ -118,7 +122,7 @@ public partial class Main
         var gardens=root.GetProperty("gardens").EnumerateArray().ToArray();
         if(!gardens.Select(g=>g.GetProperty("site").GetString()).Order().SequenceEqual(expected.Order()))
             throw new Exception("Five mapped pocket gardens required");
-        if(_recreationProps.Count(p=>!expected.Contains(p.Site))!=273)
+        if(_recreationProps.Count(p=>!expected.Contains(p.Site))+_fixturesOnNewStreets.Count(site=>!expected.Contains(site))!=273)
             throw new Exception("Existing recreation furniture changed");
         Vector2[] Points(JsonElement ring)=>ring.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
         bool Inside(Vector2 p,JsonElement polygon)=>Geometry2D.IsPointInPolygon(p,Points(polygon[0])) &&
@@ -143,7 +147,8 @@ public partial class Main
                     throw new Exception("Pocket garden fixture leaves its site or obstructs a stop: "+id);
                 if(garden.GetProperty("access").EnumerateArray().Any(poly=>Inside(p,poly) || EdgeDistance(p,poly)<prop.Radius-.01f))
                     throw new Exception("Pocket garden entrance obstructed: "+id);
-                if(HarbourRoads.Any(r=>Enumerable.Range(1,r.Points.Count-1).Any(j=>r.Points[j].Y>-6 &&
+                // New streets took the place of any furniture near them, so only the older roads need measuring.
+                if(HarbourRoads.Take(RetainedHarbourRoadCount).Any(r=>Enumerable.Range(1,r.Points.Count-1).Any(j=>r.Points[j].Y>-6 &&
                     p.DistanceTo(Geometry2D.GetClosestPointToSegment(p,new(r.Points[j-1].X,r.Points[j-1].Z),new(r.Points[j].X,r.Points[j].Z)))<Mathf.Max(12,r.Width)/2+prop.Radius)))
                     throw new Exception("Pocket garden furniture enters a road: "+id);
             }

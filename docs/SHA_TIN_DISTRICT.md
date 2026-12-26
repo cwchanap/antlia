@@ -111,7 +111,7 @@ One table, [district-terrain.json](../Data/district-terrain.json), now covers Sh
 - Small knolls cut off from the hills are removed. Retained streets cap the hills beside them.
 - The hills run out over the last 900 m before the edge of the survey.
 - Cells with no relief are left out and the flat city ground shows there. Road points west of the grid are on that ground.
-- Where the district ground carries on past the flat city, the game leaves out the wall that closed the old map. 276 of the retained buildings now stand on the slope.
+- Where the district ground carries on past the flat city, the game leaves out the wall that closed the old map. 271 of the retained buildings now stand on the slope; five beside Lung Kui Road stand at street level, where that road cuts the foot of the hill.
 
 ## Water and coast
 
