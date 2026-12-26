@@ -291,6 +291,8 @@ public partial class Main
         if(!gone)yield return (start,1);
     }
 
+    private const float OverhangClearance=4.6f; // the room another road keeps below a structure
+
     // True where structure from bottom to top above the line a to b would stand in the headroom of another road.
     // Only pairs with a street of the new districts ask: those are fitted into a flat city, where some roads
     // cross too low over one another.
@@ -309,7 +311,7 @@ public partial class Main
                 var (from,to,width)=spans[index];
                 var (height,distance)=OnSpan(from,to,plan);
                 // CarriesOn costs the most, so it is asked only of a span that would be in the way.
-                if(distance<width/2-.1f && height<at.Y+top-.35f && height>at.Y+bottom-4.6f && !CarriesOn(own,road[index]))return true;
+                if(distance<width/2-.1f && height<at.Y+top-.35f && height>at.Y+bottom-OverhangClearance && !CarriesOn(own,road[index]))return true;
             }
         }
         return false;
@@ -398,7 +400,7 @@ public partial class Main
         void Parapet(Vector3 a,Vector3 b,int side)
         {
             // Another road at the deck's own level merges there. One passing below takes only the face under the deck.
-            if(Overhangs(a,b,4.6f-DeckLevel,ShaTinWallTop,strip.Index))return;
+            if(Overhangs(a,b,OverhangClearance-DeckLevel,ShaTinWallTop,strip.Index))return;
             bool below=Overhangs(a,b,foot,0,strip.Index);
             // The headroom of a road sunk into the ground can reach up beside the ramp.
             float height=Mathf.Max(a.Y,b.Y);

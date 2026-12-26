@@ -14,8 +14,8 @@ public partial class Main
     // already rides low, give up only the road's own headroom.
     private const float RoadHeadroom=5.2f,PassageMargin=1;
     private static readonly float PassageHeight=VehicleProfile.Bus.Chase.Y+1.4f;
-    // The roads of the two districts and of the Kowloon package, in the order they are loaded.
-    private int _saiKungSectionCount,_saiKungCrossingCount,_kowloonDistrictRoadStart=-1;
+    // Where the Kowloon package's roads start among the harbour roads, after those of the two districts.
+    private int _kowloonDistrictRoadStart=-1;
 
     // A span of road as the room over it: inside where a point is behind all six planes.
     private readonly record struct Passage(Plane[] Planes,Rect2 Bounds,float Low,float Height)
@@ -197,11 +197,7 @@ public partial class Main
     {
         using var survey=new RoadSurvey(this);
         var space=GetWorld3D().DirectSpaceState;
-        var openings=_districtOpenings.Select(rings=>(Rings:rings,Bounds:rings[0].Skip(1)
-            .Aggregate(new Rect2(rings[0][0],Vector2.Zero),(box,p)=>box.Expand(p)))).ToArray();
-        bool Open(Vector2 at)=>openings.Any(o=>o.Bounds.HasPoint(at) && Geometry2D.IsPointInPolygon(at,o.Rings[0]) &&
-            !o.Rings.Skip(1).Any(island=>Geometry2D.IsPointInPolygon(at,island))) ||
-            _districtLids.Any(lid=>Geometry2D.IsPointInPolygon(at,lid));
+        bool Open(Vector2 at)=>OpenCutAt(at) || _districtLids.Any(lid=>Geometry2D.IsPointInPolygon(at,lid));
         var streets=HarbourRoads.Take(RetainedHarbourRoadCount).Where(road=>!road.Tunnel && !road.Elevated).Select(road=>(road.Name,road.Points,road.Width))
             .Concat(Map.SideRoads.Select(road=>(road.Name,road.Points,Width:12f)));
         var holes=new List<string>();int probes=0;

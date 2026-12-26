@@ -588,6 +588,21 @@ class UnitTest(unittest.TestCase):
                 with self.subTest(turn=turn), self.assertRaisesRegex(ValueError, "cannot follow"):
                     network.Traffic(banned).circuits()
 
+    def test_ramps_together_narrow_a_flat_street(self):
+        # Two ramps over a 12 m street. Each alone leaves 7 m of it; side by side they leave 3 m at most.
+        street, width, half = np.array([0, 0]), np.array([12., 12.]), np.array([2., 2.])
+        for along, expected in (([10, 30], [False, False]), ([10, 10], [True, True])):
+            narrow = network.narrowed(street, np.array(along, float), np.array([4., -3.]), half, width, np.array([True, True]))
+            self.assertEqual(narrow.tolist(), expected)
+
+    def test_lids_cover_only_the_deep_part(self):
+        # Heights are the middle figure. A street stays whole over a road LID_REACH or more below the ground.
+        deep = -network.LID_REACH
+        for line, expected in (([[0, 0, 0], [10, 2*deep, 0]], [[(5, 0), (10, 0)]]),
+                               ([[0, 2*deep, 0], [10, 0, 0]], [[(0, 0), (5, 0)]]),
+                               ([[0, -1, 0], [10, -2, 0]], [])):
+            self.assertEqual([list(part.coords) for part in network.below_lids(line)], expected)
+
     def test_verges_under_decks(self):
         old = {1: network.Kept(network.points_line([(5, 0, 0), (5, 0, 20)]), 7, 0)}
         # Only a high deck keeps both rails over the street it crosses.
