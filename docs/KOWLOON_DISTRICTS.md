@@ -44,7 +44,7 @@ The older Kowloon streets lie on flat ground at height 0, so these roads are fit
 ## Known limits
 
 - Road heights, widths, tunnel depths and bridge structure are estimates or authored.
-- Many flyovers are level junctions. The older city is one flat layer with little room for their ramps beside its streets. About 270 of the 840 places where TD has a road on a higher level cross another are level in the game, and 13.9 of the 75.6 km that TD places above ground lies at street level (24.6 km below 4 m).
+- Many flyovers are level junctions. The older city is one flat layer with little room for their ramps beside its streets. About 270 of the 840 places where TD has a road on a higher level cross another are level in the game, and 13.7 of the 75.6 km that TD places above ground lies at street level (24.3 km below 4 m).
 - Ramps of the long flyovers stand in one lane of older streets over about 1.2 km, so a driver on the street steers around them.
 - The Cheong Wan Road flyovers in Hung Hom and one East Kowloon Corridor ramp meet the roads they would pass over at street level, because they cannot clear them and still come down beside an older street.
 - 105 of the 366 Lands Department records are not built. 96 lie mostly on the carriageway or 2.8 m footway that the game gives an older street, which leaves no piece of 30 m² or more, and two lie under new flyovers. The other seven stand on Kowloon Park's walk and gates, which the game keeps (the Hong Kong Scout Centre's two, Kowloon Mosque, Park Lane Shopper's Boulevard and three unnamed). The park's trees keep off the other buildings.
