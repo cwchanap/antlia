@@ -207,7 +207,7 @@ public partial class Main
             {
                 var at=points[i]+strip.Right[i]*Mathf.Lerp(left,right,k/4f);
                 var plan=new Vector2(at.X,at.Z);
-                if(!cells.TryGetValue(ShaTinTerrainBin(plan),out var near))continue;
+                if(!cells.TryGetValue(ShaTinTerrainBin(plan,RoadBinSize),out var near))continue;
                 foreach(int index in near)
                 {
                     var (from,to,width)=spans[index];
@@ -223,14 +223,16 @@ public partial class Main
             strip.Depth[i]=Mathf.Min(depth[i],Mathf.Min(depth[Math.Max(0,i-1)],depth[Math.Min(points.Count-1,i+1)]));
     }
 
-    // Every span of every road and the road that it belongs to, built on first use.
+    // Every span of every road and the road that it belongs to, built on first use. Each deck, wall and flare asks
+    // which spans lie at a point, so their cells are far smaller than the terrain's.
+    private const float RoadBinSize=16;
     private ((Vector3 From,Vector3 To,float Width)[] Spans,int[] Road,Dictionary<Vector2I,List<int>> Cells)? _everyRoadSpan;
     private ((Vector3 From,Vector3 To,float Width)[] Spans,int[] Road,Dictionary<Vector2I,List<int>> Cells) EveryRoadSpan()
     {
         if(_everyRoadSpan is { } built)return built;
         var spans=HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray();
         var road=HarbourRoads.SelectMany((row,index)=>Enumerable.Repeat(index,row.Points.Count-1)).ToArray();
-        return (_everyRoadSpan=(spans,road,ShaTinTerrainIndex(spans,0))).Value;
+        return (_everyRoadSpan=(spans,road,ShaTinTerrainIndex(spans,.2f,RoadBinSize))).Value;
     }
 
     // A side wall runs on its own carriageway's edge. It is left out where it stands further than this inside
@@ -243,7 +245,7 @@ public partial class Main
     {
         var (spans,road,cells)=EveryRoadSpan();
         var plan=new Vector2(at.X,at.Z);
-        if(!cells.TryGetValue(ShaTinTerrainBin(plan),out var near))return false;
+        if(!cells.TryGetValue(ShaTinTerrainBin(plan,RoadBinSize),out var near))return false;
         foreach(int index in near)
         {
             var (from,to,width)=spans[index];
@@ -300,13 +302,14 @@ public partial class Main
         {
             var at=a.Lerp(b,k/4f);
             var plan=new Vector2(at.X,at.Z);
-            if(!cells.TryGetValue(ShaTinTerrainBin(plan),out var near))continue;
+            if(!cells.TryGetValue(ShaTinTerrainBin(plan,RoadBinSize),out var near))continue;
             foreach(int index in near)
             {
-                if(road[index]==own || Math.Max(own,road[index])<_kowloonDistrictRoadStart || CarriesOn(own,road[index]))continue;
+                if(road[index]==own || Math.Max(own,road[index])<_kowloonDistrictRoadStart)continue;
                 var (from,to,width)=spans[index];
                 var (height,distance)=OnSpan(from,to,plan);
-                if(distance<width/2-.1f && height<at.Y+top-.35f && height>at.Y+bottom-4.6f)return true;
+                // CarriesOn costs the most, so it is asked only of a span that would be in the way.
+                if(distance<width/2-.1f && height<at.Y+top-.35f && height>at.Y+bottom-4.6f && !CarriesOn(own,road[index]))return true;
             }
         }
         return false;
@@ -323,6 +326,8 @@ public partial class Main
     private IEnumerable<(float From,float To)> ClearWall(Vector3 a,Vector3 b,int own)
         =>Stretches(a,b,t=>Paved(a.Lerp(b,t),own));
 
+    private const float LaidDeck=.35f; // no higher than a vehicle rides over
+    private const float DeckLevel=1; // another road this far below a deck is still joining it
     // The solid parts under and beside span i: a deck with its parapets, or the slab beside a sunk road.
     private bool AddDistrictStructure(SurfaceTool surface,DistrictStrip strip,int i)
     {
@@ -331,6 +336,14 @@ public partial class Main
         var road=HarbourRoads[strip.Index];
         var points=road.Points;var right=strip.Right;
         var grey=new Color("919390");
+        // A flyover laid down on the flat city is a street there: it has no underside to close and no drop to guard.
+        bool OnGround(int side)
+        {
+            var at=(points[i-1]+right[i-1]*DistrictEdge(strip,i-1,side)+points[i]+right[i]*DistrictEdge(strip,i,side))/2;
+            return DistrictGroundAt(new(at.X,at.Z));
+        }
+        if(kind==DistrictSpan.Deck && _kowloonDistrictRoadStart>=0 && strip.Index>=_kowloonDistrictRoadStart &&
+            Mathf.Max(points[i-1].Y,points[i].Y)<LaidDeck && OnGround(-1) && OnGround(1))return false;
         if(kind==DistrictSpan.Sunk)
         {
             // Close the gap between the asphalt and the retaining wall at the edge of the opening.
@@ -378,8 +391,15 @@ public partial class Main
                 StreetQuad(surface,p,q,low,far,grey);
             }
         }
-        if((bridge || (mask&1)!=0) && !Overhangs(from,to,foot,ShaTinWallTop,strip.Index))Upright(from+top,to+top,from+soffit,to+next);
-        if((bridge || (mask&2)!=0) && !Overhangs(fromFar,toFar,foot,ShaTinWallTop,strip.Index))Upright(fromFar+top,toFar+top,fromFar+soffit,toFar+next);
+        void Parapet(Vector3 a,Vector3 b)
+        {
+            // Another road at the deck's own level merges there. One passing below takes only the face under the deck.
+            if(Overhangs(a,b,4.6f-DeckLevel,ShaTinWallTop,strip.Index))return;
+            bool below=Overhangs(a,b,foot,0,strip.Index);
+            Upright(a+top,b+top,below?a:a+soffit,below?b:b+next);
+        }
+        if(bridge || (mask&1)!=0)Parapet(from,to);
+        if(bridge || (mask&2)!=0)Parapet(fromFar,toFar);
         if(!bridge)return true;
         // Where the embankment stops short of the cut, face its end.
         foreach(var (end,beyond) in new[]{(i-1,i-2),(i,i)})

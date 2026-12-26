@@ -55,6 +55,15 @@ public partial class Main
         Index(Map.SurfaceRoads(),.73f);
         Index(HarbourSurfaceRoads(),harbourMargin);
         Index(_kowloonAreaAsphaltBoundaries.Keys.SelectMany(SurfaceSegments),harbourMargin);
+        // A new district's street takes its lanes from the walks and paves nothing for them.
+        foreach(var (from,to,width) in KowloonGroundSpans())
+        {
+            Vector2 a=new(from.X,from.Z),b=new(to.X,to.Z);
+            if(a==b)continue;
+            var box=new Rect2(a,Vector2.Zero).Expand(b).Grow(width/2+harbourMargin+FootpathReach);
+            AddHarbourSceneryBounds(roadsByCell,box,roads.Count);
+            roads.Add((a,b,width/2+harbourMargin,0,box));
+        }
         bool OverlapsRoad(Vector3 center,Vector3 direction,float half)
         {
             var p=new Vector2(center.X,center.Z);

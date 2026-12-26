@@ -34,6 +34,7 @@ public partial class Main
 
     private void PlaceScenery(string name,Vector3 at,float heading,Vector3 scale,int range=350)
     {
+        if(!ClearOfKowloonCarriageways(at))return; // the callers have made their random draws by now
         RegisterFootpathObstacle(name,at,scale.X);
         RegisterScenery(new Rect2(at.X,at.Z,0,0),range,()=>
         {

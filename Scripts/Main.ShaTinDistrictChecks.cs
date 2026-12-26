@@ -420,8 +420,9 @@ public partial class Main
             var top=At(upper,crossing);var bottom=At(lower,crossing);
             ray.From=bottom+Vector3.Up*.5f;ray.To=top+Vector3.Up*.1f;
             using var hit=space.IntersectRay(ray);
-            // A flat city's crossing can be a slab with nothing under it, where a third road runs close below.
-            float clearance=hit.Count==0?flatCity?top.Y-bottom.Y:0:hit["position"].AsVector3().Y-bottom.Y;
+            // Kai Cheung Road crosses Kai Fuk Road as a slab with nothing under it, where a third road runs close below.
+            bool openSlab=flatCity && crossing.DistanceTo(new(3073.6f,-3199.2f))<1;
+            float clearance=hit.Count>0?hit["position"].AsVector3().Y-bottom.Y:openSlab?top.Y-bottom.Y:0;
             if(clearance<4.6f)
                 throw new Exception($"Insufficient clearance at {crossing} on {HarbourRoads[lower].Name}, got {clearance:0.00} m");
             minimum=Mathf.Min(minimum,clearance);
