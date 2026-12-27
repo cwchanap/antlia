@@ -7,7 +7,7 @@ using System.Linq;
 // drive states are staged (position, doors, speed and trip figures are set directly), not driven.
 public partial class Main
 {
-    // A made-up history for the stats board, whose best time the staged results then beat.
+    // A made-up history for the stats board. The staged results beat its best time later on.
     private void StageTrips(int driven)
     {
         string route=Routes[driven].Number;float par=Routes[driven].Stops.Count*55+58;
@@ -120,6 +120,11 @@ public partial class Main
             _tripDistance=Bus.DistanceDriven-route.Length;_tripContacts=Bus.Collisions-1;
             _tripRedLights=RedLightCrossings-1;_tripSpeedingEvents=_speedingEvents-1;_tripSpeedingPeak=8;
             FinishRoute(false);Ui<ResultsScreen>().Pick(4);await Save("results");
+            // The same trip with every stop served beats the best of the staged history.
+            Staged(route.Stops.Count-1,0);StopLog.Clear();
+            for(int i=0;i<route.Stops.Count;i++)StopLog.Add((route.Stops[i].Name,40+i*55,.4f+i%3*.3f,route.Stops[i].Passengers,false));
+            Elapsed=route.Stops.Count*55+40;Passengers=route.TotalPassengers;_tripDistance=Bus.DistanceDriven-route.Length;
+            FinishRoute(false);await Save("results-new-best");
 
             ShowScreen(AppScreen.Main);await Save("main-after-drive");
 

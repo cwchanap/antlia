@@ -59,7 +59,7 @@ public partial class Main
     public readonly List<(string Name,float Time,float Offset,int Boarded,bool Missed)> StopLog=new();
     private int _tripContacts,_tripRedLights;
     private double _tripDistance;
-    public float? BeatenTime; // the best time that the trip just finished has beaten
+    public float? BeatenTime {get;private set;} // the best time that the trip just finished has beaten
     private float _progress; // how far along Route the bus was last seen
     private readonly Dictionary<string,int> _harbourRoadIndex=new();
     private readonly List<string[]> _harbourRouteSources=new();

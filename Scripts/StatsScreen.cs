@@ -194,9 +194,9 @@ public partial class StatsScreen : UiScreen
                 art.Disc(new(X(i),y),count>0?16:4,count>0?UiKit.Red:UiKit.Pending);
                 if(count>0)art.PrintCentred(Kit.Bold,$"{count}",X(i),y+6,Kit.Bold.FitSize($"{count}",26,18,10),Colors.White);
             }
-            int sum=trips.Sum(faults);bool speeding=y==510 && sum>0;
-            art.PrintCentred(Kit.Bold,$"{sum}",1340,speeding?y+3:y+9,26,sum>0?UiKit.Red:UiKit.Ink);
-            if(speeding)art.PrintCentred(Kit.Font,$"peak +{trips.Max(t=>t.PeakOver):0}",1340,y+19,13,UiKit.Muted);
+            int sum=trips.Sum(faults);bool peaked=text=="Speeding" && sum>0;
+            art.PrintCentred(Kit.Bold,$"{sum}",1340,peaked?y+3:y+9,26,sum>0?UiKit.Red:UiKit.Ink);
+            if(peaked)art.PrintCentred(Kit.Font,$"peak +{trips.Max(t=>t.PeakOver):0}",1340,y+19,13,UiKit.Muted);
             y+=56;
         }
     }
