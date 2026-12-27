@@ -454,7 +454,7 @@ public partial class Hud
             Trace(guide.Return,FreeDriveReturnColor,true);
             if(guide.Branch!=null)Trace(guide.Branch.Points,FreeDriveBranchColor,true);
         }
-        if(Game.Shift!=null)DrawFarePin(view,occupied);
+        if(Game.Shift!=null)DrawFarePin(view,vehicle,occupied);
         if(!MapShowsService)return;
         var route=Game.Route;
         // Trace the actual running lane, including the approach to each stop bay.
