@@ -951,7 +951,7 @@ def narrowed(street, along, side, half, width, across):
 
 def verge_masks(roads, kept, flat=False):
     """Four bits per segment: a kerb or parapet behind a shoulder on the left (1) and right (2), which keep out of joining roads,
-    or room only for a rail on the edge of the lane (4, 8), where a road beside it is too close for the shoulder but does not join.
+    or room only for a rail on the edge of the lane (4, 8), see close_edges.
     The game keeps the rails where the ground drops (KeepRailsOverDrops), and sets those of a flat city itself."""
     footway = 1.85  # metres, as in BuildDistrictVerges
     axes = [points_line(r["points"]) for r in roads] + [road.line for road in kept.values()]
@@ -1019,7 +1019,8 @@ def verge_masks(roads, kept, flat=False):
 
 
 def close_edges(roads, index, widths, bored):
-    """The rail bits of the segments with a road too close beside the lane for a shoulder, and none that joins it."""
+    """The rail bits of the decks with a road too close beside the lane for a shoulder, and of streets with a lower one there.
+    A road that joins at the same level keeps them away."""
     points = [np.array(road["points"]) for road in roads]
     a, b = (np.concatenate([p[cut] for p in points]) for cut in (slice(None, -1), slice(1, None)))
     own = np.repeat(np.arange(len(roads)), [len(p)-1 for p in points])
@@ -1038,7 +1039,8 @@ def close_edges(roads, index, widths, bored):
     at, line, gap = at[near], index.geometries[peer[near]], gap[near]
     rise = sh.get_z(sh.line_interpolate_point(line, sh.line_locate_point(line, spots[at]))) - middle[at, 1]
     close, joined = np.zeros((2, len(own)), dtype=bool)
-    close[at] = True
+    # A street on an embankment has its pavement beside it, so there only a lower road counts.
+    close[at[np.array([road["deck"] for road in roads])[own[at]] | (rise < -1)]] = True
     joined[at[(gap < .7) & ~(abs(rise) > 1)]] = True  # so does a road that has no heights yet
     rail = close.reshape(2, 3, -1).any(axis=1) & ~joined.reshape(2, 3, -1).any(axis=1)
     return 4*rail[0] + 8*rail[1]
