@@ -12,8 +12,7 @@ public sealed record BusTrip(DateTime Finished,string Route,float Seconds,float 
 }
 
 // One taxi fare taken to its destination.
-public sealed record TaxiTrip(DateTime Finished,string From,string To,float Seconds,float Metres,float Fare,float Tip,
-    int Speeding,float PeakOver,int Contacts,int RedLights);
+public sealed record TaxiTrip(DateTime Finished,TaxiFare Fare);
 
 // What a route's trips add up to, oldest first. Best and average time leave out trips that missed a stop.
 public sealed class RouteRecord
@@ -32,6 +31,7 @@ internal static class TripLog
 {
     public const string PlayerFile="user://trips.json";
     private sealed record Saved(List<BusTrip>? Bus,List<TaxiTrip>? Taxi);
+    private static readonly JsonSerializerOptions Format=new() {IgnoreReadOnlyProperties=true}; // Clean is worked out
     private static string? _file;
     public static List<BusTrip> Bus {get;private set;}=new();
     public static List<TaxiTrip> Taxi {get;private set;}=new();
@@ -55,6 +55,6 @@ internal static class TripLog
         if(_file==null)return;
         using var file=FileAccess.Open(_file,FileAccess.ModeFlags.Write);
         if(file==null){GD.PushWarning($"Trips were not saved: {FileAccess.GetOpenError()}");return;}
-        file.StoreString(JsonSerializer.Serialize(new Saved(Bus,Taxi)));
+        file.StoreString(JsonSerializer.Serialize(new Saved(Bus,Taxi),Format));
     }
 }

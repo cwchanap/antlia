@@ -22,7 +22,7 @@ A ride with no speeding, contact or red light earns a 10% tip.
 
 A destination is at least 800 m away in a straight line. It is one of up to four places within 6 km, or of the two nearest where a place is remote, and never back to where the previous passenger got out.
 
-The results screen shows the money earned and fares completed, with one station per fare. Picking a station shows that fare's places, meter, tip, time, distance and offences. Nothing is saved after you leave the results.
+The results screen shows the money earned and fares completed, with one station per fare. Picking a station shows that fare's places, meter, tip, time, distance and offences. **S** opens the [stats board](ROUTES.md#stats-board) on its Taxi tab. Each fare is saved there as it is paid, so ending the shift early keeps the fares already paid.
 
 ## Code
 
@@ -37,4 +37,4 @@ The passenger is one of the street pedestrian figures. The taxi itself is still 
 ./run.command -- --ui-capture                             # includes the taxi screens, evidence/ui/taxi*.png
 ```
 
-The check covers the fare table, tips and destinations, then plays a shift in the engine: the menu, the passenger at the kerb, pick-up, a physical drive with the meter running, a refused drop-off while moving, the fare record, the lost tip after speeding, all five fares, the results, restart, early end and leaving for a bus service. The taxi is moved to each pick-up and drop-off, and longer distances are added to the odometer rather than driven.
+The check covers the fare table, tips and destinations, then plays a shift in the engine: the menu, the passenger at the kerb, pick-up, a physical drive with the meter running, a refused drop-off while moving, the fare record, the lost tip after speeding, all five fares, the results, the saved fares, restart, early end and leaving for a bus service. The taxi is moved to each pick-up and drop-off, and longer distances are added to the odometer rather than driven.

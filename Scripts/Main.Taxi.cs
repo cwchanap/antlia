@@ -179,6 +179,7 @@ public partial class Main
         var door=Bus.ToGlobal(new(-1.1f,0,.6f));
         if(shift.Phase==TaxiPhase.Pickup){Walk(TaxiPhase.Boarding,shift.Passenger.Position,door);return;}
         shift.Fares.Add(ReadMeter()); // the fare is settled as the door opens
+        TripLog.Add(new TaxiTrip(DateTime.UtcNow,shift.Fares[^1]));
         shift.Passenger.Visible=true;
         Walk(TaxiPhase.Alighting,door,Kerb(shift.To));
     }
