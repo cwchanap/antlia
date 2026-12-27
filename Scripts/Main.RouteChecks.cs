@@ -735,6 +735,8 @@ public partial class Main
                 $"{route.Number} seat allocation does not match the final load");
             Check(Complete && !Abandoned && StopsServed==route.Stops.Count && StopsMissed==0 && Passengers==route.TotalPassengers,
                 $"{route.Number} service incomplete: stop {StopIndex+1}/{route.Stops.Count}, served {StopsServed}, at {Bus.Position}");
+            Check(TripLog.Bus.Count(t=>t.Route==route.Number)==1 && TripLog.Bus[^1] is {MissedStops:0,Seconds:>0} trip && trip.Passengers==Passengers &&
+                Mathf.Abs(trip.Metres-TripDistance)<1,$"{route.Number} must leave one record of the finished drive: {TripLog.Bus.LastOrDefault()}");
             Check(TripContacts==0 && TripRedLights==0,$"{route.Number} contacts {TripContacts}, red lights {TripRedLights}");
             Check(TripDistance>(route.Stops[^1].Distance-route.Start)*.95f,$"{route.Number} must be physically driven: {TripDistance:0} m");
             Check(StopLog.All(s=>s.Offset<3),$"{route.Number} bay accuracy: "+string.Join(", ",StopLog.Select(s=>$"{s.Offset:0.0}")));
