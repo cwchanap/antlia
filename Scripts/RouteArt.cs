@@ -128,6 +128,29 @@ public static class RouteArt
         canvas.KeyCap(kit,key,new Rect2(at.X+76+kit.Bold.Width(words,46),y-47,KeyWidth(kit,key),27));
     }
 
+    // A figure beside its station, with a caption under it. A caption worth noticing takes the figure's colour.
+    public static void Stat(this CanvasItem canvas,UiKit kit,string icon,string value,string caption,Vector2 at,float radius,int size,int small,Color colour,bool noted=false)
+    {
+        canvas.Station(at,radius,colour,radius*.27f);
+        canvas.Symbol(kit,icon,at,(int)radius,colour);
+        canvas.Print(kit.Bold,value,at.X+radius+20,at.Y+4,size,colour);
+        canvas.Print(noted?kit.Bold:kit.Font,caption,at.X+radius+21,at.Y+small+12,small,noted?colour:UiKit.Muted);
+    }
+
+    // The two halves of a pager: a chevron either side and a station per page.
+    public static void PagerArrow(this CanvasItem canvas,UiKit kit,Rect2 area,bool next,bool enabled,bool hot)
+    {
+        if(enabled && hot)canvas.Disc(area.GetCenter(),area.Size.X/2,UiKit.Pale);
+        canvas.Symbol(kit,next?"chevron-right":"chevron-left",area.GetCenter(),30,enabled?UiKit.Ink:UiKit.Pending,3);
+    }
+    public static void PagerDots(this CanvasItem canvas,int page,int pages,Vector2 centre,float room)
+    {
+        float step=Mathf.Min(30,room/pages),x=centre.X-step*(pages-1)/2;
+        for(int i=0;i<pages;i++,x+=step)
+            if(i==page)canvas.Station(new(x,centre.Y),Mathf.Min(9,step*.3f),UiKit.Ink,Mathf.Min(5,step*.2f));
+            else canvas.Station(new(x,centre.Y),Mathf.Min(6,step*.22f),UiKit.Pending,Mathf.Min(4,step*.16f));
+    }
+
     // A vehicle drawing as large as fits the box. The bus also shows the route on its blind, where that reads.
     public static void VehicleArt(this CanvasItem canvas,UiKit kit,VehicleProfile vehicle,Rect2 box,string blind="")
     {

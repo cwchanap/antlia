@@ -7,6 +7,19 @@ using System.Linq;
 // drive states are staged (position, doors, speed and trip figures are set directly), not driven.
 public partial class Main
 {
+    // A made-up history for the stats board, whose best time the staged results then beat.
+    private void StageTrips(int driven)
+    {
+        string route=Routes[driven].Number;float par=Routes[driven].Stops.Count*55+58;
+        foreach(var (over,missed,speeding,contacts,red) in new[]{(171,0,3,2,1),(140,1,2,1,0),(152,0,1,1,1),(96,0,2,0,0),(118,0,0,1,0),
+            (61,0,1,0,0),(74,0,0,0,1),(33,1,0,0,0),(28,0,1,0,0),(12,0,0,0,0),(0,0,0,0,0)})
+            TripLog.Add(SampleTrip(route,par+over,missed,speeding,speeding*6,contacts,red));
+        for(int i=0;i<Routes.Count-1;i++)
+            for(int n=0;n<(i==driven?0:7-i);n++)TripLog.Add(SampleTrip(Routes[i].Number,700+n*31,speeding:n%2,peak:5));
+        for(int i=0;i<FreeDrivePlaces.Count-5;i++)
+            for(int n=0;n<=(FreeDrivePlaces.Count-i)/4;n++)TripLog.Add(SampleFare((i+n+1)%FreeDrivePlaces.Count,i,62+i*4,n%2*7,n%3/2,n%4/3));
+    }
+
     private async void CaptureUi()
     {
         try
@@ -45,6 +58,10 @@ public partial class Main
             Vehicle=VehicleProfile.Bus;
             ShowScreen(AppScreen.Main);OpenConfig();await Save("config");
             ShowScreen(AppScreen.Taxi);await Save("taxi");
+            StageTrips(driven);
+            ShowScreen(AppScreen.Main);OpenStats();await Save("stats-bus");
+            ShowScreen(AppScreen.Main);OpenStats(Routes[^1]);await Save("stats-undriven");
+            ShowScreen(AppScreen.Main);OpenStats(taxi:true);await Save("stats-taxi");
 
             foreach(var _ in BuildWorld()){}
             ReleaseStartupBuffers();

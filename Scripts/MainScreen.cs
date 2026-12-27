@@ -1,6 +1,6 @@
 using Godot;
 
-// The main page: the title over three lines that reach Start, Config and Exit, and a bus drawn as a line.
+// The main page: the title over four lines that reach Start, Stats, Config and Exit, and a bus drawn as a line.
 public partial class MainScreen : UiScreen
 {
     private Button _start=null!;
@@ -12,10 +12,11 @@ public partial class MainScreen : UiScreen
     {
         _title=Kit.Spaced(-9);_labels=Kit.Spaced(-1);
         _art=Canvas(Paint);
-        _start=Entry("Start",new(52,300,364,188),new(120,420),56,13,"play",54,"Start",92,new(204,388),
+        _start=Entry("Start",new(52,296,364,178),new(120,400),56,13,"play",54,"Start",92,new(204,368),
             ()=>Game.ShowScreen(AppScreen.Lobby));
-        Entry("Config",new(56,494,340,122),new(120,570),38,10,"settings",40,"Config",56,new(188,538),Game.OpenConfig);
-        Entry("Exit",new(56,624,340,122),new(120,700),38,10,"log-out",38,"Exit",56,new(188,668),()=>Game.QuitGame());
+        Entry("Stats",new(56,480,340,104),new(120,534),38,10,"chart-column",38,"Stats",52,new(188,508),()=>Game.OpenStats());
+        Entry("Config",new(56,594,340,104),new(120,648),38,10,"settings",38,"Config",52,new(188,622),Game.OpenConfig);
+        Entry("Exit",new(56,708,340,104),new(120,762),38,10,"log-out",38,"Exit",52,new(188,736),()=>Game.QuitGame());
     }
 
     private Button Entry(string name,Rect2 area,Vector2 station,float radius,float ring,string icon,int size,
@@ -29,9 +30,10 @@ public partial class MainScreen : UiScreen
 
     private void Paint(Control art)
     {
-        art.Line(UiKit.Green,22,new(-20,700),new(700,700),new(838,562),new(920,562));
-        art.Line(UiKit.Blue,22,new(-20,570),new(640,570),new(790,420),new(790,250),new(920,250));
-        art.Line(UiKit.Red,22,new(-20,420),new(870,420));
+        art.Line(UiKit.Yellow,22,new(-20,762),new(780,762),new(838,704),new(1130,704));
+        art.Line(UiKit.Green,22,new(-20,648),new(752,648),new(838,562),new(920,562));
+        art.Line(UiKit.Blue,22,new(-20,534),new(656,534),new(790,400),new(790,250),new(920,250));
+        art.Line(UiKit.Red,22,new(-20,400),new(870,400));
 
         // The bus, drawn with the map's own strokes. Each stroke is centred on its outline.
         void Outline(Rect2 area,int radius,Color colour,Color fill)=>
@@ -48,7 +50,6 @@ public partial class MainScreen : UiScreen
         art.Line(UiKit.Red,22,new(1290,500),new(1348,500),new(1348,560));
         art.Station(new(948,704),28,UiKit.Ink,9);
         art.Station(new(1212,704),28,UiKit.Ink,9);
-        art.Line(UiKit.Yellow,22,new(1030,704),new(1130,704));
         art.Print(_title,"Antila",62,252,212,UiKit.Ink);
     }
 

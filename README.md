@@ -28,7 +28,7 @@ For a [repeatable memory test](docs/STARTUP_PERFORMANCE.md#free-drive-return-tes
 
 The menus and HUD are drawn like a printed transit map: white paper, thick coloured lines and round stations.
 
-The game opens on the main page: **Start**, **Config** or **Exit**. Start leads to the lobby, where you pick **Bus route** (route list, briefing, drive, results), **Taxi** (starting point, five fares, results) or **Free drive**. Esc and the back arrow go up one level. You can browse the maps, starting points and briefings before the 3D city loads. Confirm your first drive to see a loading screen with your destination and progress. Returning to the menus keeps the shared city ready for quick switches. [Local scenery and terrain](docs/STARTUP_PERFORMANCE.md#gameplay-memory) load around your starting point and follow the camera as you drive.
+The game opens on the main page: **Start**, **Stats**, **Config** or **Exit**. Start leads to the lobby, where you pick **Bus route** (route list, briefing, drive, results), **Taxi** (starting point, five fares, results) or **Free drive**. **Stats** keeps your finished drives and taxi fares: times, faults, earnings and how often you drove each route or to each place. Esc and the back arrow go up one level. You can browse the maps, starting points and briefings before the 3D city loads. Confirm your first drive to see a loading screen with your destination and progress. Returning to the menus keeps the shared city ready for quick switches. [Local scenery and terrain](docs/STARTUP_PERFORMANCE.md#gameplay-memory) load around your starting point and follow the camera as you drive.
 
 To find a route, type its number, operator, a stop name (English or Chinese) or an area into the search box, or narrow the list with the area and length chips. Five routes show per page. Choose one, press Enter for the briefing (C switches the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, stops served, passengers, bay accuracy, contacts, red lights and speeding, with one dot per stop. R drives the route again, Enter goes back to the route list and Q to the main page. See [routes, stops and checks](docs/ROUTES.md).
 
@@ -37,13 +37,13 @@ The driving screen keeps to icons and short figures: the next stop or street in 
 | Key | Action |
 | --- | --- |
 | Up / Down or W / S on the route list | Move through the listed routes |
-| Left / Right on the menus | Turn the route or briefing stop page, pick a Free drive starting point, or pick a stop on the results |
+| Left / Right on the menus | Turn the route or briefing stop page, pick a Free drive starting point, switch the stats between Bus and Taxi, or pick a stop on the results |
 | 1–5 on the route list | Pick one of the routes on the page |
 | Ctrl+F (Cmd+F) or click the search box | Search routes. While typing, Up / Down and Enter use the results and Esc clears the search. |
 | `[` / `]` on the Free drive screen | Change vehicle: bus, minibus, taxi or private car |
 | Enter | Confirm: open the briefing, start the drive, or go from the results to another route |
 | W / Up | Accelerate |
-| S / Down | Brake |
+| S / Down | Brake. On the results screen S opens the stats. |
 | A, D / Left, Right | Steer |
 | Space | Handbrake, held |
 | E | Open / close left-side doors, while stopped (bus); pick up or drop off a passenger on a taxi shift |
@@ -111,7 +111,7 @@ Follow the route in the **kerbside left lane**. Pull into the green stop marker,
 
 - Four free drives fill gaps around West Kowloon Station, Tsz Wan Shan North, Kai Tak and Kowloon Bay, and the Choi Wan side of Kwun Tong. The free drives introduced 134 surveyed road sections. The area layer adds 636 surveyed road sections across 22 areas and 25 public spaces. The 161 source connections yield 219 directed paths after splitting at restricted turns. The Austin Road West ramp runs east through the underpass with a left turn north onto Lin Cheung Road. The missing surface crossing from Nga Cheung Road is marked in the HUD. [Kowloon free drives](docs/KOWLOON_INFILL.md) · [Government sources, authored grades and focused checks](docs/KOWLOON_AREA.md)
 
-- Six real bus routes from 4.0 to 11.3 km with 9 to 24 stops, with route search, area and length filters, paged route and stop lists, briefing and results screens. Each route follows the legal direction of travel. Stops use shelters, or flag poles where the pavement is narrow; a banner warns of junction turns. See [routes, stops and checks](docs/ROUTES.md).
+- Six real bus routes from 4.0 to 11.3 km with 9 to 24 stops, with route search, area and length filters, paged route and stop lists, briefing and results screens, and a stats board of finished drives. Each route follows the legal direction of travel. Stops use shelters, or flag poles where the pavement is narrow; a banner warns of junction turns. See [routes, stops and checks](docs/ROUTES.md).
 - A **19.63 km east–west × 13.43 km north–south** harbour base map with 7,852 government road sections across Kowloon, the Cross-Harbour approaches and island streets, two driveable tubes, an island return loop, ceramic walls, lamps and portal signs. The original detailed Kowloon corridor covers **2.06 km east–west × 1.24 km north–south**. A connected network of 58 named side streets reaches Canton Road and Kowloon Park Drive to the west, and Chatham Road, Granville Road and Science Museum Road to the east.
 - A connected 2.122 km Wong Tai Sin → Kowloon City drive, with 552 added government road sections and a northern building asset containing 1,666 parts. Press **Y while stopped**; [sources, authored grades and checks](docs/WONG_TAI_SIN_EXPANSION.md).
 - A connected 3.140 km Diamond Hill → Wong Tai Sin drive through Tsz Wan Shan and Po Kong Village Road, with government-sourced streets, building massing and public spaces. Press **G** from the Free drive screen or while stopped. [District coverage and government sources](docs/DIAMOND_HILL_EXPANSION.md)

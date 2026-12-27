@@ -22,10 +22,11 @@ public partial class ResultsScreen : UiScreen
         _art=Canvas(Paint);
         _title=Write(this,"",296,70,1080,76,54,bold:true);_title.Name="Title";
         _dots=Place(this,new Control {Name="Stops",MouseFilter=MouseFilterEnum.Ignore},0,0,1440,900);
-        Action("Again",new(320,660,200,170),420,46,UiKit.Blue,()=>("rotate-ccw","Again"),"R",Game.Restart);
-        Action("Other",new(590,650,260,190),720,60,UiKit.Green,()=>Game.Shift==null?("route","Routes"):("map-pin","Taxi"),
+        Action("Again",new(230,660,200,170),330,46,UiKit.Blue,()=>("rotate-ccw","Again"),"R",Game.Restart);
+        Action("Other",new(460,650,260,190),590,60,UiKit.Green,()=>Game.Shift==null?("route","Routes"):("map-pin","Taxi"),
             "Enter",Game.LeaveResults);
-        Action("MainPage",new(920,660,200,170),1020,46,UiKit.Purple,()=>("house","Main"),"Q",()=>Game.ShowScreen(AppScreen.Main));
+        Action("Stats",new(750,660,200,170),850,46,UiKit.Yellow,()=>("chart-column","Stats"),"S",Game.OpenResultStats);
+        Action("MainPage",new(1010,660,200,170),1110,46,UiKit.Purple,()=>("house","Main"),"Q",()=>Game.ShowScreen(AppScreen.Main));
     }
 
     // The keys are Main's, so these never take the keyboard.
@@ -72,7 +73,6 @@ public partial class ResultsScreen : UiScreen
     private Report RouteReport()
     {
         var route=Game.Route;
-        var served=Game.StopLog.Where(s=>!s.Missed).ToList();
         return new(Game.Abandoned?"Ended early":route.Stops[^1].Name,route.Color,route.Stops.Count,
             i=>i<Game.StopLog.Count?Game.StopLog[i].Missed:null,
             i=>
@@ -83,11 +83,12 @@ public partial class ResultsScreen : UiScreen
                     $"{i+1}  ·  {name}  ·  arrived {Hud.Clock(Game.StopLog[i].Time)}  ·  {Game.StopLog[i].Offset:0.0} m from the mark  ·  {Game.StopLog[i].Boarded} on";
             },
             new[]{
-                ("clock",Hud.Clock(Game.Elapsed),"Time",false),
+                Game.BeatenTime is {} beaten?("trophy",Hud.Clock(Game.Elapsed),$"New best, was {Hud.Clock(beaten)}",false):
+                    ("clock",Hud.Clock(Game.Elapsed),"Time",false),
                 ("ruler",$"{Game.TripDistance/1000:0.0} km","Distance",false),
                 ("users",$"{Game.Passengers}","Passengers",false),
-                ("target",served.Count>0?$"{served.Average(s=>s.Offset):0.0} m":"—","Bay accuracy",false),
-                ("signpost",$"{served.Count}/{route.Stops.Count}","Stops",Game.StopsMissed>0)
+                ("target",Game.BayAccuracy is {} offset?$"{offset:0.0} m":"—","Bay accuracy",false),
+                ("signpost",$"{Game.StopsServed}/{route.Stops.Count}","Stops",Game.StopsMissed>0)
             }.Concat(Offences).ToArray());
     }
 
@@ -156,12 +157,9 @@ public partial class ResultsScreen : UiScreen
         {
             var (icon,value,caption,bad)=_report.Stats[i];
             float x=170+i%4*290,y=430+i/4*130;
-            var colour=bad?UiKit.Red:UiKit.Ink;
-            art.Station(new(x+34,y),30,colour,8);
-            art.Symbol(Kit,icon,new(x+34,y),30,colour);
-            art.Print(Kit.Bold,value,x+84,y+4,Kit.Bold.FitSize(value,200,42),colour);
-            art.Print(Kit.Font,caption,x+85,y+30,18,UiKit.Muted);
+            bool best=i==0 && Game.BeatenTime!=null;
+            art.Stat(Kit,icon,value,caption,new(x+34,y),30,Kit.Bold.FitSize(value,200,42),18,best?UiKit.Green:bad?UiKit.Red:UiKit.Ink,best);
         }
-        art.Line(UiKit.Ink,20,new(420,730),new(1020,730));
+        art.Line(UiKit.Ink,20,new(330,730),new(1110,730));
     }
 }

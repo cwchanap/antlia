@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum AppScreen { Main, Lobby, Routes, Briefing, FreeDrive, Taxi, Config, Driving, Results }
+public enum AppScreen { Main, Lobby, Routes, Briefing, FreeDrive, Taxi, Config, Stats, Driving, Results }
 
 // Which screen is up and how to move between them. Pause and the maps lie over the Driving screen.
 public partial class Main
@@ -28,7 +28,7 @@ public partial class Main
 
     private void CreateScreens(CanvasLayer layer)
     {
-        foreach(var screen in new UiScreen[]{new MainScreen(),new LobbyScreen(),new ConfigScreen(),new PauseScreen(),new ResultsScreen()})
+        foreach(var screen in new UiScreen[]{new MainScreen(),new LobbyScreen(),new ConfigScreen(),new StatsScreen(),new PauseScreen(),new ResultsScreen()})
         {
             screen.Game=this;_screens.Add(screen);layer.AddChild(screen);
         }
@@ -53,12 +53,21 @@ public partial class Main
 
     public void OpenConfig(){_configReturn=Screen;Screen=AppScreen.Config;}
 
+    // From the main page it opens on the most driven route, from the results on the one just
+    // driven or on the taxi tab.
+    public void OpenStats(ServiceRoute? route=null,bool taxi=false)
+    {
+        Ui<StatsScreen>().Choose(route,taxi);
+        ShowScreen(AppScreen.Stats);
+    }
+    internal void OpenResultStats()=>OpenStats(Shift==null?Route:null,Shift!=null);
+
     // One level up, for Esc and the back buttons. Esc on the route list clears a search before it gets here.
     public void Back()
     {
         switch(Screen)
         {
-            case AppScreen.Lobby:ShowScreen(AppScreen.Main);break;
+            case AppScreen.Lobby or AppScreen.Stats:ShowScreen(AppScreen.Main);break;
             case AppScreen.Routes:ShowScreen(AppScreen.Lobby);break;
             case AppScreen.Briefing:StopPage=0;Screen=AppScreen.Routes;break;
             case AppScreen.FreeDrive or AppScreen.Taxi:ShowScreen(AppScreen.Lobby);break;
@@ -107,6 +116,7 @@ public partial class Main
         else if(Screen==AppScreen.FreeDrive)FreeDriveInput(e,at);
         else if(Screen==AppScreen.Taxi)TaxiInput(e,at);
         else if(e.IsActionPressed("pause"))Back();
+        else if(Screen==AppScreen.Stats)Ui<StatsScreen>().Keys(e);
     }
 
     // Left and right pick a stop; the dots and tiles take the mouse themselves.

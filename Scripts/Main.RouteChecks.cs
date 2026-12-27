@@ -214,6 +214,7 @@ public partial class Main
 
         await CheckMenuScreens();
         CheckTaxiRules();
+        await CheckStats();
         ShowScreen(AppScreen.Routes);Hud.ClearSearch();PreviewRoute(0);await Frame();
         bool muted=AudioServer.IsBusMute(0);
         Check(Results()==every && CardPage==0,"every route must be listed, from the first page: "+Results());
@@ -688,6 +689,7 @@ public partial class Main
         Check(pause.GetNode<Label>("End/Caption").Text=="End route","the pause must offer to end the route");
         PushClick(pause.GetNode<Button>("End"));
         Check(Complete && Abandoned && !pause.Visible && !Bus.IsPhysicsProcessing(),"the end route tile must show the results");
+        Check(TripLog.Bus.Count==0,"a trip ended early must leave no record");
         PushKey(Key.Q);Check(Screen==AppScreen.Main && !Bus.IsPhysicsProcessing(),"Q on the results must return to the main page");
         BeginRoute(driven);Press("pause");PushKey(Key.Q);
         Check(Screen==AppScreen.Main && !Paused && !Abandoned && !Bus.IsPhysicsProcessing() && Route==Routes[driven],"Q on the pause must return to the main page");
