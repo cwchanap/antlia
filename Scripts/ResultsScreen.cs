@@ -102,7 +102,7 @@ public partial class ResultsScreen : UiScreen
                 var fare=fares[i];
                 string lost=string.Join(", ",new[]{(fare.Speeding,"speeding"),(fare.Contacts,"contact"),(fare.RedLights,"red light")}
                     .Where(o=>o.Item1>0).Select(o=>o.Item2));
-                return $"{i+1}  ·  {fare.From} → {fare.To}  ·  {fare.Metres/1000:0.0} km  ·  HK$ {fare.Fare:0.0}  ·  "+
+                return $"{i+1}  ·  {fare.From} → {fare.To}  ·  {fare.Metres/1000:0.0} km  ·  {Hud.Clock(fare.Seconds)}  ·  HK$ {fare.Fare:0.0}  ·  "+
                     (fare.Clean?$"tip {fare.Tip:0.0}":$"no tip ({lost})");
             },
             new[]{

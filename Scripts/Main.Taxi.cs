@@ -203,7 +203,7 @@ public partial class Main
         else
         {
             int left=shift.To;
-            shift.From=PlacesFrom(left,shift.From)[0]; // the nearest place, to keep the unpaid drive short
+            shift.From=PlacesFrom(left,-1)[0]; // the nearest place, to keep the unpaid drive short
             shift.To=NextPlace(shift.From,left);
             HailFare();
         }
