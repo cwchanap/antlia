@@ -944,14 +944,15 @@ public partial class Main
         return (points[start]+forward.Cross(Vector3.Up)*offset,Mathf.Atan2(-forward.X,-forward.Z));
     }
 
-    private void StartOffDuty(Vector3 position,float heading,bool cab)
+    private void StartOffDuty(Vector3 position,float heading,bool cab,VehicleProfile? vehicle=null)
     {
+        ClearShift();
         Screen=AppScreen.Driving;
         ResetPassengers();
         ShowStops(queues:false);
         Passengers=0;Boarding=0;_arrivedAt=null;
         HarbourDrive=true;SetBlinds();
-        Bus.Apply(Vehicle);
+        Bus.Apply(vehicle??Vehicle);
         Bus.ResetAt(position,heading);
         ResetTrip();
         Bus.SetPaused(false);Bus.RestartAudio();SetCab(cab);

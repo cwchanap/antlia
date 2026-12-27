@@ -8,7 +8,7 @@ On the **Free drive** screen, click one of the four vehicle drawings (each with 
 | --- | --- | --- | --- | --- |
 | Bus | 10.55 x 2.48 m | 70 km/h | about 8 s | Services, free drive |
 | Minibus | 7.0 x 2.0 m | 80 km/h | about 6 s | Free drive; services are planned |
-| Taxi | 4.5 x 1.7 m | 150 km/h | about 5 s | Free drive; a taxi shift is planned |
+| Taxi | 4.5 x 1.7 m | 150 km/h | about 5 s | Free drive, [taxi shifts](TAXI.md) |
 | Private car | 4.7 x 1.8 m | 180 km/h | about 4 s | Free drive |
 
 These are authored game values, not measurements of real vehicles.

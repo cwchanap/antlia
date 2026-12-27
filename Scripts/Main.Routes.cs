@@ -199,6 +199,7 @@ public partial class Main
 
     public void BeginRoute(int index)
     {
+        ClearShift();
         Screen=AppScreen.Driving;Paused=MapOpen=HarbourDrive=Abandoned=false;
         // Stops are built for a drive, not while browsing: placing them is slow. Fitting can move a
         // stop, so it comes before the bus is put at the start.
@@ -292,6 +293,7 @@ public partial class Main
 
     private bool TryFreeDriveShortcut(InputEvent e)
     {
+        if(Shift!=null)return false; // a shift is left from the pause menu, not by jumping to a guided drive
         // A synthetic key event can omit the physical key; real input uses the registered action.
         var fallback=e is InputEventKey {Pressed:true,Echo:false,PhysicalKeycode:Key.None} keyEvent?keyEvent.Keycode:Key.None;
         if(e.IsActionPressed("ching_cheung_westbound",exactMatch:true) || fallback==Key.Slash &&

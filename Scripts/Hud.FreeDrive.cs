@@ -15,25 +15,8 @@ public partial class Hud
         DrawPaper();
         DrawHeader("Free drive");
         DrawVehiclePicker();
-        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange,UiKit.Red,UiKit.Teal};
-        int count=Game.FreeDrivePlaces.Count;
-        for(int row=0;row*4<count;row++)
-        {
-            float y=PlaceButton(row*4).Position.Y+30;
-            this.Line(lines[row%lines.Length],14,new(110,y),new(PlaceButton(System.Math.Min(row*4+3,count-1)).GetCenter().X,y));
-        }
-        for(int i=0;i<count;i++)
-        {
-            var r=PlaceButton(i);
-            bool selected=i==Game.FreeDrivePlace;
-            var at=new Vector2(r.GetCenter().X,r.Position.Y+30);
-            this.StationButton(at,selected?22:13,UiKit.Ink,selected?9:6,Hot(r));
-            if(selected)this.Symbol(Kit,"map-pin",at,26,UiKit.Ink);
-            BoldCentered(Game.FreeDrivePlaces[i],at.X,at.Y+(selected?45:42),19,selected?UiKit.Ink:UiKit.Muted);
-        }
-        var (position,heading)=Game.FreeDrivePose;
-        DrawStyleBox(UiKit.Box(Colors.White,20,UiKit.Hairline),FreeCardArea);
-        DrawGpsSurface(new(FreeMapArea,Flat(position),1.1f,0,FreeMapArea.GetCenter()),position,heading,true);
+        DrawPlaces(Game.FreeDrivePlace);
+        DrawPlaceMap(Game.FreeDrivePose);
         float end=1380;
         if(Game.FreeDriveCircuitKey is {} key)
         {
@@ -46,5 +29,32 @@ public partial class Hud
         this.Go(Kit,FreeStartButton.Position.X,FreeStartButton.End.X,806,UiKit.Blue,"play","Drive","Enter",Hot(FreeStartButton));
         this.Symbol(Kit,"keyboard",new(68,GuidedHintY-5),17,UiKit.Muted);
         Text(GuidedHint,86,GuidedHintY,15,UiKit.Muted);
+    }
+
+    // The starting points as stations on lines, the chosen one larger with a pin.
+    private void DrawPlaces(int chosen)
+    {
+        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange,UiKit.Red,UiKit.Teal};
+        int count=Game.FreeDrivePlaces.Count;
+        for(int row=0;row*4<count;row++)
+        {
+            float y=PlaceButton(row*4).Position.Y+30;
+            this.Line(lines[row%lines.Length],14,new(110,y),new(PlaceButton(System.Math.Min(row*4+3,count-1)).GetCenter().X,y));
+        }
+        for(int i=0;i<count;i++)
+        {
+            var r=PlaceButton(i);
+            bool selected=i==chosen;
+            var at=new Vector2(r.GetCenter().X,r.Position.Y+30);
+            this.StationButton(at,selected?22:13,UiKit.Ink,selected?9:6,Hot(r));
+            if(selected)this.Symbol(Kit,"map-pin",at,26,UiKit.Ink);
+            BoldCentered(Game.FreeDrivePlaces[i],at.X,at.Y+(selected?45:42),19,selected?UiKit.Ink:UiKit.Muted);
+        }
+    }
+
+    private void DrawPlaceMap((Vector3 Position,float Heading) pose)
+    {
+        DrawStyleBox(UiKit.Box(Colors.White,20,UiKit.Hairline),FreeCardArea);
+        DrawGpsSurface(new(FreeMapArea,Flat(pose.Position),1.1f,0,FreeMapArea.GetCenter()),pose.Position,pose.Heading,true);
     }
 }

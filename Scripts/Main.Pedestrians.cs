@@ -213,15 +213,21 @@ public partial class Main
         float turn=Mathf.SmoothStep(0,1,(t-moving-w.Dwell+.91f)/.85f);
         float glance=w.Dwell>2.2f && t>moving ? .38f*Mathf.Sin(Mathf.Pi*Mathf.Clamp((t-moving)/(w.Dwell-.91f),0,1)) : 0;
         mesh.Rotation=new(0,Mathf.Atan2(direction.X,direction.Z)+Mathf.Pi*turn+glance*(w.Model%2==0?1:-1),0);
-        // The authored loop advances 1.24 m per cycle at unit scale. Blend to rest at each turn.
-        float weight=Mathf.Clamp(Math.Min(t,moving-t)*4,0,1);
-        float frame=travel*8/(1.24f*w.Height);
+        // Blend to rest at each turn.
+        Stride(mesh,ref w.Step,travel,w.Height,Mathf.Clamp(Math.Min(t,moving-t)*4,0,1));
+    }
+
+    // Poses a walker after it has covered a distance. The authored loop advances 1.24 m per cycle at unit
+    // scale; step is the frame it showed last and weight fades the walk into standing.
+    private static void Stride(MeshInstance3D mesh,ref int step,float travel,float scale,float weight)
+    {
+        float frame=travel*8/(1.24f*scale);
         int first=Mathf.FloorToInt(frame);
-        mesh.SetBlendShapeValue(w.Step,0);
-        mesh.SetBlendShapeValue((w.Step+1)%8,0);
-        w.Step=first%8;
-        mesh.SetBlendShapeValue(w.Step,(1-(frame-first))*weight);
-        mesh.SetBlendShapeValue((w.Step+1)%8,(frame-first)*weight);
+        mesh.SetBlendShapeValue(step,0);
+        mesh.SetBlendShapeValue((step+1)%8,0);
+        step=first%8;
+        mesh.SetBlendShapeValue(step,(1-(frame-first))*weight);
+        mesh.SetBlendShapeValue((step+1)%8,(frame-first)*weight);
     }
 
     private void CheckPedestrians()

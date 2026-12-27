@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum AppScreen { Main, Lobby, Routes, Briefing, FreeDrive, Config, Driving, Results }
+public enum AppScreen { Main, Lobby, Routes, Briefing, FreeDrive, Taxi, Config, Driving, Results }
 
 // Which screen is up and how to move between them. Pause and the maps lie over the Driving screen.
 public partial class Main
@@ -44,6 +44,7 @@ public partial class Main
     public void ShowScreen(AppScreen screen)
     {
         Hud.LeaveSearch();
+        ClearShift();
         Paused=false;MapOpen=false;HarbourDrive=false;Abandoned=false;NoticeTime=0;
         Screen=screen;
         if(Bus!=null)SetCab(false);
@@ -60,25 +61,33 @@ public partial class Main
             case AppScreen.Lobby:ShowScreen(AppScreen.Main);break;
             case AppScreen.Routes:ShowScreen(AppScreen.Lobby);break;
             case AppScreen.Briefing:StopPage=0;Screen=AppScreen.Routes;break;
-            case AppScreen.FreeDrive:ShowScreen(AppScreen.Lobby);break;
+            case AppScreen.FreeDrive or AppScreen.Taxi:ShowScreen(AppScreen.Lobby);break;
             case AppScreen.Config:Screen=_configReturn;break;
-            case AppScreen.Results:ShowScreen(AppScreen.Routes);break;
+            case AppScreen.Results:LeaveResults();break;
         }
     }
 
+    // From the results back to where the next drive is picked.
+    internal void LeaveResults()=>ShowScreen(Shift!=null?AppScreen.Taxi:AppScreen.Routes);
+
     public void TogglePause(){Paused=!Paused;Bus.SetPaused(Paused || Complete);}
 
-    // A free drive goes back to its start and a service starts again, both keeping the view in use.
+    // A free drive goes back to its start and a service or shift starts again, keeping the view in use.
     // From a guided drive this starts the selected service.
     public void Restart()
     {
+        if(Shift!=null){BeginShift();return;}
         if(Roaming){BeginRoaming();return;}
         bool cab=HarbourDrive?StartInCab:CabView;
         BeginRoute(RouteIndex);SetCab(cab);
     }
 
-    // A free or guided drive returns to the free drive screen; a service ends early with its results.
-    public void EndDrive(){if(HarbourDrive)ShowScreen(AppScreen.FreeDrive);else FinishRoute(true);}
+    // A free or guided drive returns to the free drive screen; a service or shift ends early with its results.
+    public void EndDrive()
+    {
+        if(HarbourDrive && Shift==null)ShowScreen(AppScreen.FreeDrive);
+        else FinishRoute(true);
+    }
 
     // The key pressed on its own; a chord such as Ctrl+Q is none.
     private static Key KeyOf(InputEvent e)=>e is InputEventKey {Pressed:true,Echo:false,ShiftPressed:false,CtrlPressed:false,AltPressed:false,MetaPressed:false} key?
@@ -92,10 +101,11 @@ public partial class Main
         if(e.IsActionPressed("mute")){AudioServer.SetBusMute(0,!AudioServer.IsBusMute(0));return;}
         if(e is InputEventKey {Pressed:true,Keycode:Key.F12}){Capture();return;}
         Vector2? at=e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click?Hud.Virtual(click.Position):null;
-        if(Screen is AppScreen.Routes or AppScreen.Briefing or AppScreen.FreeDrive && at is {} point && UiKit.BackButton.HasPoint(point))Back();
+        if(Screen is AppScreen.Routes or AppScreen.Briefing or AppScreen.FreeDrive or AppScreen.Taxi && at is {} point && UiKit.BackButton.HasPoint(point))Back();
         else if(Screen==AppScreen.Routes)RoutesInput(e,at);
         else if(Screen==AppScreen.Briefing)BriefingInput(e,at);
         else if(Screen==AppScreen.FreeDrive)FreeDriveInput(e,at);
+        else if(Screen==AppScreen.Taxi)TaxiInput(e,at);
         else if(e.IsActionPressed("pause"))Back();
     }
 
@@ -104,7 +114,8 @@ public partial class Main
     {
         int turn=Arrow(e);
         if(turn==0)return false;
-        Ui<ResultsScreen>().Pick(Math.Clamp(ResultStop+turn,0,Route.StopCount-1));
+        var results=Ui<ResultsScreen>();
+        results.Pick(Math.Clamp(ResultStop+turn,0,results.Count-1));
         return true;
     }
 }

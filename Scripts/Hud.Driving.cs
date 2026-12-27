@@ -22,6 +22,7 @@ public partial class Hud
             var bus=Game.Bus;
             if(Game.HarbourDrive)
                 return Game.NearbyMapLimit() is {} limit?new("triangle-alert","",limit):
+                    Game.Shift is {} fare?FarePrompt(fare):
                     bus.DoorsOpen?new("door-closed","E","Close doors"):null;
             var route=Game.Route;var stop=route.Stops[Game.StopIndex];
             float distance=Game.TrackRoute().Distance;
@@ -38,6 +39,17 @@ public partial class Hud
         }
     }
 
+    // A key shows only where the passenger would get in or out.
+    private Prompt? FarePrompt(TaxiShift shift)=>shift.Phase switch
+    {
+        TaxiPhase.Boarding=>new("users","","Boarding"),
+        TaxiPhase.Alighting=>new("users","","Alighting"),
+        _ when !Game.AtFarePlace=>null,
+        _ when !Game.Bus.Stopped=>new("circle-parking","","Stop here"),
+        TaxiPhase.Pickup=>new("users","E","Pick up"),
+        _=>new("flag","E","Drop off")
+    };
+
     // How far the next stop of the service is along the route.
     internal string StopDistance=>$"{Mathf.Max(0,Game.Route.Stops[Game.StopIndex].Distance-Game.TrackRoute().Distance):0} m";
 
@@ -51,7 +63,12 @@ public partial class Hud
         if(Game.Complete)DrawPaper(); // the results are controls above this
         else
         {
-            if(Game.HarbourDrive)DrawDriveCard(street);else DrawServiceCard();
+            if(Game.Shift is {} shift)
+            {
+                DrawFareCard(shift);
+                if(Game.Meter is {} meter)DrawMeter(meter);
+            }
+            else if(Game.HarbourDrive)DrawDriveCard(street);else DrawServiceCard();
             DrawSignal();
             DrawDial();
             DrawTiles();
@@ -191,7 +208,9 @@ public partial class Hud
     private void DrawTiles()
     {
         var bus=Game.Bus;bool doors=bus.Profile.Doors;
-        string value=Game.HarbourDrive?$"{Game.TripDistance/1000:0.00} km":$"{Game.OnBoard}";
+        // A taxi shift counts what it has earned.
+        var shift=Game.Shift;
+        string value=shift!=null?$"HK$ {shift.Earned:0.0}":Game.HarbourDrive?$"{Game.TripDistance/1000:0.00} km":$"{Game.OnBoard}";
         var pill=new Rect2(doors?198:112,824,Mathf.Max(120,78+Kit.Bold.Width(value,32)),64);
         var end=new Vector2(pill.Position.X+30,856);
         this.Line(new(0,0,0,.18f),28,new(58,859),end+new Vector2(0,3));
@@ -207,7 +226,7 @@ public partial class Hud
         }
         this.Plate(pill,32);
         DrawStyleBox(UiKit.Box(Colors.Transparent,32,UiKit.Ink,8),pill);
-        this.Symbol(Kit,Game.HarbourDrive?"ruler":"users",new(pill.Position.X+36,856),28,UiKit.Ink,2.8f);
+        this.Symbol(Kit,shift!=null?"banknote":Game.HarbourDrive?"ruler":"users",new(pill.Position.X+36,856),28,UiKit.Ink,2.8f);
         Bold(value,pill.Position.X+58,867,32);
     }
 
@@ -215,7 +234,7 @@ public partial class Hud
     // The doors need no words. The cab's instruments take the bottom of the view, so there it moves up.
     private void DrawPrompt(Prompt prompt)
     {
-        bool boarding=prompt.Icon=="users",key=prompt.Key!="";
+        bool key=prompt.Key!="",boarding=prompt.Icon=="users" && !key; // the ring fills while passengers move
         bool danger=prompt.Icon=="octagon-alert",warning=prompt.Icon is "triangle-alert" or "zap" or "x" or "map";
         var ink=danger?Colors.White:UiKit.Ink;
         string label=key && prompt.Icon is "door-open" or "door-closed"?"":prompt.Label;
@@ -228,7 +247,8 @@ public partial class Hud
         if(boarding)
         {
             DrawArc(icon,36,0,Mathf.Tau,64,UiKit.Pending,7,true);
-            if(Game.Boarding>0)DrawArc(icon,36,-Mathf.Pi/2,-Mathf.Pi/2+Mathf.Tau*Mathf.Min(1,Game.Boarding/4),64,UiKit.Green,7,true);
+            float done=Game.Shift is {} fare?fare.Walk/fare.Walking:Game.Boarding/4;
+            if(done>0)DrawArc(icon,36,-Mathf.Pi/2,-Mathf.Pi/2+Mathf.Tau*Mathf.Min(1,done),64,UiKit.Green,7,true);
         }
         this.Symbol(Kit,prompt.Icon,icon,boarding?38:64,ink,2.2f);
         if(label!="")Bold(label,left+116,middle+size*.34f,size,ink);

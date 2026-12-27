@@ -132,6 +132,8 @@ public partial class Hud
                     "Next stop    "+Game.Route.Stops[Game.StopIndex].Name;
                 Bold(Elide($"{Game.Route.Number}   /   {status}",620,16,Kit.Bold),108,742,16);
             }
+            else if(Game.Shift is {} shift)
+                Bold($"Taxi shift    /    {(shift.Phase is TaxiPhase.Pickup or TaxiPhase.Boarding?"Pick up at":"Drop off at")} {Game.FreeDrivePlaces[shift.Target]}",108,742,16);
             else Bold("Free drive    /    No assigned route",108,742,16);
         }
         DrawGpsSurface(view,bus.GlobalPosition,bus.Rotation.Y,false);
@@ -395,11 +397,11 @@ public partial class Hud
         DrawMultiline(pairs,BridgeColor,width,true);
     }
 
-    private void DrawCompass(Vector2 point,float rotation,float size)
+    private void DrawCompass(Vector2 point,float rotation,float size,Color? color=null)
     {
         var direction=Vector2.Up.Rotated(rotation)*size;
         var wing=direction.Orthogonal()*.73f;
-        this.Fill(Colors.White,point+direction,point-direction*.77f+wing,point-direction*.4f,point-direction*.77f-wing);
+        this.Fill(color??Colors.White,point+direction,point-direction*.77f+wing,point-direction*.4f,point-direction*.77f-wing);
     }
 
     private ServiceRoute? _gpsService;
@@ -452,6 +454,7 @@ public partial class Hud
             Trace(guide.Return,FreeDriveReturnColor,true);
             if(guide.Branch!=null)Trace(guide.Branch.Points,FreeDriveBranchColor,true);
         }
+        if(Game.Shift!=null)DrawFarePin(view,occupied);
         if(!MapShowsService)return;
         var route=Game.Route;
         // Trace the actual running lane, including the approach to each stop bay.

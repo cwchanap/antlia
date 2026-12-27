@@ -1,6 +1,6 @@
 # Antila — Kowloon Bus
 
-A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour, Sha Tin District, Sai Kung District and Tai Po District, Hong Kong. Explore in Free drive, or take a cream-and-red double-decker along one of six real bus routes to its terminus: KMB 1 and 211 and Citybus 22D in Kowloon, KMB 281 and 81K in Sha Tin, and KMB 296M in Tseung Kwan O. Their numbers, stops and lines come from Transport Department open data. Free drives can also use a minibus, taxi or private car. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
+A playable **Godot 4.6 .NET / C#** bus-driving scene across Kowloon, the harbour, Sha Tin District, Sai Kung District and Tai Po District, Hong Kong. Explore in Free drive, or take a cream-and-red double-decker along one of six real bus routes to its terminus: KMB 1 and 211 and Citybus 22D in Kowloon, KMB 281 and 81K in Sha Tin, and KMB 296M in Tseung Kwan O. Their numbers, stops and lines come from Transport Department open data. Free drives can also use a minibus, taxi or private car, and [taxi shifts](docs/TAXI.md) carry passengers from place to place for a metered fare. The map also reaches **Hung Hom, Whampoa, To Kwa Wan, Kowloon City, Wong Tai Sin, Chuk Yuen, Kowloon Bay, Ngau Tau Kok, Kwun Tong town centre, West Kowloon, Tai Kok Tsui, Sham Shui Po, Cheung Sha Wan, Lai Chi Kok, Mei Foo, Lai King, Kwai Chung, Tsuen Wan, Ting Kau, Sham Tseng, Yau Ma Tei, Mong Kok, the Cross-Harbour Tunnel, Central, Admiralty, Wan Chai and Causeway Bay**, with both tunnel tubes and an expanded island street network.
 
 ![Expanded Kowloon and Cross-Harbour map](evidence/lai-chi-kok-expansion-2026-10-12/map.png)
 
@@ -28,7 +28,7 @@ For a [repeatable memory test](docs/STARTUP_PERFORMANCE.md#free-drive-return-tes
 
 The menus and HUD are drawn like a printed transit map: white paper, thick coloured lines and round stations.
 
-The game opens on the main page: **Start**, **Config** or **Exit**. Start leads to the lobby, where you pick **Bus route** (route list, briefing, drive, results) or **Free drive**. Esc and the back arrow go up one level. You can browse the maps, starting points and briefings before the 3D city loads. Confirm your first drive to see a loading screen with your destination and progress. Returning to the menus keeps the shared city ready for quick switches. [Local scenery and terrain](docs/STARTUP_PERFORMANCE.md#gameplay-memory) load around your starting point and follow the camera as you drive.
+The game opens on the main page: **Start**, **Config** or **Exit**. Start leads to the lobby, where you pick **Bus route** (route list, briefing, drive, results), **Taxi** (starting point, five fares, results) or **Free drive**. Esc and the back arrow go up one level. You can browse the maps, starting points and briefings before the 3D city loads. Confirm your first drive to see a loading screen with your destination and progress. Returning to the menus keeps the shared city ready for quick switches. [Local scenery and terrain](docs/STARTUP_PERFORMANCE.md#gameplay-memory) load around your starting point and follow the camera as you drive.
 
 To find a route, type its number, operator, a stop name (English or Chinese) or an area into the search box, or narrow the list with the area and length chips. Five routes show per page. Choose one, press Enter for the briefing (C switches the starting camera), and Enter again to drive. Serving the last stop shows the results: journey time, distance, stops served, passengers, bay accuracy, contacts, red lights and speeding, with one dot per stop. R drives the route again, Enter goes back to the route list and Q to the main page. See [routes, stops and checks](docs/ROUTES.md).
 
@@ -46,7 +46,7 @@ The driving screen keeps to icons and short figures: the next stop or street in 
 | S / Down | Brake |
 | A, D / Left, Right | Steer |
 | Space | Handbrake, held |
-| E | Open / close left-side doors, while stopped (bus only) |
+| E | Open / close left-side doors, while stopped (bus); pick up or drop off a passenger on a taxi shift |
 | Q | Drive / reverse, while stopped. On the pause and results screens: main page. |
 | C | Chase / right-hand cab camera |
 | M | Open the nearby street map. M or Escape closes it and restores the previous pause state. |

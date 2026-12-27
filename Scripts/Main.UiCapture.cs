@@ -44,9 +44,11 @@ public partial class Main
             await Loading("loading-free-drive",FreeDrivePlaces[FreeDrivePlace],35,"Placing street lights and scenery");
             Vehicle=VehicleProfile.Bus;
             ShowScreen(AppScreen.Main);OpenConfig();await Save("config");
+            ShowScreen(AppScreen.Taxi);await Save("taxi");
 
             foreach(var _ in BuildWorld()){}
             ReleaseStartupBuffers();
+            await CaptureTaxi(Save);
             var route=Routes[driven];
             // Puts the bus short of or past a stop of the route and holds it there.
             void Staged(int stop,float past,float? lane=null)
@@ -128,5 +130,31 @@ public partial class Main
             QuitGame();
         }
         catch(Exception error){GD.PushError("ANTILA_UI_CAPTURE_FAILED: "+error);QuitGame(1);}
+    }
+
+    // A taxi shift: on the way to the first passenger, the pick up, the ride, the drop off and the results.
+    private async System.Threading.Tasks.Task CaptureTaxi(Func<string,System.Threading.Tasks.Task> save)
+    {
+        ShowScreen(AppScreen.Taxi);ShiftStart=0;BeginShift();
+        void Put(Vector3 position,float heading){Bus.ResetAt(position,heading);NoticeTime=0;Bus.SetPaused(true);UpdateCamera(1,true);}
+        void PutAtFare(){var pose=_roamPoses[Shift!.Target];Put(pose.Position,pose.Heading);}
+        async System.Threading.Tasks.Task Walked(){while(Shift!.Phase is TaxiPhase.Boarding or TaxiPhase.Alighting && !Complete)
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
+
+        Put(Map.At(260,-7.3f),Map.Heading(260));await save("taxi-on-the-way");
+        PutAtFare();await save("taxi-pick-up");
+        Engine.TimeScale=.05;UseTaxiDoor();await save("taxi-boarding");Engine.TimeScale=1;await Walked();
+        Bus.DistanceDriven+=2600;Put(Map.At(180,-7.3f),Map.Heading(180));Bus.StageSpeed(42);await save("taxi-aboard");
+        Bus.StageSpeed(0);_speedingEvents++;_tripSpeedingPeak=8;PutAtFare();await save("taxi-drop-off");
+        UseTaxiDoor();await Walked();
+        for(int i=1;i<ShiftFares;i++)
+        {
+            PutAtFare();UseTaxiDoor();await Walked();
+            Bus.DistanceDriven+=1500+i*900;Elapsed+=150+i*40;
+            if(i==2){MapOpen=true;await save("taxi-map");CloseMap();TogglePause();await save("taxi-pause");TogglePause();}
+            PutAtFare();UseTaxiDoor();await Walked();
+        }
+        Ui<ResultsScreen>().Pick(0);await save("taxi-results");
+        ShowScreen(AppScreen.Main);
     }
 }

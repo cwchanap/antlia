@@ -98,7 +98,7 @@ public partial class Hud
         this.Fill(UiKit.Sea,new(0,700),new(120,580),new(520,580),new(640,700),new(1440,700),new(1440,900),new(0,900));
         // A service rides its route's colour with the bus; anything else is blue with the chosen vehicle.
         bool service=Game.Screen==AppScreen.Briefing || Game.Screen==AppScreen.Driving && !Game.HarbourDrive; // the drive has begun by the last step
-        var vehicle=service?VehicleProfile.Bus:Main.Vehicle;
+        var vehicle=service?VehicleProfile.Bus:Game.Screen==AppScreen.Taxi || Game.Shift!=null?VehicleProfile.Taxi:Main.Vehicle;
         var (percent,stage)=Game.LoadingStep;
         TextFit(Game.LoadingTitle,160,182,1120,72);
         float x=160+11.2f*percent;
