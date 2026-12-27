@@ -98,10 +98,11 @@ public partial class Main
             StopLog.Clear();StopLog.AddRange(Route.Stops.Select((stop,i)=>(stop.Name,0f,0f,0,missed && i==0)));
             Elapsed=seconds;BeatenTime=null;RecordTrip();ResultStop=0;
         }
-        Finish(500);Check(BeatenTime==null,"a first drive has no best to beat");
+        Finish(500.9f);Check(BeatenTime==null,"a first drive has no best to beat");
+        Finish(500.1f);Check(BeatenTime==null,"a time that reads the same must not be a new best");
         Finish(400,true);Check(BeatenTime==null,"a drive that missed a stop must not be a best");
         Finish(550);Check(BeatenTime==null,"a slower drive must not be a best");
-        Finish(480);Check(Near(BeatenTime,500) && TripLog.Bus.Count==4,"a faster drive must beat the best");
+        Finish(480);Check(Near(BeatenTime,500.1f) && TripLog.Bus.Count==5,"a faster drive must beat the best");
         Complete=true;await Frame();
         using(var held=new InputEventKey {Keycode=Key.S,PhysicalKeycode=Key.S,Pressed=true,Echo=true})GetViewport().PushInput(held,true);
         Check(Complete,"a brake still held must not leave the results");
