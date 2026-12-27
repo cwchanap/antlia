@@ -23,6 +23,24 @@ public partial class StatsScreen
         Bar(row,UiKit.Blue,y+42,fares,_places[0].Fares.Count,chosen?10:7,7);
     }
 
+    // Where each place's badge goes on the map: on the place, moved off its neighbours just far enough to read
+    // every count. The choice makes no difference, so badges stay put while it changes.
+    internal Vector2[] Badges()
+    {
+        var at=_places.Select(p=>Game.Hud.RegionPoint(p.Position,MapCard)).ToArray();
+        var room=MapCard.Grow(-18);
+        float Reach(int i)=>_places[i].Fares.Count>0?13:7;
+        for(int pass=0;pass<60;pass++)
+            for(int i=0;i<at.Length;i++)for(int j=i+1;j<at.Length;j++)
+            {
+                var apart=at[j]-at[i];float overlap=Reach(i)+Reach(j)-apart.Length();
+                if(overlap<=0)continue;
+                var push=(apart.IsZeroApprox()?Vector2.Right:apart.Normalized())*overlap/2;
+                at[i]=(at[i]-push).Clamp(room.Position,room.End);at[j]=(at[j]+push).Clamp(room.Position,room.End);
+            }
+        return at;
+    }
+
     private void PaintTaxi(Control art)
     {
         art.Stat(Kit,"repeat",$"{_places.Sum(p=>p.Fares.Count)}","Fares",new(666,152),26,36,16,UiKit.Ink);
@@ -33,18 +51,17 @@ public partial class StatsScreen
         Game.Hud.PaintRegion(art,MapCard);
         art.Frame(MapCard,20,UiKit.Paper);
         art.Print(Kit.Bold,"N",1352,234,17,UiKit.Ink);
-        var chosen=_places[_place];
-        // The busiest places are painted last, over their neighbours.
-        foreach(var place in Enumerable.Reverse(_places))if(place!=chosen)Marker(place.Position,place.Fares.Count,false);
-        Marker(chosen.Position,chosen.Fares.Count,true);
-        void Marker(Vector3 position,int fares,bool on)
+        var chosen=_places[_place];var badges=Badges();
+        for(int i=0;i<badges.Length;i++)if(i!=_place)Marker(badges[i],_places[i].Fares.Count,false);
+        Marker(badges[_place],chosen.Fares.Count,true);
+        void Marker(Vector2 at,int fares,bool on)
         {
-            var at=Game.Hud.RegionPoint(position,MapCard);float radius=on?fares>0?14:8:fares>0?11:4.5f;
+            float radius=on?fares>0?14:8:fares>0?11:4.5f;
             art.Station(at,radius,on?UiKit.Ink:fares>0?Colors.White:UiKit.Muted,on?5:2.5f,fares>0?UiKit.Blue:null);
             if(fares>0)art.PrintCentred(Kit.Bold,$"{fares}",at.X,at.Y+5,on?15:13,Colors.White);
         }
         // The name goes left of its marker where there is room.
-        var mark=Game.Hud.RegionPoint(chosen.Position,MapCard);
+        var mark=badges[_place];
         float gap=chosen.Fares.Count>0?26:20,width=Kit.Bold.Width(chosen.Name,19)+26;
         var label=new Rect2(mark.X-gap-width>=650?mark.X-gap-width:mark.X+gap,mark.Y-17,width,34);
         art.DrawStyleBox(UiKit.Box(Colors.White,10,UiKit.Ink),label);

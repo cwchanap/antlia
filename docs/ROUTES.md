@@ -85,7 +85,7 @@ A trip is recorded when a route is finished at its terminus. One ended early, re
 
 The **Bus** tab lists the routes, most driven first; each line's length is its share of the most driven route's count. The chosen route shows its drives, best and average time, clean drives (no speeding, contact, red light or missed stop), its last ten drives side by side and the all-time total of each fault. Best and average time count only drives that served every stop; the others show as grey stations and set no time. There is no timetable, so times are only compared with the player's own.
 
-The **Taxi** tab lists the 24 taxi places as destinations, with the fares taken to each and what they earned, on the regional road map. Taxi times are kept but not ranked, because fares to one place start from different pickups.
+The **Taxi** tab lists the 24 taxi places as destinations, with the fares taken to each and what they earned, on the regional road map. Where places stand close together their counts are moved apart, so a badge can sit a little off its place. Taxi times are kept but not ranked, because fares to one place start from different pickups.
 
 `Scripts/TripLog.cs` holds the trips and their file, and stores no totals: `StatsScreen` works every figure out from the list when it opens. It needs no world, so it opens before the city has loaded. Each save replaces the file only once it is fully written. A missing or unreadable file is an empty board. To start over, delete `trips.json`.
 

@@ -51,7 +51,12 @@ public partial class Main
         TripLog.Load(null);
         var stats=Ui<StatsScreen>();
         ShowScreen(AppScreen.Main);await Frame();
-        PushClick(Ui<MainScreen>().GetNode<Button>("Stats"));
+        // The labels stand above the lines, close under the button before.
+        Vector2 OnCanvas(float x,float y)=>new Vector2(x,y)*Hud.GetViewportRect().Size/new Vector2(1440,900);
+        Check(Ui<MainScreen>().GetNode<Button>("Exit").GetRect().HasPoint(new(202,700)),"Exit must take a click on its label");
+        PushClick(OnCanvas(202,586));Check(Screen==AppScreen.Config,"Config must take a click on its label");
+        PushKey(Key.Escape);await Frame();
+        PushClick(OnCanvas(202,472));
         Check(Screen==AppScreen.Stats && stats.Visible && !stats.Taxi && stats.Route==Routes[0],"Stats must open on the bus tab");
         await Frame();
         PushKey(Key.Right);Check(stats.Taxi,"right must open the taxi tab");await Frame();
@@ -82,13 +87,20 @@ public partial class Main
         PushKey(Key.Left);await Frame();PushClick(stats.GetNode<Button>("Taxi"));
         PushClick(stats.GetNode<Button>("Bus"));Check(!stats.Taxi && stats.Route.Number==missing,"the bus tab must keep its route");
 
+        // With fares to every place, each count on the map can be read.
+        for(int i=0;i<FreeDrivePlaces.Count;i++)TripLog.Add(SampleFare((i+1)%FreeDrivePlaces.Count,i,60));
+        ShowScreen(AppScreen.Main);OpenStats(taxi:true);await Frame();
+        var badges=stats.Badges();
+        for(int i=0;i<badges.Length;i++)for(int j=i+1;j<badges.Length;j++)
+            Check(badges[i].DistanceTo(badges[j])>24,$"counts {i} and {j} overlap on the taxi map: {badges[i]}, {badges[j]}");
+
         // The briefing, also of a route that the list's filter hides.
         Filter.Area=Routes.First(r=>r.Area!=Routes[2].Area).Area;ApplyFilter();
         ShowScreen(AppScreen.Main);OpenStats();await Frame();
         PushKey(Key.Enter);Check(Screen==AppScreen.Briefing && Route.Number==busy && Filter.Area=="","Enter must open the route's briefing");
         PushKey(Key.Escape);Check(Screen==AppScreen.Routes && Listed.Count==Routes.Count,"the briefing must return to the whole route list");
         ShowScreen(AppScreen.Main);OpenStats();await Frame();
-        PushClick(Hud.ContinueButton.GetCenter()*Hud.GetViewportRect().Size/new Vector2(1440,900));
+        PushClick(OnCanvas(Hud.ContinueButton.GetCenter().X,Hud.ContinueButton.GetCenter().Y));
         Check(Screen==AppScreen.Briefing && Route.Number==busy,"the Route button must open the briefing");
 
         // A finished trip: the first sets no best, a faster one does, and one with a missed stop never does.

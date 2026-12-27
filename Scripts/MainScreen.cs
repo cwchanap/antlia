@@ -12,11 +12,12 @@ public partial class MainScreen : UiScreen
     {
         _title=Kit.Spaced(-9);_labels=Kit.Spaced(-1);
         _art=Canvas(Paint);
-        _start=Entry("Start",new(52,296,364,178),new(120,400),56,13,"play",54,"Start",92,new(204,368),
+        // Each label stands above its line, so a button starts above its label and ends above the next one.
+        _start=Entry("Start",new(52,296,364,168),new(120,400),56,13,"play",54,"Start",92,new(204,368),
             ()=>Game.ShowScreen(AppScreen.Lobby));
-        Entry("Stats",new(56,480,340,104),new(120,534),38,10,"chart-column",38,"Stats",52,new(188,508),()=>Game.OpenStats());
-        Entry("Config",new(56,594,340,104),new(120,648),38,10,"settings",38,"Config",52,new(188,622),Game.OpenConfig);
-        Entry("Exit",new(56,708,340,104),new(120,762),38,10,"log-out",38,"Exit",52,new(188,736),()=>Game.QuitGame());
+        Entry("Stats",new(56,464,340,114),new(120,534),38,10,"chart-column",38,"Stats",52,new(188,508),()=>Game.OpenStats());
+        Entry("Config",new(56,578,340,114),new(120,648),38,10,"settings",38,"Config",52,new(188,622),Game.OpenConfig);
+        Entry("Exit",new(56,692,340,120),new(120,762),38,10,"log-out",38,"Exit",52,new(188,736),()=>Game.QuitGame());
     }
 
     private Button Entry(string name,Rect2 area,Vector2 station,float radius,float ring,string icon,int size,
