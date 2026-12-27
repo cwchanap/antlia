@@ -5,13 +5,16 @@ from shapely.geometry import Polygon
 
 import district_ground as ground
 import district_network as network
-from district_scenery import compile_scenery, hillside_trees
+from district_scenery import compile_scenery, hillside_trees, standing
 
 PREFIX = "sai-kung"
 SOURCES = {
     "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
     "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
     "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",  # for the roads that lead on into Tai Po
+    # for the trees, which keep out of the neighbours' buildings
+    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
+    "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
@@ -83,7 +86,8 @@ def main():
     sh.prepare(others)
     scenery = compile_scenery(
         table["roads"], district, ground.pinned("sai-kung-building-source", SOURCES)["buildings"],
-        within=lambda at: not others.contains(at), promenades=PROMENADES, hillside=hillside_trees(table["roads"], 101838))
+        within=lambda at: not others.contains(at), promenades=PROMENADES, hillside=hillside_trees(table["roads"], 101838),
+        occupied=standing(*(ground.pinned(f"{name}-building-source", SOURCES)["buildings"] for name in ("sha-tin-district", "tai-po"))))
     # The tied arch carries the 200 m main span over the navigation channel without columns.
     scenery["piers"] = [p for p in scenery["piers"] if not CROSS_BAY_ARCH.contains(sh.Point(p[0], p[2]))]
     network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery, check)

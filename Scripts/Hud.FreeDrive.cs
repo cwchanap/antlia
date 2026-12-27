@@ -27,9 +27,9 @@ public partial class Hud
             var r=PlaceButton(i);
             bool selected=i==Game.FreeDrivePlace;
             var at=new Vector2(r.GetCenter().X,r.Position.Y+30);
-            this.StationButton(at,selected?24:13,UiKit.Ink,selected?9:6,Hot(r));
+            this.StationButton(at,selected?22:13,UiKit.Ink,selected?9:6,Hot(r));
             if(selected)this.Symbol(Kit,"map-pin",at,26,UiKit.Ink);
-            BoldCentered(Game.FreeDrivePlaces[i],at.X,at.Y+(selected?52:42),19,selected?UiKit.Ink:UiKit.Muted);
+            BoldCentered(Game.FreeDrivePlaces[i],at.X,at.Y+(selected?45:42),19,selected?UiKit.Ink:UiKit.Muted);
         }
         var (position,heading)=Game.FreeDrivePose;
         DrawStyleBox(UiKit.Box(Colors.White,20,UiKit.Hairline),FreeCardArea);

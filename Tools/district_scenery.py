@@ -1,6 +1,7 @@
 """Lay out surveyed buildings, parks, planting and bridge piers around the finished district roads."""
 from collections import defaultdict
 from functools import cache
+from itertools import chain
 import math
 
 import numpy as np
@@ -204,6 +205,11 @@ def bridge_piers(roads, outlines):
                 if all(owners[j] == i for j in index.query(p, predicate="intersects")):
                     columns.append([round(p.x, 2), round(p.z, 2), round(p.y, 2)])
     return columns
+
+
+def standing(*rows):
+    """The outlines of the city's buildings and of other districts' building extracts, to keep planting clear of."""
+    return [*ground.buildings().geometries, *(sh.make_valid(Polygon(rings[0], rings[1:])) for *_, rings in chain(*rows))]
 
 
 def compile_scenery(roads, area, buildings, *, within, promenades, hillside, podiums=(), planted=None, land=None, occupied=()):
