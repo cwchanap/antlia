@@ -35,6 +35,7 @@ Godot user args (all defined in `Main._Ready`):
 | `--route-data-check` | Assemble and dry-drive every bus route from JSON alone (no binary assets), then quit |
 | `--route-check` | Route data, every route's stops, menu/briefing/results flow, in-place restart, missed and abandoned trips, each vehicle over a low road edge, the bus's tilt where a raised road ends, then KMB 281 driven terminus to terminus; `--route=<number>` or `--route=all` drives others |
 | `--vehicle-check` | Each drivable vehicle: speed/steering curves, picker keys and tiles, collision box, a short drive, chase and cab cameras, stop-line distance, a 180 km/h private car run over a crest on the Ma On Shan Bypass, and bus doors/seats/blinds after switching back; also part of `--self-test` |
+| `--taxi-check` | The taxi fare table, tips and destinations, then a shift played in the engine; also part of `--self-test`. See `docs/TAXI.md` |
 | `--vehicle-capture` | Save the vehicle picker and each vehicle's chase and cab views to `evidence/vehicles/`, then quit |
 | `--ui-capture` | Save every screen and HUD state (main page to results, prompts, pause) to `evidence/ui/`, then quit. The menu screens are saved before the world is built, so they appear even without the binary assets; drive states are staged, not driven. Requires the native renderer |
 | `--kowloon-districts-check` | The roads completing Yau Tsim Mong, Kowloon City and Sham Shui Po, streets over underpasses, tunnel bores and city ground openings; the full self-test runs the same in its `shatin` shard |
@@ -77,6 +78,7 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 - `Main.RouteChecks.cs` — `CheckRouteData`, `CheckRoutes`, the scripted `DriveRoute` test driver and route captures
 - `Main.Signals.cs` — `TrafficSignal`, `SignalAspect`, 48 approaches across 14 junctions
 - `Main.Vehicles.cs` — the session's vehicle pick, the picker's keys and clicks, vehicle checks and captures; `Hud.Vehicles.cs` draws the vehicle tiles
+- `Main.Taxi.cs` — taxi shifts: the fare record, meter, destinations, pick-up and drop-off; `Main.TaxiChecks.cs` checks them and `Hud.Taxi.cs` draws their card, meter and pin
 - `Main.RoadDetails.cs`, `Main.Footpaths.cs`, `Main.BuildingReview.cs`, `Main.AudioReview.cs`
 - `Main.OpenSpaces.cs` — government-bounded Mong Kok recreation surfaces, furniture and checks
 - `Main.ShaTinTerrain.cs`, `Main.ShaTinLandscape.cs`, `Main.CityJoin.cs` — the district terrain grid, its water and country parks, and the edge where the flat city meets it
@@ -126,7 +128,7 @@ Data files carry provenance (source URL, download timestamp, SHA-256, origin). R
 ## Working conventions
 
 - **Every change is verified in-engine and recorded.** `evidence/` holds the run logs and rendered PNGs referenced from `README.md` and `docs/`; `--*-review` flags with `--before` produce before/after pairs. `Art/before-*/` keeps prior asset states for comparison.
-- Each feature area has a companion doc — `docs/ROUTES.md`, `docs/TRAFFIC_LIGHTS.md`, `docs/GOVERNMENT_BUILDINGS.md`, `docs/FOOTPATH_POLISH.md`, `docs/ROAD_POLISH.md`, `docs/AUDIO_ASSETS.md`, `docs/DECORATION_ASSETS.md`, `docs/REALISM_ASSETS.md`, `docs/PASSENGER_ASSETS.md`, `docs/VEHICLES.md` — covering sources, exact generation prompts, approximations and check commands. Update the matching doc alongside code.
+- Each feature area has a companion doc — `docs/ROUTES.md`, `docs/TRAFFIC_LIGHTS.md`, `docs/GOVERNMENT_BUILDINGS.md`, `docs/FOOTPATH_POLISH.md`, `docs/ROAD_POLISH.md`, `docs/AUDIO_ASSETS.md`, `docs/DECORATION_ASSETS.md`, `docs/REALISM_ASSETS.md`, `docs/PASSENGER_ASSETS.md`, `docs/VEHICLES.md`, `docs/TAXI.md` — covering sources, exact generation prompts, approximations and check commands. Update the matching doc alongside code.
 - C# is deliberately dense: compact one-line bodies, expression members, tuple lists as data tables, minimal spacing in the newer partials. `<Nullable>enable</Nullable>` is on; the codebase uses `= null!` for fields initialized in `_Ready`.
 - Numeric constants in checks (231 map points, 1150 m, 437 sections, 53 roof probes) are asserted, not incidental. Changing the data means updating those assertions.
 - The build is expected to be **0 warnings / 0 errors**.

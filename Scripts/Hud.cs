@@ -269,13 +269,16 @@ public partial class Hud : Control
                 break;
             case AppScreen.Lobby:
                 DrawPaper();
-                this.Fill(UiKit.Sea,new(620,0),new(740,0),new(740,250),new(690,300),new(690,620),new(740,670),new(740,900),
-                    new(620,900),new(620,680),new(660,640),new(660,280),new(620,240));
+                // Two harbour strips between the three choices.
+                foreach(float x in new[]{480f,960f})
+                    this.Fill(UiKit.Sea,new(x-24,0),new(x+24,0),new(x+24,250),new(x+8,266),new(x+8,634),new(x+24,650),new(x+24,900),
+                        new(x-24,900),new(x-24,650),new(x-8,634),new(x-8,266),new(x-24,250));
                 break;
             case AppScreen.Config:DrawPaper();break;
             case AppScreen.Routes:DrawRouteList();break;
             case AppScreen.Briefing:DrawBriefing(Game.Route);break;
             case AppScreen.FreeDrive:DrawFreeDrive();break;
+            case AppScreen.Taxi:DrawTaxiRank();break;
             default:DrawDrive();return;
         }
         this.PrintRight(_font,DataCredit,1412,890,13,UiKit.Muted); // on every screen before the drive

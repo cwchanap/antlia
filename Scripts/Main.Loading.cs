@@ -52,7 +52,7 @@ public partial class Main
             PushKey(Key.Enter);PushKey(Key.Enter);PushKey(Key.Key3);PushKey(Key.Enter);
             if(Screen!=AppScreen.Briefing || RouteIndex!=2 || IsLoading)throw new Exception("Briefing started loading the world");
             // Back to the lobby, across to Free drive and left from the first starting point to the last.
-            PushKey(Key.Escape);PushKey(Key.Escape);PushKey(Key.Right);PushKey(Key.Enter);PushKey(Key.Left);
+            PushKey(Key.Escape);PushKey(Key.Escape);PushKey(Key.Right);PushKey(Key.Right);PushKey(Key.Enter);PushKey(Key.Left);
             if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces.Count!=24 || FreeDrivePlaces[FreeDrivePlace]!="Pak Shek Kok" ||
                 Bus!=null || Camera!=null || _assetScenes.Count!=0 || _buildingChunks.Count!=0 ||
                 FindChildren("*","MeshInstance3D",true,false).Count>0)
@@ -79,7 +79,7 @@ public partial class Main
                 throw new Exception("Distant start retained the district texture");
             var bus=Bus;
             // Out of the free drive, over to Bus route and into the second card's service.
-            PushKey(Key.Tab);PushKey(Key.Escape);PushKey(Key.Left);PushKey(Key.Enter);PushKey(Key.Key2);PushKey(Key.Enter);PushKey(Key.Enter);
+            PushKey(Key.Tab);PushKey(Key.Escape);PushKey(Key.Left);PushKey(Key.Left);PushKey(Key.Enter);PushKey(Key.Key2);PushKey(Key.Enter);PushKey(Key.Enter);
             if(Screen!=AppScreen.Driving || HarbourDrive || RouteIndex!=1 || IsLoading || bus!=Bus)
                 throw new Exception("Expected a warm switch to the second service");
             if(_districtMask==null || _terrain.GetShaderParameter("surface_mask").As<Texture2D>()!=_districtMask ||

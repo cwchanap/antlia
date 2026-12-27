@@ -86,7 +86,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
         SelfTest |= args.Contains("--kowloon-districts-check");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
-        SelfTest |= args.Contains("--vehicle-check");
+        SelfTest |= args.Contains("--vehicle-check") || args.Contains("--taxi-check");
         Map = new RoadMap();
         if(OS.GetCmdlineUserArgs().Contains("--surface-check")){CallDeferred(MethodName.RunChecks);return;}
         // Route selection needs the road network and stops, but no playable scene.
@@ -681,10 +681,10 @@ public partial class Main : Node3D
         if(TryFreeDriveShortcut(e))return;
         if(e.IsActionPressed("routes") && !MapOpen)
         {
-            if(Complete)ShowScreen(AppScreen.Routes); else EndDrive();
+            if(Complete)LeaveResults(); else EndDrive();
             return;
         }
-        if(Complete && e.IsActionPressed("confirm")){ShowScreen(AppScreen.Routes);return;}
+        if(Complete && e.IsActionPressed("confirm")){LeaveResults();return;}
         if(Complete && !MapOpen && ResultsInput(e))return;
         if(e.IsActionPressed("restart")){Restart();return;}
         if(e.IsActionPressed("camera") && !Complete) { SetCab(!CabView); return; } // the results hide the view
@@ -693,7 +693,7 @@ public partial class Main : Node3D
         if(Paused || Complete || MapOpen)return;
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click && Hud.PauseButton.HasPoint(Hud.Virtual(click.Position)))
         { TogglePause(); return; }
-        if(e.IsActionPressed("doors"))Bus.ToggleDoors();
+        if(e.IsActionPressed("doors")){if(Shift!=null)UseTaxiDoor();else Bus.ToggleDoors();}
         if(e.IsActionPressed("reverse"))Bus.ToggleReverse();
         if(e.IsActionPressed("horn"))Bus.Horn();
     }
@@ -816,9 +816,12 @@ public partial class Main : Node3D
             Elapsed+=dt;
             NoticeTime=Mathf.Max(0,NoticeTime-dt);
             if(!SelfTest && !HarbourDrive)AdvanceService(dt);
+            MovePassenger(dt);
         }
-        _stopMarker.Visible=!Complete && !HarbourDrive;
-        if(!Complete)_stopMarker.Position=Route.Path.At(Route.Stops[StopIndex].Distance,Route.Stops[StopIndex].Lane)+Vector3.Up*.08f;
+        // The ring marks where to stop: the service's next stop or the shift's fare.
+        _stopMarker.Visible=!Complete && (!HarbourDrive || Shift!=null);
+        if(!Complete)_stopMarker.Position=(Shift!=null?FareTarget:
+            Route.Path.At(Route.Stops[StopIndex].Distance,Route.Stops[StopIndex].Lane))+Vector3.Up*.08f;
         if(!Menu)UpdateCamera(dt,false);
         UpdateWorldView(Camera.GlobalPosition,StreamLead(Bus.GlobalBasis,Bus.Speed),false);
         if(!Paused && !Complete && !MapOpen && !Menu)UpdateWalkers(dt);
@@ -834,6 +837,7 @@ public partial class Main : Node3D
         _overspeed=overspeed;
         if(speedingStarted)_speedingEvents++;
         if(Overspeeding)_tripSpeedingPeak=Mathf.Max(_tripSpeedingPeak,_overspeed.Peak);
+        if(Overspeeding && Shift is {Phase:TaxiPhase.Driving} shift)shift.PeakOver=Mathf.Max(shift.PeakOver,_overspeed.Peak);
         _signalClock=Mathf.PosMod(_signalClock+(float)delta,54);
         UpdateSignals();
         // ponytail: fixed-speed lane followers; add junction decisions with network traffic routing.
@@ -1179,6 +1183,7 @@ public partial class Main : Node3D
             if(OS.GetCmdlineUserArgs().Contains("--streaming-check")){await CheckBuildingStreaming();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--route-check")){await CheckRoutes();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--vehicle-check")){await CheckVehicles();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--taxi-check")){await CheckTaxi();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--hud-check")){CheckHud();await CheckReviewRegressions();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--map-check")){await CheckGovernmentMap();QuitGame();return;}
             await CheckStreetClearance();
@@ -1237,6 +1242,7 @@ public partial class Main : Node3D
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(Route.Waiting.Count==Route.Stops.Count && Route.Waiting.Select((group,i)=>group.GetChildCount()==Math.Min(4,Route.Stops[i].Passengers)).All(ok=>ok),"passenger models at every stop");
             await CheckVehicles();
+            await CheckTaxi();
             var coach=VehicleProfile.Bus;float v=coach.TopSpeed;
             for(int i=0;i<230;i++)v=BusController.IntegrateSpeed(coach,v,0,1,false,false,1f/60);
             Check(v==0,"brakes must stop without reversing");

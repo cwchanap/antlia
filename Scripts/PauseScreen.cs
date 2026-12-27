@@ -39,6 +39,6 @@ public partial class PauseScreen : UiScreen
     {
         // A guided drive has no start of its own to go back to: R starts the selected bus service.
         _restart.Text=Game.HarbourDrive && !Game.Roaming?$"Route {Game.Route.Number}":"Restart";
-        _end.Text=Game.HarbourDrive?"End drive":"End route";
+        _end.Text=Game.Shift!=null?"End shift":Game.HarbourDrive?"End drive":"End route";
     }
 }

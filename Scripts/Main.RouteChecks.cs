@@ -131,7 +131,14 @@ public partial class Main
         PushKey(Key.Enter);Check(Screen==AppScreen.Routes && !lobby.Visible,"the lobby's first card must open the routes");
         PushKey(Key.Escape);Check(Screen==AppScreen.Lobby,"Esc must leave the routes");
         await Frame();
-        PushKey(Key.Right);PushKey(Key.Enter);Check(Screen==AppScreen.FreeDrive,"the lobby's second card must open free drive");
+        PushKey(Key.Right);PushKey(Key.Enter);Check(Screen==AppScreen.Taxi,"the lobby's second card must open the taxi screen");
+        PushKey(Key.Right);Check(ShiftStart==1,"right must take the next shift start");
+        PushKey(Key.Left);PushKey(Key.Left);Check(ShiftStart==FreeDrivePlaces.Count-1,"the shift start must wrap");
+        PushClick(Hud.PlaceButton(0).GetCenter()*Hud.GetViewportRect().Size/new Vector2(1440,900));
+        Check(ShiftStart==0 && !IsLoading,"a station must pick the shift start");
+        PushKey(Key.Escape);Check(Screen==AppScreen.Lobby,"Esc must leave the taxi screen");
+        await Frame();
+        PushKey(Key.Right);PushKey(Key.Enter);Check(Screen==AppScreen.FreeDrive,"the lobby's third card must open free drive");
         PushClick(UiKit.BackButton.GetCenter());Check(Screen==AppScreen.Lobby,"the back button must leave free drive");
         await Frame();
         PushClick(lobby.GetNode<Button>("Route"));Check(Screen==AppScreen.Routes,"a click must open the routes");
@@ -206,6 +213,7 @@ public partial class Main
         int pages=Pages(Routes.Count,cards),last=(pages-1)*cards;
 
         await CheckMenuScreens();
+        CheckTaxiRules();
         ShowScreen(AppScreen.Routes);Hud.ClearSearch();PreviewRoute(0);await Frame();
         bool muted=AudioServer.IsBusMute(0);
         Check(Results()==every && CardPage==0,"every route must be listed, from the first page: "+Results());

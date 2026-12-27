@@ -32,6 +32,7 @@ public partial class BusController : CharacterBody3D
     public Action? BeforePhysics;
     public bool AutomaticTest;
     public float TestThrottle, TestBrake, TestSteer;
+    public bool Held; // brought to a stop and kept there, as open doors do
     private float _collisionCooldown;
     private readonly KinematicCollision3D _steeringHit = new();
     private readonly Dictionary<string, AudioStreamPlayer> _audio = new();
@@ -251,7 +252,7 @@ public partial class BusController : CharacterBody3D
         float steer = AutomaticTest ? TestSteer : Input.GetAxis("steer_right", "steer_left");
         if (!AutomaticTest && Input.IsActionPressed("handbrake")) brake = 1;
         Braking=brake>.01f;
-        Speed = IntegrateSpeed(Profile, Speed, throttle, brake, Reverse, DoorInterlock, dt);
+        Speed = IntegrateSpeed(Profile, Speed, throttle, brake, Reverse, DoorInterlock || Held, dt);
         if(Mathf.Abs(Speed)>2)_brakeArmed=true;
         if(Profile.Coach && _brakeArmed && Mathf.Abs(Speed)<.3f && brake>0)
         {
@@ -399,6 +400,7 @@ public partial class BusController : CharacterBody3D
         Steering = 0;
         Velocity = Vector3.Zero;
         DoorsOpen = false;
+        Held = false;
         Braking = false;
         Reverse = false;
         _brakeArmed=false;
