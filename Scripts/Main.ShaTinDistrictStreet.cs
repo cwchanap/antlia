@@ -237,6 +237,21 @@ public partial class Main
             strip.Flare[i]=side<0?new(Mathf.Max(extra,strip.Flare[i].X),strip.Flare[i].Y):new(strip.Flare[i].X,Mathf.Max(extra,strip.Flare[i].Y));
     }
 
+    // The tables offer a rail wherever another road is too close for a shoulder. Only a drop of over a metre needs one.
+    private void KeepRailsOverDrops(DistrictStrip strip)
+    {
+        var verges=_districtVerges[strip.Index];var points=HarbourRoads[strip.Index].Points;
+        for(int i=1;i<points.Count;i++)
+        foreach(int side in new[]{-1,1})
+        {
+            int rail=side<0?4:8;
+            if((verges[i-1]&rail)==0)continue;
+            Vector3 Beside(int k)=>points[k]+strip.Right[k]*(DistrictEdge(strip,k,side)+side);
+            var from=Beside(i-1);var to=Beside(i);
+            if(!new[]{0,.5f,1}.Select(t=>from.Lerp(to,t)).Any(at=>at.Y-ShaTinGroundHeight(new(at.X,at.Z))>1))verges[i-1]&=(byte)~rail;
+        }
+    }
+
     private void BuildDistrictRoads()
     {
         var district=new Node3D {Name="ShaTinDistrict"};
@@ -288,6 +303,7 @@ public partial class Main
             a.Right[i]=side*forward;b.Right[j]=-side*backward;
         }
         foreach(var (at,arms) in joints)FlareCorners(at,arms);
+        foreach(var strip in strips)KeepRailsOverDrops(strip);
         bool Junction(Vector3 point)=>joints[point].Count!=2 || elbows.Contains(point);
         var pieces=strips.SelectMany(DistrictPieces).ToArray();
         Vector2I Tile(DistrictPiece piece)

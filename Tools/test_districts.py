@@ -630,8 +630,8 @@ class UnitTest(unittest.TestCase):
             self.assertEqual(road["verges"], expected)
 
     def test_rails_beside_other_roads(self):
-        """A lane beside a lower one keeps a rail on its edge. Lanes that touch at one level stay open to each other."""
-        for gap, drop, deck, expected in ((1.5, 3, False, 1+8), (.3, 3, False, 1+8), (.3, 0, True, 1), (1.5, 0, True, 1+8)):
+        """A lane too close to another has room for a rail on its edge. Lanes that touch at one level stay open to each other."""
+        for gap, drop, deck, expected in ((1.5, 3, False, 1+8), (.3, 3, False, 1+8), (.3, 0, True, 1), (1.5, 0, True, 1+8), (3, 3, False, 1+8), (4, 3, False, 1+2)):
             old = {1: network.Kept(network.points_line([(-100, 303-drop, 7+gap), (100, 303-drop, 7+gap)]), 7, 0)}
             road = dict(points=[[0, 303, 0], [10, 303, 0]], width=7, deck=deck, tunnel=False)
             network.verge_masks([road], old)
