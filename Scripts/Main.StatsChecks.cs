@@ -93,6 +93,17 @@ public partial class Main
         var badges=stats.Badges();
         for(int i=0;i<badges.Length;i++)for(int j=i+1;j<badges.Length;j++)
             Check(badges[i].DistanceTo(badges[j])>24,$"counts {i} and {j} overlap on the taxi map: {badges[i]}, {badges[j]}");
+        int named=0;
+        foreach(var _ in badges)
+        {
+            if(stats.NameTag(badges) is {} tag)
+            {
+                named++;
+                Check(!badges.Any(b=>tag.Grow(11).HasPoint(b) && b.DistanceTo(b.Clamp(tag.Position,tag.End))<11),$"the name {stats.PlaceName} covers a count");
+            }
+            PushKey(Key.Down);
+        }
+        Check(named>badges.Length/2,$"only {named} places have room for their name on the taxi map");
 
         // The briefing, also of a route that the list's filter hides.
         Filter.Area=Routes.First(r=>r.Area!=Routes[2].Area).Area;ApplyFilter();
