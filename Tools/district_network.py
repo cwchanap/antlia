@@ -981,6 +981,10 @@ def verge_masks(roads, kept, flat=False):
     probe, peer = index.query(points, predicate="dwithin", distance=3+widths.max())
     keep = peer != own[probe]
     probe, peer = probe[keep], peer[keep]
+    decks = np.array([r["deck"] for r in roads])
+    if not flat:  # a street keeps its pavement out of every section, also of the one that goes on from it
+        keep = ~(decks[own[probe]] & runs_on(axes, decks, own[probe], peer, probe % 2, points[probe]))
+        probe, peer = probe[keep], peer[keep]
     gap = sh.distance(points[probe], index.geometries[peer]) - widths[peer]
 
     def level_at(axes, points):
@@ -1018,6 +1022,36 @@ def verge_masks(roads, kept, flat=False):
         start = end
 
 
+def runs_on(axes, decks, own, peer, right, spots):
+    """Which spots on the edge of a road only meet the section that goes on from its end, or an arm that leaves on the other side.
+    `right` tells the edge. An arm opens the edge that it turns off from: the next one round the node, unless that arm goes nearly straight on."""
+    ends = [(i, k) for i in range(len(axes)) for k in (0, -1)]
+    tips = np.array([axes[i].coords[k][:2] for i, k in ends])
+    arms = defaultdict(list)
+    for (i, k), node in endpoint_labels(ends, tips).items():
+        ahead = sh.line_interpolate_point(axes[i], -6 if k else 6)
+        x, z = tips[2*i-k]
+        arms[node].append((math.atan2(ahead.y-z, ahead.x-x), i, k))
+    meets, opens = defaultdict(list), set()
+    for node in arms.values():
+        for angle, i, k in node:
+            others = [((other-angle) % math.tau, j) for other, j, _ in node if j != i]
+            if not others:
+                continue
+            for j in {j for _, j in others}:
+                meets[i, j].append(tips[2*i-k])
+            for turn, (sector, j) in ((1, min(others)), (-1, max(others))):
+                # The game mitres a plain joint. At a fork the barriers of two decks cross within the shoulder, up to a bend
+                # of 45 degrees. A street has no shoulder there, and a turning bus needs the room.
+                straight = 75
+                if len(node) > 2:
+                    straight = math.inf if not (i < len(decks) and decks[i]) else 135 if j < len(decks) and decks[j] else 160
+                if math.degrees(sector if turn > 0 else math.tau-sector) < straight:
+                    opens.add((i, j, (turn > 0) == (k == 0)))
+    return np.array([any(math.dist(tip, (p.x, p.y)) < 8 for tip in meets.get((i, j), ())) and (i, j, bool(r)) not in opens
+                     for i, j, r, p in zip(own.tolist(), peer.tolist(), right, spots)], dtype=bool)
+
+
 def close_edges(roads, index, widths, bored):
     """The rail bits of the decks with a road too close beside the lane for a shoulder, and of streets with a lower one there.
     A road that joins at the same level keeps them away."""
@@ -1031,16 +1065,18 @@ def close_edges(roads, index, widths, bored):
     out = np.concatenate([-side]*3 + [side]*3)
     own, half = np.tile(own, 6), np.tile(widths[own], 6)[:, None]
     # The distance at which verge_masks leaves the shoulder out. Bores have their own walls.
-    reach = np.array([2.55 if road["deck"] else 3.7 for road in roads])[own]
+    decks = np.array([road["deck"] for road in roads])
+    reach = np.where(decks, 2.55, 3.7)[own]
     spots = sh.points(middle[:, [0, 2]] + out*half)
     at, peer = index.query(spots, predicate="dwithin", distance=widths.max()+3.7)
     gap = sh.distance(spots[at], index.geometries[peer]) - widths[peer]
     near = (peer != own[at]) & (gap < reach[at]) & ~bored[peer] & ~bored[own[at]]
+    near[near] = ~runs_on(index.geometries, decks, own[at[near]], peer[near], at[near] // (len(middle)//2), spots[at[near]])
     at, line, gap = at[near], index.geometries[peer[near]], gap[near]
     rise = sh.get_z(sh.line_interpolate_point(line, sh.line_locate_point(line, spots[at]))) - middle[at, 1]
     close, joined = np.zeros((2, len(own)), dtype=bool)
     # A street on an embankment has its pavement beside it, so there only a lower road counts.
-    close[at[np.array([road["deck"] for road in roads])[own[at]] | (rise < -1)]] = True
+    close[at[decks[own[at]] | (rise < -1)]] = True
     joined[at[(gap < .7) & ~(abs(rise) > 1)]] = True  # so does a road that has no heights yet
     rail = close.reshape(2, 3, -1).any(axis=1) & ~joined.reshape(2, 3, -1).any(axis=1)
     return 4*rail[0] + 8*rail[1]

@@ -642,6 +642,20 @@ class UnitTest(unittest.TestCase):
             with self.subTest(gap=gap, drop=drop, deck=deck):
                 self.assertEqual(road["verges"], [expected])
 
+    def test_barriers_run_on_past_a_split(self):
+        """A deck in two sections has a barrier on both edges all the way. Only the edge that another arm leaves from is open."""
+        before = [[0, 0], [8, 0], [16, 0]]
+        after = [[16, 0], [24, 0], [32, 0]]
+        for lines, expected in (([before, after], [[3, 3], [3, 3]]), ([before, after[::-1]], [[3, 3], [3, 3]]),
+                                ([before, [[16, 0], [20, 7], [24, 14]]], [[3, 3], [3, 3]]),
+                                ([before, after, [[16, 0], [16, 8], [16, 16]]], [[3, 1], [1, 3], [0, 3]]),
+                                ([before, after, [[16, 0], [23.5, 2.7], [31, 5.5]]], [[3, 3], [1, 1], [2, 2]]),
+                                ([before, after, [[16, 0], [22.1, 5.1], [28.2, 10.3]]], [[3, 3], [1, 1], [2, 2]])):
+            roads = [dict(points=[[x, 303, z] for x, z in line], width=7, deck=True, tunnel=False) for line in lines]
+            network.verge_masks(roads, {})
+            with self.subTest(lines=lines):
+                self.assertEqual([road["verges"] for road in roads], expected)
+
 
 if __name__ == "__main__":
     unittest.main()
