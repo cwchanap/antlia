@@ -87,7 +87,7 @@ The **Bus** tab lists the routes, most driven first; each line's length is its s
 
 The **Taxi** tab lists the 24 taxi places as destinations, with the fares taken to each and what they earned, on the regional road map. Taxi times are kept but not ranked, because fares to one place start from different pickups.
 
-`Scripts/TripLog.cs` holds the trips and their file, and stores no totals: `StatsScreen` works every figure out from the list when it opens. It needs no world, so it opens before the city has loaded. A missing or unreadable file is an empty board. To start over, delete `trips.json`.
+`Scripts/TripLog.cs` holds the trips and their file, and stores no totals: `StatsScreen` works every figure out from the list when it opens. It needs no world, so it opens before the city has loaded. Each save replaces the file only once it is fully written. A missing or unreadable file is an empty board. To start over, delete `trips.json`.
 
 ## Overspeed
 

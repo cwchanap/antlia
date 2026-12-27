@@ -32,6 +32,10 @@ public partial class Main
         var before=(Bus:TripLog.Bus.ToList(),Taxi:TripLog.Taxi.ToList());
         TripLog.Load(file);
         Check(TripLog.Bus.SequenceEqual(before.Bus) && TripLog.Taxi.SequenceEqual(before.Taxi),"trips must read back as they were saved");
+        DirAccess.MakeDirAbsolute(file+".part"); // in the way of the next save
+        TripLog.Add(SampleTrip(busy,400));TripLog.Load(file);
+        Check(TripLog.Bus.SequenceEqual(before.Bus) && TripLog.Taxi.SequenceEqual(before.Taxi),"a failed save must keep the trips already on file");
+        DirAccess.RemoveAbsolute(file+".part");
         var record=new RouteRecord(busy);
         Check(record.Trips.Count==3 && Near(record.Best,500) && Near(record.Average,550) && record.Clean==1,
             $"figures of {busy}: {record.Trips.Count} drives, best {record.Best}, average {record.Average}, clean {record.Clean}");
