@@ -330,6 +330,8 @@ public partial class Main
 
     private const float LaidDeck=.35f; // no higher than a vehicle rides over
     private const float DeckLevel=1; // another road this far below a deck is still joining it
+    // The edges of deck spans that got no parapet, so that the verges lay no cap on them.
+    private readonly HashSet<(int Road,int Span,int Side)> _bareDeckEdges=new();
     // The solid parts under and beside span i: a deck with its parapets, or the slab beside a sunk road.
     private bool AddDistrictStructure(SurfaceTool surface,DistrictStrip strip,int i)
     {
@@ -346,7 +348,11 @@ public partial class Main
             return !DistrictGroundAt(plan) && !OpenCutAt(plan); // the flat city's own ground, whole
         }
         bool kowloon=_kowloonDistrictRoadStart>=0 && strip.Index>=_kowloonDistrictRoadStart;
-        if(kind==DistrictSpan.Deck && kowloon && Mathf.Max(points[i-1].Y,points[i].Y)<LaidDeck && OnGround(-1) && OnGround(1))return false;
+        if(kind==DistrictSpan.Deck && kowloon && Mathf.Max(points[i-1].Y,points[i].Y)<LaidDeck && OnGround(-1) && OnGround(1))
+        {
+            _bareDeckEdges.UnionWith(new[]{(strip.Index,i,-1),(strip.Index,i,1)});
+            return false;
+        }
         if(kind==DistrictSpan.Sunk)
         {
             // Close the gap between the asphalt and the retaining wall at the edge of the opening.
@@ -400,7 +406,7 @@ public partial class Main
         void Parapet(Vector3 a,Vector3 b,int side)
         {
             // Another road at the deck's own level merges there. One passing below takes only the face under the deck.
-            if(Overhangs(a,b,OverhangClearance-DeckLevel,ShaTinWallTop,strip.Index))return;
+            if(Overhangs(a,b,OverhangClearance-DeckLevel,ShaTinWallTop,strip.Index)){_bareDeckEdges.Add((strip.Index,i,side));return;}
             bool below=Overhangs(a,b,foot,0,strip.Index);
             // The headroom of a road sunk into the ground can reach up beside the ramp.
             float height=Mathf.Max(a.Y,b.Y);

@@ -241,6 +241,9 @@ public partial class Main
     // A 28 m turn between the carriageways of Argyle Street, where the ramps of its flyovers now stand.
     private const string ClosedTurn="TD_108032";
 
+    // The maps leave it out, so that no driver is sent into the ramps.
+    internal bool ClosedToDrivers(int road)=>_harbourRoadIndex.TryGetValue(ClosedTurn,out int closed) && road==closed;
+
     private async Task CheckHarbourClearance()
     {
         // Each tile corner and the entire bus footprint fit inside BuildingLoadRadius.

@@ -506,6 +506,8 @@ public partial class Main
                 var b=points[i]+right[i]*DistrictEdge(strip,i,sign);
                 int flag=sign<0?1:2;
                 bool clear=(verges[i-1]&flag)!=0;
+                // A deck's cap lies on its parapet, so an edge that got none has no cap either.
+                if(kind==DistrictSpan.Deck && (clear || !road.Elevated) && _bareDeckEdges.Contains((strip.Index,i,sign)))continue;
                 sides=true;
                 if(kind==DistrictSpan.Deck)
                 {

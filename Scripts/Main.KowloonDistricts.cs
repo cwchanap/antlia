@@ -189,7 +189,27 @@ public partial class Main
         CheckDistrictRoads(ids,crossings,
             new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),596)},180892,flatCity:true);
         GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");
+        CheckBareDeckEdges();
         CheckStreetsOverOpenings();
+    }
+
+    // A deck edge without a parapet gets no cap: Jordan Road's flyover is laid down on the city here, and a road
+    // merges across the edge of Tsing Sha Highway.
+    private void CheckBareDeckEdges()
+    {
+        using var material=new StandardMaterial3D();
+        foreach(var (id,span,side) in new[]{("TD_106811",8,-1),("TD_106811",8,1),("TD_260699",5,1)})
+        {
+            var strip=_districtStrips.Single(s=>s.Id==id);
+            var points=HarbourRoads[strip.Index].Points;
+            var edge=(points[span-1]+strip.Right[span-1]*DistrictEdge(strip,span-1,side)+
+                points[span]+strip.Right[span]*DistrictEdge(strip,span,side))/2;
+            var verges=BuildDistrictVerges(new[]{new DistrictPiece(strip,span-1,span,false)},material,material);
+            bool capped=verges.GetNodeOrNull<MeshInstance3D>("Parapets")?.Mesh.GetFaces()
+                .Any(v=>v.Y>edge.Y+.5f && new Vector2(v.X-edge.X,v.Z-edge.Z).Length()<3)==true;
+            verges.Free();
+            if(capped)throw new Exception($"A parapet cap floats over the bare edge of {id} at {edge}");
+        }
     }
 
     // Over an underpass, each lane of an older street must keep a floor: the ground, a lid or a road just below.
