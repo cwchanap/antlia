@@ -41,6 +41,20 @@ public partial class StatsScreen
         return at;
     }
 
+    // The chosen place's name goes beside its badge, else above or below it, wherever it covers no count. With no
+    // room at all it is left out: the name also stands below the map.
+    internal Rect2? NameTag(Vector2[] badges)
+    {
+        var at=badges[_place];float gap=_places[_place].Fares.Count>0?26:20,width=Kit.Bold.Width(PlaceName,19)+26;
+        foreach(var corner in new Vector2[]{new(-gap-width,-17),new(gap,-17),new(-width/2,-gap-34),new(-width/2,gap)})
+        {
+            var tag=new Rect2(at+corner,width,34);
+            if(MapCard.Grow(-10).Encloses(tag) && !badges.Where((badge,i)=>i!=_place && _places[i].Fares.Count>0 &&
+                badge.DistanceTo(badge.Clamp(tag.Position,tag.End))<14).Any())return tag;
+        }
+        return null;
+    }
+
     private void PaintTaxi(Control art)
     {
         art.Stat(Kit,"repeat",$"{_places.Sum(p=>p.Fares.Count)}","Fares",new(666,152),26,36,16,UiKit.Ink);
@@ -60,12 +74,11 @@ public partial class StatsScreen
             art.Station(at,radius,on?UiKit.Ink:fares>0?Colors.White:UiKit.Muted,on?5:2.5f,fares>0?UiKit.Blue:null);
             if(fares>0)art.PrintCentred(Kit.Bold,$"{fares}",at.X,at.Y+5,on?15:13,Colors.White);
         }
-        // The name goes left of its marker where there is room.
-        var mark=badges[_place];
-        float gap=chosen.Fares.Count>0?26:20,width=Kit.Bold.Width(chosen.Name,19)+26;
-        var label=new Rect2(mark.X-gap-width>=650?mark.X-gap-width:mark.X+gap,mark.Y-17,width,34);
-        art.DrawStyleBox(UiKit.Box(Colors.White,10,UiKit.Ink),label);
-        art.PrintCentred(Kit.Bold,chosen.Name,label.GetCenter().X,mark.Y+7,19,UiKit.Ink);
+        if(NameTag(badges) is {} tag)
+        {
+            art.DrawStyleBox(UiKit.Box(Colors.White,10,UiKit.Ink),tag);
+            art.PrintCentred(Kit.Bold,chosen.Name,tag.GetCenter().X,tag.GetCenter().Y+7,19,UiKit.Ink);
+        }
 
         var fares=chosen.Fares;
         art.Print(Kit.Bold,chosen.Name,640,700,30,UiKit.Ink);
