@@ -951,8 +951,8 @@ def narrowed(street, along, side, half, width, across):
 
 def verge_masks(roads, kept, flat=False):
     """Four bits per segment: a kerb or parapet behind a shoulder on the left (1) and right (2), which keep out of joining roads,
-    or only a rail on the edge of the lane (4, 8), where a road beside it is too close for the shoulder but does not join.
-    The game sets the rails of a flat city itself (AddDistrictStructure)."""
+    or room only for a rail on the edge of the lane (4, 8), where a road beside it is too close for the shoulder but does not join.
+    The game keeps the rails where the ground drops (KeepRailsOverDrops), and sets those of a flat city itself."""
     footway = 1.85  # metres, as in BuildDistrictVerges
     axes = [points_line(r["points"]) for r in roads] + [road.line for road in kept.values()]
     widths = np.array([r["width"]/2 for r in roads] + [road.width/2 for road in kept.values()])
@@ -1010,7 +1010,7 @@ def verge_masks(roads, kept, flat=False):
         start = end
     if not flat:
         bored = np.array([r["tunnel"] for r in roads] + [road.level < 0 for road in kept.values()])
-        masks |= open_drops(roads, index, widths, bored) & ~(masks*4)
+        masks |= close_edges(roads, index, widths, bored) & ~(masks*4)
     start = 0
     for row in roads:
         end = start + len(row["points"])-1
@@ -1018,8 +1018,8 @@ def verge_masks(roads, kept, flat=False):
         start = end
 
 
-def open_drops(roads, index, widths, bored):
-    """The rail bits of the segments with a drop of over a metre beside the lane, and no other road within reach at their level."""
+def close_edges(roads, index, widths, bored):
+    """The rail bits of the segments with a road too close beside the lane for a shoulder, and none that joins it."""
     points = [np.array(road["points"]) for road in roads]
     a, b = (np.concatenate([p[cut] for p in points]) for cut in (slice(None, -1), slice(1, None)))
     own = np.repeat(np.arange(len(roads)), [len(p)-1 for p in points])
@@ -1029,21 +1029,18 @@ def open_drops(roads, index, widths, bored):
     middle = np.concatenate([a, (a+b)/2, b]*2)
     out = np.concatenate([-side]*3 + [side]*3)
     own, half = np.tile(own, 6), np.tile(widths[own], 6)[:, None]
-    height = middle[:, 1]
-    edge = middle[:, [0, 2]] + out*half
-    # The other roads that are too close for a shoulder. Bores have their own walls.
-    spots = sh.points(edge)
-    at, peer = index.query(spots, predicate="dwithin", distance=widths.max()+2.55)
+    # The distance at which verge_masks leaves the shoulder out. Bores have their own walls.
+    reach = np.array([2.55 if road["deck"] else 3.7 for road in roads])[own]
+    spots = sh.points(middle[:, [0, 2]] + out*half)
+    at, peer = index.query(spots, predicate="dwithin", distance=widths.max()+3.7)
     gap = sh.distance(spots[at], index.geometries[peer]) - widths[peer]
-    near = (peer != own[at]) & (gap < 2.55) & ~bored[peer]
+    near = (peer != own[at]) & (gap < reach[at]) & ~bored[peer] & ~bored[own[at]]
     at, line, gap = at[near], index.geometries[peer[near]], gap[near]
-    rise = sh.get_z(sh.line_interpolate_point(line, sh.line_locate_point(line, spots[at]))) - height[at]
-    joined = np.zeros(len(own), dtype=bool)
+    rise = sh.get_z(sh.line_interpolate_point(line, sh.line_locate_point(line, spots[at]))) - middle[at, 1]
+    close, joined = np.zeros((2, len(own)), dtype=bool)
+    close[at] = True
     joined[at[(gap < .7) & ~(abs(rise) > 1)]] = True  # so does a road that has no heights yet
-    # A street on an embankment has a slope beside it, so there only a lower road counts.
-    drop = np.array([road["deck"] for road in roads])[own] & (height - ground.height_at(edge+out, ground.natural()) > 1)
-    drop[at[rise < -1]] = True
-    rail = (~joined & ~bored[own]).reshape(2, 3, -1).all(axis=1) & drop.reshape(2, 3, -1).any(axis=1)
+    rail = close.reshape(2, 3, -1).any(axis=1) & ~joined.reshape(2, 3, -1).any(axis=1)
     return 4*rail[0] + 8*rail[1]
 
 

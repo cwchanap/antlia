@@ -68,7 +68,7 @@ The bake checks each of the five circuits against one-way directions, prohibited
 
 Where two level arms of a junction meet at 40 to 140 degrees, the game paves the inner corner out to a kerb radius of 6 m (less on a short arm, and with a notch left open where the corner is sharper than 60 degrees), an authored shape. It also paves the wedge that stays open on the outside of a bend where a road forks. Five tight turns in Sai Kung District also get up to 1.75 m of extra width where the bus swings out.
 
-The edge of a deck more than 1 m up, and of any road close beside a lower one, has a solid barrier, except where another road joins at the same level. A road on an embankment has a slope beside it instead. The barriers are authored, not surveyed.
+The edge of a deck more than 1 m up, and of any road close beside another with a drop between them, has a solid barrier, except where another road joins at the same level; the last few metres before such a join stay open. Any other road on a hillside has only a kerb and a pavement, and the ground beside it can lie several metres lower. The barriers are authored, not surveyed.
 
 The district meets the retained Tai Wai roads at 41 joins and the retained Kowloon streets at 8, at the heights those roads already had. Where a new road leaves an older street on a slope, the game seats the edge of its asphalt on that street.
 
