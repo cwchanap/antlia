@@ -103,6 +103,7 @@ public partial class Main
         Shift=new() {From=ShiftStart,To=NextPlace(ShiftStart,-1)};
         AddChild(Shift.Crowd);
         HailFare();
+        NoticeTime=0; // a restart drops the last drive's notice
     }
 
     private void ClearShift()

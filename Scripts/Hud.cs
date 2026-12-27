@@ -417,7 +417,9 @@ public partial class Hud : Control
         DrawSheet(new(OverviewPanel.Position,OverviewPanel.Size+new Vector2(0,Game.HasKowloonInfill?20:0)));
         Bold("HONG KONG   /   REGIONAL OVERVIEW",112,147,24);
         Text("M / ESC  Close map • Driving paused",995,146,15,UiKit.Muted);
-        Text("Close the map and stop before using a free-drive shortcut",112,169,13,UiKit.Muted);
+        // A shift has no free-drive shortcuts: it is left from the pause menu.
+        bool shortcuts=Game.Shift==null;
+        if(shortcuts)Text("Close the map and stop before using a free-drive shortcut",112,169,13,UiKit.Muted);
         Text("Shift+M  Local map",995,169,13,UiKit.Blue);
         var bounds=Game.NavigationBounds;
         var (origin,scale)=MapTransform(true);
@@ -466,16 +468,19 @@ public partial class Hud : Control
             Text(label,labelAt.X,labelAt.Y,13,UiKit.Muted);
         }
         Text($"{bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",612,146,14,UiKit.Muted);
-        var (first,second)=ExpandedMapShortcuts();
-        if(Game.HasShaTinDistrict)Text(DistrictShortcutRow,650,MapDistrictShortcutBaseline,14);
-        if(Game.HasSaiKung)Text(EasternShortcutRow,MapShortcutLeft,MapDistrictShortcutBaseline,14);
-        if(Game.HasSaiKung)Text(SaiKungShortcutRow,MapShortcutLeft,MapSaiKungShortcutBaseline,14);
-        if(Game.HasTaiPo)Text(TaiPoShortcutRow,MapShortcutLeft,MapTaiPoShortcutBaseline,14);
-        Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize);
-        Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize);
-        if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize);
-        if(Game.Shift!=null)DrawPin(Point(Game.FareTarget),9);
+        if(shortcuts)
+        {
+            var (first,second)=ExpandedMapShortcuts();
+            if(Game.HasShaTinDistrict)Text(DistrictShortcutRow,650,MapDistrictShortcutBaseline,14);
+            if(Game.HasSaiKung)Text(EasternShortcutRow,MapShortcutLeft,MapDistrictShortcutBaseline,14);
+            if(Game.HasSaiKung)Text(SaiKungShortcutRow,MapShortcutLeft,MapSaiKungShortcutBaseline,14);
+            if(Game.HasTaiPo)Text(TaiPoShortcutRow,MapShortcutLeft,MapTaiPoShortcutBaseline,14);
+            Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize);
+            Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize);
+            if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize);
+        }
         var bus=Point(Game.Bus.GlobalPosition);
+        if(Game.Shift!=null)DrawPin(Point(Game.FareTarget),9,bus,27);
         DrawMapBus(bus);
     }
 

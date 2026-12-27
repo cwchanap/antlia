@@ -82,8 +82,9 @@ public partial class Main
         ShowScreen(AppScreen.Taxi);
         Press(Key.Right);Press(Key.Left);Press(Key.Enter);
         Check(CabView,"a shift must start in the configured view");
-        Press(Key.C);Press(Key.R);
+        Press(Key.C);ShowNotice("Check behind you","x");Press(Key.R);
         Check(!CabView,"R must keep the view in use");
+        Check(NoticeTime==0,"a restart must drop the last drive's notice");
         StartInCab=startInCab;
         Check(Screen==AppScreen.Driving && Shift!=null && Bus.Profile==VehicleProfile.Taxi && Vehicle==picked,
             "Start shift must begin in a taxi and keep the free drive pick");
@@ -110,10 +111,14 @@ public partial class Main
         await PickUp();
         Bus.AutomaticTest=true;Bus.TestThrottle=1;await Frames(120);
         Check(Bus.Kmh>10 && Meter is {Fare:29m},"the taxi must drive off with the meter running");
-        Press(Key.E);Check(shift.Phase==TaxiPhase.Driving,"no drop off while moving");
         Bus.TestThrottle=0;Bus.AutomaticTest=false;
         double driven=Meter!.Metres;
         Bus.DistanceDriven+=3000; // the rest of the way, without driving it
+        await Arrive();
+        Bus.StageSpeed(5);
+        Check(AtFarePlace && !Bus.Stopped,"the taxi must be rolling at the destination");
+        Press(Key.E);Check(shift.Phase==TaxiPhase.Driving && shift.Fares.Count==0,"no drop off while moving");
+        Bus.StageSpeed(0);
         await DropOff();
         var paid=shift.Fares[0];
         Check(driven>5 && paid.Metres>=3000+driven && paid.Fare==TaxiMeter(paid.Metres) && paid.Seconds>1 &&

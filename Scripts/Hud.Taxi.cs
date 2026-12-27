@@ -67,14 +67,22 @@ public partial class Hud
         this.Symbol(Kit,meter.Clean?"hand-coins":"x",new(right-width-18,111),20,colour,2.8f);
     }
 
-    private void DrawPin(Vector2 at,float radius)
+    // Stands off the taxi's marker, with a leader back to the place, where it would sit under it.
+    private Vector2 DrawPin(Vector2 at,float radius,Vector2 vehicle,float gap)
     {
-        this.Station(at,radius,UiKit.Red,radius*.36f);
-        this.Symbol(Kit,"map-pin",at,(int)(radius*1.3f),UiKit.Red,2.6f);
+        var pin=at;
+        if(at.DistanceTo(vehicle)<gap)
+        {
+            pin=vehicle+(at.DistanceTo(vehicle)<1?Vector2.Up:(at-vehicle).Normalized())*gap;
+            DrawLine(at,pin,UiKit.Ink,4,true);DrawLine(at,pin,UiKit.Red,2,true);
+        }
+        this.Station(pin,radius,UiKit.Red,radius*.36f);
+        this.Symbol(Kit,"map-pin",pin,(int)(radius*1.3f),UiKit.Red,2.6f);
+        return pin;
     }
 
     // The pick up or drop off on a map, held at its edge while it is out of view.
-    private void DrawFarePin(GpsView view,List<Rect2> occupied)
+    private void DrawFarePin(GpsView view,Vector2 vehicle,List<Rect2> occupied)
     {
         const float inset=20;
         var at=view.Project(Flat(Game.FareTarget));
@@ -89,7 +97,7 @@ public partial class Hud
             }
             at=centre.Lerp(at,inside);
         }
-        DrawPin(at,14);
-        occupied.Add(new Rect2(at,Vector2.Zero).Grow(22));
+        var pin=DrawPin(at,14,vehicle,42);
+        occupied.Add(new Rect2(at,Vector2.Zero).Expand(pin).Grow(22));
     }
 }
