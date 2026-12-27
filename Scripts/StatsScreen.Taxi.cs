@@ -6,28 +6,28 @@ using System.Linq;
 public partial class StatsScreen
 {
     private static readonly Rect2 MapCard=new(640,204,740,440);
-    // A place fares are taken to, with the trips that ended there.
-    private sealed record Destination(string Name,Vector3 Position,List<TaxiTrip> Trips);
+    // A place fares are taken to, with the fares that ended there.
+    private sealed record Destination(string Name,Vector3 Position,List<TaxiFare> Fares);
     private List<Destination> _places=new();
 
     private List<Destination> ListPlaces()=>Game.FreeDrivePlaces.Select((name,i)=>
-        new Destination(name,Game.PlacePosition(i),TripLog.Taxi.Where(t=>t.To==name).ToList())).OrderByDescending(p=>p.Trips.Count).ToList();
-    private static float Earned(IEnumerable<TaxiTrip> trips)=>trips.Sum(t=>t.Fare+t.Tip);
+        new Destination(name,Game.PlacePosition(i),TripLog.Taxi.Select(t=>t.Fare).Where(f=>f.To==name).ToList())).OrderByDescending(p=>p.Fares.Count).ToList();
+    private static decimal Earned(IEnumerable<TaxiFare> fares)=>fares.Sum(f=>f.Fare+f.Tip);
 
     private void PaintPlace(Button row,int index,Rect2 area,bool chosen)
     {
-        var place=_places[index];float y=area.Position.Y+6;int fares=place.Trips.Count;
+        var place=_places[index];float y=area.Position.Y+6;int fares=place.Fares.Count;
         row.Print(Kit.Bold,place.Name,64,y+24,22,fares>0?UiKit.Ink:UiKit.Muted);
-        if(fares>0)row.PrintRight(Kit.Font,$"HK$ {Earned(place.Trips):0}",500,y+23,16,UiKit.Muted);
+        if(fares>0)row.PrintRight(Kit.Font,$"HK$ {Earned(place.Fares):0}",500,y+23,16,UiKit.Muted);
         row.PrintRight(Kit.Bold,fares>0?$"{fares}×":"—",574,y+24,fares>0?24:22,fares>0?UiKit.Ink:UiKit.Muted);
-        Bar(row,UiKit.Blue,y+42,fares,_places[0].Trips.Count,chosen?10:7,7);
+        Bar(row,UiKit.Blue,y+42,fares,_places[0].Fares.Count,chosen?10:7,7);
     }
 
     private void PaintTaxi(Control art)
     {
-        art.Stat(Kit,"repeat",$"{_places.Sum(p=>p.Trips.Count)}","Fares",new(666,152),26,36,16,UiKit.Ink);
-        art.Stat(Kit,"map-pin",$"{_places.Count(p=>p.Trips.Count>0)}/{_places.Count}","Places",new(846,152),26,36,16,UiKit.Ink);
-        art.Stat(Kit,"wallet",$"HK$ {Earned(_places.SelectMany(p=>p.Trips)):#,0}","Earned, with tips",new(1070,152),26,36,16,UiKit.Ink);
+        art.Stat(Kit,"repeat",$"{_places.Sum(p=>p.Fares.Count)}","Fares",new(666,152),26,36,16,UiKit.Ink);
+        art.Stat(Kit,"map-pin",$"{_places.Count(p=>p.Fares.Count>0)}/{_places.Count}","Places",new(846,152),26,36,16,UiKit.Ink);
+        art.Stat(Kit,"wallet",$"HK$ {Earned(_places.SelectMany(p=>p.Fares)):#,0}","Earned, with tips",new(1070,152),26,36,16,UiKit.Ink);
 
         art.DrawRect(MapCard,Colors.White);
         Game.Hud.PaintRegion(art,MapCard);
@@ -35,8 +35,8 @@ public partial class StatsScreen
         art.Print(Kit.Bold,"N",1352,234,17,UiKit.Ink);
         var chosen=_places[_place];
         // The busiest places are painted last, over their neighbours.
-        foreach(var place in Enumerable.Reverse(_places))if(place!=chosen)Marker(place.Position,place.Trips.Count,false);
-        Marker(chosen.Position,chosen.Trips.Count,true);
+        foreach(var place in Enumerable.Reverse(_places))if(place!=chosen)Marker(place.Position,place.Fares.Count,false);
+        Marker(chosen.Position,chosen.Fares.Count,true);
         void Marker(Vector3 position,int fares,bool on)
         {
             var at=Game.Hud.RegionPoint(position,MapCard);float radius=on?fares>0?14:8:fares>0?11:4.5f;
@@ -45,18 +45,18 @@ public partial class StatsScreen
         }
         // The name goes left of its marker where there is room.
         var mark=Game.Hud.RegionPoint(chosen.Position,MapCard);
-        float gap=chosen.Trips.Count>0?26:20,width=Kit.Bold.Width(chosen.Name,19)+26;
+        float gap=chosen.Fares.Count>0?26:20,width=Kit.Bold.Width(chosen.Name,19)+26;
         var label=new Rect2(mark.X-gap-width>=650?mark.X-gap-width:mark.X+gap,mark.Y-17,width,34);
         art.DrawStyleBox(UiKit.Box(Colors.White,10,UiKit.Ink),label);
         art.PrintCentred(Kit.Bold,chosen.Name,label.GetCenter().X,mark.Y+7,19,UiKit.Ink);
 
-        var trips=chosen.Trips;
+        var fares=chosen.Fares;
         art.Print(Kit.Bold,chosen.Name,640,700,30,UiKit.Ink);
-        if(trips.Count==0){art.Print(Kit.Bold,"No fares yet",640,752,22,UiKit.Muted);return;}
-        art.PrintRight(Kit.Bold,$"HK$ {Earned(trips)/trips.Count:0.0} a fare",1380,698,19,UiKit.Muted);
+        if(fares.Count==0){art.Print(Kit.Bold,"No fares yet",640,752,22,UiKit.Muted);return;}
+        art.PrintRight(Kit.Bold,$"HK$ {Earned(fares)/fares.Count:0.0} a fare",1380,698,19,UiKit.Muted);
         float x=666;
-        foreach(var (icon,sum,text) in new[]{("gauge",trips.Sum(t=>t.Speeding),"Speeding"),("zap",trips.Sum(t=>t.Contacts),"Contacts"),
-            ("octagon-alert",trips.Sum(t=>t.RedLights),"Red lights")})
+        foreach(var (icon,sum,text) in new[]{("gauge",fares.Sum(f=>f.Speeding),"Speeding"),("zap",fares.Sum(f=>f.Contacts),"Contacts"),
+            ("octagon-alert",fares.Sum(f=>f.RedLights),"Red lights")})
         {
             art.Stat(Kit,icon,$"{sum}",text,new(x,770),26,36,16,sum>0?UiKit.Red:UiKit.Ink);
             x+=200;

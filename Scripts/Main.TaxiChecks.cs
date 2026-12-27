@@ -68,6 +68,7 @@ public partial class Main
         }
 
         CheckTaxiRules();
+        TripLog.Load(null);
         // Every starting point has road under a passenger's feet.
         for(int place=0;place<_roamPoses.Count;place++)
         {
@@ -144,6 +145,7 @@ public partial class Main
         var results=Ui<ResultsScreen>();
         Check(results.Visible && results.Count==ShiftFares && results.GetNode<Label>("Title").Text==$"HK$ {shift.Earned:0.0} earned",
             "the shift results must show");
+        Check(TripLog.Taxi.Select(t=>t.Fare).SequenceEqual(shift.Fares) && TripLog.Bus.Count==0,"a shift must record its fares and no bus trip");
         Press(Key.Right);Check(ResultStop==1,"the arrows must pick a fare");
         Press(Key.Enter);Check(Screen==AppScreen.Taxi && Shift==null && !results.Visible,"Enter must return to the taxi screen");
 
@@ -158,8 +160,12 @@ public partial class Main
         await Frames(2);
         Check(results.GetNode<Label>("Title").Text.StartsWith("Ended early"),"the results must say the shift ended early");
         Press(Key.Q);Check(Screen==AppScreen.Main && Shift==null,"Q must leave for the main page");
+        Check(TripLog.Taxi.Count==ShiftFares+1,"a fare already paid must stay on record when its shift is dropped");
+        BeginShift();Press(Key.Tab);Press(Key.S);
+        Check(Screen==AppScreen.Stats && Ui<StatsScreen>().Taxi && Shift==null,"S must open the taxi stats");
+        TripLog.Load(null);
 
         BeginRoute(0);Check(Shift==null && Bus.Profile==VehicleProfile.Bus,"a service must follow a shift");
-        GD.Print("ANTILA_TAXI_CHECKS_OK: fare table, fare places, pick up, drive, drop off, tips, five fares, results, restart and early end");
+        GD.Print("ANTILA_TAXI_CHECKS_OK: fare table, fare places, pick up, drive, drop off, tips, five fares, results, records, restart and early end");
     }
 }

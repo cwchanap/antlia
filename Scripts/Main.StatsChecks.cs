@@ -9,8 +9,8 @@ public partial class Main
 {
     private static BusTrip SampleTrip(string route,float seconds,int missed=0,int speeding=0,float peak=0,int contacts=0,int red=0)=>
         new(DateTime.UtcNow,route,seconds,4000,missed,30,.5f,speeding,peak,contacts,red);
-    private TaxiTrip SampleFare(int from,int to,float fare,float tip=0,int speeding=0,int contacts=0,int red=0)=>
-        new(DateTime.UtcNow,FreeDrivePlaces[from],FreeDrivePlaces[to],600,5000,fare,tip,speeding,speeding>0?12:0,contacts,red);
+    private TaxiTrip SampleFare(int from,int to,decimal fare,int speeding=0,int contacts=0,int red=0)=>new(DateTime.UtcNow,
+        new(FreeDrivePlaces[from],FreeDrivePlaces[to],600,5000,fare,speeding+contacts+red>0?0:TaxiTip(fare),speeding,speeding>0?12:0,contacts,red));
 
     private async Task CheckStats()
     {
@@ -28,7 +28,7 @@ public partial class Main
         TripLog.Add(SampleTrip(busy,500));
         TripLog.Add(SampleTrip(busy,300,missed:1)); // the fastest, but it skipped a stop
         TripLog.Add(SampleTrip(missing,450,missed:2));
-        TripLog.Add(SampleFare(0,3,80,8));TripLog.Add(SampleFare(1,3,60,speeding:1));TripLog.Add(SampleFare(3,0,75,7.5f));
+        TripLog.Add(SampleFare(0,3,80));TripLog.Add(SampleFare(1,3,60,speeding:1));TripLog.Add(SampleFare(3,0,75));
         var before=(Bus:TripLog.Bus.ToList(),Taxi:TripLog.Taxi.ToList());
         TripLog.Load(file);
         Check(TripLog.Bus.SequenceEqual(before.Bus) && TripLog.Taxi.SequenceEqual(before.Taxi),"trips must read back as they were saved");

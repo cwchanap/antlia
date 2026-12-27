@@ -218,7 +218,7 @@ public partial class Main
     {
         BeatenTime=null;
         if(abandoned){CancelBoarding();Boarding=0;}
-        else RecordTrip();
+        else if(Shift==null)RecordTrip(); // a shift's fares are recorded as they are paid
         Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;ResultStop=0;NoticeTime=0;
         Bus.SetPhysicsProcess(false);
         Bus.StopAudio();

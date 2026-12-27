@@ -17,7 +17,7 @@ public partial class Main
         for(int i=0;i<Routes.Count-1;i++)
             for(int n=0;n<(i==driven?0:7-i);n++)TripLog.Add(SampleTrip(Routes[i].Number,700+n*31,speeding:n%2,peak:5));
         for(int i=0;i<FreeDrivePlaces.Count-5;i++)
-            for(int n=0;n<=(FreeDrivePlaces.Count-i)/4;n++)TripLog.Add(SampleFare((i+n+1)%FreeDrivePlaces.Count,i,62+i*4,n%2*7,n%3/2,n%4/3));
+            for(int n=0;n<=(FreeDrivePlaces.Count-i)/4;n++)TripLog.Add(SampleFare((i+n+1)%FreeDrivePlaces.Count,i,62+i*4,n%3/2,n%4/3));
     }
 
     private async void CaptureUi()
