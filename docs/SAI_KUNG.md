@@ -42,7 +42,7 @@ The network covers Sai Kung District: Tseung Kwan O with Hang Hau, Po Lam, Tiu K
 | Grade-separated crossings | 89 |
 | Building parts | 15,714 |
 | Park outlines | 93 |
-| Planted trees | 39,176 |
+| Planted trees | 39,131 |
 | Bridge piers | 286 |
 
 The 845 sections of the earlier Tseung Kwan O package are all here with the same lengths and widths. Some of their heights changed, because they are now fitted to the surveyed ground.

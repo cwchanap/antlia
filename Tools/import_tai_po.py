@@ -4,12 +4,15 @@ from shapely.geometry import Polygon
 
 import district_ground as ground
 import district_network as network
-from district_scenery import compile_scenery, hillside_trees
+from district_scenery import compile_scenery, hillside_trees, standing
 
 PREFIX = "tai-po"
 SOURCES = {
     "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
     "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
+    # for the trees, which keep out of the neighbours' buildings
+    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
+    "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
@@ -42,7 +45,8 @@ def main():
     sh.prepare(outline)
     scenery = compile_scenery(
         table["roads"], district, ground.pinned("tai-po-building-source", SOURCES)["buildings"],
-        within=outline.contains, promenades=PROMENADES, hillside=hillside_trees(table["roads"], 57538))
+        within=outline.contains, promenades=PROMENADES, hillside=hillside_trees(table["roads"], 57538),
+        occupied=standing(*(ground.pinned(f"{name}-building-source", SOURCES)["buildings"] for name in ("sha-tin-district", "sai-kung"))))
     network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery, check)
 
 

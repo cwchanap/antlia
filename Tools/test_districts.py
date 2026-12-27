@@ -491,6 +491,8 @@ class SceneryTest(unittest.TestCase):
                 if d-roads[b][2] < 1 and not skip(int(a), int(b))]
 
     def test_trees(self):
+        standing = [Polygon(b["rings"][0], b["rings"][1:]) for name in DISTRICTS for cell in table(name+"-scenery")["cells"] for b in cell["buildings"]]
+        buildings = sh.STRtree([*standing, *network.ground.buildings().geometries])
         for name in (*(name+"-scenery" for name in DISTRICTS), "sun-tin-wai"):
             scenery = table(name)
             with self.subTest(name):
@@ -498,6 +500,8 @@ class SceneryTest(unittest.TestCase):
                 on_road = [(*trees[a].tolist(), road, gap) for a, road, gap in self.clearance(sh.points(trees))]
                 self.assertEqual(on_road, [], "(x, z, section, gap) trees on a carriageway")
                 self.assertEqual(trees[sh.contains_xy(water(), *trees.T)].tolist(), [], "trees in the water")
+                inside = np.unique(buildings.query(sh.points(trees), predicate="intersects")[0])
+                self.assertEqual(trees[inside].tolist(), [], "trees inside buildings")
 
     def test_buildings(self):
         parts = [b for name in DISTRICTS for cell in table(name+"-scenery")["cells"] for b in cell["buildings"]]

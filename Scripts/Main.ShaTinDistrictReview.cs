@@ -110,13 +110,13 @@ public partial class Main
             ShowScreen(AppScreen.Routes);
             await Save("drive-select");
             ShowScreen(AppScreen.FreeDrive);
-            string first=review.Starts[0].Place;
-            for(int i=0;i<FreeDrivePlaces.Count && FreeDrivePlaces[FreeDrivePlace]!=first;i++)Press(Key.Left);
-            if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces[FreeDrivePlace]!=first || Bus!=null)
-                throw new Exception("Expected a cold start at "+first);
-            await Save("picker-game");
-            foreach(var (_,file,_) in review.Starts[1..]){Press(Key.Right);await Save(file+"-picker");}
-            for(int i=1;i<review.Starts.Length;i++)Press(Key.Left);
+            foreach(var (_,file,place) in review.Starts)
+            {
+                for(int i=0;i<FreeDrivePlaces.Count && FreeDrivePlaces[FreeDrivePlace]!=place;i++)Press(Key.Right);
+                if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces[FreeDrivePlace]!=place || Bus!=null)
+                    throw new Exception("Expected a cold start at "+place);
+                await Save(file+"-picker");
+            }
             Press(review.Starts[0].Key);
             while(IsLoading)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(Bus==null || !HarbourDrive)throw new Exception("District drive did not load");

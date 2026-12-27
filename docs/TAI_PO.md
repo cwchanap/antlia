@@ -33,7 +33,7 @@ It was audited against the Transport Department (TD) street centrelines inside t
 | Grade-separated crossings | 73 |
 | Building parts | 14,924 |
 | Park outlines | 99 |
-| Planted trees | 23,947 |
+| Planted trees | 23,847 |
 | Bridge piers | 306 |
 
 The crossovers of Sai Sha Road inside Tai Po District are in the [Sai Kung](SAI_KUNG.md) table, and the ramps at Tai Po Kau and Cheung Tai Road in the [Sha Tin](SHA_TIN_DISTRICT.md) table. They join two carriageways of those tables, so they are fitted with them.
