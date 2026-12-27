@@ -18,11 +18,12 @@ public partial class Hud
         {
             if(Game.Complete)return null;
             if(Game.NoticeTime>0)return new(Game.NoticeIcon,"",Game.Notice);
+            // A passenger's prompt comes first: stopping beside them may mean stopping on the wrong side.
+            if(Game.Shift is {} shift && FarePrompt(shift) is {} fare)return fare;
             if(OncomingLaneWarning)return new("triangle-alert","","Keep left");
             var bus=Game.Bus;
             if(Game.HarbourDrive)
                 return Game.NearbyMapLimit() is {} limit?new("triangle-alert","",limit):
-                    Game.Shift is {} fare?FarePrompt(fare):
                     bus.DoorsOpen?new("door-closed","E","Close doors"):null;
             var route=Game.Route;var stop=route.Stops[Game.StopIndex];
             float distance=Game.TrackRoute().Distance;

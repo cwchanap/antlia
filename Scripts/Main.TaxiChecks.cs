@@ -13,6 +13,9 @@ public partial class Main
             (9000,102.5m),(9001,103.9m),(9400,105.3m)})
             Check(TaxiMeter(metres)==fare,$"{metres} m must cost {fare}, not {TaxiMeter(metres)}");
         Check(TaxiTip(29m)==2.9m && TaxiTip(37.4m)==3.7m && TaxiTip(33.5m)==3.4m,"a tip is a tenth, to ten cents");
+        var spotless=new TaxiFare("","",0,0,0,0,0,0,0,0);
+        Check(spotless.Clean && !(spotless with {Speeding=1}).Clean && !(spotless with {Contacts=1}).Clean &&
+            !(spotless with {RedLights=1}).Clean,"speeding, contact and red lights each spoil a ride");
         var places=_roamPoses.Select(p=>p.Position).ToArray();
         for(int from=0;from<places.Length;from++)
         {
@@ -60,6 +63,8 @@ public partial class Main
             int done=Shift!.Fares.Count;
             Press(Key.E);Check(Shift.Phase==TaxiPhase.Alighting && Shift.Fares.Count==done+1,"E must settle the fare");
             await Until(()=>Shift.Phase==TaxiPhase.Pickup || Complete,"the passenger never got out");
+            await Frames(2);
+            Check(Shift.Crowd.GetChildCount()<=2,"earlier passengers must be gone");
         }
 
         CheckTaxiRules();
@@ -72,9 +77,14 @@ public partial class Main
             Check(GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(
                 feet+Vector3.Up*.3f,feet+Vector3.Down*.3f,1)).Count>0,$"the passenger at {FreeDrivePlaces[place]} stands on nothing");
         }
-        var picked=Vehicle;
+        var picked=Vehicle;bool startInCab=StartInCab;
+        StartInCab=true;
         ShowScreen(AppScreen.Taxi);
         Press(Key.Right);Press(Key.Left);Press(Key.Enter);
+        Check(CabView,"a shift must start in the configured view");
+        Press(Key.C);Press(Key.R);
+        Check(!CabView,"R must keep the view in use");
+        StartInCab=startInCab;
         Check(Screen==AppScreen.Driving && Shift!=null && Bus.Profile==VehicleProfile.Taxi && Vehicle==picked,
             "Start shift must begin in a taxi and keep the free drive pick");
         var shift=Shift!;
@@ -115,6 +125,10 @@ public partial class Main
         _speedingEvents++; // counted as the overspeed warning counts it
         await DropOff();
         Check(shift.Fares[1] is {Speeding:1,Tip:0m,Clean:false},$"speeding must lose the tip: {shift.Fares[1]}");
+        await PickUp();
+        RedLightCrossings++; // counted as a crossing counts it
+        await DropOff();
+        Check(shift.Fares[2] is {RedLights:1,Tip:0m},$"a red light must lose the tip: {shift.Fares[2]}");
         while(shift.Fares.Count<ShiftFares){await PickUp();await DropOff();}
         Check(Complete && !Abandoned && !Bus.IsPhysicsProcessing(),"the fifth fare must end the shift");
         await Frames(2);
@@ -128,10 +142,12 @@ public partial class Main
         Press(Key.Enter);await PickUp();await DropOff();await PickUp();
         Press(Key.R);
         Check(Shift is {Fares.Count:0,Phase:TaxiPhase.Pickup} && !Bus.Held,"R must start a new shift");
-        await PickUp();
+        await PickUp();await DropOff();await PickUp();
         Press(Key.Escape);Check(PauseShown && Ui<PauseScreen>().GetNode<Label>("End/Caption").Text=="End shift","pause must offer to end the shift");
         Press(Key.Tab);
-        Check(Complete && Abandoned && Shift!.Fares.Count==0,"Tab must end the shift with no fare for the passenger aboard");
+        Check(Complete && Abandoned && Shift!.Fares.Count==1,"Tab must end the shift keeping only the paid fare");
+        await Frames(2);
+        Check(results.GetNode<Label>("Title").Text.StartsWith("Ended early"),"the results must say the shift ended early");
         Press(Key.Q);Check(Screen==AppScreen.Main && Shift==null,"Q must leave for the main page");
 
         BeginRoute(0);Check(Shift==null && Bus.Profile==VehicleProfile.Bus,"a service must follow a shift");

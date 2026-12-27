@@ -67,6 +67,12 @@ public partial class Hud
         this.Symbol(Kit,meter.Clean?"hand-coins":"x",new(right-width-18,111),20,colour,2.8f);
     }
 
+    private void DrawPin(Vector2 at,float radius)
+    {
+        this.Station(at,radius,UiKit.Red,radius*.36f);
+        this.Symbol(Kit,"map-pin",at,(int)(radius*1.3f),UiKit.Red,2.6f);
+    }
+
     // The pick up or drop off on a map, held at its edge while it is out of view.
     private void DrawFarePin(GpsView view,List<Rect2> occupied)
     {
@@ -83,8 +89,7 @@ public partial class Hud
             }
             at=centre.Lerp(at,inside);
         }
-        this.Station(at,14,UiKit.Red,5);
-        this.Symbol(Kit,"map-pin",at,18,UiKit.Red,2.6f);
+        DrawPin(at,14);
         occupied.Add(new Rect2(at,Vector2.Zero).Grow(22));
     }
 }

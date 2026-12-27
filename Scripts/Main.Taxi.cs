@@ -64,9 +64,12 @@ public partial class Main
         return picks.Length>1?picks.Where(i=>i!=previous).ToArray():picks; // not straight back
     }
 
+    // Nearest first.
+    private int[] PlacesFrom(int from,int previous)=>FarePlaces(_roamPoses.Select(p=>p.Position).ToArray(),from,previous);
+
     private int NextPlace(int from,int previous)
     {
-        var places=FarePlaces(_roamPoses.Select(p=>p.Position).ToArray(),from,previous);
+        var places=PlacesFrom(from,previous);
         return places[_hail.Next(places.Length)];
     }
 
@@ -90,10 +93,11 @@ public partial class Main
 
     private void BeginShift()
     {
+        bool cab=Menu?StartInCab:CabView; // a restart keeps the view in use
         Screen=AppScreen.Driving;Paused=MapOpen=Abandoned=false;
         _freeDriveGuide=null;
         var pose=_roamPoses[ShiftStart];
-        StartOffDuty(pose.Position,pose.Heading,false,VehicleProfile.Taxi);
+        StartOffDuty(pose.Position,pose.Heading,cab,VehicleProfile.Taxi);
         _hail=SelfTest?new(1):new();
         Shift=new() {From=ShiftStart,To=NextPlace(ShiftStart,-1)};
         AddChild(Shift.Crowd);
@@ -127,6 +131,8 @@ public partial class Main
     private void HailFare()
     {
         var shift=Shift!;
+        // Only the passenger who has just got out stays on the street.
+        foreach(var old in shift.Crowd.GetChildren())if(old!=shift.Passenger)old.QueueFree();
         shift.Phase=TaxiPhase.Pickup;
         shift.Outfit=shift.Fares.Count%8;
         shift.Passenger=Fit(shift.Crowd,"Resident"+shift.Outfit,Kerb(shift.From));
@@ -197,7 +203,7 @@ public partial class Main
         else
         {
             int left=shift.To;
-            shift.From=NextPlace(left,shift.From);
+            shift.From=PlacesFrom(left,shift.From)[0]; // the nearest place, to keep the unpaid drive short
             shift.To=NextPlace(shift.From,left);
             HailFare();
         }
