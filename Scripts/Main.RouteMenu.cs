@@ -87,9 +87,17 @@ public partial class Main
         Hud.LeaveSearch();
     }
 
+    // Any route's briefing, for the stats. Filters that hide the route are lifted, as the route list lies behind.
+    public void BriefRoute(ServiceRoute route)
+    {
+        int index=Routes.IndexOf(route);
+        if(!Listed.Contains(index)){Hud.ClearSearch();Filter.Area="";Filter.Length=0;ApplyFilter();}
+        PreviewRoute(index);OpenBriefing();
+    }
+
     private void LaunchService()=>LaunchDrive(Route.Destination,()=>BeginRoute(RouteIndex));
 
-    private static int Arrow(InputEvent e)=>e is InputEventKey {Pressed:true,Keycode:Key.Left or Key.Right} key?key.Keycode==Key.Right?1:-1:0;
+    internal static int Arrow(InputEvent e)=>e is InputEventKey {Pressed:true,Keycode:Key.Left or Key.Right} key?key.Keycode==Key.Right?1:-1:0;
 
     // The card slot an unmodified number key names, or -1.
     private static int CardKey(InputEvent e)

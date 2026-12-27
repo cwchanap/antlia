@@ -59,6 +59,7 @@ public partial class Main
     public readonly List<(string Name,float Time,float Offset,int Boarded,bool Missed)> StopLog=new();
     private int _tripContacts,_tripRedLights;
     private double _tripDistance;
+    public float? BeatenTime; // the best time that the trip just finished has beaten
     private float _progress; // how far along Route the bus was last seen
     private readonly Dictionary<string,int> _harbourRoadIndex=new();
     private readonly List<string[]> _harbourRouteSources=new();
@@ -68,6 +69,8 @@ public partial class Main
     public double TripDistance=>(Bus?.DistanceDriven??0)-_tripDistance;
     public int StopsServed=>StopLog.Count(s=>!s.Missed);
     public int StopsMissed=>StopLog.Count(s=>s.Missed);
+    // Mean metres from the bus centre to the stop mark over the stops served, if any were.
+    public float? BayAccuracy=>StopLog.Where(s=>!s.Missed).Select(s=>(float?)s.Offset).Average();
     private static readonly (string Action,Key Key,int Drive)[] FreeDriveShortcuts={
         ("tunnel",Key.T,0),("island",Key.I,3),("central",Key.J,4),("kowloon",Key.K,5),("west",Key.L,6),
         ("northwest",Key.N,8),("kwai_chung",Key.B,9),("tsuen_wan",Key.U,10),("west_coast",Key.O,11),
@@ -213,11 +216,21 @@ public partial class Main
 
     private void FinishRoute(bool abandoned)
     {
+        BeatenTime=null;
         if(abandoned){CancelBoarding();Boarding=0;}
+        else RecordTrip();
         Abandoned=abandoned;Paused=false;MapOpen=false;_overspeed=default;ResultStop=0;NoticeTime=0;
         Bus.SetPhysicsProcess(false);
         Bus.StopAudio();
         Screen=AppScreen.Results;
+    }
+
+    private void RecordTrip()
+    {
+        var best=new RouteRecord(Route.Number).Best;
+        if(StopsMissed==0 && Elapsed<best)BeatenTime=best;
+        TripLog.Add(new BusTrip(DateTime.UtcNow,Route.Number,Elapsed,(float)TripDistance,StopsMissed,Passengers,BayAccuracy??0,
+            TripSpeedingEvents,TripSpeedingPeak,TripContacts,TripRedLights));
     }
 
     private void StartFreeDrive(int drive,bool linCheung=false)

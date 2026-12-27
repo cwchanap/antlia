@@ -33,6 +33,8 @@ public partial class Main
     internal bool Roaming=>HarbourDrive && ActiveFreeDriveGuide==null;
     internal (Vector3 Position,float Heading) FreeDrivePose=>_roamPoses[FreeDrivePlace];
 
+    internal Vector3 PlacePosition(int place)=>_roamPoses[place].Position;
+
     private void LoadFreeDriveStarts()
     {
         foreach(var (place,drive) in RoamStarts)

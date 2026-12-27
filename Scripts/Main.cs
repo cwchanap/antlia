@@ -52,6 +52,7 @@ public partial class Main : Node3D
         var args=OS.GetCmdlineUserArgs();
         // Flags mark a check, a capture or a replay, which must not depend on what a player saved.
         Settings.Load(args.Length==0);
+        TripLog.Load(args.Length==0?TripLog.PlayerFile:null);
         var shards=args.Where(a=>a.StartsWith("--shard")).ToArray();
         if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko" or "--shard=saikung" or "--shard=taipo")))
             throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko|saikung|taipo, not "+string.Join(" ",shards));
@@ -678,6 +679,7 @@ public partial class Main : Node3D
         // Pause reads its own keys first: O is also the west coast drive.
         if(PauseShown && KeyOf(e)==Key.O){OpenConfig();return;}
         if((PauseShown || Complete) && KeyOf(e)==Key.Q){ShowScreen(AppScreen.Main);return;}
+        if(Complete && KeyOf(e)==Key.S){OpenStats(Route);return;} // a brake still held from the drive only repeats
         if(TryFreeDriveShortcut(e))return;
         if(e.IsActionPressed("routes") && !MapOpen)
         {

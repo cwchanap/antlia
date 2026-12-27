@@ -274,7 +274,7 @@ public partial class Hud : Control
                     this.Fill(UiKit.Sea,new(x-24,0),new(x+24,0),new(x+24,250),new(x+8,266),new(x+8,634),new(x+24,650),new(x+24,900),
                         new(x-24,900),new(x-24,650),new(x-8,634),new(x-8,266),new(x-24,250));
                 break;
-            case AppScreen.Config:DrawPaper();break;
+            case AppScreen.Config or AppScreen.Stats:DrawPaper();break;
             case AppScreen.Routes:DrawRouteList();break;
             case AppScreen.Briefing:DrawBriefing(Game.Route);break;
             case AppScreen.FreeDrive:DrawFreeDrive();break;
@@ -412,6 +412,36 @@ public partial class Hud : Control
         }).ToArray();
     }
 
+    // The region's roads at the window's own resolution.
+    private Texture2D RegionalMap()
+    {
+        var map=Overview(true);
+        var pixels=(Vector2I)(MapArea(true).Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
+        if(map.Size!=pixels)
+        {
+            map.Size=pixels;
+            RenderOverview(map,true);
+        }
+        return map.GetTexture();
+    }
+
+    // The middle of the regional map on another screen's card, and where a place falls on it. It needs no drive.
+    internal void PaintRegion(CanvasItem canvas,Rect2 card)
+    {
+        var map=RegionalMap();var part=RegionPart(card);var pixels=map.GetSize()/MapArea(true).Size;
+        canvas.DrawTextureRectRegion(map,card,new((part.Position-MapArea(true).Position)*pixels,part.Size*pixels));
+    }
+    internal Vector2 RegionPoint(Vector3 place,Rect2 card)
+    {
+        var (origin,scale)=MapTransform(true);var part=RegionPart(card);
+        return card.Position+(origin+Flat(place)*scale-part.Position)*card.Size/part.Size;
+    }
+    private static Rect2 RegionPart(Rect2 card)
+    {
+        var size=card.Size*MapArea(true).Size.Y/card.Size.Y;
+        return new(MapArea(true).GetCenter()-size/2,size);
+    }
+
     private void DrawOverview(float distance)
     {
         DrawSheet(new(OverviewPanel.Position,OverviewPanel.Size+new Vector2(0,Game.HasKowloonInfill?20:0)));
@@ -425,14 +455,7 @@ public partial class Hud : Control
         var (origin,scale)=MapTransform(true);
         Vector2 Point(Vector3 p)=>origin+new Vector2(p.X,p.Z)*scale;
         Bold("N ↑",1292,179,13);
-        var area=MapArea(true);var map=Overview(true);
-        var pixels=(Vector2I)(area.Size*GetViewportRect().Size/new Vector2(1440,900)).Ceil();
-        if(map.Size!=pixels)
-        {
-            map.Size=pixels;
-            RenderOverview(map,true);
-        }
-        DrawTextureRect(map.GetTexture(),area,false);
+        DrawTextureRect(RegionalMap(),MapArea(true),false);
         var path=Game.Route.Path;var stops=Game.Route.Stops;
         var leader=new Color(UiKit.Muted,.45f);
         if(MapShowsService)

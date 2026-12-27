@@ -116,18 +116,11 @@ public partial class Hud
         BoldCentered(label,r.GetCenter().X+(icon!=""?10:0),r.GetCenter().Y+5,15,ink);
     }
 
-    // Chevrons either side and a station per page.
     private void Pager(Rect2 previous,Rect2 next,int page,int pages,Vector2 dots,float room)
     {
-        foreach(var (r,icon,enabled) in new[]{(previous,"chevron-left",page>0),(next,"chevron-right",page<pages-1)})
-        {
-            if(enabled && Hot(r))this.Disc(r.GetCenter(),r.Size.X/2,UiKit.Pale);
-            this.Symbol(Kit,icon,r.GetCenter(),30,enabled?UiKit.Ink:UiKit.Pending,3);
-        }
-        float step=Mathf.Min(30,room/pages),x=dots.X-step*(pages-1)/2;
-        for(int i=0;i<pages;i++,x+=step)
-            if(i==page)this.Station(new(x,dots.Y),Mathf.Min(9,step*.3f),UiKit.Ink,Mathf.Min(5,step*.2f));
-            else this.Station(new(x,dots.Y),Mathf.Min(6,step*.22f),UiKit.Pending,Mathf.Min(4,step*.16f));
+        this.PagerArrow(Kit,previous,false,page>0,Hot(previous));
+        this.PagerArrow(Kit,next,true,page<pages-1,Hot(next));
+        this.PagerDots(page,pages,dots,room);
     }
 
     private void DrawRouteCard(int slot,int index)
