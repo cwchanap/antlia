@@ -94,7 +94,7 @@ public partial class ResultsScreen : UiScreen
     private Report ShiftReport(TaxiShift shift)
     {
         var fares=shift.Fares;
-        return new($"HK$ {shift.Earned:0.0} earned",UiKit.Yellow,Main.ShiftFares,
+        return new((Game.Abandoned?"Ended early  ·  ":"")+$"HK$ {shift.Earned:0.0} earned",UiKit.Yellow,Main.ShiftFares,
             i=>i<fares.Count?!fares[i].Clean:null,
             i=>
             {

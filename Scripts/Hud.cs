@@ -474,6 +474,7 @@ public partial class Hud : Control
         Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize);
         Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize);
         if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize);
+        if(Game.Shift!=null)DrawPin(Point(Game.FareTarget),9);
         var bus=Point(Game.Bus.GlobalPosition);
         DrawMapBus(bus);
     }
