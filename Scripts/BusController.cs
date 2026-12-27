@@ -15,7 +15,7 @@ public partial class BusController : CharacterBody3D
     public string DoorStatus => DoorsOpen?"DOORS OPEN":DoorInterlock?"DOORS CLOSING":"DOORS CLOSED";
     public bool Braking { get; private set; }
     public bool Reverse { get; private set; }
-    public int Collisions { get; private set; }
+    public int Collisions { get; internal set; }
     // Keep centimetre-scale steps accurate after hundreds of kilometres.
     public double DistanceDriven { get; internal set; }
     public float Kmh => Mathf.Abs(Speed) * 3.6f;
