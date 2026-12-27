@@ -17,6 +17,7 @@ public sealed class TaxiShift
 {
     public readonly List<TaxiFare> Fares=new();
     public TaxiPhase Phase {get;internal set;}
+    internal bool Seated; // the waiting passenger has been set down on the road's surface
     public int From {get;internal set;} // free drive starting points
     public int To {get;internal set;}
     // Where the taxi is wanted next.
@@ -107,13 +108,18 @@ public partial class Main
     private void ClearShift()
     {
         if(Shift==null)return;
+        Bus.Held=false;
         Shift.Crowd.QueueFree();
         Shift=null;
     }
 
     // Passengers wait and get out to the left of a starting point, as far out as the road's own surface
     // goes: district roads are narrow and stand above the ground beside them.
-    private Vector3 Kerb(int place)
+    private Vector3 Kerb(int place)=>RoadKerb(place)??_roamPoses[place].Position+
+        new Basis(Vector3.Up,_roamPoses[place].Heading)*Vector3.Left*1.2f;
+
+    // Null until there is a surface under the place.
+    private Vector3? RoadKerb(int place)
     {
         var (position,heading)=_roamPoses[place];
         var left=new Basis(Vector3.Up,heading)*Vector3.Left;
@@ -124,7 +130,7 @@ public partial class Main
                 PhysicsRayQueryParameters3D.Create(at+Vector3.Up*2.5f,at+Vector3.Down*.2f,1));
             if(hit.Count>0)return (Vector3)hit["position"];
         }
-        return position+left*1.2f;
+        return null;
     }
 
     // The next passenger stands at the kerb, facing the road.
@@ -134,6 +140,7 @@ public partial class Main
         // Only the passenger who has just got out stays on the street.
         foreach(var old in shift.Crowd.GetChildren())if(old!=shift.Passenger)old.QueueFree();
         shift.Phase=TaxiPhase.Pickup;
+        shift.Seated=false;
         shift.Outfit=shift.Fares.Count%8;
         shift.Passenger=Fit(shift.Crowd,"Resident"+shift.Outfit,Kerb(shift.From));
         shift.Passenger.Rotation=new(0,_roamPoses[shift.From].Heading+Mathf.Pi/2,0);
@@ -187,8 +194,8 @@ public partial class Main
     private void MovePassenger(float dt)
     {
         // Road colliders stream in around the taxi, so a distant passenger is set down again as it gets near.
-        if(Shift is {Phase:TaxiPhase.Pickup} waiting && Bus.GlobalPosition.DistanceTo(FareTarget)<200)
-            waiting.Passenger.Position=Kerb(waiting.From);
+        if(Shift is {Phase:TaxiPhase.Pickup,Seated:false} waiting && Bus.GlobalPosition.DistanceTo(FareTarget)<200 &&
+            RoadKerb(waiting.From) is {} kerb){waiting.Passenger.Position=kerb;waiting.Seated=true;}
         if(Shift is not {Phase:TaxiPhase.Boarding or TaxiPhase.Alighting} shift)return;
         shift.Walk+=dt;
         float share=Mathf.Min(1,shift.Walk/shift.Walking);

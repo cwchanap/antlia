@@ -129,6 +129,10 @@ public partial class Main
         RedLightCrossings++; // counted as a crossing counts it
         await DropOff();
         Check(shift.Fares[2] is {RedLights:1,Tip:0m},$"a red light must lose the tip: {shift.Fares[2]}");
+        await PickUp();
+        Bus.Collisions++; // counted as a contact counts it
+        await DropOff();
+        Check(shift.Fares[3] is {Contacts:1,Tip:0m},$"a contact must lose the tip: {shift.Fares[3]}");
         while(shift.Fares.Count<ShiftFares){await PickUp();await DropOff();}
         Check(Complete && !Abandoned && !Bus.IsPhysicsProcessing(),"the fifth fare must end the shift");
         await Frames(2);
