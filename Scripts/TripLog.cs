@@ -50,11 +50,17 @@ internal static class TripLog
     public static void Add(BusTrip trip){Bus.Add(trip);Save();}
     public static void Add(TaxiTrip trip){Taxi.Add(trip);Save();}
 
+    // Written beside the old file and then moved over it, so a save that fails part way loses no earlier trips.
     private static void Save()
     {
         if(_file==null)return;
-        using var file=FileAccess.Open(_file,FileAccess.ModeFlags.Write);
-        if(file==null){GD.PushWarning($"Trips were not saved: {FileAccess.GetOpenError()}");return;}
-        file.StoreString(JsonSerializer.Serialize(new Saved(Bus,Taxi),Format));
+        string path=ProjectSettings.GlobalizePath(_file),part=path+".part";
+        try
+        {
+            System.IO.File.WriteAllText(part,JsonSerializer.Serialize(new Saved(Bus,Taxi),Format));
+            System.IO.File.Move(part,path,true);
+        }
+        catch(Exception error) when(error is System.IO.IOException or UnauthorizedAccessException)
+            {GD.PushWarning($"Trips were not saved: {error.Message}");}
     }
 }
