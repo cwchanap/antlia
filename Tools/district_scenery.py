@@ -179,6 +179,18 @@ def roadside_trees(roads):
                 yield x-(dz-z)*offset, z+(dx-x)*offset
 
 
+def hillside_trees(roads, seed):
+    """Woodland on the slopes that can be seen from a road."""
+    seen = sh.union_all([points_line(r["points"]).buffer(260, quad_segs=2) for r in roads if not r["tunnel"]])
+    x0, z0, x1, z1 = seen.bounds
+    points = np.mgrid[x0:x1:27, z0:z1:27].reshape(2, -1).T
+    points += np.random.default_rng(seed).uniform(-11, 11, points.shape)
+    x, z = points.T
+    sh.prepare(seen)
+    patches = (np.cos(x/63) + np.sin(z/54) > -.18) & sh.contains_xy(seen, x, z)
+    return points[patches & (ground.height_at(points, ground.natural()) > 9)]
+
+
 def bridge_piers(roads, outlines):
     """Columns under the decks, outside every other road envelope, including lower ramps."""
     owners = np.repeat(range(len(outlines)), [len(parts) for parts in outlines])
@@ -194,13 +206,13 @@ def bridge_piers(roads, outlines):
     return columns
 
 
-def compile_scenery(roads, kept, buildings, *, within, promenades, hillside, podiums=(), planted=None, land=None, occupied=()):
+def compile_scenery(roads, area, buildings, *, within, promenades, hillside, podiums=(), planted=None, land=None, occupied=()):
     """The scenery table of one district. `within` selects its courts and gardens, and `planted` has trees of its own.
     `land` replaces the shared courts, gardens and footbridges, and `occupied` outlines are kept clear of planting."""
     land = land or ground.landscape()
     outlines = [pavement(points_line(r["points"]), r["width"], r["tunnel"], r.get("covered")) for r in roads]
     reach = sh.box(*sh.total_bounds(sh.union_all([p for parts in outlines for p in parts]))).buffer(600)
-    outlines += [pavement(road.line, road.width, road.level < 0) for road in kept.values() if road.line.intersects(reach)]
+    outlines += [pavement(road.line, road.width, road.level < 0) for road in area.around().values() if road.line.intersects(reach)]
     streets = [p for parts in outlines for p in parts]
     obstacles = Obstacles(streets + shore_tiles())
     cells, lots = building_cells(buildings, obstacles, podiums)

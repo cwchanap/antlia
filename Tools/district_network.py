@@ -1,6 +1,6 @@
 """Fit a surveyed road network to the ground: legal turns, heights, headroom and verges."""
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 import heapq
 from itertools import pairwise
@@ -64,6 +64,7 @@ class Kept:
     level: int
     deck: bool = False
     way: int | None = None  # 1 along the line, -1 against it, 0 both, None when no guided drive needed it
+    district: bool = False  # of another district, whose junctions are level too
 
 
 @dataclass
@@ -73,7 +74,8 @@ class Area:
     kept: dict
     start: int
     drives: tuple = ()  # signed sections that each guided circuit passes, out and back
-    beyond: tuple = ()  # lines of the neighbouring district, which has its own survey
+    beyond: dict = field(default_factory=dict)  # roads of the districts baked later, with flat lines
+    exits: tuple = ()  # the ends of other roads left out of the game, where a drive may still come and go
     loose: int = 0  # reviewed stubs, private roads and map limits that have no legal round trip
     lanes: frozenset = frozenset()  # streets too narrow and steep for buses
     widths: tuple = ()  # (section, width) of reviewed sections narrower than their kind
@@ -82,15 +84,36 @@ class Area:
     shoulders: frozenset = frozenset()  # carriageways that share a shoulder
     twins: frozenset = frozenset()  # hillside streets whose two carriageways share one surface
     merged: frozenset = frozenset()  # forks whose arms share a surface although their first fits differ
+    apart: frozenset = frozenset()  # viaducts over the edge of a road that their first fits do not clear
     recessed: frozenset = frozenset()  # bores whose mouths a lower road cuts out of the hill
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
     flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
     keep_clear: frozenset = frozenset()  # retained streets, besides the guided ones, where no new ramp may stand
     closed: frozenset = frozenset()  # retained turns between carriageways that a flyover's ramps cut through
 
+    def around(self):
+        """The roads of the game and of the neighbouring districts, without the bores under those."""
+        return self.kept | {i: road for i, road in self.beyond.items() if road.level >= 0}
+
 
 def points_line(points):
     return LineString([(x, z, y) for x, y, z in points])
+
+
+def surveyed_roads(survey):
+    """The roads of a district before their heights are known. They still open the verges and clear the scenery beside them."""
+    return {r[0]: Kept(LineString(r[5]), carriageway(r[3]), r[4], district=True) for r in survey["roads"]}
+
+
+def baked_roads(name):
+    """The baked roads of a district at their heights, with TD's levels: an unlined end of a bore is not marked in the table."""
+    levels = {r[0]: r[4] for r in ground.read(name+"-source")["roads"]}
+    return {r["id"]: Kept(points_line(r["points"]), r["width"], levels[r["id"]], r["deck"], int(r["one_way"]), True)
+            for r in ground.read(name)["roads"]}
+
+
+def carriageway(way):
+    return 7.4 if way == 1 else 6.8
 
 
 def kowloon_roads():
@@ -118,8 +141,10 @@ class Traffic:
             raise ValueError("Duplicate district or retained section")
         lines = self.lines | {i: road.line for i, road in area.kept.items()}
         ends = [(i, k) for i in lines for k in (0, -1)]
-        outer = [(-1-n, k) for n in range(len(area.beyond)) for k in (0, -1)]
-        labels = endpoint_labels(ends+outer, [lines[i].coords[k][:2] for i, k in ends] + [area.beyond[-1-n].coords[k] for n, k in outer])
+        outer = [(("beyond", i), k) for i in area.beyond for k in (0, -1)]
+        points = [lines[i].coords[k][:2] for i, k in ends] + [area.beyond[i].line.coords[k] for (_, i), k in outer] + [*area.exits]
+        outer += [("exit", n) for n in range(len(area.exits))]
+        labels = endpoint_labels(ends+outer, points)
         self.city = {labels[i, k] for i, k in outer} | {labels[i, k] for i in area.kept for k in (0, -1)}
         self.start, self.end, self.length = {}, {}, {i: line.length for i, line in lines.items()}
         ways = {r[0]: {1: 0, 3: 1}[r[3]] for r in survey["roads"]} | {i: road.way for i, road in area.kept.items()}
@@ -282,7 +307,7 @@ class Network:
         self.area, self.lines = area, lines
         self.names = {r[0]: r[1] for r in area.survey["roads"]}
         self.level = {r[0]: r[4] for r in area.survey["roads"]}
-        self.width = {r[0]: LANE_WIDTH if r[1] in area.lanes else 7.4 if r[3] == 1 else 6.8 for r in area.survey["roads"]} | dict(area.widths)
+        self.width = {r[0]: LANE_WIDTH if r[1] in area.lanes else carriageway(r[3]) for r in area.survey["roads"]} | dict(area.widths)
         samples = {i: section_samples(line) for i, line in lines.items()}
         # Some TD junctions differ by a millimetre after projection.
         ends = [p for xy in samples.values() for p in (xy[0], xy[-1])]
@@ -302,6 +327,10 @@ class Network:
 
         self.low, self.high = np.full(len(self.xy), -np.inf), np.full(len(self.xy), np.inf)
         self.anchors = self.retained_joins()
+        # The roads of other districts that end at each junction count as its arms. The city streets keep their slopes.
+        others = [road for road in (*area.kept.values(), *area.beyond.values()) if road.district]
+        ends, nodes = [road.line.coords[k][:2] for road in others for k in (0, -1)], list(self.junctions)
+        self.outer = dict(zip(nodes, cKDTree(ends).query_ball_point(self.xy[nodes], JOIN_TOLERANCE, return_length=True)))
         self.ground = ground.height_at(self.xy, ground.natural())
         self.water = ground.water_level(self.xy)
         self.desired = np.maximum(.35, self.ground)
@@ -345,7 +374,7 @@ class Network:
         run = np.full(len(path)-1, np.inf)
         for v, distances in ((path[0], station), (path[-1], station[-1]-station)):
             joined = v in self.anchors and (station[-1] > 35 or self.anchors[v] == 0)
-            if len(self.junctions[v]) > 2 or joined or self.sharp(v):
+            if len(self.junctions[v]) + self.outer[v] > 2 or joined or self.sharp(v):
                 run = np.minimum(run, (distances[:-1] + distances[1:])/2)
         return run
 
@@ -476,7 +505,9 @@ class Network:
         for (u, v), (gap, along) in beside.items():
             i, j = sorted((self.owner[u], self.owner[v]))
             apart, shoulder = abs(h[u]-h[v]), (i, j) in self.area.shoulders
-            if self.level[i] != self.level[j] and apart >= SHARED and (u, v) not in fork and (i, j) not in self.area.merged:
+            if (i, j) in self.area.apart and (u, v) not in fork:
+                stacked.append((u, v, STACKED) if self.level[self.owner[u]] > self.level[self.owner[v]] else (v, u, STACKED))
+            elif self.level[i] != self.level[j] and apart >= SHARED and (u, v) not in fork and (i, j) not in self.area.merged:
                 stacked.append((u, v, STACKED) if h[u] > h[v] else (v, u, STACKED))
             elif u not in self.anchors and v not in self.anchors and (
                     (u, v) in fork or gap*gap - along*along < (7.15 if shoulder else LANES)**2 and
@@ -918,8 +949,10 @@ def narrowed(street, along, side, half, width, across):
     return narrow
 
 
-def verge_masks(roads, kept):
-    """Two bits per segment. Keep curbs and parapets out of joining roads."""
+def verge_masks(roads, kept, flat=False):
+    """Four bits per segment: a kerb or parapet behind a shoulder on the left (1) and right (2), which keep out of joining roads,
+    or only a rail on the edge of the lane (4, 8), where a road beside it is too close for the shoulder but does not join.
+    The game sets the rails of a flat city itself (AddDistrictStructure)."""
     footway = 1.85  # metres, as in BuildDistrictVerges
     axes = [points_line(r["points"]) for r in roads] + [road.line for road in kept.values()]
     widths = np.array([r["width"]/2 for r in roads] + [road.width/2 for road in kept.values()])
@@ -974,8 +1007,44 @@ def verge_masks(roads, kept):
         # Small turning loops have one continuous outer walk and a grass island.
         if not row["deck"] and not row["tunnel"] and axis.is_closed and axis.length <= 120:
             masks[start:end] &= 1 if sh.is_ccw(axis) else 2
+        start = end
+    if not flat:
+        bored = np.array([r["tunnel"] for r in roads] + [road.level < 0 for road in kept.values()])
+        masks |= open_drops(roads, index, widths, bored) & ~(masks*4)
+    start = 0
+    for row in roads:
+        end = start + len(row["points"])-1
         row["verges"] = masks[start:end].tolist()
         start = end
+
+
+def open_drops(roads, index, widths, bored):
+    """The rail bits of the segments with a drop of over a metre beside the lane, and no other road within reach at their level."""
+    points = [np.array(road["points"]) for road in roads]
+    a, b = (np.concatenate([p[cut] for p in points]) for cut in (slice(None, -1), slice(1, None)))
+    own = np.repeat(np.arange(len(roads)), [len(p)-1 for p in points])
+    delta = (b-a)[:, [0, 2]]
+    side = np.column_stack((-delta[:, 1], delta[:, 0]))/np.linalg.norm(delta, axis=1)[:, None]
+    # The left edge at the start, the middle and the end of each segment, then the right one.
+    middle = np.concatenate([a, (a+b)/2, b]*2)
+    out = np.concatenate([-side]*3 + [side]*3)
+    own, half = np.tile(own, 6), np.tile(widths[own], 6)[:, None]
+    height = middle[:, 1]
+    edge = middle[:, [0, 2]] + out*half
+    # The other roads that are too close for a shoulder. Bores have their own walls.
+    spots = sh.points(edge)
+    at, peer = index.query(spots, predicate="dwithin", distance=widths.max()+2.55)
+    gap = sh.distance(spots[at], index.geometries[peer]) - widths[peer]
+    near = (peer != own[at]) & (gap < 2.55) & ~bored[peer]
+    at, line, gap = at[near], index.geometries[peer[near]], gap[near]
+    rise = sh.get_z(sh.line_interpolate_point(line, sh.line_locate_point(line, spots[at]))) - height[at]
+    joined = np.zeros(len(own), dtype=bool)
+    joined[at[(gap < .7) & ~(abs(rise) > 1)]] = True  # so does a road that has no heights yet
+    # A street on an embankment has a slope beside it, so there only a lower road counts.
+    drop = np.array([road["deck"] for road in roads])[own] & (height - ground.height_at(edge+out, ground.natural()) > 1)
+    drop[at[rise < -1]] = True
+    rail = (~joined & ~bored[own]).reshape(2, 3, -1).all(axis=1) & drop.reshape(2, 3, -1).any(axis=1)
+    return 4*rail[0] + 8*rail[1]
 
 
 def with_crossing(points, y):
@@ -1162,7 +1231,7 @@ def compile_network(area):
                           points=vertices[path].tolist()))
         if lined:
             roads[-1] |= dict(zh=chinese, covered=lined)
-    verge_masks(roads, area.kept)
+    verge_masks(roads, area.around(), area.flat)
     bridges(roads, crossings)
     openings, walls, lids = city_cuts(roads, area.kept, area.flat)
     table = dict(roads=roads, crossings=crossings, drives=traffic.circuits(), openings=openings, walls=walls)

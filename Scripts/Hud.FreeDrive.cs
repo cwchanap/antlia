@@ -5,17 +5,17 @@ public partial class Hud
 {
     public static readonly Rect2 FreeStartButton=new(850,744,530,108);
     private static readonly Rect2 FreeCardArea=new(850,112,530,560),FreeMapArea=new(862,124,506,536);
-    private const float GuidedHintY=806;
+    private const float GuidedHintY=832;
     private const string GuidedHint="Guided drive keys: Shift + M while driving";
     // Four places to a line; a station sits 30 below the button's top, its name under it.
-    internal Rect2 PlaceButton(int i)=>new(12+i%4*196,282+i/4*102,196,96);
+    internal Rect2 PlaceButton(int i)=>new(12+i%4*196,282+i/4*84,196,80);
 
     private void DrawFreeDrive()
     {
         DrawPaper();
         DrawHeader("Free drive");
         DrawVehiclePicker();
-        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange,UiKit.Red};
+        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange,UiKit.Red,UiKit.Teal};
         int count=Game.FreeDrivePlaces.Count;
         for(int row=0;row*4<count;row++)
         {

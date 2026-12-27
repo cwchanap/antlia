@@ -1,4 +1,4 @@
-"""Rebuild the district tables offline and check what the game relies on in those of Sha Tin and Sai Kung.
+"""Rebuild the district tables offline and check what the game relies on in those of Sha Tin, Sai Kung and Tai Po.
 
 The checks also cover the retained eastern roads and the terrain, water and coast that all
 areas share. Run from anywhere with the geodata environment. No network or game is needed.
@@ -27,6 +27,7 @@ from fetch_district_survey import access_record
 from import_map import ORIGIN
 import import_sai_kung
 import import_sha_tin_district
+import import_tai_po
 
 # Everything the importers read from Data. They must not need a previous bake.
 INPUTS = ("cross-harbour-runtime.json", "district-elevation-source.json", "district-landscape-source.json",
@@ -34,13 +35,14 @@ INPUTS = ("cross-harbour-runtime.json", "district-elevation-source.json", "distr
           "kowloon-area-roads.json", "kowloon-area-terrain.json", "sai-kung-building-source.json", "sai-kung-source.json", "sha-tin-district-building-source.json",
           "sha-tin-district-source.json", "sha-tin-landscape.json", "sha-tin-road-profiles.json", "sha-tin-roads.json",
           "sha-tin-terrain.json", "sun-tin-wai-building-source.geojson", "sun-tin-wai-road-source.geojson",
+          "tai-po-building-source.json", "tai-po-source.json",
           "cross-harbour-source.geojson", "nathan-road.json", "kowloon-districts-source.json",
           "kowloon-districts-building-source.json", "kowloon-districts-landscape-source.json",
           *(path.name for path in sorted(ground.DATA.glob("*-layout.json"))))
-IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_district_terrain.py", "import_sun_tin_wai.py",
+IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_tai_po.py", "import_district_terrain.py", "import_sun_tin_wai.py",
              "import_kowloon_districts.py")  # in this order
-OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "district-terrain", "district-landscape", "sun-tin-wai",
-           "kowloon-districts", "kowloon-districts-scenery")
+OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "tai-po", "tai-po-scenery", "district-terrain",
+           "district-landscape", "sun-tin-wai", "kowloon-districts", "kowloon-districts-scenery")
 UNDRAWN = -.16  # a cell with four such corners is left out
 
 # What differs between the packages. The game asserts the counts of distinct joins as well.
@@ -55,6 +57,8 @@ DISTRICTS = {
         uncovered=149,
         # At 8342,-182 the 32 m grid rises .12 m over Tseung Lam Highway, which the game lowers it under.
         buried=.13, bores={"TSEUNG KWAN O TUNNEL ROAD", "TSEUNG LAM HIGHWAY", "ON YU ROAD"}),
+    "tai-po": dict(
+        drives=4, joins={"sha-tin-district": 14, "sai-kung": 26}, walled=0, lanes=(), crossings=70, uncovered=0, buried=.05, bores=set()),
 }
 
 
@@ -245,6 +249,7 @@ class RoadTest(unittest.TestCase):
     def test_overlapping_lanes_are_level(self):
         """Two carriageways that overlap show one surface. Compare their heights halfway between the centrelines."""
         roads, shoulders = district_roads(), import_sha_tin_district.SHOULDERS | import_sai_kung.SHOULDERS
+        home = [name for name in DISTRICTS for _ in district_roads(name)]
         lines = np.array([network.points_line(r["points"]) for r in roads])
         points = sh.points(np.array([(p[0], p[2]) for r in roads for p in r["points"]]))
         own = np.repeat(np.arange(len(roads)), [len(r["points"]) for r in roads])
@@ -263,9 +268,18 @@ class RoadTest(unittest.TestCase):
         stepped = defaultdict(float)
         for a, b, d in zip(own[at[same]], other[same], step[same]):
             pair = tuple(sorted((roads[a]["id"], roads[b]["id"])))
-            if d > (network.SHOULDER if pair in shoulders else network.LEVEL)+.02:
+            # Districts are fitted one after the other, so the lanes of two of them can part a little where a fork leaves a slope.
+            if d > (network.SHOULDER if pair in shoulders or home[a] != home[b] else network.LEVEL)+.02:
                 stepped[pair] = max(stepped[pair], round(float(d), 3))
         self.assertEqual(dict(stepped), {}, "metres between the surfaces of two sections")
+
+    def test_junctions_are_level(self):
+        """The arms of a junction overlap across their whole width, so each has to leave it level. Two roads can also meet on a slope."""
+        slopes = defaultdict(list)
+        for r in district_roads():
+            for (x, y, z), (i, j, k) in (r["points"][:2], r["points"][:-3:-1]):
+                slopes[round(x, 1), round(z, 1)].append((abs(j-y)/math.dist((x, z), (i, k)), r["id"]))
+        self.assertEqual([max(arms) for arms in slopes.values() if len(arms) > 2 and max(arms)[0] > .01], [], "(slope, section)")
 
     def test_crossings_have_headroom(self):
         rows = {int(r["id"][3:]): r for r in kowloon_roads() if r["id"].startswith("TD_")}
@@ -372,7 +386,8 @@ class TerrainTest(unittest.TestCase):
         row, column = np.nonzero(undrawn & binary_dilation(~undrawn, np.ones((3, 3))))
         x0, z0 = table("district-terrain")["origin"]
         x, z = x0+32*column, z0+32*row
-        north = z < -3000
+        west, north = ground.NOTCH
+        north = (z < -3000) & ((x >= west) | (z < north))  # the notch lies outside the map
         cells = sh.box(x[north], z[north], x[north]+32, z[north]+32)
         self.assertGreater(len(cells), 500)
         holes = ~sh.covers(flat_city(), cells)
@@ -459,9 +474,7 @@ class WaterTest(unittest.TestCase):
         adrift = points[~sh.dwithin(edge, sh.points(points), 2.5)]
         self.assertEqual(adrift[::20].tolist(), [], f"{len(adrift)} coast points away from the water's edge")
 
-        x0, z0, x1, z1 = table("district-landscape-source")["metadata"]["bounds_m"]
-        # The sea was not surveyed where the retained harbour is.
-        survey = sh.box(x0, z0, x1, z1).difference(sh.box(x0, -5000, 5760, z1)).exterior
+        survey = ground.surveyed(table("district-landscape-source")["metadata"]["bounds_m"]).exterior
         along = [line.intersection(survey.buffer(1)).length for line in coast]
         self.assertEqual([(k, round(d)) for k, d in enumerate(along) if d > 20], [], "coast along the edge of the survey")
 
@@ -610,11 +623,20 @@ class UnitTest(unittest.TestCase):
 
     def test_verges_under_decks(self):
         old = {1: network.Kept(network.points_line([(5, 0, 0), (5, 0, 20)]), 7, 0)}
-        # Only a high deck keeps both rails over the street it crosses.
-        for height, deck, expected in ((7, True, [3]), (0, True, [0]), (7, False, [0])):
+        # Only a high deck keeps both shoulders over the street it crosses. Any road that high keeps its rails.
+        for height, deck, expected in ((7, True, [3]), (0, True, [0]), (7, False, [4+8])):
             road = dict(points=[[0, height, 10], [10, height, 10]], width=7, deck=deck, tunnel=False)
             network.verge_masks([road], old)
             self.assertEqual(road["verges"], expected)
+
+    def test_rails_beside_other_roads(self):
+        """A lane beside a lower one keeps a rail on its edge. Lanes that touch at one level stay open to each other."""
+        for gap, drop, deck, expected in ((1.5, 3, False, 1+8), (.3, 3, False, 1+8), (.3, 0, True, 1), (1.5, 0, True, 1+8)):
+            old = {1: network.Kept(network.points_line([(-100, 303-drop, 7+gap), (100, 303-drop, 7+gap)]), 7, 0)}
+            road = dict(points=[[0, 303, 0], [10, 303, 0]], width=7, deck=deck, tunnel=False)
+            network.verge_masks([road], old)
+            with self.subTest(gap=gap, drop=drop, deck=deck):
+                self.assertEqual(road["verges"], [expected])
 
 
 if __name__ == "__main__":

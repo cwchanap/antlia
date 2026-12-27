@@ -1,7 +1,7 @@
 """Bake the Sha Tin District roads and scenery from the government extracts, offline."""
 import numpy as np
 import shapely as sh
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import Polygon
 
 import district_ground as ground
 import district_network as network
@@ -10,9 +10,11 @@ import import_sun_tin_wai as estate
 
 PREFIX = "sha-tin-district"
 SOURCES = {
-    "sha-tin-district-source": "333e737b211d5eddfb84955a8310af4854e4fb29a3863bdc62467b83f71d4a7e",
-    "sha-tin-district-building-source": "789632e64a407678c7a40708041dafed3094cb0515d87465270dec4a318e904a",
-    "sai-kung-source": "174ddd03714900c278e820470612baebf9401b60e74d06c52e8bfcb262f5ff17",  # for the roads that lead on into Sai Kung
+    "sha-tin-district-source": "60ff0562573d7098ec13a18497a8aff31fb2fdc9668718a3d25062145411b936",
+    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
+    # for the roads that lead on into Sai Kung and Tai Po
+    "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
+    "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
@@ -64,7 +66,8 @@ def adjust(net):
 def area():
     return network.Area(
         ground.pinned("sha-tin-district-source", SOURCES), network.kowloon_roads() | tai_wai_roads(), start=58101, drives=DRIVES,
-        beyond=tuple(LineString(r[5]) for r in ground.pinned("sai-kung-source", SOURCES)["roads"]), loose=124, adjust=adjust,
+        beyond=network.surveyed_roads(ground.pinned("sai-kung-source", SOURCES)) | network.surveyed_roads(ground.pinned("tai-po-source", SOURCES)),
+        loose=97, adjust=adjust,
         inverted=frozenset({(143005, 112216), (143005, 112061)}),  # a ramp that passes under Tsing Sha Highway at Tai Wai
         flush=frozenset({(260699, 7655), (260699, 8642)}),  # the ramp down to Lai Chi Kok, across its last two streets
         merged=frozenset({(57387, 59530)}),  # Chung Ling Lane beside a ramp of Tsing Sha Highway
@@ -89,7 +92,7 @@ def main():
     outline = Polygon(district.survey["boundary"])
     sh.prepare(outline)
     scenery = compile_scenery(
-        table["roads"], district.kept, ground.pinned("sha-tin-district-building-source", SOURCES)["buildings"],
+        table["roads"], district, ground.pinned("sha-tin-district-building-source", SOURCES)["buildings"],
         within=outline.contains, promenades=[sh.box(610, -15300, 7100, -8640)], hillside=hillside_trees(outline),
         podiums=estate.building_footprints(estate.source("building", estate.BUILDINGS)),
         planted=sh.box(575, -8990, 1750, -8140))

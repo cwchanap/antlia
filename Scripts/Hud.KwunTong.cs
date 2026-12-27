@@ -175,7 +175,7 @@ public partial class Hud
             Landmark("Ma On Shan",new(5905,0,-14391),new(-107,-25));
             Landmark("Shek Mun",new(3848,0,-11175),new(44,20));
         }
-        // The Alt shortcuts read Option on a Mac, so these four go by their start.
+        // The Alt shortcuts read Option on a Mac, so these eight go by their start.
         if(guide.StartLabel=="Sai Kung Town")
         {
             Landmark("Tai Mong Tsai Road",new(10849,0,-11070),new(-146,5));
@@ -199,6 +199,28 @@ public partial class Hud
             Landmark("Hiram's Highway",new(8356,0,-7294),new(-134,-10));
             Landmark("New Hiram's Highway",new(8336,0,-6253),new(13,-7));
             Landmark("Clear Water Bay Road",new(6496,0,-4263),new(-65,23));
+        }
+        if(guide.StartLabel=="Tai Po Market")
+        {
+            Landmark("Kwong Fuk Road",new(-37,0,-16888),new(-150,5));
+            Landmark("Tai Po Centre",new(-14,0,-17580),new(-125,5));
+            Landmark("Chung Nga Road",new(-9,0,-18000),new(20,5));
+        }
+        if(guide.StartLabel=="Tai Mei Tuk")
+        {
+            Landmark("Ting Kok",new(3784,0,-19266),new(-80,-15));
+            Landmark("Tai Po Industrial Estate",new(1471,0,-18615),new(-40,-30));
+        }
+        if(guide.StartLabel=="Tai Wo")
+        {
+            Landmark("Lam Kam Road Interchange",new(-2668,0,-18392),new(-195,5));
+            Landmark("Fanling Highway",new(-1890,0,-20140),new(20,5));
+        }
+        if(guide.StartLabel=="Pak Shek Kok")
+        {
+            Landmark("Science Park",new(3093,0,-15077),new(-110,25));
+            Landmark("Tolo Highway",new(1689,0,-16026),new(20,-20));
+            Landmark("Kwong Fuk Road",new(-272,0,-16958),new(-60,30));
         }
         void Landmark(string name,Vector3 site,Vector2 offset)
         {

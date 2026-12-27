@@ -134,6 +134,20 @@ public partial class Main
             AddSign("PakShaWan","TD_276403",100,-7,5.4f,true,("白沙灣","Pak Sha Wan"),("西貢","Sai Kung"));
         }
 
+        if(HasTaiPo)
+        {
+            AddSign("TaiPoNorth","TD_60924",350,-7,5.1f,true,("大埔","Tai Po"));
+            AddSign("TaiPoSciencePark","TD_61734",700,-7,5.6f,true,("↖ 香港科學園","↖ Science Park"),("↑ 沙田","↑ Sha Tin"));
+            AddSign("TaiPoTaiWoEast","TD_58780",200,-7,5.1f,true,("大美督","Tai Mei Tuk"));
+            AddSign("TaiMeiTukEast","TD_58919",300,-7,5.1f,true,("大美督","Tai Mei Tuk"));
+            AddSign("TaiPoWest","TD_58304",300,-7,5.1f,true,("大埔","Tai Po"));
+            AddSign("BridesPool","TD_61220",100,-7,5.6f,true,("↗ 大美督","↗ Tai Mei Tuk"),("↑ 新娘潭","↑ Bride's Pool"));
+            AddSign("TaiWoNorth","-TD_60197",300,-7,5.1f,true,("林村","Lam Tsuen"),("粉嶺","Fanling"));
+            AddSign("TaiWoSouth","TD_60197",300,-7,5.1f,true,("太和","Tai Wo"),("大埔","Tai Po"));
+            AddSign("FanlingNorth","TD_59714",400,-7,5.1f,true,("粉嶺","Fanling"));
+            AddSign("FanlingSouth","TD_57101",400,-7,5.1f,true,("大埔","Tai Po"),("沙田","Sha Tin"));
+        }
+
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {

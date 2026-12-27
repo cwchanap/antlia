@@ -336,7 +336,8 @@ public partial class Main
     private bool AddDistrictStructure(SurfaceTool surface,DistrictStrip strip,int i)
     {
         var kind=strip.Spans[i-1];
-        if(kind is not (DistrictSpan.Deck or DistrictSpan.Sunk))return false;
+        byte mask=_districtVerges[strip.Index][i-1];
+        if(kind is not (DistrictSpan.Deck or DistrictSpan.Sunk) && mask<4)return false;
         var road=HarbourRoads[strip.Index];
         var points=road.Points;var right=strip.Right;
         var grey=new Color("919390");
@@ -377,9 +378,11 @@ public partial class Main
         var from=points[i-1]+right[i-1]*DistrictEdge(strip,i-1,-1);var to=points[i]+right[i]*DistrictEdge(strip,i,-1);
         var fromFar=points[i-1]+right[i-1]*DistrictEdge(strip,i-1,1);var toFar=points[i]+right[i]*DistrictEdge(strip,i,1);
         var soffit=Vector3.Down*strip.Depth[i-1];var next=Vector3.Down*strip.Depth[i];var top=Vector3.Up*ShaTinWallTop;
-        float foot=-Mathf.Max(strip.Depth[i-1],strip.Depth[i]);
+        bool deck=kind==DistrictSpan.Deck;
+        if(!deck)soffit=next=Vector3.Down*.5f; // the rail of a street stands on its edge
+        float foot=Mathf.Min(soffit.Y,next.Y);
         // The underside in four lengths across, so that a road beside this one takes away only its own side.
-        for(int k=0;k<4;k++)
+        for(int k=0;deck && k<4;k++)
         {
             Vector3 near=from.Lerp(fromFar,k/4f),far=from.Lerp(fromFar,(k+1)/4f);
             Vector3 nearTo=to.Lerp(toFar,k/4f),farTo=to.Lerp(toFar,(k+1)/4f);
@@ -388,8 +391,7 @@ public partial class Main
         }
         // Include the actual edge barriers in the streamed collision body. A deck leaves every merging
         // arm open. A road that crosses a cut has no arm there, so it keeps both parapets.
-        bool bridge=!road.Elevated;
-        byte mask=_districtVerges[strip.Index][i-1];
+        bool bridge=deck && !road.Elevated;
         // Neither a parapet nor the face under a bridge may hang into a bore below or beside it.
         void Upright(Vector3 a,Vector3 b,Vector3 footA,Vector3 footB)
         {
@@ -402,7 +404,7 @@ public partial class Main
         }
         // In the flat city a ramp can stand in a street's lane, where the verges leave its edge open. Above the
         // height of a lip it is guarded wherever no road joins it, and closed down to the ground until a bus fits under.
-        bool raised=kowloon && !bridge && Mathf.Min(points[i-1].Y,points[i].Y)>LaidDeck;
+        bool raised=kowloon && deck && !bridge && Mathf.Min(points[i-1].Y,points[i].Y)>LaidDeck;
         void Parapet(Vector3 a,Vector3 b,int side)
         {
             // Another road at the deck's own level merges there. One passing below takes only the face under the deck.
@@ -413,8 +415,8 @@ public partial class Main
             bool ramp=raised && height<4.4f && OnGround(side) && !Overhangs(a,b,-height,.1f-height,strip.Index);
             Upright(a+top,b+top,ramp?new(a.X,0,a.Z):below?a:a+soffit,ramp?new(b.X,0,b.Z):below?b:b+next);
         }
-        if(bridge || raised || (mask&1)!=0)Parapet(from,to,-1);
-        if(bridge || raised || (mask&2)!=0)Parapet(fromFar,toFar,1);
+        if(bridge || raised || (mask&(deck?5:4))!=0)Parapet(from,to,-1);
+        if(bridge || raised || (mask&(deck?10:8))!=0)Parapet(fromFar,toFar,1);
         if(!bridge)return true;
         // Where the embankment stops short of the cut, face its end.
         foreach(var (end,beyond) in new[]{(i-1,i-2),(i,i)})

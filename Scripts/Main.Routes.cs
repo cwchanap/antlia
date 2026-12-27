@@ -84,8 +84,10 @@ public partial class Main
         ("tseung_kwan_o",Key.F1,TseungKwanOIndex),("hang_hau",Key.F2,HangHauIndex),
         ("tiu_keng_leng",Key.F3,TiuKengLengIndex),("po_lam",Key.F4,PoLamIndex),
         ("sai_kung_town",Alt|Key.Key1,SaiKungTownIndex),("hkust",Alt|Key.Key2,HkustIndex),
-        ("pak_tam_chung",Alt|Key.Key3,PakTamChungIndex),("pak_sha_wan",Alt|Key.Key4,PakShaWanIndex)};
-    // The plain digits belong to other drives, so these four keys carry the modifier.
+        ("pak_tam_chung",Alt|Key.Key3,PakTamChungIndex),("pak_sha_wan",Alt|Key.Key4,PakShaWanIndex),
+        ("tai_po_market",Alt|Key.Key5,TaiPoMarketIndex),("tai_mei_tuk",Alt|Key.Key6,TaiMeiTukIndex),
+        ("tai_wo",Alt|Key.Key7,TaiWoIndex),("pak_shek_kok",Alt|Key.Key8,PakShekKokIndex)};
+    // The plain digits belong to other drives, so these eight keys carry the modifier.
     private const Key Alt=(Key)KeyModifierMask.MaskAlt;
     internal static string KeyName(Key key)=>OS.GetKeycodeString(key);
     private static InputEventKey Pressing(Key key,bool shift=false)
@@ -309,12 +311,12 @@ public partial class Main
             if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
-        // Match Shift+1–9 and Alt+1–4 before Godot matches the same digits without modifiers.
+        // Match Shift+1–9 and Alt+1–8 before Godot matches the same digits without modifiers.
         Key circuit=Key.None;
         if(e is InputEventKey {Pressed:true,Echo:false,CtrlPressed:false,MetaPressed:false} chord && chord.ShiftPressed!=chord.AltPressed)
         {
             var digit=chord.PhysicalKeycode==Key.None?chord.Keycode:chord.PhysicalKeycode;
-            if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key4)circuit=Alt|digit;
+            if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key8)circuit=Alt|digit;
             else if(chord.ShiftPressed && digit is >=Key.Key1 and <=Key.Key9)circuit=Key.F1+(digit-Key.Key1);
         }
         foreach(var (action,key,drive) in FreeDriveShortcuts)
