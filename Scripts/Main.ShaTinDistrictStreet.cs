@@ -505,15 +505,19 @@ public partial class Main
                 var a=points[i-1]+right[i-1]*DistrictEdge(strip,i-1,sign);
                 var b=points[i]+right[i]*DistrictEdge(strip,i,sign);
                 int flag=sign<0?1:2;
-                bool clear=(verges[i-1]&flag)!=0;
-                // A deck's cap lies on its parapet, so an edge that got none has no cap either.
-                if(kind==DistrictSpan.Deck && (clear || !road.Elevated) && _bareDeckEdges.Contains((strip.Index,i,sign)))continue;
+                bool clear=(verges[i-1]&flag)!=0,rail=(verges[i-1]&flag*4)!=0;
+                // A cap lies on its parapet, so an edge that got none has no cap either.
+                if(_bareDeckEdges.Contains((strip.Index,i,sign)))
+                {
+                    if(kind==DistrictSpan.Deck && (clear || rail || !road.Elevated))continue;
+                    rail=false;
+                }
                 sides=true;
-                if(kind==DistrictSpan.Deck)
+                if(kind==DistrictSpan.Deck || rail)
                 {
                     var top=Vector3.Up*ShaTinWallTop;
                     // A road that crosses a cut keeps both parapets.
-                    if(!clear && road.Elevated)
+                    if(!clear && !rail && road.Elevated)
                     {
                         StreetQuad(faces,a+Vector3.Down*strip.Depth[i-1],b+Vector3.Down*strip.Depth[i],a,b,wall);
                         continue;
@@ -521,7 +525,7 @@ public partial class Main
                     var lip=top+Vector3.Up*.1f;
                     StreetQuad(faces,a+top,b+top,a+lip,b+lip,curb);
                     StreetQuad(faces,a+lip,b+lip,a+lip+right[i-1]*sign*.25f,b+lip+right[i]*sign*.25f,curb);
-                    continue;
+                    if(kind==DistrictSpan.Deck)continue;
                 }
                 if(!clear)
                 {

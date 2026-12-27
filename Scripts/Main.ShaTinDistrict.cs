@@ -19,6 +19,11 @@ public partial class Main
     private const int HkustIndex=SaiKungTownIndex+1;
     private const int PakTamChungIndex=HkustIndex+1;
     private const int PakShaWanIndex=PakTamChungIndex+1;
+    private const int TaiPoMarketIndex=PakShaWanIndex+1;
+    private const int TaiMeiTukIndex=TaiPoMarketIndex+1;
+    private const int TaiWoIndex=TaiMeiTukIndex+1;
+    private const int PakShekKokIndex=TaiWoIndex+1;
+    private const int LastDistrictIndex=PakShekKokIndex;
     private static readonly (string Start,string Turn,int Launch)[] DistrictTours={
         ("Sha Tin Centre","Tai Wai",8),("Fo Tan","Sha Tin Wai",5),
         ("University Station","Science Park",4),("Ma On Shan","Shek Mun via Wu Kai Sha",9),
@@ -26,7 +31,9 @@ public partial class Main
         ("Tseung Kwan O","Hang Hau",5),("Hang Hau","Po Lam",5),
         ("Tiu Keng Leng","LOHAS Park via Cross Bay Link",8),("Po Lam","Sau Mau Ping",7),
         ("Sai Kung Town","Ma On Shan",98),("HKUST","Clear Water Bay",202),
-        ("Pak Tam Chung","Wong Shek",54),("Pak Sha Wan","Choi Hung",8)
+        ("Pak Tam Chung","Wong Shek",54),("Pak Sha Wan","Choi Hung",8),
+        ("Tai Po Market","Fu Heng",4),("Tai Mei Tuk","Tai Po Centre",5),
+        ("Tai Wo","Wo Hop Shek",5),("Pak Shek Kok","Tai Po Market",5)
     };
     private readonly List<string[]> _districtReturns=new();
     private readonly Dictionary<string,RoadSpeedRange[]> _districtSpeeds=new(StringComparer.Ordinal);
@@ -47,10 +54,11 @@ public partial class Main
     private readonly List<Vector2[][]> _districtOpenings=new();
     // Parts of the flat city left whole over a road far enough below it: plan outlines.
     private readonly List<Vector2[]> _districtLids=new();
-    // The sections and crossings of the two districts, loaded first and in this order. The Kowloon package's follow.
-    private int _shaTinSectionCount,_shaTinCrossingCount,_saiKungSectionCount,_saiKungCrossingCount;
+    // What each district's file added to _districtSpeeds and _districtCrossings.
+    private readonly Dictionary<string,(System.Range Roads,System.Range Crossings)> _districtParts=new();
     internal bool HasShaTinDistrict=>_districtReturns.Count>=TseungKwanOIndex-ShaTinCentreIndex;
-    internal bool HasSaiKung=>_districtReturns.Count==DistrictTours.Length;
+    internal bool HasSaiKung=>_districtReturns.Count>=TaiPoMarketIndex-ShaTinCentreIndex;
+    internal bool HasTaiPo=>_districtReturns.Count==DistrictTours.Length;
     // The original mask is georeferenced. Only the map camera grows with the district.
     internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(_districtExtent.Grow(60)):HarbourBounds;
 
@@ -82,11 +90,9 @@ public partial class Main
     private void LoadShaTinDistrict()
     {
         LoadDistrictNetwork("sha-tin-district",TseungKwanOIndex-ShaTinCentreIndex);
-        _shaTinSectionCount=_districtSpeeds.Count;
-        _shaTinCrossingCount=_districtCrossings.Count;
-        LoadDistrictNetwork("sai-kung",PakShaWanIndex-TseungKwanOIndex+1);
-        _saiKungSectionCount=_districtSpeeds.Count-_shaTinSectionCount;
-        _saiKungCrossingCount=_districtCrossings.Count-_shaTinCrossingCount;
+        LoadDistrictNetwork("sai-kung",TaiPoMarketIndex-TseungKwanOIndex);
+        LoadDistrictNetwork("tai-po",LastDistrictIndex-TaiPoMarketIndex+1);
+        // The Kowloon package comes last: its streets are all those from here on.
         _kowloonDistrictRoadStart=HarbourRoads.Count;
         LoadDistrictNetwork(KowloonDistricts,0);
         LoadDistrictLandscape();
@@ -94,7 +100,7 @@ public partial class Main
 
     private void LoadDistrictNetwork(string area,int circuits)
     {
-        int firstRoad=HarbourRoads.Count,firstCrossing=_districtCrossings.Count;
+        int firstRoad=_districtSpeeds.Count,firstCrossing=_districtCrossings.Count;
         using var document=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{area}.json"));
         var data=document.RootElement;
         if(data.GetProperty("metadata").GetProperty("version").GetInt32()!=1 ||
@@ -159,7 +165,8 @@ public partial class Main
             _harbourRouteSources.Add(outward);
             _districtReturns.Add(back);
         }
-        GD.Print($"ANTILA_DISTRICT: {area}, {HarbourRoads.Count-firstRoad} sections, {_districtCrossings.Count-firstCrossing} grade separations, {circuits} circuits");
+        _districtParts.Add(area,(firstRoad.._districtSpeeds.Count,firstCrossing.._districtCrossings.Count));
+        GD.Print($"ANTILA_DISTRICT: {area}, {_districtSpeeds.Count-firstRoad} sections, {_districtCrossings.Count-firstCrossing} grade separations, {circuits} circuits");
     }
 
     private FreeDriveGuide BuildDistrictGuide(int drive)

@@ -53,8 +53,8 @@ public partial class Main : Node3D
         // Flags mark a check, a capture or a replay, which must not depend on what a player saved.
         Settings.Load(args.Length==0);
         var shards=args.Where(a=>a.StartsWith("--shard")).ToArray();
-        if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko" or "--shard=saikung")))
-            throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko|saikung, not "+string.Join(" ",shards));
+        if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko" or "--shard=saikung" or "--shard=taipo")))
+            throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko|saikung|taipo, not "+string.Join(" ",shards));
         bool driveMemory=args.Contains("--drive-memory");
         _profileStartup=args.Contains("--startup-memory") || driveMemory;
         StartupMemory("initial");
@@ -82,6 +82,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
         SelfTest |= args.Contains("--sai-kung-check") || args.Contains("--sai-kung-drives");
+        SelfTest |= args.Contains("--tai-po-check") || args.Contains("--tai-po-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
         SelfTest |= args.Contains("--kowloon-districts-check");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
@@ -98,14 +99,14 @@ public partial class Main : Node3D
         LoadFreeDriveStarts();
         StartupMemory("services");
         bool loadingCheck=args.Contains("--loading-check");
-        if(args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--sha-tin-district-review" or "--sai-kung-review" or "--ui-capture"))
+        if(args.All(a=>a is "--startup-memory" or "--loading-check" or "--drive-memory" or "--ui-capture" || DistrictReviews.ContainsKey(a)))
         {
             _kerbGrid=null; // Rebuild the placement lookup only when a drive starts.
             CreateHud();
             ShowScreen(AppScreen.Main);
             ReleaseStartupBuffers();
             GD.Print($"ANTILA_MENU_READY: {Routes.Count} routes, {FreeDrivePlaces.Count} free drive starts");
-            if(args.Contains("--sha-tin-district-review") || args.Contains("--sai-kung-review"))CallDeferred(MethodName.CaptureDistrict);
+            if(args.Any(DistrictReviews.ContainsKey))CallDeferred(MethodName.CaptureDistrict);
             else if(loadingCheck)CallDeferred(MethodName.RunLoadingCheck);
             else if(driveMemory)CallDeferred(MethodName.MeasureDriveMemory);
             else if(args.Contains("--ui-capture"))CallDeferred(MethodName.CaptureUi);
@@ -1018,7 +1019,7 @@ public partial class Main : Node3D
             void Check(bool ok,string message) { if(!ok)throw new Exception(message); }
             if(OS.GetCmdlineUserArgs().Contains("--map-buffer-check")){Hud.CheckMapGeometry();await CheckMapBufferBudget();QuitGame();return;}
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            // CI runs --self-test as five shards. The full run calls the same blocks; core is the rest of the cascade.
+            // CI runs --self-test as six shards. The full run calls the same blocks; core is the rest of the cascade.
             string? shard=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--shard="))?[8..];
             async System.Threading.Tasks.Task CheckShaTinSuite()
             {
@@ -1028,17 +1029,29 @@ public partial class Main : Node3D
                 await CheckShaTinRoads();
                 CheckDistrictNetwork();
                 CheckKowloonDistricts();
-                await CheckDistrictDrives();
+                await CheckDistrictDrives(DistrictDrives.ShaTin);
             }
             // The drives of Sai Kung District take two shards: Tseung Kwan O, and the four long loops of the country.
-            async System.Threading.Tasks.Task CheckSaiKungSuite(bool town=true,bool country=true)
+            async System.Threading.Tasks.Task CheckSaiKungSuite(DistrictDrives drives)
             {
-                if(country)CheckSaiKung();
-                await CheckDistrictDrives(east:true,town,country);
+                if(drives.HasFlag(DistrictDrives.SaiKungCountry))CheckSaiKung();
+                await CheckDistrictDrives(drives);
             }
-            if(shard is "harbour" or "shatin" or "tko" or "saikung")
+            async System.Threading.Tasks.Task CheckTaiPoSuite()
             {
-                await (shard=="harbour"?CheckHarbour():shard=="shatin"?CheckShaTinSuite():CheckSaiKungSuite(shard=="tko",shard=="saikung"));
+                CheckTaiPo();
+                await CheckDistrictDrives(DistrictDrives.TaiPo);
+            }
+            if(shard is not (null or "core"))
+            {
+                await (shard switch
+                {
+                    "harbour"=>CheckHarbour(),
+                    "shatin"=>CheckShaTinSuite(),
+                    "tko"=>CheckSaiKungSuite(DistrictDrives.TseungKwanO),
+                    "saikung"=>CheckSaiKungSuite(DistrictDrives.SaiKungCountry),
+                    _=>CheckTaiPoSuite()
+                });
                 GD.Print("ANTILA_SELF_TEST_SHARD_OK: "+shard);
                 QuitGame();return;
             }
@@ -1053,7 +1066,7 @@ public partial class Main : Node3D
             if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check") || OS.GetCmdlineUserArgs().Contains("--sai-kung-drives"))
             {
                 if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check"))CheckSaiKung();
-                await CheckDistrictDrives(east:true);
+                await CheckDistrictDrives(DistrictDrives.SaiKung);
                 QuitGame();return;
             }
             if(OS.GetCmdlineUserArgs().Contains("--kowloon-districts-check"))
@@ -1063,11 +1076,17 @@ public partial class Main : Node3D
                 await CheckCityJoin();
                 QuitGame();return;
             }
-            if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-drives")){await CheckDistrictDrives();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--tai-po-check") || OS.GetCmdlineUserArgs().Contains("--tai-po-drives"))
+            {
+                if(OS.GetCmdlineUserArgs().Contains("--tai-po-check"))CheckTaiPo();
+                await CheckDistrictDrives(DistrictDrives.TaiPo);
+                QuitGame();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-drives")){await CheckDistrictDrives(DistrictDrives.ShaTin);QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-district-check"))
             {
                 CheckDistrictNetwork();
-                await CheckDistrictDrives();
+                await CheckDistrictDrives(DistrictDrives.ShaTin);
                 QuitGame();return;
             }
             if(OS.GetCmdlineUserArgs().Contains("--sha-tin-check"))
@@ -1187,7 +1206,8 @@ public partial class Main : Node3D
                 if(HasShaTinDrive && OS.GetCmdlineUserArgs().Contains("--self-test"))
                 {
                     await CheckShaTinSuite();
-                    await CheckSaiKungSuite();
+                    await CheckSaiKungSuite(DistrictDrives.SaiKung);
+                    await CheckTaiPoSuite();
                 }
             }
             await CheckRoutes();

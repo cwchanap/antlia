@@ -14,7 +14,7 @@ public partial class Main
     // already rides low, give up only the road's own headroom.
     private const float RoadHeadroom=5.2f,PassageMargin=1;
     private static readonly float PassageHeight=VehicleProfile.Bus.Chase.Y+1.4f;
-    // Where the Kowloon package's roads start among the harbour roads, after those of the two districts.
+    // Where the Kowloon package's roads start among the harbour roads, after those of the other districts.
     private int _kowloonDistrictRoadStart=-1;
 
     // A span of road as the room over it: inside where a point is behind all six planes.
@@ -183,10 +183,8 @@ public partial class Main
 
     private void CheckKowloonDistricts()
     {
-        var ids=_districtSpeeds.Keys.Skip(_shaTinSectionCount+_saiKungSectionCount).ToArray();
-        var crossings=_districtCrossings.Skip(_shaTinCrossingCount+_saiKungCrossingCount).ToArray();
-        if(!HasSaiKung || ids.Length!=1477 || crossings.Length!=722)throw new Exception("Incomplete Kowloon district streets");
-        CheckDistrictRoads(ids,crossings,
+        CheckDistrictSize(KowloonDistricts,1477,722);
+        CheckDistrictRoads(KowloonDistricts,
             new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),596)},180892,flatCity:true);
         GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");
         CheckBareDeckEdges();

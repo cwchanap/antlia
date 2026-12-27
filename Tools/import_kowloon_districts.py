@@ -4,7 +4,7 @@ Bake Sha Tin and Sai Kung first: these districts join their roads.
 """
 import json
 
-from shapely.geometry import LineString, MultiLineString, Polygon
+from shapely.geometry import MultiLineString, Polygon
 
 import district_ground as ground
 import district_network as network
@@ -46,13 +46,6 @@ PARK_WALK = MultiLineString([[(-80, -430), (-145, -520), (-180, -660), (-328, -7
                              [(-45, -534.2), (-117.4, -481.8)], [(-56.4, -709.2), (-180, -660)]])
 
 
-def baked_roads(name):
-    """The roads of one district package at their game heights, with TD's levels."""
-    levels = {r[0]: r[4] for r in ground.read(name+"-source")["roads"]}
-    return {r["id"]: network.Kept(network.points_line(r["points"]), r["width"], levels[r["id"]], r["deck"], int(r["one_way"]))
-            for r in ground.read(name)["roads"]}
-
-
 def authored_city_roads():
     """The cross-harbour sections that the game holds under their source id."""
     features = json.loads((ground.DATA / "cross-harbour-source.geojson").read_bytes())["features"]
@@ -75,7 +68,7 @@ def nathan_roads():
 
 def kept():
     return (nathan_roads() | authored_city_roads() | network.kowloon_roads() | tai_wai_roads()
-            | baked_roads("sha-tin-district") | baked_roads("sai-kung"))
+            | network.baked_roads("sha-tin-district") | network.baked_roads("sai-kung"))
 
 
 def bus_route_roads():
@@ -96,7 +89,7 @@ def area():
     source["roads"] = [row for row in source["roads"] if row[0] not in OMITTED]
     for row in source["roads"]:
         row[4] = LEVELS.get(row[0], row[4])
-    return network.Area(source, kept(), start=0, beyond=tuple(LineString(p) for p in source["beyond"]), loose=90, widths=NARROWED, flush=FLUSH,
+    return network.Area(source, kept(), start=0, exits=tuple(p for ends in source["beyond"] for p in ends), loose=90, widths=NARROWED, flush=FLUSH,
                         adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()), closed=CLOSED)
 
 
@@ -113,7 +106,7 @@ def main():
     buildings = [row for row in ground.pinned("kowloon-districts-building-source", SOURCES)["buildings"]
                  if Polygon(row[4][0]).distance(PARK_WALK) > 2]
     scenery = compile_scenery(
-        table["roads"], district.kept, buildings,
+        table["roads"], district, buildings,
         within=lambda point: any(o.contains(point) for o in outlines), promenades=(), hillside=(),
         land=dict(sites=landscape["sites"], sports=landscape["sports"], footbridges=[]), occupied=ground.buildings().geometries)
     network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery, check)

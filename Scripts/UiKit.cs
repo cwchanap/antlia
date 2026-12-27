@@ -8,7 +8,7 @@ public sealed class UiKit
     // A printed transit map: white paper, black ink and a few line colours.
     public static readonly Color Paper=new("f6f7f4"),Ink=new("16181d"),Muted=new("5b6470"),Pending=new("c9ced6"),
         Hairline=new("dde1e7"),Road=new("d5dae1"),Sea=new("cfe8f5"),Pale=new("e9ecf0"),Red=new("e2231a"),Blue=new("0b6bd3"),
-        Green=new("00954c"),Yellow=new("ffc20e"),Purple=new("8e44ad"),Orange=new("d9730d");
+        Green=new("00954c"),Yellow=new("ffc20e"),Purple=new("8e44ad"),Orange=new("d9730d"),Teal=new("0097a7");
     // The back button of every screen with a header, for the controls and the drawn screens alike.
     public static readonly Rect2 BackButton=new(40,32,64,64);
     // Cabin has no Chinese and few arrows; those come from the system.

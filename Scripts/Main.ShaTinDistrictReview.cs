@@ -1,17 +1,89 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
 public partial class Main
 {
+    // What one district's review saves: the picker, the guided launches and their maps, then streets, signs, a tunnel and views.
+    private sealed record DistrictReview(string Folder,(Key Key,string File,string Place)[] Starts,
+        (string File,string Road,float Station)[] Streets,(string File,string Sign)[] Signs,
+        (string File,string Approach,string[] Bore)? Tunnel,(string File,Vector3 Eye,Vector3 Aim)[] Views);
+
+    private static readonly Dictionary<string,DistrictReview> DistrictReviews=new()
+    {
+        ["--sha-tin-district-review"]=new("sha-tin-district",
+            new[]{(Key.F5,"sha-tin-centre","Sha Tin Centre"),(Key.F6,"fo-tan","Fo Tan"),(Key.F7,"university","University Station"),
+                (Key.F8,"ma-on-shan","Ma On Shan"),(Key.F9,"tai-wai","Tai Wai")},
+            new[]{("town-bridge","TD_60560",120f),("tolo-crossing","TD_61208",245)},
+            Array.Empty<(string,string)>(),
+            ("bypass","TD_60599",new[]{"TD_62662","TD_62328"}),
+            new (string,Vector3,Vector3)[]{
+                ("shing-mun-river",new(1770,152,-9130),new(2220,0,-9675)),
+                ("racecourse",new(2853,315,-10833),new(3538,0,-11542)),
+                ("science-park",new(4510,146,-13630),new(4150,8,-14302)),
+                ("ma-on-shan-waterfront",new(5480,154,-15010),new(6240,12,-14504))}),
+        ["--sai-kung-review"]=new("sai-kung",
+            new[]{(Key.F1,"tseung-kwan-o","Tseung Kwan O"),(Key.F2,"hang-hau","Hang Hau"),(Key.F3,"tiu-keng-leng","Tiu Keng Leng"),
+                (Key.F4,"po-lam","Po Lam"),(Alt|Key.Key1,"sai-kung-town","Sai Kung Town"),(Alt|Key.Key2,"hkust","HKUST"),
+                (Alt|Key.Key3,"pak-tam-chung","Pak Tam Chung"),(Alt|Key.Key4,"pak-sha-wan","Pak Sha Wan")},
+            new[]{("cross-bay-deck","TD_278115",422f),("hill-road","TD_101969",265),
+                ("po-yap-road","TD_100649",64),("sheung-ning-road","TD_100300",72),("kowloon-connection","TD_100358",68)},
+            new[]{("po-ning-road","PoNingEast"),("sau-mau-ping-road","SauMauPingEast"),
+                ("sai-sha-turn","SaiShaTurn"),("wong-shek-turn","WongShekTurn"),("hirams-fork","HiramsFork"),("hkust-turn","HkustTurn")},
+            ("highway","TD_278108",new[]{"TD_278109"}),
+            new (string,Vector3,Vector3)[]{
+                ("tong-yin-street",new(8500,60,-832),new(8590,-2,-797)),
+                ("cross-bay-link",new(9460,78,534),new(9275,10,240)),
+                ("bridge-turn",new(9926,29,284),new(9960,0,327)),
+                ("junk-bay",new(9800,237,1120),new(9000,18,-1150)),
+                ("town-centre",new(9190,216,-711),new(9040,25,-1510)),
+                ("hang-hau-centre",new(9875,185,-1980),new(9510,10,-2520)),
+                ("po-lam-valley",new(7765,255,-3560),new(8750,12,-2970)),
+                ("sai-kung-waterfront",new(10900,45,-9350),new(10350,8,-9800)),
+                ("port-shelter",new(9900,260,-8900),new(11200,0,-10300)),
+                ("hirams-highway",new(9180,55,-7620),new(8960,3,-7730)),
+                ("hkust",new(9750,210,-4450),new(9250,95,-4800)),
+                ("clear-water-bay-beach",new(12350,90,1150),new(11800,12,850)),
+                ("clear-water-bay-peninsula",new(13100,380,1700),new(12100,72,-300)),
+                ("tai-mong-tsai-road",new(11700,70,-10550),new(11150,5,-11000)),
+                ("pak-tam-chung",new(15250,90,-11300),new(15600,3,-11700)),
+                ("wong-shek",new(17150,60,-15420),new(16900,3,-15560)),
+                ("high-island-reservoir",new(21000,220,-7200),new(20550,40,-7600)),
+                ("fei-ngo-shan",new(4900,480,-7000),new(3400,0,-4300)),
+                ("tseung-kwan-o-tunnel",new(7266,67,-2473),new(7308,61,-2501)),
+                ("lam-tin-tunnel",new(8357,10,-204),new(8321,4,-239))}),
+        ["--tai-po-review"]=new("tai-po",
+            new[]{(Alt|Key.Key5,"tai-po-market","Tai Po Market"),(Alt|Key.Key6,"tai-mei-tuk","Tai Mei Tuk"),
+                (Alt|Key.Key7,"tai-wo","Tai Wo"),(Alt|Key.Key8,"pak-shek-kok","Pak Shek Kok")},
+            new[]{("ting-kok-road","TD_58919",300f),("tolo-highway","TD_61734",500),("fanling-highway","TD_59714",600),
+                ("lam-kam-road","TD_58477",500),("brides-pool-road","TD_62981",1300),("hoi-ha-road","TD_62046",1700)},
+            new[]{("tai-mei-tuk-sign","TaiMeiTukEast"),("science-park-sign","TaiPoSciencePark"),("fanling-sign","TaiWoNorth"),
+                ("brides-pool-sign","BridesPool"),("sha-tin-sign","FanlingSouth")},
+            null,
+            new (string,Vector3,Vector3)[]{
+                ("town-centre",new(560,260,-16700),new(-250,10,-17450)),
+                ("lam-tsuen-river",new(700,120,-17250),new(-150,0,-17480)),
+                ("industrial-estate",new(2500,260,-17500),new(1450,0,-18200)),
+                ("tolo-interchange",new(1000,230,-16150),new(250,5,-16850)),
+                ("tai-mei-tuk-village",new(6650,130,-19250),new(6050,5,-19750)),
+                ("plover-cove-dam",new(6100,160,-19150),new(7300,5,-18300)),
+                ("plover-cove-reservoir",new(5700,420,-20100),new(9000,0,-18900)),
+                ("brides-pool",new(7100,170,-20900),new(7400,20,-21500)),
+                ("lam-tsuen-valley",new(-3000,330,-17100),new(-4200,60,-16600)),
+                ("fanling-highway-north",new(-1500,300,-20900),new(-2400,20,-21400)),
+                ("pak-shek-kok-waterfront",new(4250,170,-15450),new(3500,5,-14900)),
+                ("hoi-ha",new(15900,200,-18500),new(15300,5,-17850))})
+    };
+
     private async void CaptureDistrict()
     {
         try
         {
-            bool east=OS.GetCmdlineUserArgs().Contains("--sai-kung-review");
+            var review=DistrictReviews[OS.GetCmdlineUserArgs().First(DistrictReviews.ContainsKey)];
             if(DisplayServer.GetName()=="headless")throw new Exception("District captures require a rendered viewport");
-            string folder=ProjectSettings.GlobalizePath(east?"res://evidence/sai-kung":"res://evidence/sha-tin-district");
+            string folder=ProjectSettings.GlobalizePath("res://evidence/"+review.Folder);
             System.IO.Directory.CreateDirectory(folder);
             int count=0;
             void Press(Key key,bool shift=false)
@@ -36,37 +108,27 @@ public partial class Main
             }
             SelfTest=true;
             ShowScreen(AppScreen.Routes);
-            if(east)await Save("drive-select");
+            await Save("drive-select");
             ShowScreen(AppScreen.FreeDrive);
-            string first=east?"Tseung Kwan O":"Sha Tin Centre";
+            string first=review.Starts[0].Place;
             for(int i=0;i<FreeDrivePlaces.Count && FreeDrivePlaces[FreeDrivePlace]!=first;i++)Press(Key.Left);
             if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces[FreeDrivePlace]!=first || Bus!=null)
                 throw new Exception("Expected a cold start at "+first);
             await Save("picker-game");
-            if(east)
-            {
-                string[] others={"hang-hau","tiu-keng-leng","po-lam","sai-kung-town","hkust","pak-tam-chung","pak-sha-wan"};
-                foreach(string name in others)
-                {
-                    Press(Key.Right);await Save(name+"-picker");
-                }
-                for(int i=0;i<others.Length;i++)Press(Key.Left);
-            }
-            Press(east?Key.F1:Key.F5);
+            foreach(var (_,file,_) in review.Starts[1..]){Press(Key.Right);await Save(file+"-picker");}
+            for(int i=1;i<review.Starts.Length;i++)Press(Key.Left);
+            Press(review.Starts[0].Key);
             while(IsLoading)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(Bus==null || !HarbourDrive)throw new Exception("District drive did not load");
             SetProcess(false);SetPhysicsProcess(false);
             UpdateCamera(1,true);
-            if(east)await Save("tseung-kwan-o-launch",showNotice:true);
-            await Save(east?"tseung-kwan-o-cab":"sha-tin-cab");
+            await Save(review.Starts[0].File+"-launch",showNotice:true);
+            await Save(review.Starts[0].File+"-cab");
             Press(Key.M);await Save("local-map");
             Press(Key.Enter);await Save("circuit");
             Press(Key.M);Press(Key.M,true);await Save("overview");Press(Key.M);
             Camera.Far=5100;
-            var starts=east?new[]{(Key.F1,"tseung-kwan-o"),(Key.F2,"hang-hau"),(Key.F3,"tiu-keng-leng"),(Key.F4,"po-lam"),
-                    (Alt|Key.Key1,"sai-kung-town"),(Alt|Key.Key2,"hkust"),(Alt|Key.Key3,"pak-tam-chung"),(Alt|Key.Key4,"pak-sha-wan")}:
-                new[]{(Key.F5,"sha-tin-centre"),(Key.F6,"fo-tan"),(Key.F7,"university"),(Key.F8,"ma-on-shan"),(Key.F9,"tai-wai")};
-            foreach(var (key,name) in starts)
+            foreach(var (key,name,_) in review.Starts)
             {
                 ShowScreen(AppScreen.FreeDrive);Press(key);Bus.SetPaused(true);
                 if(key==Key.F2)
@@ -76,17 +138,14 @@ public partial class Main
                 SetCab(false);
                 UpdateCamera(1,true);UpdateKowloonAreaCameraFog();
                 await Save(name);
-                if(key!=starts[0].Item1)
+                if(key!=review.Starts[0].Key)
                 {
                     Press(Key.M);Press(Key.Enter);await Save(key==Key.F9?"district-loop":name+"-guide");Press(Key.M);
                 }
             }
             Hud.Visible=false;
             Camera.Fov=60;
-            var streets=east?new[]{("cross-bay-deck","TD_278115",422),("hill-road","TD_101969",265),
-                    ("po-yap-road","TD_100649",64),("sheung-ning-road","TD_100300",72),("kowloon-connection","TD_100358",68)}:
-                new[]{("town-bridge","TD_60560",120),("tolo-crossing","TD_61208",245)};
-            foreach(var (name,id,station) in streets)
+            foreach(var (name,id,station) in review.Streets)
             {
                 var road=HarbourRoads[_harbourRoadIndex[id]];
                 var at=GradeReviewPoint(road.Points,station);
@@ -100,55 +159,23 @@ public partial class Main
                 await Save(name);
             }
             Bus.Model.Visible=false;
-            if(east)
+            // Read the bilingual boards from a bus lane, including any intervening streetlights or trees.
+            foreach(var (name,node) in review.Signs)
             {
-                // Read the bilingual boards from a bus lane, including any
-                // intervening streetlights or trees.
-                foreach(var (name,node) in new[]{("po-ning-road","PoNingEast"),("sau-mau-ping-road","SauMauPingEast"),
-                    ("sai-sha-turn","SaiShaTurn"),("wong-shek-turn","WongShekTurn"),("hirams-fork","HiramsFork"),("hkust-turn","HkustTurn")})
-                {
-                    var sign=GetNode<Node3D>("KowloonAreaWayfinding/"+node).GlobalTransform;
-                    var eye=sign*new Vector3(5.7f,2.3f,23);
-                    PrepareWorldAt(eye);
-                    Camera.Position=eye;Camera.LookAt(sign*new Vector3(5.7f,2.1f,-3));UpdateKowloonAreaCameraFog();
-                    await Save(name);
-                }
+                var sign=GetNode<Node3D>("KowloonAreaWayfinding/"+node).GlobalTransform;
+                var eye=sign*new Vector3(5.7f,2.3f,23);
+                PrepareWorldAt(eye);
+                Camera.Position=eye;Camera.LookAt(sign*new Vector3(5.7f,2.1f,-3));UpdateKowloonAreaCameraFog();
+                await Save(name);
             }
-            var bore=east?SourcePath("TD_278109"):SourcePath("TD_62662","TD_62328");
-            var approach=SourcePath(east?"TD_278108":"TD_60599");
-            var outside=GradeReviewPoint(approach,approach.Zip(approach.Skip(1),(a,b)=>a.DistanceTo(b)).Sum()-24);
-            var inside=GradeReviewPoint(bore,84);
-            var views=east?new (string,Vector3,Vector3)[]{
-                ("highway-entrance",outside+Vector3.Up*2.5f,bore[2]+Vector3.Up*3.3f),
-                ("highway-interior",inside+Vector3.Up*2.5f,GradeReviewPoint(bore,118)+Vector3.Up*2.4f),
-                ("tong-yin-street",new(8500,60,-832),new(8590,-2,-797)),
-                ("cross-bay-link",new(9460,78,534),new(9275,10,240)),
-                ("bridge-turn",new(9926,29,284),new(9960,0,327)),
-                ("junk-bay",new(9800,237,1120),new(9000,18,-1150)),
-                ("town-centre",new(9190,216,-711),new(9040,25,-1510)),
-                ("hang-hau-centre",new(9875,185,-1980),new(9510,10,-2520)),
-                ("po-lam-valley",new(7765,255,-3560),new(8750,12,-2970)),
-                ("sai-kung-waterfront",new(10900,45,-9350),new(10350,8,-9800)),
-                ("port-shelter",new(9900,260,-8900),new(11200,0,-10300)),
-                ("hirams-highway",new(9180,55,-7620),new(8960,3,-7730)),
-                ("hkust",new(9750,210,-4450),new(9250,95,-4800)),
-                ("clear-water-bay-beach",new(12350,90,1150),new(11800,12,850)),
-                ("clear-water-bay-peninsula",new(13100,380,1700),new(12100,72,-300)),
-                ("tai-mong-tsai-road",new(11700,70,-10550),new(11150,5,-11000)),
-                ("pak-tam-chung",new(15250,90,-11300),new(15600,3,-11700)),
-                ("wong-shek",new(17150,60,-15420),new(16900,3,-15560)),
-                ("high-island-reservoir",new(21000,220,-7200),new(20550,40,-7600)),
-                ("fei-ngo-shan",new(4900,480,-7000),new(3400,0,-4300)),
-                ("tseung-kwan-o-tunnel",new(7266,67,-2473),new(7308,61,-2501)),
-                ("lam-tin-tunnel",new(8357,10,-204),new(8321,4,-239))
-            }:new (string,Vector3,Vector3)[]{
-                ("bypass-entrance",outside+Vector3.Up*2.5f,bore[2]+Vector3.Up*3.3f),
-                ("bypass-interior",inside+Vector3.Up*2.5f,GradeReviewPoint(bore,118)+Vector3.Up*2.4f),
-                ("shing-mun-river",new(1770,152,-9130),new(2220,0,-9675)),
-                ("racecourse",new(2853,315,-10833),new(3538,0,-11542)),
-                ("science-park",new(4510,146,-13630),new(4150,8,-14302)),
-                ("ma-on-shan-waterfront",new(5480,154,-15010),new(6240,12,-14504))
-            };
+            var views=review.Views.ToList();
+            if(review.Tunnel is var (tunnel,ahead,lining))
+            {
+                var bore=SourcePath(lining);var approach=SourcePath(ahead);
+                var outside=GradeReviewPoint(approach,approach.Zip(approach.Skip(1),(a,b)=>a.DistanceTo(b)).Sum()-24);
+                views.Add((tunnel+"-entrance",outside+Vector3.Up*2.5f,bore[2]+Vector3.Up*3.3f));
+                views.Add((tunnel+"-interior",GradeReviewPoint(bore,84)+Vector3.Up*2.5f,GradeReviewPoint(bore,118)+Vector3.Up*2.4f));
+            }
             foreach(var (name,eye,aim) in views)
             {
                 PrepareWorldAt(eye);

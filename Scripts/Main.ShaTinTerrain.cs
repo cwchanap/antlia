@@ -62,7 +62,7 @@ public partial class Main
 
     // The selector profiles the original Lion Rock and Tai Wai roads on this survey.
     private HeightGrid? _lionRockSurvey;
-    // The baked ground of both districts, and a copy that the game seats under roads and buildings.
+    // The baked ground of the hilly districts, and a copy that the game seats under roads and buildings.
     private HeightGrid? _districtGround,_builtGround;
     private Vector2 _shaTinTerrainOrigin=>_builtGround!.Origin;
     private float _shaTinTerrainStep=>_builtGround!.Step;
@@ -117,6 +117,7 @@ public partial class Main
         // Defer all models until the first drive.
         using var district=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sha-tin-district-scenery.json"));
         using var east=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sai-kung-scenery.json"));
+        using var north=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/tai-po-scenery.json"));
         using var kowloon=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{KowloonDistricts}-scenery.json"));
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
@@ -132,6 +133,7 @@ public partial class Main
         BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
         BuildDistrictScenery(district.RootElement,"Sha Tin");
         BuildDistrictScenery(east.RootElement,"Sai Kung");
+        BuildDistrictScenery(north.RootElement,"Tai Po");
         BuildDistrictScenery(kowloon.RootElement,"Kowloon",flatCity:true);
         BuildTownFootbridges();
         BuildCrossBayLink();

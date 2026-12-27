@@ -4,7 +4,7 @@ import shapely as sh
 
 import district_ground as ground
 
-NETWORKS = ("sha-tin-district", "sai-kung")
+NETWORKS = ("sha-tin-district", "sai-kung", "tai-po")
 BLOCK = 40*ground.STEP  # largest piece of water, in whole cells
 
 
@@ -28,16 +28,23 @@ def shape_ground():
     high, low = ground.road_limits(baked_roads())
     fixed = (ground.weights() == 0) | sh.contains_xy(ground.sea(), x, z)
     height = np.where(fixed, natural, np.minimum(np.maximum(natural, low), high))
+    corners, squares = sh.points(x, z)[:-1, :-1], sh.box(x[:-1, :-1], z[:-1, :-1], x[1:, 1:], z[1:, 1:])
     reservoirs = {}
     for ident, (area, surface) in ground.reservoirs().items():
         # Where a road passes below the water, a dam along the terrain cells keeps the two apart.
         shore = surface + .04
         dry = high < shore
         cells = dry[:-1, :-1] | dry[:-1, 1:] | dry[1:, :-1] | dry[1:, 1:]
+        # So does the dam of Plover Cove between the reservoir and the sea.
+        beside = np.zeros_like(cells)
+        beside[sh.dwithin(area.envelope, corners, 2*ground.STEP)] = True
+        beside[beside] = sh.dwithin(area, corners[beside], 2*ground.STEP)
+        beside[beside] = sh.intersects(ground.sea(), squares[beside])
+        cells |= beside
         west, north = x[:-1, :-1][cells], z[:-1, :-1][cells]
         area = area.difference(sh.union_all(sh.box(west, north, west+ground.STEP, north+ground.STEP)))
         height[sh.contains_xy(area, x, z)] = shore
-        rim = sh.dwithin(area, sh.points(x, z), 1.5*ground.STEP) & ~dry
+        rim = sh.dwithin(area, sh.points(x, z), 1.5*ground.STEP) & ~dry & ~sh.contains_xy(ground.sea(), x, z)
         height[rim] = np.maximum(height[rim], shore)
         reservoirs[ident] = area, surface
     return height, reservoirs
@@ -73,9 +80,7 @@ def water_pieces(area):
 
 def coast_lines():
     """Shorelines for the map, without the edges where the survey stops."""
-    x0, z0, x1, z1 = ground.landscape()["metadata"]["bounds_m"]
-    # No sea was surveyed where the retained harbour is (fetch_district_survey.landscape_extract).
-    frame = sh.box(x0, z0, x1, z1).difference(sh.box(x0, -5000, 5760, z1)).exterior
+    frame = ground.surveyed(ground.landscape()["metadata"]["bounds_m"]).exterior
     # Close the hairline slits in the survey, which would draw as coast across open water.
     sea = ground.sea().buffer(.1, join_style="mitre").buffer(-.1, join_style="mitre")
     lines = sh.get_parts(sh.line_merge(sea.boundary.difference(frame.buffer(.2))))

@@ -1,4 +1,4 @@
-"""Natural ground and water of the two districts on one 32 m grid, eased down to the retained flat city."""
+"""Natural ground and water of the districts on one 32 m grid, eased down to the retained flat city."""
 import argparse
 from functools import cache
 from hashlib import sha256
@@ -21,6 +21,7 @@ DATA = ROOT / "Data"
 STEP = 32
 UNDER_CITY = -.16
 WATERLINE = .025
+NOTCH = (-3904, -11808)  # the map ends west and south of here: only Tai Po District reaches further west
 RIM = 900  # the hills run out over this distance from the edge of the map
 SEA_BED = .07  # under open water, where the game leaves the ground out
 VERGE = 5  # metres beside a road that the game keeps below its surface
@@ -29,8 +30,8 @@ WALL = 6  # tallest retaining wall below an embankment
 CUTTING, BANK = 1.1, .65  # steepest slopes above and below a road
 SHORE = (0, 20, 150), (0, 5, 135)  # tallest land by the distance from the water, in metres
 SOURCES = {
-    "district-elevation-source": "edac81f04311456ff01bb6df0cea76333c92abded838e2f902cb61aee7962ffe",
-    "district-landscape-source": "e02f9ff8190c15e8f5bff4fbb3abe34cd1a7cc2ac0e5ae68bb4dd81c62363770",
+    "district-elevation-source": "1ac8e5d3e51124c52d00cc60158fc80dfc1839a653fde7bf55ad1217cad6c2e0",
+    "district-landscape-source": "bb0817269c64deb02a25a300d57810b6fb25f290e21bf176409374c43554206b",
 }
 # Roads that climb out of the flat city, with the share of the surveyed relief they can reach by each point.
 # The hills beside them rise at the same rate, so that they need no canyons or viaducts.
@@ -106,6 +107,12 @@ def polygons(rows):
 @cache
 def landscape():
     return pinned("district-landscape-source", SOURCES)
+
+
+def surveyed(bounds):
+    """The part of the grid with a survey of its own: neither the retained harbour, which ends at Lei Yue Mun, nor the notch."""
+    x0, z0, x1, z1 = bounds
+    return sh.box(*bounds).difference(sh.union_all([sh.box(x0, -5000, 5760, z1), sh.box(x0, NOTCH[1], NOTCH[0], z1)]))
 
 
 @cache
@@ -224,6 +231,7 @@ def relief_weight(x, z):
     # Kwun Tong Road leaves the retained city for Lam Tin ahead of the hills. Its dry surroundings stay flat.
     flat = (x > 5670) & (x <= 5888) & (z > -2752) & (z <= -416)
     weight[flat] = np.maximum(weight[flat], 1e-6)
+    weight[(x < NOTCH[0]) & (z > NOTCH[1])] = 0
     return weight
 
 
@@ -241,7 +249,8 @@ def weights():
 def relief():
     """Surveyed hills eased down to the city and to the edge of the map. The scale matches the original Lion Rock terrain."""
     x, z = lattice()
-    rim = np.minimum.reduce((x-x[0, 0], x[0, -1]-x, z-z[0, 0], z[-1, 0]-z))
+    notch = np.hypot(np.maximum(0, x-NOTCH[0]), np.maximum(0, NOTCH[1]-z))
+    rim = np.minimum.reduce((x-x[0, 0], x[0, -1]-x, z-z[0, 0], z[-1, 0]-z, notch))
     # The hills start just below the city, and elsewhere at the level of the coast.
     city = sh.dwithin(city_ground(), sh.points(x, z), 2*STEP)
     base = np.where(city | (weights() == 0), UNDER_CITY, .04)

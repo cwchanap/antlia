@@ -1,4 +1,4 @@
-"""Refresh the pinned government extracts for Sha Tin, Sai Kung and the terrain around them.
+"""Refresh the pinned government extracts for Sha Tin, Sai Kung, Tai Po and the terrain around them.
 
 This is the only district tool that needs the network. The importers rebuild the game data
 offline from the extracts it writes. Pass the folder with the six TD route archives, and a
@@ -23,7 +23,7 @@ from pyproj import Transformer
 import shapely as sh
 from shapely.geometry import LineString, Polygon
 
-from district_ground import city_ground
+from district_ground import NOTCH, city_ground, surveyed
 from import_map import ROOT, local
 
 DATA = ROOT / "Data"
@@ -35,11 +35,11 @@ BASEMAP = "https://ginfo.cedd.gov.hk/server/rest/services/Basemap/MapServer/{}/q
 ARCHIVES = "https://static.data.gov.hk/td/road-network-v2/{}.kmz"
 TERMS = dict(terms="https://portal.csdi.gov.hk/csdi-webpage/doc/TNC", source_crs="EPSG:2326", origin_wgs84=[114.17232, 22.295])
 
-ROAD_WINDOW = (830500, 814000, 858000, 836000)
-GROUND_WINDOW = (831700, 813100, 857500, 835200)
-GRID = (-3904, -17664, 21504, 4096)  # the terrain grid in game metres
+ROAD_WINDOW = (828500, 814000, 858000, 840700)
+GROUND_WINDOW = (827400, 813100, 857500, 842900)
+GRID = (-8000, -25344, 21504, 4096)  # the terrain grid in game metres
 
-# Sections outside the two districts that join them to the retained city, in reviewed groups.
+# Sections outside a district that join it to the retained city, in reviewed groups.
 # Shatin Pass Road crosses the boundary, but its only ways out are on the Sai Kung side.
 SHATIN_PASS = {163844, 163851}
 LINKS = {
@@ -48,6 +48,9 @@ LINKS = {
         "Tate's Cairn Tunnel": {103498, 103711, 103499, 103947, 103496, 103709, 102960},
         "Shing Mun Tunnels": {59659, 56944, 261307, 57636, 58271, 58648, 58152, 58741, 58272, 296288, 261303,
                               56775, 57382, 57250, 56847, 57797, 57825, 59477},
+        # just inside Tai Po District, between ends that have to keep to one height
+        "Tai Po Kau": {61918, 278747},
+        "Cheung Tai Road": {165077, 165078, 165080},
     },
     "sai-kung": {
         "Sau Mau Ping Road and Po Lam Road": {
@@ -71,10 +74,20 @@ LINKS = {
                          282449, 282486, 295907, 282437, 276171, 295976, 282566, 282569, 282568, 295969, 295970, 276195,
                          276196, 276194, 62175, 297216, 62206, 62205, 62532, 60817, 276045, 276048, 62050, 281263, 61007,
                          295989, 62516, 282447, 295992, 282446, 295908, 282435, 282434, 61125, 282567, 295967, 60938,
-                         62876, 60475, 295950, 60466, 62850, 296030, 60454, 60464, 61461, 60801, 62849, 62493, 61836},
+                         62876, 60475, 295950, 60466, 62850, 296030, 60454, 60464, 61461, 60801, 62849, 62493, 61836,
+                         # between its two carriageways, so that these keep to one height
+                         61500, 62174, 62729, 275996, 276001, 276032, 276036, 276044, 276049, 276065, 276170, 282436, 282438, 282448,
+                         282450, 295965, 295966, 295971, 295990},
+    },
+    # Where Fanling Highway turns round, just over the boundary with North District.
+    "tai-po": {
+        "Wo Hop Shek Interchange": {296077, 57120, 58391, 58946, 58923, 59375, 59237, 59692, 273723, 273705, 57914, 59870, 263442,
+                                    296041},
     },
 }
-AREAS = {"sha-tin-district": "ST", "sai-kung": "SK"}
+AREAS = {"sha-tin-district": "ST", "sai-kung": "SK", "tai-po": "TP"}
+# The two bores of Lung Shan Tunnel start in Tai Po District and lie almost wholly in North District, which has no survey yet.
+BEYOND = {263002, 263009}
 # Nine mall footbridges over Po Yap Road and in Hang Hau.
 FOOTBRIDGES = {2132, 2563, 3928, 3929, 3933, 3934, 3937, 3941, 3984}
 SHING_MUN_CHANNEL = 41875
@@ -90,7 +103,7 @@ def fetch(url, cache):
     key = cache and cache / sha256(url.encode()).hexdigest()[:24]
     if key and key.with_suffix(".json").exists() and key.with_suffix(".meta").exists():
         return json.loads(key.with_suffix(".json").read_bytes()), json.loads(key.with_suffix(".meta").read_text())
-    for attempt in range(6):
+    for attempt in range(16):  # the basemap server refuses about every second query
         try:
             with urlopen(Request(url, headers={"User-Agent": "map-survey-client"}), timeout=120) as response:
                 body = response.read()
@@ -99,9 +112,9 @@ def fetch(url, cache):
                 raise ValueError(str(data["error"])[:300])
             break
         except (OSError, ValueError):
-            if attempt == 5:
+            if attempt == 15:
                 raise
-            time.sleep(2 * (attempt+1))
+            time.sleep(min(2 * (attempt+1), 10))
     receipt = dict(retrieved_utc=datetime.now(timezone.utc).isoformat(), sha256=sha256(body).hexdigest())
     if key:
         key.with_suffix(".json").write_bytes(body)
@@ -184,7 +197,7 @@ def retained_buildings():
 
 
 def road_extracts(td, cache):
-    """Split the TD sections between the two districts, with their turn, access and speed records."""
+    """Split the TD sections between the districts, with their turn, access and speed records."""
     found, boundary_receipt = layer(DISTRICTS, ["AREA_CODE"], cache)
     districts = {f["attributes"]["AREA_CODE"]: polygon(f["geometry"]) for f in found}
     found, road_receipt = layer(CENTRELINES, ["ROUTE_ID", "STREET_ENAME", "STREET_CNAME", "ELEVATION", "TRAVEL_DIRECTION"],
@@ -201,7 +214,7 @@ def road_extracts(td, cache):
     retained, chosen = retained_ids(), {}
     taken = retained.union(*links.values())
     for area, code in AREAS.items():
-        inside = {i for i, (_, line) in sections.items() if line.intersects(districts[code])}
+        inside = {i for i, (_, line) in sections.items() if line.intersects(districts[code])} - BEYOND
         chosen[area] = (inside - taken) | links[area]
         taken |= chosen[area]
     movements = [[int(a["TURN_ID"]), *(int(a[f"Edge{i}FID"]) for i in range(1, 9) if a[f"Edge{i}FID"].isdigit())]
@@ -256,11 +269,12 @@ def building_extracts(districts, sections, cache):
     home = {area: sh.contains(districts[code], centres) for area, code in AREAS.items()}
     for area in AREAS:
         links = sh.union_all([sections[i][1] for ids in LINKS[area].values() for i in ids])
-        beside = sh.dwithin(centres, links, LINK_SCENERY)
+        # Sai Sha Road runs through Tai Po District, and Sai Kung keeps what stands beside it.
+        beside = sh.dwithin(centres, links, LINK_SCENERY) & ~home["sha-tin-district"] & ~home["sai-kung"]
         if area == "sai-kung":
             beside |= sh.contains(sh.box(*BACKDROP), centres)
         rows = []
-        for index in np.flatnonzero((home[area] | beside & ~np.any(list(home.values()), axis=0)) & ~taken):
+        for index in np.flatnonzero((home[area] | beside) & ~taken):
             taken[index] = True
             a, outlines = found[index]["attributes"], [game_xz(r) for r in found[index]["geometry"]["rings"]]
             if a["BuildingID"] in estate:
@@ -295,7 +309,7 @@ def elevation_extract(cache):
                        if f["attributes"]["HEIGHTVALUE"]])  # a few unmeasured spots read zero
     controls = np.vstack((vertices[order[first]], ground))
     x, z = game_xz(controls).T
-    controls = controls[(x > 5600) | (z < -4000)]  # The retained city is flat.
+    controls = controls[((x > 5600) | (z < -4000)) & ((x > NOTCH[0]) | (z < NOTCH[1]))]  # The retained city is flat.
     controls = np.unique(np.round((controls - (830000, 810000, 0))*10).astype(int), axis=0)
     return dict(metadata=dict(version=1, provider="Lands Department via CEDD Basemap, HKSAR Government", **TERMS,
                               contour=contour_receipt, ground=spot_receipt,
@@ -312,9 +326,7 @@ def landscape_extract(districts, sections, cache):
                                              maxAllowableOffset=offset)
         return [(f["attributes"], sh.transform(sh.make_valid(polygon(f["geometry"])), game_xz)) for f in found]
 
-    # The retained harbour ends at Lei Yue Mun.
-    x0, z0, x1, z1 = GRID
-    grid = sh.box(*GRID).difference(sh.box(x0, -5000, 5760, z1))
+    grid = surveyed(GRID)
     hydro = features(408, ["HYDROPOLYGONID", "HYDROPOLYGONTYPE"], "SHAPE_Area>10000", .25)
     channel = next(area for a, area in hydro if a["OBJECTID"] == SHING_MUN_CHANNEL)
     sea = sh.union_all([channel, *(area for _, area in features(411, ["SHAPE_Area"], "1=1", .25))]).intersection(grid)
@@ -323,7 +335,7 @@ def landscape_extract(districts, sections, cache):
     # The parks layer repeats the village enclaves as one feature. Take them out of the parks around them.
     parks = {a["OBJECTID"]: (a["CODE"], area) for a, area in features(517, ["NAME", "CODE"], "1=1", 1.5, 250)}
     enclaves = sh.union_all([area for code, area in parks.values() if code == "EXC"])
-    # Courts and gardens are laid out in the two districts, along Sai Sha Road between them, and east of Kwun Tong.
+    # Courts and gardens are laid out in the districts, along Sai Sha Road between them, and east of Kwun Tong.
     sai_sha = sh.union_all([sections[i][1] for i in LINKS["sai-kung"]["Sai Sha Road"]]).buffer(LINK_SCENERY)
     playable = sh.transform(sh.union_all([sai_sha, *(districts[code] for code in AREAS.values())]).simplify(1), game_xz)
     playable = playable.union(sh.box(5760, -5000, 8000, 610).difference(city_ground()))

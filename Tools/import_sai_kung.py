@@ -5,12 +5,13 @@ from shapely.geometry import Polygon
 
 import district_ground as ground
 import district_network as network
-from district_scenery import compile_scenery
+from district_scenery import compile_scenery, hillside_trees
 
 PREFIX = "sai-kung"
 SOURCES = {
-    "sai-kung-source": "174ddd03714900c278e820470612baebf9401b60e74d06c52e8bfcb262f5ff17",
-    "sai-kung-building-source": "f3f2517fc7668889c6e2cd62e3fe7380dc47c77241b2c87110d7e38ef207e869",
+    "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
+    "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
+    "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",  # for the roads that lead on into Tai Po
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
@@ -30,13 +31,6 @@ SHOULDERS = {
     (296806, 296808),  # Ying Yip Road
 }
 PROMENADES = (sh.box(8150, -1640, 10200, 610), sh.box(10150, -10250, 10850, -9380))  # Tseung Kwan O and Sai Kung Town
-
-
-def sha_tin_roads():
-    """The baked Sha Tin roads at their heights, with TD's levels: an unlined end of a bore is not marked in the table."""
-    levels = {r[0]: r[4] for r in ground.read("sha-tin-district-source")["roads"]}
-    return {r["id"]: network.Kept(network.points_line(r["points"]), r["width"], levels[r["id"]], r["deck"], int(r["one_way"]))
-            for r in ground.read("sha-tin-district")["roads"]}
 
 
 def adjust(net):
@@ -73,34 +67,23 @@ def adjust(net):
 
 def area():
     return network.Area(
-        ground.pinned("sai-kung-source", SOURCES), network.kowloon_roads() | sha_tin_roads(), start=101838, drives=DRIVES,
-        loose=105, lanes=frozenset({"FEI NGO SHAN ROAD", "SHATIN PASS ROAD", "JAT'S INCLINE"}),
+        ground.pinned("sai-kung-source", SOURCES), network.kowloon_roads() | network.baked_roads("sha-tin-district"), start=101838, drives=DRIVES,
+        beyond=network.surveyed_roads(ground.pinned("tai-po-source", SOURCES)), loose=104, lanes=frozenset({"FEI NGO SHAN ROAD", "SHATIN PASS ROAD", "JAT'S INCLINE"}),
         shoulders=frozenset(SHOULDERS),
         merged=frozenset({(101394, 285135)}),  # On Yu Road joining Anderson Road
         # Po Shun Road passes 30 m from the east portals of Tseung Kwan O Tunnel, 8 m below them.
         recessed=frozenset({101776, 101777}), adjust=adjust)
 
 
-def hillside_trees(roads):
-    """Woodland on the slopes that can be seen from a road."""
-    seen = sh.union_all([network.points_line(r["points"]).buffer(260, quad_segs=2) for r in roads if not r["tunnel"]])
-    x0, z0, x1, z1 = seen.bounds
-    points = np.mgrid[x0:x1:27, z0:z1:27].reshape(2, -1).T
-    points += np.random.default_rng(101838).uniform(-11, 11, points.shape)
-    x, z = points.T
-    sh.prepare(seen)
-    patches = (np.cos(x/63) + np.sin(z/54) > -.18) & sh.contains_xy(seen, x, z)
-    return points[patches & (ground.height_at(points, ground.natural()) > 9)]
-
-
 def main():
     check = ground.checking(__doc__)
     district = area()
     table = network.compile_network(district)
-    sha_tin = Polygon(ground.read("sha-tin-district-source")["boundary"])
+    others = sh.union_all([Polygon(ground.read(name+"-source")["boundary"]) for name in ("sha-tin-district", "tai-po")])
+    sh.prepare(others)
     scenery = compile_scenery(
-        table["roads"], district.kept, ground.pinned("sai-kung-building-source", SOURCES)["buildings"],
-        within=lambda at: not sha_tin.contains(at), promenades=PROMENADES, hillside=hillside_trees(table["roads"]))
+        table["roads"], district, ground.pinned("sai-kung-building-source", SOURCES)["buildings"],
+        within=lambda at: not others.contains(at), promenades=PROMENADES, hillside=hillside_trees(table["roads"], 101838))
     # The tied arch carries the 200 m main span over the navigation channel without columns.
     scenery["piers"] = [p for p in scenery["piers"] if not CROSS_BAY_ARCH.contains(sh.Point(p[0], p[2]))]
     network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery, check)
