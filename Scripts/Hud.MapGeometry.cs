@@ -36,6 +36,7 @@ public partial class Hud
         var streets=new List<Vector2[]>();var tunnels=new List<Vector2[]>();
         for(int index=0;index<Game.HarbourRoads.Count;index++)
         {
+            if(Game.ClosedToDrivers(index))continue;
             var road=Game.HarbourRoads[index];
             var points=road.Points.Select(Flat).ToArray();
             int layer=road.Width>=14?4:2;
@@ -426,10 +427,15 @@ public partial class Hud
     {
         var coverage=Game.HarbourMapCoverage().ToDictionary(row=>row.RoadIndex,row=>row.Covered);
 
+        var closed=Game.HarbourRoads[Enumerable.Range(0,Game.HarbourRoads.Count).Single(Game.ClosedToDrivers)].Points.Select(Flat).ToArray();
+        if(_gpsRoads.Any(road=>road.Points.SequenceEqual(closed)) || _rawMapLines[2].Any(line=>line.SequenceEqual(closed)))
+            throw new Exception("The GPS and overview maps must leave out the turn that is closed on Argyle Street");
+
         IEnumerable<(Vector2,Vector2)> ExpectedSegments(bool covered,bool legacyDashes=false)
         {
             for(int index=0;index<Game.HarbourRoads.Count;index++)
             {
+                if(Game.ClosedToDrivers(index))continue;
                 var road=Game.HarbourRoads[index];
                 coverage.TryGetValue(index,out var segments);
                 if(legacyDashes && segments!=null)continue;
