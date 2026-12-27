@@ -228,7 +228,7 @@ public partial class Main
     private void RecordTrip()
     {
         var best=new RouteRecord(Route.Number).Best;
-        if(StopsMissed==0 && Elapsed<best)BeatenTime=best;
+        if(StopsMissed==0 && (int)Elapsed<(int?)best)BeatenTime=best; // in whole seconds, as times are shown
         TripLog.Add(new BusTrip(DateTime.UtcNow,Route.Number,Elapsed,(float)TripDistance,StopsMissed,Passengers,BayAccuracy??0,
             TripSpeedingEvents,TripSpeedingPeak,TripContacts,TripRedLights));
     }
