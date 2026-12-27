@@ -679,7 +679,7 @@ public partial class Main : Node3D
         // Pause reads its own keys first: O is also the west coast drive.
         if(PauseShown && KeyOf(e)==Key.O){OpenConfig();return;}
         if((PauseShown || Complete) && KeyOf(e)==Key.Q){ShowScreen(AppScreen.Main);return;}
-        if(Complete && KeyOf(e)==Key.S){OpenStats(Route);return;} // a brake still held from the drive only repeats
+        if(Complete && KeyOf(e)==Key.S){OpenResultStats();return;} // a brake still held from the drive only repeats
         if(TryFreeDriveShortcut(e))return;
         if(e.IsActionPressed("routes") && !MapOpen)
         {

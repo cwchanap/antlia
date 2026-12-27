@@ -160,7 +160,7 @@ public partial class Main
         await Frames(2);
         Check(results.GetNode<Label>("Title").Text.StartsWith("Ended early"),"the results must say the shift ended early");
         Press(Key.Q);Check(Screen==AppScreen.Main && Shift==null,"Q must leave for the main page");
-        Check(TripLog.Taxi.Count==ShiftFares+1,"a fare already paid must stay on record when its shift is dropped");
+        Check(TripLog.Taxi.Count==ShiftFares+2,"fares already paid must stay on record when a shift is restarted or ended early");
         BeginShift();Press(Key.Tab);Press(Key.S);
         Check(Screen==AppScreen.Stats && Ui<StatsScreen>().Taxi && Shift==null,"S must open the taxi stats");
         TripLog.Load(null);
