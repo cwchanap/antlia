@@ -14,6 +14,8 @@ The [compressed survey](../Data/drive-direction-survey.json.gz) contains 1,887 n
 
 [The compiler](../Tools/import_drive_directions.py) checks the paths against restrictions for franchised buses, treating applicable time-limited bans as active. It rejects unknown or mixed travel directions, open joins and prohibited turns on playable drives. Local road coverage can stop at a restricted junction. Splitting the 161 coverage paths there gives 219 arms. Together with 26 harbour drives, the Kwun Tong return and two Sha Tin paths, the [runtime file](../Data/drive-directions.json) contains 248 paths for 190 source sequences. The compiler also checks the Stonecutters and Kwun Tong approach joins.
 
+The runtime file also gives the legal direction of each of the 8,527 sections in the three older road packages and of the 437 side streets around Nathan Road: `1` along its stored points, `-1` against them, `0` both ways. The compiler reads it from the travel direction in the retained TD extracts. Their one-way lines run against the traffic, which it verifies on the surveyed one-way sections above. Yip Shing Street (`TD_60060`) became one-way on 9 November 2026, after the extract, and is entered by hand. The later packages carry the direction of their own sections. Together they cover all 16,878 sections, 12,033 of them one-way. The [lane arrows, traffic lights and maps](ROAD_POLISH.md#one-way-streets) read the same directions as the guided drives.
+
 The bus services do not use these drives: the route importer follows the survey's legal travel directions itself. See [bus routes](ROUTES.md#route-data).
 
 Run these commands from the project root with the project’s Python geodata dependencies. Omit `--check` on the first command to regenerate the runtime file from the saved survey.
@@ -84,7 +86,7 @@ Run with Godot 4.6.2 .NET after building and importing the project. Pass each fl
 | `--northwest-drive-routes-check` | N, B, U and O launches, traces and drives |
 | `--harbour-clearance-check` | Gloucester and Kai Tak approaches, retained-road scan and eight moving junction and ramp checks |
 | `--navigation-review` | Native screenshots of the drive picker, GPS, guided drives and a bus route stop approach with the 3D scene in `evidence/navigation/` |
-| `--gps-check` | Native HUD pixel checks on a plain background. Covers five bridge crossings on both maps, guided route legends, a bus route stop at 27 m, 22 m and the stop itself, and the itinerary before and after abandoning service. Saves images in `evidence/navigation/gps/`. |
+| `--gps-check` | Native HUD pixel checks on a plain background. Covers the one-way arrows and five bridge crossings on both maps, guided route legends, a bus route stop at 27 m, 22 m and the stop itself, and the itinerary before and after abandoning service. Saves images in `evidence/navigation/gps/`. |
 | `--map-guides-check` | All 20 route-free starts, all 43 guided shortcuts and every bus route, launch position and heading, GPS controls, itinerary, overview, pause and resume, marker spacing and the Austin warning |
 | `--route-check` | Bus route data, stops, menu flow and driving ([routes](ROUTES.md)) |
 | `--sha-tin-check` | Terrain, building supports, landmark clearance, both tunnel drives and chassis |

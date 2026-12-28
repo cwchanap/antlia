@@ -77,7 +77,9 @@ Later stages read state accumulated by earlier ones (`_lots`, `_pavementPatches`
 - `Main.RouteBuild.cs` — `LoadLine` (road sections to route line, kerbside lane fitting) and stop construction (shelter or pole)
 - `Main.RouteChecks.cs` — `CheckRouteData`, `CheckRoutes`, the scripted `DriveRoute` test driver and route captures
 - `Main.StatsChecks.cs` — trip log and stats board checks, part of the menu checks
-- `Main.Signals.cs` — `TrafficSignal`, `SignalAspect`, 48 approaches across 14 junctions
+- `Main.Signals.cs` — `TrafficSignal`, `SignalAspect`, 42 approaches across 14 junctions
+- `Main.DriveDirections.cs` — the legal direction of every road section (`RoadWays`), which the guided drives, lane paint, lights and maps read
+- `Main.OneWayArrows.cs` — lane arrows on the one-way streets outside the Nathan Road map; `Hud.OneWayArrows.cs` draws those of the corner and local maps
 - `Main.Vehicles.cs` — the session's vehicle pick, the picker's keys and clicks, vehicle checks and captures; `Hud.Vehicles.cs` draws the vehicle tiles
 - `Main.Taxi.cs` — taxi shifts: the fare record, meter, destinations, pick-up and drop-off; `Main.TaxiChecks.cs` checks them and `Hud.Taxi.cs` draws their card, meter and pin
 - `Main.RoadDetails.cs`, `Main.Footpaths.cs`, `Main.BuildingReview.cs`, `Main.AudioReview.cs`

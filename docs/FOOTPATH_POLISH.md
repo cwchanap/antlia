@@ -4,7 +4,7 @@ The pavement review found edging only on Nathan Road, no tactile crossing landin
 
 ## Streaming raised paving detail
 
-The expanded map now has 405 tactile pavers at 81 crossing landings. The ochre bases remain visible across the district. Each tile's 36 raised studs use 1,584 of its 1,596 triangles. A single batch used to submit every stud for rendering and shadows as soon as any part of the batch came into view.
+The expanded map now has 350 tactile pavers at 70 crossing landings. Junction arms without a traffic light have none. The ochre bases remain visible across the district. Each tile's 36 raised studs use 1,584 of its 1,596 triangles. A single batch used to submit every stud for rendering and shadows as soon as any part of the batch came into view.
 
 The game now groups the studs by 128 m scenery cell. The camera loads nearby batches ahead of a 384 m visibility range with a 16 m margin. The mesh comes from the imported stud surface, retaining the original vertex data, material and shadow casting. A differently structured model falls back to the complete tile. The base positions, pavement clearance and collision data stay the same.
 
