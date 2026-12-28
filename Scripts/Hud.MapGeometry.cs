@@ -40,10 +40,11 @@ public partial class Hud
             var road=Game.HarbourRoads[index];
             var points=road.Points.Select(Flat).ToArray();
             int layer=road.Width>=14?4:2;
+            int way=road.Elevated?0:Game.RoadWays[index]; // flyovers have no arrows
             if(!coverage.TryGetValue(index,out var covered))
             {
                 IndexGpsLine(points,road.Name,road.Tunnel?3:layer);
-                if(!road.Tunnel)IndexOneWayLine(points,Game.RoadWays[index]);
+                if(!road.Tunnel)IndexOneWayLine(points,way);
                 (road.Tunnel?tunnels:streets).Add(points);
                 continue;
             }
@@ -56,7 +57,7 @@ public partial class Hud
                 var run=points[start..(end+1)];
                 if(covered[start])_areaCoveredMapLines.Add(run);
                 IndexGpsLine(run,road.Name,covered[start]?3:layer);
-                if(!covered[start])IndexOneWayLine(run,Game.RoadWays[index]);
+                if(!covered[start])IndexOneWayLine(run,way);
                 (covered[start]?tunnels:streets).Add(run);
                 start=end;
             }

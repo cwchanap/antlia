@@ -18,12 +18,19 @@ public partial class Main
     }
 
     // One set of arrows in the middle of each section and another for every further 95 m, moved along the street to
-    // where it keeps off junctions, bends, dips and bus bays. Short sections go without when a set lies close by.
+    // where it keeps off junctions, bends, dips, bus bays and the arrows of the streets beside it. Short sections go
+    // without when a set lies close by.
     private List<(Vector3 P,Vector3 F,int Road)> OneWayArrows()
     {
         if(_oneWayArrows!=null)return _oneWayArrows;
         _oneWayArrows=new();
-        var sets=new Dictionary<Vector2I,List<(Vector3 P,Vector3 F)>>();
+        var sets=new Dictionary<Vector2I,List<(Vector3 Centre,Vector3 F,Vector3[] Lanes)>>();
+        IEnumerable<(Vector3 Centre,Vector3 F,Vector3[] Lanes)> Near(Vector3 at)
+        {
+            var cell=ShaTinTerrainBin(new(at.X,at.Z),40);
+            for(int i=0;i<9;i++)
+                if(sets.TryGetValue(cell+new Vector2I(i%3-1,i/3-1),out var group))foreach(var near in group)yield return near;
+        }
         var streets=Enumerable.Range(0,HarbourRoads.Count).Where(OneWayStreet)
             .Select(index=>
             {
@@ -50,7 +57,7 @@ public partial class Main
                     if(Mathf.Abs(sag.Y)>.03f || sag.Length()>.3f || bays.Any(stop=>stop.DistanceTo(centre)<16))continue;
                     var f=(front-back).Normalized();var right=f.Cross(Vector3.Up).Normalized();
                     Vector3[] Clear(float[] offsets)=>offsets.Where(lane=>ArrowClear(centre+right*lane,f,index,Mathf.Abs(lane)))
-                        .Select(lane=>centre+right*lane).ToArray();
+                        .Select(lane=>centre+right*lane).Where(p=>!Near(p).Any(other=>other.Lanes.Any(q=>ArrowsOverlap(p,f,q,other.F)))).ToArray();
                     var clear=Clear(lanes);
                     // Between two other carriageways there is room on the line only.
                     if(clear.Length==0 && set.Lanes.Length==0)clear=Clear(new[]{0f});
@@ -58,11 +65,10 @@ public partial class Main
                     if(set.Lanes.Length==lanes.Length)break;
                 }
                 if(set.Lanes.Length==0)continue;
+                if(line.Length<60 && Near(set.Centre).Any(other=>other.Centre.DistanceTo(set.Centre)<40 && other.F.Dot(set.F)>.94f))continue;
                 var cell=ShaTinTerrainBin(new(set.Centre.X,set.Centre.Z),40);
-                if(line.Length<60 && Enumerable.Range(0,9).Any(i=>sets.TryGetValue(cell+new Vector2I(i%3-1,i/3-1),out var near) &&
-                    near.Any(other=>other.P.DistanceTo(set.Centre)<40 && other.F.Dot(set.F)>.94f)))continue;
                 if(!sets.TryGetValue(cell,out var group))sets[cell]=group=new();
-                group.Add((set.Centre,set.F));
+                group.Add(set);
                 foreach(var p in set.Lanes)_oneWayArrows.Add((p,set.F,index));
             }
         }
@@ -71,12 +77,13 @@ public partial class Main
 
     private const float ArrowReach=2.25f; // from the middle of an arrow to its tip
 
-    // True where an arrow lies in its own street alone: in no junction, clear of flyovers and their ramps, and no nearer to
-    // the line of a parallel carriageway. The far limb of a loop counts as another street.
+    // True where an arrow lies in its own street alone: in no junction, clear of flyovers and their ramps, 2 m nearer to
+    // its own line than to that of a parallel carriageway and not under its asphalt. The far limb of a loop counts as
+    // another street.
     private bool ArrowClear(Vector3 p,Vector3 f,int own,float offset)
     {
         var right=f.Cross(Vector3.Up).Normalized();
-        if(Map.Bounds.HasPoint(new(p.X,p.Z)) && !Map.ClearOfRoads(p,1) || PaintCrossesKowloonAreaOpening(p,right*.75f,f*ArrowReach))return false;
+        if(!Map.ClearOfRoads(p,1) || PaintCrossesKowloonAreaOpening(p,right*.75f,f*ArrowReach))return false;
         var (spans,road,cells)=EveryRoadSpan();
         foreach(int along in new[]{0,-1,1})foreach(int across in new[]{-1,1})
         {
@@ -94,7 +101,7 @@ public partial class Main
                 if(distance>=width/2 || height<at.Y-1.5f || height>at.Y+(flyover?ClosedRamp:1.5f))continue;
                 float heading=(to-from).Normalized().Dot(f);
                 if(road[index]==own && heading*RoadWays[own]>.5f || road[index]!=own && CarriesOn(own,road[index]) ||
-                    !flyover && Mathf.Abs(heading)>.94f && OnSpan(from,to,new(p.X,p.Z)).Distance>=offset+1)continue;
+                    !flyover && Mathf.Abs(heading)>.94f && height<at.Y+.05f && OnSpan(from,to,new(p.X,p.Z)).Distance>=offset+2)continue;
                 return false;
             }
         }
@@ -168,7 +175,13 @@ public partial class Main
             }
             Check(way>0,$"Arrow faces against the traffic at {p} on {HarbourRoads[own].Name}");
             Check(!ClosedToDrivers(own),$"Arrow on a closed turn at {p} on {HarbourRoads[own].Name}");
+            Check(Map.ClearOfRoads(p,.75f),$"Arrow of {HarbourRoads[own].Name} at {p} lies on a street of the Nathan Road map");
         }
+        var eastwards=arrows.OrderBy(arrow=>arrow.P.X).ToArray();
+        for(int i=0;i<eastwards.Length;i++)
+            for(int j=i+1;j<eastwards.Length && eastwards[j].P.X-eastwards[i].P.X<5;j++)
+                if(ArrowsOverlap(eastwards[i].P,eastwards[i].F,eastwards[j].P,eastwards[j].F))
+                    throw new Exception($"Lane arrows of {HarbourRoads[eastwards[i].Road].Name} and {HarbourRoads[eastwards[j].Road].Name} overlap at {eastwards[i].P}");
         var marked=arrows.Select(arrow=>arrow.Road).ToHashSet();
         var bare=_harbourRoadIndex.Where(row=>OneWayStreet(row.Value) && !marked.Contains(row.Value))
             .Select(row=>(Id:row.Key,HarbourRoads[row.Value].Name,HarbourRoads[row.Value].Points))
