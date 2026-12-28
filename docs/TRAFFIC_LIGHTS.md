@@ -1,6 +1,6 @@
 # Traffic lights
 
-Fourteen authored junctions provide 48 incoming approaches and 96 signal heads, each approach with a kerbside signal and a far-side repeater. Placements follow the bundled government road alignment. Stop lines and crossing boundary studs replace the old zebra paint at the controlled Haiphong, Cameron and Jordan junctions.
+Fourteen authored junctions provide 42 incoming approaches and 84 signal heads, each approach with a kerbside signal and a far-side repeater. Placements follow the bundled government road alignment. Stop lines and crossing boundary studs replace the old zebra paint at the controlled Haiphong, Cameron and Jordan junctions.
 
 | Area | Controlled junctions |
 | --- | --- |
@@ -8,9 +8,11 @@ Fourteen authored junctions provide 48 incoming approaches and 96 signal heads, 
 | Canton Road | Haiphong, Austin / Austin Road West |
 | Chatham Road South | Granville, Mody |
 
-The expansion adds nine junctions and 31 approaches. Named-road projection reuses `RoadMap.NearestStreet`; approaches beyond the corridor drive's endpoint use the full physical road centreline so the Jordan signals are not clamped there.
+A street has a light only where its [legal traffic](MAP_REVIEW_FIXES.md#free-drive-directions) arrives at the junction. Humphreys Avenue, Cameron Road, Peking Road and Mody Road have none at Nathan Road, and at Haiphong Road only the southbound approach on Canton Road has one. On the other one-way approaches the stop line crosses the whole street and the light applies to every lane. TD's road network lists no signals at the Mody, Carnarvon, Cameron and Hillwood junctions with Nathan Road; those lights are authored.
 
-Signal poles use the nearest clear kerb location around their intended position, checking the combined road footprint and building lots and keeping at least three metres between poles. This keeps repeaters out of lanes at skewed crossings and split carriageways. The in-engine check also verifies all 96 poles clear the road and building collision bodies.
+Named-road projection reuses `RoadMap.NearestStreet`; approaches beyond the corridor drive's endpoint use the full physical road centreline so the Jordan signals are not clamped there.
+
+Signal poles use the nearest clear kerb location around their intended position, checking the combined road footprint and building lots and keeping at least three metres between poles. This keeps repeaters out of lanes at skewed crossings and split carriageways. The in-engine check also verifies all 84 poles clear the road and building collision bodies.
 
 The signal model was created through Blender MCP with `Tools/model_traffic_signal.py`. `Art/traffic-signal.blend` retains the editable isolated scene; `Assets/Models/traffic-signal.glb` contains only its 11 meshes (about 100 KB), with three separately controlled lenses, a pale backing border and open sun hoods. Existing Blender scenes are preserved.
 
@@ -41,7 +43,7 @@ Turning drivers must yield to oncoming traffic. There are no protected turn arro
 ./run.command -- --signal-capture
 ```
 
-The existing in-engine check verifies all 48 approaches are aligned with roads, selected correctly from their incoming lanes, and extend to Canton, Chatham and Jordan. It also covers the full cycle and transition boundaries, nonconflicting greens, front-bumper red/red-and-amber crossings, opposite-lane and reset rejection, lit-lens materials, taxi approach/hold/restart and pause/map/completion freeze. The physical route driver obeys the signals; the Granville right-turn check also waits for oncoming taxis before entering. The existing road-clearance, audio, service and side-street checks remain enabled.
+The existing in-engine check verifies all 42 approaches are aligned with roads, selected from each lane in which traffic arrives and from no other lane, and extend to Canton, Chatham and Jordan. It also covers the full cycle and transition boundaries, nonconflicting greens, front-bumper red/red-and-amber crossings, opposite-lane and reset rejection, lit-lens materials, taxi approach/hold/restart and pause/map/completion freeze. The physical route driver obeys the signals; the Granville right-turn check also waits for oncoming taxis before entering. The existing road-clearance, audio, service and side-street checks remain enabled.
 
 `evidence/traffic-expansion-test.log` records the expanded driving checks; `evidence/traffic-placement-check.log` records the focused signal, pole-clearance, audio and pause/traffic regression checks after the final pole-spacing adjustment. `evidence/traffic-expansion-capture.log` and `signal-red.png`, `signal-red-amber.png`, `signal-green.png`, `signal-amber.png` and `signal-junction.png` show actual Godot renders. The additional `signal-peking.png`, `signal-canton.png`, `signal-chatham.png` and `signal-jordan.png` show the expanded coverage. Capture mode holds a fixed bus pose and signal clock to compare the four aspects.
 

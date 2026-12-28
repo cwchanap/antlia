@@ -46,3 +46,15 @@ The physical harbour and area tests use the same local collision window as the p
 The full self-test ran 76 physical paths and 499,327 bus clearance queries. The highest sampled count was 256 of 976 road bodies, at the Lin Cheung ramp entrance and on the Sham Shui Po to West Kowloon drive. The dedicated `--ching-cheung-check` releases the terrain image after its lane probes and before testing bus clearance and driving. The westbound drive covered 2,949 m without contacts, with a peak of 128 road bodies at the sampled points. See `evidence/ram8/physical-paths.csv` and `evidence/ram8/ching-cheung.log`.
 
 The in-engine check compares each vertex in triangle order against the source transformed into harbour coordinates. All 85,936 triangles matched. Run `just run --headless -- --streaming-check` to check that comparison and `just run --headless -- --building-check` to include asphalt markings, kerbs and pavement. See [gameplay memory](STARTUP_PERFORMANCE.md#world-streaming).
+
+## One-way streets
+
+Lane arrows, lane lines, traffic lights and both maps read the legal direction of each road section from [one table](MAP_REVIEW_FIXES.md#free-drive-directions).
+
+- **Around Nathan Road.** On a one-way street every lane has an arrow in the direction of traffic, and a plain lane line replaces the double centre line. The paint changes where the legal direction changes along a street. Two-way streets keep their layout.
+- **Everywhere else.** The other one-way streets at ground level have lane arrows of the same shape: one set near the middle of each section and one more for every further 95 m, with a single arrow on narrow lanes. A set moves along its street to keep off junctions, sharp bends, dips, open cuts and bus bays. Raised roads, tunnels and sections shorter than 15 m have none, and a section shorter than 60 m goes without when a set in the same direction is within 40 m. The [world streamer](STARTUP_PERFORMANCE.md#world-streaming) draws them up to 265 m from the camera.
+- **Maps.** Small arrows run along the one-way streets on the corner GPS and on the local map (**M**), about one per 95 pixels. They keep off each other, bridges, street names and the line of the active drive. The local map hides them when it is zoomed far out. The overview (**Shift+M**) and the itineraries do not have them.
+
+The arrows give information only. Free drive does not stop anyone from driving against the traffic, turn restrictions are not marked, and there are no no-entry signs. The number and position of the arrows are authored; TD's data gives the direction.
+
+`--road-check` compares every painted arrow with the TD line under it, looks for one-way streets without arrows and probes the road surface under each arrow. The map geometry check in the self-test does the comparison for the map arrows at all 24 free drive starting points and four zoom levels. `--gps-check` looks for their ink in the rendered maps, and `--ui-capture` saves Canton Road as `drive-one-way.png` and `map-one-way.png`.
