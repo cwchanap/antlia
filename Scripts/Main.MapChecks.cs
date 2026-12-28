@@ -171,7 +171,7 @@ public partial class Main
                 // Render the real HUD with a plain background for repeatable pixel checks.
                 GetViewport().Disable3D=true;
                 await CheckRenderedGps(Save,Press);
-                GD.Print("ANTILA_GPS_RENDER_OK: stop approaches, bridge decks, route legends and service status");
+                GD.Print("ANTILA_GPS_RENDER_OK: one-way arrows, stop approaches, bridge decks, route legends and service status");
                 QuitGame();return;
             }
             ShowScreen(AppScreen.Routes);await Save("menu");
@@ -208,6 +208,10 @@ public partial class Main
             press(Key.M);
         }
         ShowScreen(AppScreen.FreeDrive);press(Key.Enter);
+        // Canton Road and most streets around it run one way.
+        Bus.ResetAt(new(-308.5f,0,-92.8f),-2.909f);
+        await save("one-way-corner",Hud.CheckOneWayArrowPixels);
+        press(Key.M);await save("one-way-local",Hud.CheckOneWayArrowPixels);press(Key.M);
         int crossings=0;
         foreach(var (id,lower) in new[]{("TD_106855","TD_107130"),("TD_107198","TD_107141")})
         {
