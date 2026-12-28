@@ -1,7 +1,18 @@
 """Regression tests for native road order, surveyed bus turns and directed joins."""
+import math
 import unittest
 
 from import_drive_directions import check_joins, check_output, check_turns, orient, read
+from import_map import local
+
+SOURCES = ('cross-harbour-source.geojson', 'kowloon-area-source.geojson', 'sha-tin-road-source.geojson')
+
+
+def retained_lines():
+    """The stored points of every road that the older extracts gave the game, by section."""
+    area = read('kowloon-area-roads.json')
+    rows = read('cross-harbour-runtime.json')['roads'] + area['roads'] + area['reprofiled_roads'] + read('sha-tin-roads.json')['roads']
+    return {r['id']: [(p[0], p[-1]) for p in r['points']] for r in rows}
 
 
 class DriveDirectionsTest(unittest.TestCase):
@@ -26,6 +37,45 @@ class DriveDirectionsTest(unittest.TestCase):
         check_joins(['-a', 'b'], roads)
         with self.assertRaisesRegex(ValueError, 'Open road join'):
             check_joins(['a', 'b'], roads)
+
+    def test_every_retained_road_has_its_legal_direction(self):
+        directions = read('drive-directions.json')['directions']
+        self.assertEqual(directions.keys(), retained_lines().keys())
+        one_way = {f['properties']['source_id'] for name in SOURCES for f in read(name)['features']
+                   if f['properties']['TRAVEL_DIRECTION'] == '3'}
+        # TD made Yip Shing Street one-way after the extract.
+        self.assertEqual({key for key, way in directions.items() if way}, one_way | {'TD_60060'})
+        # TD's KMZ writes a one-way line against its traffic, and the game stores the lines in that order.
+        self.assertEqual({way for way in directions.values() if way}, {-1})
+
+    def test_stored_lines_run_in_the_order_of_the_extract(self):
+        """A direction counts along the stored points, so a rebuilt line must not turn around."""
+        source = {f['properties']['source_id']: [local(p) for p in f['geometry']['coordinates']]
+                  for name in SOURCES for f in read(name)['features']}
+
+        def early(line):
+            """The point a third of the way along. It tells the order of a loop too."""
+            left = sum(map(math.dist, line, line[1:])) / 3
+            for a, b in zip(line, line[1:]):
+                step = math.dist(a, b)
+                if step >= left:
+                    return a[0] + (b[0]-a[0])*left/step, a[1] + (b[1]-a[1])*left/step
+                left -= step
+
+        turned = {key for key, line in retained_lines().items()
+                  if math.dist(early(line), early(source[key])) > math.dist(early(line), early(source[key][::-1]))}
+        # A two-way connector that the harbour package flipped.
+        self.assertEqual(turned, {'ID_026889'})
+
+    def test_side_streets_of_nathan_road_have_their_legal_direction(self):
+        """RoadMap draws these from Data/nathan-road.json, which has no section numbers."""
+        def key(points):
+            return tuple((round(x, 3), round(z, 3)) for x, z in points)
+
+        code = {key(map(local, f['geometry']['coordinates'])): f['properties']['travel_direction'] for f in read('roads.geojson')['features']}
+        expected = [{'1': 0, '3': -1}[code[key(road['points'])]] for road in read('nathan-road.json')['side_roads']]
+        self.assertEqual(read('drive-directions.json')['nathan_side_roads'], expected)
+        self.assertEqual((expected.count(-1), expected.count(0)), (357, 80))
 
     def test_compiled_data_and_tunnel_approaches(self):
         data = check_output()
