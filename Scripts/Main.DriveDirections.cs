@@ -105,13 +105,14 @@ public partial class Main
                 road.GetProperty("points").EnumerateArray().Select(p=>new Vector3(p[0].GetSingle(),0,p[1].GetSingle())).ToArray(),way.GetInt32())).ToList();
     }
 
-    // Every government section with one-way traffic, in the direction of travel. Open means that no part of it is covered.
+    // Every government section with one-way traffic that is not raised, in the direction of travel. Open means that no
+    // part of it is covered.
     internal IEnumerable<(Vector2[] Line,bool Open)> OneWaySections()
     {
         static Vector2[] Travel(IEnumerable<Vector3> points,int way)=>(way>0?points:points.Reverse()).Select(p=>new Vector2(p.X,p.Z)).ToArray();
         var covered=HarbourMapCoverage().Where(row=>row.Covered.Any(c=>c)).Select(row=>row.RoadIndex).ToHashSet();
         for(int i=0;i<HarbourRoads.Count;i++)
-            if(RoadWays[i]!=0 && !ClosedToDrivers(i))yield return (Travel(HarbourRoads[i].Points,RoadWays[i]),!HarbourRoads[i].Tunnel && !covered.Contains(i));
+            if(RoadWays[i]!=0 && !HarbourRoads[i].Elevated && !ClosedToDrivers(i))yield return (Travel(HarbourRoads[i].Points,RoadWays[i]),!HarbourRoads[i].Tunnel && !covered.Contains(i));
         foreach(var (_,points,way) in SourceSideStreets())
             if(way!=0)yield return (Travel(points,way),true);
     }

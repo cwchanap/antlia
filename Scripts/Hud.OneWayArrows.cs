@@ -68,8 +68,8 @@ public partial class Hud
         Main.FromMiddle(middle,reach,6/scale).Select(distance=>Along(line,distance));
     private bool OnBarrier(Vector2 at,float clear)=>_arrowBarriers.Any(span=>PointSegmentDistanceSquared(at,span.From,span.To)<clear*clear);
 
-    // The arrows on screen. One behind a street name moves along its street to where it shows. The names are laid out
-    // after the route, so these are the ones of the last frame.
+    // The arrows on screen, on the corner map no more than the 40 nearest to the vehicle. One behind a street name moves
+    // along its street to where it shows. The names are laid out after the route, so these are the ones of the last frame.
     private List<(Vector2 Point,Vector2 Ahead)> VisibleArrows(GpsView view)
     {
         bool Shows(Vector2 point)=>Inside(view,point,8) && (view.Mini || !_streetLabels.Any(box=>box.Grow(8).HasPoint(point)));
@@ -82,7 +82,7 @@ public partial class Hud
             if(!Shows(point) || arrows.Any(other=>other.Point.DistanceTo(point)<13) || OnBarrier(at,ArrowClearance(view)))continue;
             arrows.Add((point,heading.Rotated(view.Turn)));break;
         }
-        return arrows;
+        return view.Mini?arrows.OrderBy(arrow=>arrow.Point.DistanceSquaredTo(view.Anchor)).Take(40).ToList():arrows;
     }
 
     private void DrawOneWayArrows(GpsView view)
@@ -141,6 +141,7 @@ public partial class Hud
             Length:street.Line.Zip(street.Line.Skip(1),(a,b)=>a.DistanceTo(b)).Sum())).ToArray();
         var corner=NavigationView(false);var local=NavigationView(true) with {Scale=LocalScale};
         var most=new Dictionary<float,int>();
+        _streetLabels.Clear();
         foreach(var start in Enumerable.Range(0,Game.FreeDrivePlaces.Count).Select(place=>Flat(Game.PlacePosition(place))))
         foreach(var view in new[]{corner,local,local with {Scale=.4f},local with {Scale=2.8f}}.Select(view=>view with {Centre=start}))
         {
@@ -158,7 +159,7 @@ public partial class Hud
                 Check(!open || length*view.Scale<80 || OnBridge(line[line.Length/2],20) ||
                     line.Zip(line.Skip(1)).Any(span=>_oneWayMarks.Any(mark=>(span.Second-span.First).Normalized().Dot(mark.Heading)>.9f &&
                     PointSegmentDistanceSquared(mark.At,span.First,span.Second)*view.Scale*view.Scale<20*20)),$"One-way street without an arrow on the map at {line[line.Length/2]}, scale {view.Scale}");
-            most[view.Scale]=Math.Max(most.GetValueOrDefault(view.Scale),_oneWayMarks.Count(mark=>Inside(view,view.Project(mark.At),8)));
+            most[view.Scale]=Math.Max(most.GetValueOrDefault(view.Scale),VisibleArrows(view).Count);
         }
         foreach(var start in Enumerable.Range(0,Game.FreeDrivePlaces.Count).Select(place=>Flat(Game.PlacePosition(place))))
         {
@@ -169,6 +170,14 @@ public partial class Hud
             CheckArrowsBesideNames(view);
         }
         _streetLabels.Clear();
+        // Drake Street in Admiralty, the most crowded place found: the corner map shows the arrows nearest to the vehicle.
+        var crowded=corner with {Centre=new(-839.69f,1720.64f),Turn=.7876f};
+        SelectGpsRoads(crowded);PlaceOneWayArrows(crowded,null);
+        float Away(Vector2 point)=>point.DistanceTo(crowded.Anchor);
+        var around=_oneWayMarks.Select(mark=>crowded.Project(mark.At)).Where(point=>Inside(crowded,point,8)).OrderBy(Away).ToArray();
+        var shown=VisibleArrows(crowded).Select(arrow=>arrow.Point).ToArray();
+        Check(around.Length>40 && shown.Length==40 && shown.Max(Away)<=Away(around[39]),
+            $"The corner map shows {shown.Length} of the {around.Length} arrows around Drake Street, not the 40 nearest to the vehicle");
         PlaceOneWayArrows(local with {Scale=.39f},null);
         Check(_oneWayMarks.Count==0,"The local map keeps its arrows when it is zoomed far out");
         Check(most[corner.Scale]<=40 && most.Values.Max()<=600,"Too many arrows on a map: "+string.Join(", ",most));
