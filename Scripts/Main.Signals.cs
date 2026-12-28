@@ -10,6 +10,7 @@ public sealed class TrafficSignal
     public string Name = "";
     public Vector3 Stop, Forward;
     public float Width, Offset;
+    public float Reach; // of the arriving lanes, right of Stop at the road's centre: half the width on a one-way street
     public bool SideRoad;
     public SignalAspect Aspect = (SignalAspect)(-1);
     public MeshInstance3D[] Lamps = Array.Empty<MeshInstance3D>();
@@ -18,7 +19,7 @@ public sealed class TrafficSignal
     {
         var offset = vehicle.Origin - vehicle.Basis.Z * nose - Stop;
         float lateral = offset.Dot(Forward.Cross(Vector3.Up));
-        if ((-vehicle.Basis.Z).Dot(Forward) < .75f || lateral < -Width / 2 - .2f || lateral > .2f)
+        if ((-vehicle.Basis.Z).Dot(Forward) < .75f || lateral < -Width / 2 - .2f || lateral > Reach + .2f)
             return float.PositiveInfinity;
         return -offset.Dot(Forward);
     }
@@ -100,15 +101,15 @@ public partial class Main
 
     private void AddStreetSignal(string name, string road, Vector3 target, Vector3 center, float offset, bool sideRoad, float span)
     {
-        var street = Map.NearestStreet(target, road);
-        if (street.Distance > 8) throw new InvalidOperationException("Missing signal approach near " + name + ": " + road);
-        var forward = street.Forward;
-        if (forward.Dot(center - street.Point) < 0) forward = -forward;
-        var carriageway=Map.Carriageway(street.Point,forward,road);
-        AddSignal(name, carriageway.Center, forward, carriageway.Width, offset, sideRoad, span);
+        if (Map.NearestStreet(target, road).Distance > 8) throw new InvalidOperationException("Missing signal approach near " + name + ": " + road);
+        var street = Map.NearestStreet(target, road, center);
+        if (street.Distance > 8) return; // a one-way street that leaves the junction
+        var carriageway=Map.Carriageway(street.Point,street.Forward,road);
+        float arriving=(float)carriageway.Ways.Count(way=>way>0)/carriageway.Ways.Length;
+        AddSignal(name, carriageway.Center, street.Forward, carriageway.Width, offset, sideRoad, span, carriageway.Width*(arriving-.5f));
     }
 
-    private void AddSignal(string name, Vector3 stop, Vector3 forward, float width, float offset, bool sideRoad, float span=32)
+    private void AddSignal(string name, Vector3 stop, Vector3 forward, float width, float offset, bool sideRoad, float span=32, float reach=0)
     {
         var right = forward.Cross(Vector3.Up);
         var lamps = new List<MeshInstance3D>();
@@ -123,9 +124,9 @@ public partial class Main
             foreach (string color in new[] { "Red", "Amber", "Green" })
                 lamps.Add((MeshInstance3D)model.FindChild("Lamp" + color, true, false));
         }
-        _signals.Add(new TrafficSignal { Name = name, Stop = stop, Forward = forward, Width = width,
+        _signals.Add(new TrafficSignal { Name = name, Stop = stop, Forward = forward, Width = width, Reach = reach,
             Offset = offset, SideRoad = sideRoad, Lamps = lamps.ToArray() });
-        Stripe(stop - right * width / 4, forward, width / 2 - .3f, .35f, "e3dfc9");
+        Stripe(stop + right * (reach - width / 2) / 2, forward, reach + width / 2 - .3f, .35f, "e3dfc9");
         // Short crossing boundary studs beyond the stop line; leave the junction surface clear.
         for (float x = -width / 2 + .5f; x <= width / 2 - .5f; x += 1)
             foreach (float ahead in new[] { 2.5f, 5.5f })
@@ -211,7 +212,7 @@ public partial class Main
     private async System.Threading.Tasks.Task CheckTrafficSignals()
     {
         void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
-        Check(_signals.Count == 48 && _signals.Select(s=>s.Name).Distinct().Count() == 14, "14 junctions must cover 48 road approaches");
+        Check(_signals.Count == 42 && _signals.Select(s=>s.Name).Distinct().Count() == 14, "14 junctions must cover 42 road approaches");
         Check(_signals.Min(s=>s.Stop.X)<-430 && _signals.Max(s=>s.Stop.X)>410 && _signals.Min(s=>s.Stop.Z)<-1170,
             "signal coverage must reach Canton Road, Chatham Road and Jordan Road");
         foreach (var signal in _signals)
@@ -219,12 +220,14 @@ public partial class Main
             var road=Map.NearestStreet(signal.Stop);
             var carriageway=Map.Carriageway(signal.Stop,signal.Forward,road.Name);
             Check(carriageway.Center.DistanceTo(signal.Stop)<.5f, "stop line must follow its carriageway at " + signal.Name);
-            int lanes=RoadMap.LanesPerDirection(signal.Width);
-            for(int lane=0;lane<lanes;lane++)
+            for(int lane=0;lane<carriageway.Ways.Length;lane++)
             {
-                var pose = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(-signal.Forward.X,-signal.Forward.Z)),
-                    signal.Stop - signal.Forward*8.275f - signal.Forward.Cross(Vector3.Up)*(lane+.5f)*signal.Width/(lanes*2));
-                Check(NextSignal(pose).Signal == signal, "every lane must see the correct approach at " + signal.Name);
+                var at=LaneEdge(signal.Stop,signal.Forward,signal.Width,carriageway.Ways,lane+.5f);
+                int way=road.Name=="NATHAN ROAD"?0:SourceWay(road.Name,at,signal.Forward);
+                bool arrives=way>0 || way==0 && lane<carriageway.Ways.Length/2;
+                Check(arrives || lane>0, "no traffic arrives at " + signal.Name + " on " + road.Name);
+                var pose = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(-signal.Forward.X,-signal.Forward.Z)), at - signal.Forward*8.275f);
+                Check((NextSignal(pose).Signal == signal) == arrives, $"lane {lane+1} on {road.Name} must {(arrives?"":"not ")}see the approach at {signal.Name}");
             }
         }
         using var poleQuery=new PhysicsShapeQueryParameters3D {Shape=new BoxShape3D {Size=new(.3f,3.8f,.3f)},CollisionMask=1};
@@ -334,7 +337,7 @@ public partial class Main
         _signalClock = clock; UpdateSignals();
         SetPhysicsProcess(true); Bus.SetPaused(false);
         NoticeTime = 0;
-        GD.Print("ANTILA_SIGNALS_OK: 14 junctions / 48 approaches; road alignment and direction; safe phases; red/red-amber crossings; reset/lane rejection; taxi stop, hold and green restart; pause/map/completion freeze");
+        GD.Print("ANTILA_SIGNALS_OK: 14 junctions / 42 approaches; road alignment and arriving traffic in every lane; safe phases; red/red-amber crossings; reset/lane rejection; taxi stop, hold and green restart; pause/map/completion freeze");
     }
 
     private async void CaptureSignals()
@@ -360,7 +363,7 @@ public partial class Main
         GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("res://evidence/signal-junction.png"));
         foreach (var (file, signal) in new[] {
             ("peking", _signals.First(s=>s.Name=="Peking Road" && !s.SideRoad && s.Forward.Z<0)),
-            ("canton", _signals.First(s=>s.Name=="Canton / Haiphong" && s.SideRoad)),
+            ("canton", _signals.Single(s=>s.Name=="Canton / Haiphong")),
             ("chatham", _signals.First(s=>s.Name=="Chatham / Granville" && s.SideRoad && s.Forward.X>0)),
             ("jordan", _signals.First(s=>s.Name=="Jordan / Nathan" && !s.SideRoad && s.Forward.Z<0)) })
         {

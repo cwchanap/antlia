@@ -25,6 +25,7 @@ public partial class Main
             IEnumerable<Vector3> points=Map.Points;
             if(id!="NATHAN") // the separately modelled Nathan Road corridor
             {
+                if(!WithTraffic(id))throw new InvalidOperationException($"{route.Number} runs against the traffic at {id}");
                 var road=HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]];
                 points=id.StartsWith('-')?road.Points.AsEnumerable().Reverse():road.Points;
                 street=StreetName(road.Name);

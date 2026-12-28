@@ -9,7 +9,7 @@ public sealed class RoadMap
     public readonly List<Vector3> Points = new();
     public readonly List<Vector3> RoadPoints = new();
     public int SourceSections { get; private set; }
-    private readonly List<(int Road,string Name,Vector2 A,Vector2 B,float HalfWidth)> _segments = new();
+    private readonly List<(int Road,string Name,Vector2 A,Vector2 B,float HalfWidth,int Way)> _segments = new();
     // Index the road envelope plus the largest clearance used for lane markings.
     // Larger queries fall back to the complete list. Exact distances still decide every hit.
     private const float PaintPad=4;
@@ -21,7 +21,8 @@ public sealed class RoadMap
         return _paintCells.TryGetValue(PaintCell(p),out var indices)?indices:Array.Empty<int>();
     }
 
-    public readonly List<(string Name, List<Vector3> Points)> SideRoads = new();
+    // Ways holds the legal direction of each span: 1 along the points, -1 against them, 0 both ways.
+    public readonly List<(string Name, List<Vector3> Points, List<int> Ways)> SideRoads = new();
     public readonly List<(string Name, string Chinese, float Distance, int Passengers)> Stops = new();
     public Rect2 Bounds { get; private set; }
     public float Length => (Points.Count - 1) * 5;
@@ -36,23 +37,27 @@ public sealed class RoadMap
             Points.Add(new(p[0].GetSingle(), 0, p[1].GetSingle()));
         foreach(var p in doc.RootElement.GetProperty("road_points").EnumerateArray())
             RoadPoints.Add(new(p[0].GetSingle(),0,p[1].GetSingle()));
+        using var directions = JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/drive-directions.json"));
+        var ways = directions.RootElement.GetProperty("nathan_side_roads");
         foreach (var road in doc.RootElement.GetProperty("side_roads").EnumerateArray())
         {
             var line = new List<Vector3>();
             foreach (var p in road.GetProperty("points").EnumerateArray())
                 line.Add(new(p[0].GetSingle(), 0, p[1].GetSingle()));
-            SideRoads.Add((road.GetProperty("name").GetString()!, line));
+            SideRoads.Add((road.GetProperty("name").GetString()!, line, Enumerable.Repeat(ways[SideRoads.Count].GetInt32(), line.Count - 1).ToList()));
         }
+        if (ways.GetArrayLength() != SideRoads.Count)
+            throw new InvalidOperationException("Side street directions do not match the road extract. Run Tools/import_drive_directions.py");
         SourceSections=SideRoads.Count;
         JoinStreets();
-        void AddSegments(int id,string name,List<Vector3> line,float width)
+        void AddSegments(int id,string name,List<Vector3> line,float width,List<int>? ways=null)
         {
             for(int i=0;i<line.Count-1;i++)
                 if(line[i].DistanceTo(line[i+1])>.01f)
-                    _segments.Add((id,name,new(line[i].X,line[i].Z),new(line[i+1].X,line[i+1].Z),width/2));
+                    _segments.Add((id,name,new(line[i].X,line[i].Z),new(line[i+1].X,line[i+1].Z),width/2,ways?[i]??0));
         }
         AddSegments(-1,"NATHAN ROAD",RoadPoints,20);
-        for(int i=0;i<SideRoads.Count;i++)AddSegments(i,SideRoads[i].Name,SideRoads[i].Points,Width(SideRoads[i].Name));
+        for(int i=0;i<SideRoads.Count;i++)AddSegments(i,SideRoads[i].Name,SideRoads[i].Points,Width(SideRoads[i].Name),SideRoads[i].Ways);
         for(int i=0;i<_segments.Count;i++)
         {
             var segment=_segments[i];
@@ -123,13 +128,19 @@ public sealed class RoadMap
                         if(end.DistanceTo(b.Points[0])>.02f && end.DistanceTo(b.Points[^1])>.02f)continue;
                         int degree=SideRoads.Where(r=>r.Name==a.Name).Sum(r=>(r.Points[0].DistanceTo(end)<.02f?1:0)+(r.Points[^1].DistanceTo(end)<.02f?1:0));
                         if(degree!=2)continue;
-                        if(reverse)a.Points.Reverse();
-                        if(end.DistanceTo(b.Points[^1])<.02f)b.Points.Reverse();
-                        a.Points.AddRange(b.Points.Skip(1));SideRoads.RemoveAt(j);
+                        if(reverse)TurnAround(a);
+                        if(end.DistanceTo(b.Points[^1])<.02f)TurnAround(b);
+                        a.Points.AddRange(b.Points.Skip(1));a.Ways.AddRange(b.Ways);SideRoads.RemoveAt(j);
                         changed=true;break;
                     }
                 }
         }
+    }
+
+    private static void TurnAround((string Name,List<Vector3> Points,List<int> Ways) road)
+    {
+        road.Points.Reverse();road.Ways.Reverse();
+        for(int i=0;i<road.Ways.Count;i++)road.Ways[i]=-road.Ways[i];
     }
 
     private static Vector2 Closest(Vector2 p,Vector2 a,Vector2 b)
@@ -173,14 +184,22 @@ public sealed class RoadMap
 
     public static int LanesPerDirection(float width) => width>=26?3:width>=16?2:1;
 
-    public (Vector3 Center,float Width,int Owner) Carriageway(Vector3 position,Vector3 forward,string name)
+    // The lanes of a two-way street from left to right: traffic keeps left.
+    public static int[] TwoWay(float width)
+    {
+        int lanes=LanesPerDirection(width);
+        return Enumerable.Range(0,lanes*2).Select(lane=>lane<lanes?1:-1).ToArray();
+    }
+
+    // Ways holds the direction of each lane from left to right: 1 along forward, -1 against it.
+    public (Vector3 Center,float Width,int Owner,int[] Ways) Carriageway(Vector3 position,Vector3 forward,string name)
     {
         // Paint the connected road surface once, even where the extract has parallel centrelines.
         // ponytail: local cross-sections suit the flat prototype; surveyed lanes would replace this approximation.
         var f=new Vector2(forward.X,forward.Z).Normalized();
         if(Mathf.Abs(f.Y)>Mathf.Abs(f.X)?f.Y>0:f.X<0)f=-f;
         var right=new Vector2(-f.Y,f.X);var p=new Vector2(position.X,position.Z);
-        var spans=new List<(float Left,float Right,int Road)>();
+        var spans=new List<(float Left,float Right,int Road,int Way)>();
         foreach(var s in _segments)
         {
             if(s.Name!=name)continue;
@@ -189,29 +208,40 @@ public sealed class RoadMap
             float t=(p-s.A).Dot(f)/d.Dot(f);
             if(t<-.0001f || t>1.0001f)continue;
             float across=(s.A+d*t-p).Dot(right);
-            spans.Add((across-s.HalfWidth/alignment,across+s.HalfWidth/alignment,s.Road));
+            spans.Add((across-s.HalfWidth/alignment,across+s.HalfWidth/alignment,s.Road,d.Dot(f)>0?s.Way:-s.Way));
         }
         spans.Sort((a,b)=>a.Left!=b.Left?a.Left.CompareTo(b.Left):a.Road.CompareTo(b.Road));
         for(int i=0;i<spans.Count;i++)
         {
+            int first=i;
             float left=spans[i].Left,end=spans[i].Right;int owner=spans[i].Road;
             while(i+1<spans.Count && spans[i+1].Left<=end)
                 end=Mathf.Max(end,spans[++i].Right);
             if(left<=.01f && end>=-.01f)
             {
                 var center=p+right*(left+end)/2;
-                return (new(center.X,0,center.Y),end-left,owner);
+                // Each lane follows the nearest of the merged centrelines, or keeps left where that one runs both ways.
+                var merged=spans.GetRange(first,i-first+1);
+                var ways=TwoWay(end-left);
+                for(int lane=0;lane<ways.Length;lane++)
+                {
+                    float at=left+(end-left)*(lane+.5f)/ways.Length;
+                    int way=merged.MinBy(s=>Mathf.Abs((s.Left+s.Right)/2-at)).Way;
+                    if(way!=0)ways[lane]=way;
+                }
+                if(f.Dot(new(forward.X,forward.Z))<0)ways=ways.Reverse().Select(way=>-way).ToArray();
+                return (new(center.X,0,center.Y),end-left,owner,ways);
             }
         }
         throw new InvalidOperationException("No road cross-section at "+name+": "+position);
     }
 
-    public IEnumerable<(string Name,Vector3 Point,Vector3 Forward,int Road,float Width)> LaneSamples(float spacing)
+    public IEnumerable<(string Name,Vector3 Point,Vector3 Forward,int Road,float Width,int[] Ways)> LaneSamples(float spacing)
     {
         foreach(var (name,p,f,id) in StreetSamples(spacing))
         {
             var lane=Carriageway(p,f,name);
-            if(lane.Owner==id)yield return (name,lane.Center,f,id,lane.Width);
+            if(lane.Owner==id)yield return (name,lane.Center,f,id,lane.Width,lane.Ways);
         }
     }
 
@@ -243,7 +273,8 @@ public sealed class RoadMap
         return true;
     }
 
-    public (string Name,float Distance,Vector3 Point,Vector3 Forward) NearestStreet(Vector3 position,string? name=null)
+    // With a destination, only lines whose traffic may run straight on towards it count, and Forward points there.
+    public (string Name,float Distance,Vector3 Point,Vector3 Forward) NearestStreet(Vector3 position,string? name=null,Vector3? towards=null)
     {
         var p=new Vector2(position.X,position.Z);
         var nearest=(Name:"NATHAN ROAD",Distance:float.MaxValue,Point:Vector3.Zero,Forward:Vector3.Forward);
@@ -253,6 +284,12 @@ public sealed class RoadMap
             var point=Closest(p,s.A,s.B);float distance=p.DistanceTo(point);
             if(distance>=nearest.Distance)continue;
             var f=(s.B-s.A).Normalized();
+            if(towards is { } end)
+            {
+                float along=f.Dot((new Vector2(end.X,end.Z)-point).Normalized());
+                if(Mathf.Abs(along)<.8f || along*s.Way<0)continue;
+                if(along<0)f=-f;
+            }
             nearest=(s.Name,distance,new(point.X,0,point.Y),new(f.X,0,f.Y));
         }
         return nearest;

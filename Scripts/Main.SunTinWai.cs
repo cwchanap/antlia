@@ -34,9 +34,7 @@ public partial class Main
             !_sunTinWaiRoads.IsSubsetOf(drive.Select(id=>id.TrimStart('-'))))
             throw new InvalidOperationException("Incomplete Sun Tin Wai itinerary");
         foreach(string id in drive)
-            if(!_travelDirections.TryGetValue(id.TrimStart('-'),out int direction) ||
-                direction!=0 && direction!=(id.StartsWith('-')?-1:1))
-                throw new InvalidOperationException("Wrong-way or missing Sun Tin Wai section "+id);
+            if(!WithTraffic(id))throw new InvalidOperationException("Wrong-way or missing Sun Tin Wai section "+id);
     }
 
     private void CheckShaTinTauJoins()

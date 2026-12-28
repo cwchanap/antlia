@@ -152,9 +152,7 @@ public partial class Main
             string[] Arm(JsonElement arm)=>arm.EnumerateArray().Select(n=>Id(n.GetInt32())).ToArray();
             var outward=Arm(drive[0]);var back=Arm(drive[1]);
             foreach(string signed in outward.Concat(back))
-                if(!_travelDirections.TryGetValue(signed.TrimStart('-'),out int direction) ||
-                    direction!=0 && direction!=(signed.StartsWith('-')?-1:1))
-                    throw new InvalidOperationException("Invalid district movement "+signed);
+                if(!WithTraffic(signed))throw new InvalidOperationException("Invalid district movement "+signed);
             var there=SourcePath(outward);var returning=SourcePath(back);
             if(there[^1].DistanceTo(returning[0])>=.12f || returning[^1].DistanceTo(there[0])>=.12f)
                 throw new InvalidOperationException("Open district tour at "+start);

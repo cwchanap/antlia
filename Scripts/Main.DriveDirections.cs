@@ -6,10 +6,16 @@ using System.Text.Json;
 
 public partial class Main
 {
+    // The legal direction of every road section: 1 along its stored points, -1 against them, 0 both ways.
+    // The guided drives, the maps and the road paint read it. RoadMap holds the streets around Nathan Road.
+    private readonly Dictionary<string,int> _travelDirections=new(StringComparer.Ordinal);
     // The immutable harbour and district packages are also used to rebuild the meshes.
     // Bind their exact signed sequences to the surveyed travel order before creating guides.
-    private readonly Dictionary<string,int> _travelDirections=new(StringComparer.Ordinal);
     private readonly Dictionary<string,string[][]> _directedPaths=new(StringComparer.Ordinal);
+
+    // True for a known section that the traffic may take in this direction. A minus sign runs against its points.
+    private bool WithTraffic(string signed)=>
+        _travelDirections.TryGetValue(signed.TrimStart('-'),out int way) && way!=(signed.StartsWith('-')?1:-1);
 
     private string[][] DirectedPaths(string[] source)
     {
@@ -20,9 +26,7 @@ public partial class Main
         {
             if(path.Length==0)throw new InvalidOperationException("Empty directed path");
             foreach(var id in path)
-                if(!_travelDirections.TryGetValue(id.TrimStart('-'),out int direction) ||
-                    direction!=0 && (id.StartsWith('-')?-1:1)!=direction)
-                    throw new InvalidOperationException("Unsurveyed or wrong-way road: "+id);
+                if(!WithTraffic(id))throw new InvalidOperationException("Unsurveyed or wrong-way road: "+id);
         }
         return arms;
     }
@@ -84,5 +88,53 @@ public partial class Main
         var austinArm=_kowloonAreas.SelectMany(area=>area.Connections).Single(path=>path.Contains("-TD_260906"));
         _kowloonAreaPhysicalPaths.Add(string.Join(' ',austinArm));
         GD.Print($"ANTILA_DIRECTED_PATHS: {_travelDirections.Count} surveyed sections, {_kowloonAreas.Sum(a=>a.Connections.Length)} directed arms");
+    }
+
+    // The side streets as the government stores them. Checks compare the paint and the lights with these lines,
+    // not with the joined streets that both were built from.
+    private List<(string Name,Vector3[] Points,int Way)>? _sourceSideStreets;
+
+    // Which way the traffic of a street runs at a point: 1 along forward, -1 against it, 0 both ways.
+    // Of the government lines that pass on either side, the nearest one counts.
+    private int SourceWay(string street,Vector3 at,Vector3 forward)
+    {
+        if(_sourceSideStreets==null)
+        {
+            using var roads=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/nathan-road.json"));
+            using var directions=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/drive-directions.json"));
+            _sourceSideStreets=roads.RootElement.GetProperty("side_roads").EnumerateArray()
+                .Zip(directions.RootElement.GetProperty("nathan_side_roads").EnumerateArray(),(road,way)=>(road.GetProperty("name").GetString()!,
+                    road.GetProperty("points").EnumerateArray().Select(p=>new Vector3(p[0].GetSingle(),0,p[1].GetSingle())).ToArray(),way.GetInt32())).ToList();
+        }
+        var (nearest,result)=(float.MaxValue,0);
+        foreach(var (_,points,way) in _sourceSideStreets.Where(line=>line.Name==street))
+            for(int i=1;i<points.Length;i++)
+            {
+                var span=points[i]-points[i-1];
+                if(Mathf.Abs(span.Normalized().Dot(forward))<.96f)continue;
+                float t=(at-points[i-1]).Dot(forward)/span.Dot(forward);
+                float across=(points[i-1]+span*t-at).Length();
+                if(t<-.0001f || t>1.0001f || across>=nearest)continue;
+                (nearest,result)=(across,span.Dot(forward)>0?way:-way);
+            }
+        return nearest<float.MaxValue?result:throw new InvalidOperationException($"No line of {street} at {at}");
+    }
+
+    // Every road needs a legal direction, and the joined streets around Nathan Road must keep theirs.
+    private void CheckRoadDirections()
+    {
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+        foreach(var id in _harbourRoadIndex.Keys)Check(_travelDirections.ContainsKey(id),"No legal direction for "+id);
+        Check(Map.SideRoads.All(road=>road.Ways.Count==road.Points.Count-1),"every span of a side street needs a direction");
+        // Where a street's one-way traffic goes, over all of its length.
+        static Vector3 Travel(IEnumerable<(List<Vector3> Points,Func<int,int> Way)> lines)=>lines.Aggregate(Vector3.Zero,(sum,line)=>
+            sum+line.Points.Zip(line.Points.Skip(1)).Select((span,i)=>(span.Second-span.First)*line.Way(i)).Aggregate(Vector3.Zero,(a,b)=>a+b));
+        Vector3 Side(string name)=>Travel(Map.SideRoads.Where(road=>road.Name==name).Select(road=>(road.Points,(Func<int,int>)(i=>road.Ways[i]))));
+        Vector3 Harbour(string name)=>Travel(_harbourRoadIndex.Where(row=>HarbourRoads[row.Value].Name==name)
+            .Select(row=>(HarbourRoads[row.Value].Points,(Func<int,int>)(_=>_travelDirections[row.Key]))));
+        Check(Side("HAIPHONG ROAD").X>300 && Side("PARKES STREET").Z<-200,"Haiphong Road runs east and Parkes Street north");
+        Check(Harbour("SHANGHAI STREET").Z>1500 && Harbour("RECLAMATION STREET").Z<-1000,"Shanghai Street runs south and Reclamation Street north");
+        GD.Print($"ANTILA_ROAD_DIRECTIONS_OK: {_travelDirections.Count} sections, {_travelDirections.Values.Count(way=>way!=0)} one-way; "+
+            $"{Map.SideRoads.Count} side streets, {Map.SideRoads.Count(road=>road.Ways.Any(way=>way!=0))} with one-way traffic");
     }
 }
