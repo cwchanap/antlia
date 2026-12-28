@@ -43,6 +43,7 @@ public partial class Hud
             if(!coverage.TryGetValue(index,out var covered))
             {
                 IndexGpsLine(points,road.Name,road.Tunnel?3:layer);
+                if(!road.Tunnel)IndexOneWayLine(points,Game.RoadWays[index]);
                 (road.Tunnel?tunnels:streets).Add(points);
                 continue;
             }
@@ -55,6 +56,7 @@ public partial class Hud
                 var run=points[start..(end+1)];
                 if(covered[start])_areaCoveredMapLines.Add(run);
                 IndexGpsLine(run,road.Name,covered[start]?3:layer);
+                if(!covered[start])IndexOneWayLine(run,Game.RoadWays[index]);
                 (covered[start]?tunnels:streets).Add(run);
                 start=end;
             }
@@ -70,7 +72,18 @@ public partial class Hud
         foreach(var coast in _rawMapLines[0])
         for(int i=0;i<coast.Length-1;i+=coastSegments)
             IndexGpsLine(coast[i..Math.Min(i+coastSegments+1,coast.Length)],"",0);
-        for(int i=0;i<Game.Map.SideRoads.Count;i++)IndexGpsLine(_rawMapLines[1][i],Game.Map.SideRoads[i].Name,1);
+        for(int i=0;i<Game.Map.SideRoads.Count;i++)
+        {
+            IndexGpsLine(_rawMapLines[1][i],Game.Map.SideRoads[i].Name,1);
+            // The traffic of a joined street can change its direction along the way.
+            var ways=Game.Map.SideRoads[i].Ways;
+            for(int start=0,end=1;end<=ways.Count;end++)
+            {
+                if(end<ways.Count && ways[end]==ways[start])continue;
+                IndexOneWayLine(_rawMapLines[1][i][start..(end+1)],ways[start]);
+                start=end;
+            }
+        }
         IndexGpsLine(Game.Map.RoadPoints.Select(Flat).ToArray(),"NATHAN ROAD",4);
     }
 
@@ -349,6 +362,7 @@ public partial class Hud
         EnsureRawMapLines();
         CheckKowloonAreaMapCoverage();
         CheckMapBridgeMarks();
+        CheckOneWayMapArrows();
         var mini=BuildMapViewGeometry(false,OverviewSize(false));var full=BuildMapViewGeometry(true,OverviewSize(true));
         Report("mini",mini);Report("full",full);
         foreach(var route in Game.Routes)

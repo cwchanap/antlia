@@ -140,6 +140,9 @@ public partial class Main
             ShowNotice(FreeDrivePlaces[0],"map-pin");await Save("free-drive-arrival");
             Roamed(Map.At(700,4),Map.Heading(700));await Save("prompt-keep-left");
             Roamed(new Vector3(5474,0,-3999));await Save("prompt-map-limit");
+            // Canton Road and most streets around it run one way: arrows on the road and on both maps.
+            Roamed(new Vector3(-308.5f,0,-92.8f),-2.909f);await Save("drive-one-way");
+            MapOpen=true;await Save("map-one-way");CloseMap();
             if(HasHarbourDrive(0))
             {
                 StartFreeDrive(0);NoticeTime=0;Bus.SetPaused(true);UpdateCamera(1,true);await Save("guided-drive");

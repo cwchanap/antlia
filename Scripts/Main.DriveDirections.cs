@@ -95,21 +95,33 @@ public partial class Main
     // The side streets as the government stores them. Checks compare the paint and the lights with these lines,
     // not with the joined streets that both were built from.
     private List<(string Name,Vector3[] Points,int Way)>? _sourceSideStreets;
+    private List<(string Name,Vector3[] Points,int Way)> SourceSideStreets()
+    {
+        if(_sourceSideStreets!=null)return _sourceSideStreets;
+        using var roads=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/nathan-road.json"));
+        using var directions=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/drive-directions.json"));
+        return _sourceSideStreets=roads.RootElement.GetProperty("side_roads").EnumerateArray()
+            .Zip(directions.RootElement.GetProperty("nathan_side_roads").EnumerateArray(),(road,way)=>(road.GetProperty("name").GetString()!,
+                road.GetProperty("points").EnumerateArray().Select(p=>new Vector3(p[0].GetSingle(),0,p[1].GetSingle())).ToArray(),way.GetInt32())).ToList();
+    }
+
+    // Every government section with one-way traffic, in the direction of travel. Open means that no part of it is covered.
+    internal IEnumerable<(Vector2[] Line,bool Open)> OneWaySections()
+    {
+        static Vector2[] Travel(IEnumerable<Vector3> points,int way)=>(way>0?points:points.Reverse()).Select(p=>new Vector2(p.X,p.Z)).ToArray();
+        var covered=HarbourMapCoverage().Where(row=>row.Covered.Any(c=>c)).Select(row=>row.RoadIndex).ToHashSet();
+        for(int i=0;i<HarbourRoads.Count;i++)
+            if(RoadWays[i]!=0 && !ClosedToDrivers(i))yield return (Travel(HarbourRoads[i].Points,RoadWays[i]),!HarbourRoads[i].Tunnel && !covered.Contains(i));
+        foreach(var (_,points,way) in SourceSideStreets())
+            if(way!=0)yield return (Travel(points,way),true);
+    }
 
     // Which way the traffic of a street runs at a point: 1 along forward, -1 against it, 0 both ways.
     // Of the government lines that pass on either side, the nearest one counts.
     private int SourceWay(string street,Vector3 at,Vector3 forward)
     {
-        if(_sourceSideStreets==null)
-        {
-            using var roads=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/nathan-road.json"));
-            using var directions=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/drive-directions.json"));
-            _sourceSideStreets=roads.RootElement.GetProperty("side_roads").EnumerateArray()
-                .Zip(directions.RootElement.GetProperty("nathan_side_roads").EnumerateArray(),(road,way)=>(road.GetProperty("name").GetString()!,
-                    road.GetProperty("points").EnumerateArray().Select(p=>new Vector3(p[0].GetSingle(),0,p[1].GetSingle())).ToArray(),way.GetInt32())).ToList();
-        }
         var (nearest,result)=(float.MaxValue,0);
-        foreach(var (_,points,way) in _sourceSideStreets.Where(line=>line.Name==street))
+        foreach(var (_,points,way) in SourceSideStreets().Where(line=>line.Name==street))
             for(int i=1;i<points.Length;i++)
             {
                 var span=points[i]-points[i-1];

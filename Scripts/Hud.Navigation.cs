@@ -324,7 +324,11 @@ public partial class Hud
         var occupied=new List<Rect2>{new(vehicle-new Vector2(32,32),new Vector2(64,64)),
             new(area.End-new Vector2(165,50),new Vector2(165,50)),new(area.Position+new Vector2(area.Size.X-70,0),new Vector2(70,70))};
         DrawGpsBridges(view,occupied,weight);
-        if(!preview)DrawGpsRoute(view,vehicle,occupied);
+        if(!preview)
+        {
+            DrawOneWayArrows(view);
+            DrawGpsRoute(view,vehicle,occupied);
+        }
         if(!mini)DrawStreetLabels(area,names,occupied);
         if(Inside(view,vehicle,16))
         {
@@ -407,9 +411,29 @@ public partial class Hud
     private ServiceRoute? _gpsService;
     private Vector3[] _gpsLane=Array.Empty<Vector3>();
 
+    // The lines of the active drive. A free drive has none.
+    private IEnumerable<(Vector3[] Line,Color Color,bool Dashed)> GpsTraces()
+    {
+        if(Game.ActiveFreeDriveGuide is {} guide)
+        {
+            yield return (guide.Outward,UiKit.Blue,false);
+            yield return (guide.Return,FreeDriveReturnColor,true);
+            if(guide.Branch!=null)yield return (guide.Branch.Points,FreeDriveBranchColor,true);
+        }
+        if(!MapShowsService)yield break;
+        // Trace the actual running lane, including the approach to each stop bay.
+        var route=Game.Route;
+        if(_gpsService!=route)
+        {
+            _gpsService=route;
+            _gpsLane=route.Path.Along.Select(d=>route.Path.At(d,route.LaneAt(d))).ToArray();
+        }
+        yield return (_gpsLane,route.Color,false);
+    }
+
     private void DrawGpsRoute(GpsView view,Vector2 vehicle,List<Rect2> occupied)
     {
-        void Trace(Vector3[] line,Color color,bool dashed=false)
+        void Trace(Vector3[] line,Color color,bool dashed)
         {
             if(line.Length<2)return;
             var stroke=new List<Vector2>();var joints=new List<Vector2>();
@@ -448,22 +472,10 @@ public partial class Hud
             DrawMultiline(pairs,color,width,true);
             foreach(var at in joints)this.Disc(at,width/2,color);
         }
-        if(Game.ActiveFreeDriveGuide is {} guide)
-        {
-            Trace(guide.Outward,UiKit.Blue);
-            Trace(guide.Return,FreeDriveReturnColor,true);
-            if(guide.Branch!=null)Trace(guide.Branch.Points,FreeDriveBranchColor,true);
-        }
+        foreach(var (line,color,dashed) in GpsTraces())Trace(line,color,dashed);
         if(Game.Shift!=null)DrawFarePin(view,vehicle,occupied);
         if(!MapShowsService)return;
         var route=Game.Route;
-        // Trace the actual running lane, including the approach to each stop bay.
-        if(_gpsService!=route)
-        {
-            _gpsService=route;
-            _gpsLane=route.Path.Along.Select(d=>route.Path.At(d,route.LaneAt(d))).ToArray();
-        }
-        Trace(_gpsLane,route.Color);
         for(int i=0;i<route.Stops.Count;i++)
         {
             var stop=route.Stops[i];
@@ -494,9 +506,12 @@ public partial class Hud
         }
     }
 
+    private readonly List<Rect2> _streetLabels=new(); // where the last frame put them
+
     private void DrawStreetLabels(Rect2 area,List<(Vector2 Point,string Name)> names,List<Rect2> occupied)
     {
         const int size=13;
+        _streetLabels.Clear();
         var used=new HashSet<string>();
         foreach(var (point,name) in names.OrderBy(n=>n.Point.DistanceSquaredTo(area.GetCenter())))
         {
@@ -520,7 +535,7 @@ public partial class Hud
                     if(!Fits(box))continue;
                 }
             }
-            occupied.Add(box.Grow(10));used.Add(name);
+            occupied.Add(box.Grow(10));used.Add(name);_streetLabels.Add(box);
             DrawStyleBox(UiKit.Box(new Color(1,1,1,.94f),6,UiKit.Hairline,1),box);
             Text(text,box.Position.X+6,box.GetCenter().Y+5,size);
             if(used.Count>=18)break;

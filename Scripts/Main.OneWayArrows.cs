@@ -10,6 +10,13 @@ public partial class Main
 
     private bool OneWayStreet(int road)=>RoadWays[road]!=0 && !HarbourRoads[road].Tunnel && !HarbourRoads[road].Elevated;
 
+    // Distances along a street from the middle of a stretch outwards, up to this far either way.
+    internal static IEnumerable<float> FromMiddle(float middle,float reach,float step)
+    {
+        yield return middle;
+        for(float off=step;off<reach;off+=step){yield return middle+off;yield return middle-off;}
+    }
+
     // One set of arrows in the middle of each section and another for every further 95 m, moved along the street to
     // where it keeps off junctions, bends, dips and bus bays. Short sections go without when a set lies close by.
     private List<(Vector3 P,Vector3 F,int Road)> OneWayArrows()
@@ -35,22 +42,21 @@ public partial class Main
             for(int k=0;k<count;k++)
             {
                 (Vector3 Centre,Vector3 F,Vector3[] Lanes) set=(default,default,Array.Empty<Vector3>());
-                for(int step=0;step*3<share/2 && set.Lanes.Length<lanes.Length;step++)
-                    foreach(int side in step==0?new[]{1}:new[]{1,-1})
-                    {
-                        float at=(k+.5f)*share+side*step*3;
-                        if(at<7 || at>line.Length-7)continue;
-                        var back=line.At(at-ArrowReach);var front=line.At(at+ArrowReach);var centre=(back+front)/2;
-                        var sag=centre-line.At(at);
-                        if(Mathf.Abs(sag.Y)>.03f || sag.Length()>.3f || bays.Any(stop=>stop.DistanceTo(centre)<16))continue;
-                        var f=(front-back).Normalized();var right=f.Cross(Vector3.Up).Normalized();
-                        Vector3[] Clear(float[] offsets)=>offsets.Where(lane=>ArrowClear(centre+right*lane,f,index,Mathf.Abs(lane)))
-                            .Select(lane=>centre+right*lane).ToArray();
-                        var clear=Clear(lanes);
-                        // Between two other carriageways there is room on the line only.
-                        if(clear.Length==0 && set.Lanes.Length==0)clear=Clear(new[]{0f});
-                        if(clear.Length>set.Lanes.Length)set=(centre,f,clear);
-                    }
+                foreach(float at in FromMiddle((k+.5f)*share,share/2,3))
+                {
+                    if(at<7 || at>line.Length-7)continue;
+                    var back=line.At(at-ArrowReach);var front=line.At(at+ArrowReach);var centre=(back+front)/2;
+                    var sag=centre-line.At(at);
+                    if(Mathf.Abs(sag.Y)>.03f || sag.Length()>.3f || bays.Any(stop=>stop.DistanceTo(centre)<16))continue;
+                    var f=(front-back).Normalized();var right=f.Cross(Vector3.Up).Normalized();
+                    Vector3[] Clear(float[] offsets)=>offsets.Where(lane=>ArrowClear(centre+right*lane,f,index,Mathf.Abs(lane)))
+                        .Select(lane=>centre+right*lane).ToArray();
+                    var clear=Clear(lanes);
+                    // Between two other carriageways there is room on the line only.
+                    if(clear.Length==0 && set.Lanes.Length==0)clear=Clear(new[]{0f});
+                    if(clear.Length>set.Lanes.Length)set=(centre,f,clear);
+                    if(set.Lanes.Length==lanes.Length)break;
+                }
                 if(set.Lanes.Length==0)continue;
                 var cell=ShaTinTerrainBin(new(set.Centre.X,set.Centre.Z),40);
                 if(line.Length<60 && Enumerable.Range(0,9).Any(i=>sets.TryGetValue(cell+new Vector2I(i%3-1,i/3-1),out var near) &&
