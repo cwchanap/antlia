@@ -9,12 +9,10 @@ public partial class Main
 {
     private const float NathanLane=-7.3f;
 
-    // Joins the signed road sections as Tools/import_bus_routes.py measured them (plan metres) and fits the bus lane.
-    internal void LoadLine(ServiceRoute route)
+    // Joins the signed road sections as Tools/import_bus_routes.py measured them (plan metres), and tells where the
+    // separately modelled Nathan Road corridor lies on that line.
+    private (List<(Vector3 Point,string Street,float At)> Line,float NathanStart,float NathanEnd) JoinSections(ServiceRoute route,JsonElement data)
     {
-        if(route.Path.Points.Count>0)return;
-        using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/"+route.File));
-        var data=doc.RootElement;
         var line=new List<(Vector3 Point,string Street,float At)>();
         float at=0,nathanStart=float.MaxValue,nathanEnd=float.MinValue;
         static Vector2 Flat(Vector3 p)=>new(p.X,p.Z);
@@ -23,7 +21,7 @@ public partial class Main
         {
             string id=section.GetString()!,street="NATHAN ROAD";
             IEnumerable<Vector3> points=Map.Points;
-            if(id!="NATHAN") // the separately modelled Nathan Road corridor
+            if(id!="NATHAN")
             {
                 if(!WithTraffic(id))throw new InvalidOperationException($"{route.Number} runs against the traffic at {id}");
                 var road=HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]];
@@ -43,6 +41,33 @@ public partial class Main
             }
             last=id;
         }
+        return (line,nathanStart,nathanEnd);
+    }
+
+    // Where the Transport Department puts the stops of every route, on the line of the road.
+    private IEnumerable<Vector3> StopPoints()
+    {
+        foreach(var route in Routes)
+        {
+            using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/"+route.File));
+            var line=JoinSections(route,doc.RootElement).Line;
+            float from=doc.RootElement.GetProperty("from").GetSingle();
+            foreach(var stop in doc.RootElement.GetProperty("stops").EnumerateArray())
+            {
+                float at=from+stop.GetProperty("at").GetSingle();
+                int i=line.FindIndex(p=>p.At>=at);
+                yield return line[i-1].Point.Lerp(line[i].Point,(at-line[i-1].At)/(line[i].At-line[i-1].At));
+            }
+        }
+    }
+
+    // Fits the bus lane to the joined road sections.
+    internal void LoadLine(ServiceRoute route)
+    {
+        if(route.Path.Points.Count>0)return;
+        using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/"+route.File));
+        var data=doc.RootElement;
+        var (line,nathanStart,nathanEnd)=JoinSections(route,data);
         float from=data.GetProperty("from").GetSingle(),to=from+data.GetProperty("length").GetSingle();
         void Add(Vector3 p,string street,float d)=>route.Path.Add(p,0,street,d-from);
         for(int i=1;i<line.Count;i++)
@@ -308,8 +333,9 @@ public partial class Main
     {
         var offsets=new[]{0f,-4,4,-8,8,-12,12,-16,16,-20,20}
             .Where(o=>o==0 || at+o>=low && at+o<=high && Mathf.Abs(Mathf.AngleDifference(path.Heading(at+o-12),path.Heading(at+o+12)))<Mathf.DegToRad(8))
-            // A bay never lies across a pedestrian crossing or a signal's stop line.
-            .Where(o=>ClearOfCrossingPaint(path.At(at+o,path.BaseLane(at+o)-.4f),path.Forward(at+o),4.4f,16)).ToArray();
+            // A bay never lies across a pedestrian crossing, a signal's stop line or a lane arrow.
+            .Where(o=>ClearOfCrossingPaint(path.At(at+o,path.BaseLane(at+o)-.4f),path.Forward(at+o),4.4f,16) &&
+                !ArrowInBay(path.At(at+o,path.BaseLane(at+o)-.4f),path.Forward(at+o))).ToArray();
         foreach(float offset in offsets)
         {
             float d=at+offset,lane=path.BaseLane(d)-.4f;

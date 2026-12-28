@@ -1,0 +1,161 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// Lane arrows on the one-way streets at ground level outside the Nathan Road map, whose own are in Main.RoadDetails.cs.
+public partial class Main
+{
+    private List<(Vector3 P,Vector3 F,int Road)>? _oneWayArrows;
+
+    private bool OneWayStreet(int road)=>RoadWays[road]!=0 && !HarbourRoads[road].Tunnel && !HarbourRoads[road].Elevated;
+
+    // One set of arrows in the middle of each section and another for every further 95 m, moved along the street to
+    // where it keeps off junctions, bends, dips and bus bays. Short sections go without when a set lies close by.
+    private List<(Vector3 P,Vector3 F,int Road)> OneWayArrows()
+    {
+        if(_oneWayArrows!=null)return _oneWayArrows;
+        _oneWayArrows=new();
+        var sets=new Dictionary<Vector2I,List<(Vector3 P,Vector3 F)>>();
+        var streets=Enumerable.Range(0,HarbourRoads.Count).Where(OneWayStreet)
+            .Select(index=>
+            {
+                var line=new RoutePath();
+                foreach(var point in RoadWays[index]>0?HarbourRoads[index].Points:Enumerable.Reverse(HarbourRoads[index].Points))
+                    line.Add(point,0,"");
+                return (Index:index,Line:line);
+            }).Where(street=>street.Line.Length>=15).OrderByDescending(street=>street.Line.Length).ThenBy(street=>street.Index);
+        var stops=StopPoints().ToArray();
+        foreach(var (index,line) in streets)
+        {
+            var bays=stops.Where(stop=>stop.DistanceTo(line.At(line.Length/2))<line.Length/2+16).ToArray();
+            float width=HarbourRoads[index].Width;
+            var lanes=width<5?new[]{0f}:new[]{-width/4,width/4};
+            int count=Math.Max(1,Mathf.RoundToInt(line.Length/95));float share=line.Length/count;
+            for(int k=0;k<count;k++)
+            {
+                (Vector3 Centre,Vector3 F,Vector3[] Lanes) set=(default,default,Array.Empty<Vector3>());
+                for(int step=0;step*3<share/2 && set.Lanes.Length<lanes.Length;step++)
+                    foreach(int side in step==0?new[]{1}:new[]{1,-1})
+                    {
+                        float at=(k+.5f)*share+side*step*3;
+                        if(at<7 || at>line.Length-7)continue;
+                        var back=line.At(at-ArrowReach);var front=line.At(at+ArrowReach);var centre=(back+front)/2;
+                        var sag=centre-line.At(at);
+                        if(Mathf.Abs(sag.Y)>.03f || sag.Length()>.3f || bays.Any(stop=>stop.DistanceTo(centre)<16))continue;
+                        var f=(front-back).Normalized();var right=f.Cross(Vector3.Up).Normalized();
+                        Vector3[] Clear(float[] offsets)=>offsets.Where(lane=>ArrowClear(centre+right*lane,f,index,Mathf.Abs(lane)))
+                            .Select(lane=>centre+right*lane).ToArray();
+                        var clear=Clear(lanes);
+                        // Between two other carriageways there is room on the line only.
+                        if(clear.Length==0 && set.Lanes.Length==0)clear=Clear(new[]{0f});
+                        if(clear.Length>set.Lanes.Length)set=(centre,f,clear);
+                    }
+                if(set.Lanes.Length==0)continue;
+                var cell=ShaTinTerrainBin(new(set.Centre.X,set.Centre.Z),40);
+                if(line.Length<60 && Enumerable.Range(0,9).Any(i=>sets.TryGetValue(cell+new Vector2I(i%3-1,i/3-1),out var near) &&
+                    near.Any(other=>other.P.DistanceTo(set.Centre)<40 && other.F.Dot(set.F)>.94f)))continue;
+                if(!sets.TryGetValue(cell,out var group))sets[cell]=group=new();
+                group.Add((set.Centre,set.F));
+                foreach(var p in set.Lanes)_oneWayArrows.Add((p,set.F,index));
+            }
+        }
+        return _oneWayArrows;
+    }
+
+    private const float ArrowReach=2.25f; // from the middle of an arrow to its tip
+
+    // True where an arrow lies in its own street alone: in no junction, and no nearer to the line of a parallel
+    // carriageway. The far limb of a loop counts as another street.
+    private bool ArrowClear(Vector3 p,Vector3 f,int own,float offset)
+    {
+        var right=f.Cross(Vector3.Up).Normalized();
+        if(Map.Bounds.HasPoint(new(p.X,p.Z)) && !Map.ClearOfRoads(p,1) || PaintCrossesKowloonAreaOpening(p,right*.75f,f*ArrowReach))return false;
+        var (spans,road,cells)=EveryRoadSpan();
+        foreach(int along in new[]{0,-1,1})foreach(int across in new[]{-1,1})
+        {
+            var at=p+f*along*ArrowReach+right*across*.75f;
+            // The walls of an open cut in the flat city stand up to half a metre outside it.
+            var beside=at+right*across*.5f;
+            if(!cells.TryGetValue(ShaTinTerrainBin(new(at.X,at.Z),RoadBinSize),out var near) ||
+                own<RetainedHarbourRoadCount && OpenCutAt(new(beside.X,beside.Z)))return false;
+            foreach(int index in near)
+            {
+                var (from,to,width)=spans[index];
+                var (height,distance)=OnSpan(from,to,new(at.X,at.Z));
+                if(distance>=width/2 || Mathf.Abs(height-at.Y)>1.5f)continue;
+                float heading=(to-from).Normalized().Dot(f);
+                if(road[index]==own && heading*RoadWays[own]>.5f || road[index]!=own && CarriesOn(own,road[index]) ||
+                    Mathf.Abs(heading)>.94f && OnSpan(from,to,new(p.X,p.Z)).Distance>=offset+1)continue;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The arrows come and go with the view, as other scenery does. They have the shape of those on Nathan Road.
+    private void BuildOneWayArrows()
+    {
+        using var shape=new SurfaceTool();shape.Begin(Mesh.PrimitiveType.Triangles);
+        Triangle(shape,new(-.125f,0,2.25f),new(-.125f,0,-.85f),new(.125f,0,2.25f));Triangle(shape,new(.125f,0,2.25f),new(-.125f,0,-.85f),new(.125f,0,-.85f));
+        Triangle(shape,new(-.75f,0,-.6f),new(0,0,-ArrowReach),new(.75f,0,-.6f));
+        var mesh=shape.Commit();
+        int batches=0;
+        foreach(var cell in OneWayArrows().GroupBy(arrow=>ShaTinTerrainBin(new(arrow.P.X,arrow.P.Z),128)))
+        {
+            RegisterBatch(new SceneryBatch(mesh,cell.Select(arrow=>new Transform3D(Basis.LookingAt(arrow.F,Vector3.Up),arrow.P+Vector3.Up*.072f)).ToArray(),
+                265,25,Material:Material("e3dfc9",.95f)));
+            batches++;
+        }
+        GD.Print($"ANTILA_ONE_WAY_ARROWS: {OneWayArrows().Count} lane arrows in {batches} batches");
+    }
+
+    // True where an arrow would lie among the paint of a bus bay.
+    private bool ArrowInBay(Vector3 bay,Vector3 forward)=>OneWayArrows().Any(arrow=>arrow.P.DistanceSquaredTo(bay)<144 &&
+        MarkingOverlaps(arrow.P,arrow.F,1.5f,ArrowReach*2,bay,forward,2.2f,-8,8));
+
+    private void CheckOneWayArrowSeats()
+    {
+        using var survey=new RoadSurvey(this);
+        var space=GetWorld3D().DirectSpaceState;
+        foreach(var (p,f,road) in OneWayArrows())
+        {
+            var right=f.Cross(Vector3.Up).Normalized();
+            foreach(var corner in new[]{p+f*ArrowReach,p-f*ArrowReach,p+f*.6f-right*.75f,p+f*.6f+right*.75f})
+            {
+                using var ray=PhysicsRayQueryParameters3D.Create(corner+Vector3.Up*.3f,corner+Vector3.Down*.3f,1);
+                using var hit=space.IntersectRay(ray);
+                if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-corner.Y)>.07f)throw new Exception($"Lane arrow does not lie on {HarbourRoads[road].Name} at {corner}");
+            }
+        }
+        GD.Print($"ANTILA_ONE_WAY_ARROW_SEATS_OK: {OneWayArrows().Count} lane arrows lie on their road");
+    }
+
+    // Arrows point with the traffic of the line they stand on, and no street of some length goes without.
+    private void CheckOneWayArrows()
+    {
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+        var arrows=OneWayArrows();
+        var (spans,roads,cells)=EveryRoadSpan();
+        foreach(var (p,f,own) in arrows)
+        {
+            var plan=new Vector2(p.X,p.Z);var heading=new Vector2(f.X,f.Z).Normalized();
+            float nearest=float.MaxValue;int way=0;
+            foreach(int index in cells[ShaTinTerrainBin(plan,RoadBinSize)])
+            {
+                var (from,to,width)=spans[index];
+                var (height,distance)=OnSpan(from,to,plan);
+                float along=new Vector2(to.X-from.X,to.Z-from.Z).Normalized().Dot(heading);
+                if(distance>=nearest || distance>width/2 || Mathf.Abs(height-p.Y)>1 || Mathf.Abs(along)<.9f)continue;
+                (nearest,way)=(distance,along>0?RoadWays[roads[index]]:-RoadWays[roads[index]]);
+            }
+            Check(way>0,$"Arrow faces against the traffic at {p} on {HarbourRoads[own].Name}");
+        }
+        var marked=arrows.Select(arrow=>arrow.Road).ToHashSet();
+        var bare=_harbourRoadIndex.Where(row=>OneWayStreet(row.Value) && !marked.Contains(row.Value))
+            .Select(row=>(Id:row.Key,HarbourRoads[row.Value].Name,HarbourRoads[row.Value].Points))
+            .Where(row=>row.Points.Zip(row.Points.Skip(1),(a,b)=>a.DistanceTo(b)).Sum()>=60 && Map.ClearOfRoads(row.Points[row.Points.Count/2],0)).ToArray();
+        Check(bare.Length==0,$"{bare.Length} one-way streets have no arrow: "+string.Join(", ",bare.Take(12).Select(row=>$"{row.Id} {row.Name}")));
+        GD.Print($"ANTILA_ONE_WAY_ARROWS_OK: {arrows.Count} lane arrows on {marked.Count} street sections, all with the traffic");
+    }
+}

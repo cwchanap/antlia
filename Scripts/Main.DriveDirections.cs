@@ -9,6 +9,8 @@ public partial class Main
     // The legal direction of every road section: 1 along its stored points, -1 against them, 0 both ways.
     // The guided drives, the maps and the road paint read it. RoadMap holds the streets around Nathan Road.
     private readonly Dictionary<string,int> _travelDirections=new(StringComparer.Ordinal);
+    private int[]? _roadWays;
+    internal int[] RoadWays=>_roadWays??=_harbourRoadIndex.OrderBy(row=>row.Value).Select(row=>_travelDirections[row.Key]).ToArray(); // by index into HarbourRoads
     // The immutable harbour and district packages are also used to rebuild the meshes.
     // Bind their exact signed sequences to the surveyed travel order before creating guides.
     private readonly Dictionary<string,string[][]> _directedPaths=new(StringComparer.Ordinal);
@@ -125,6 +127,7 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         foreach(var id in _harbourRoadIndex.Keys)Check(_travelDirections.ContainsKey(id),"No legal direction for "+id);
+        Check(_harbourRoadIndex.Values.Order().SequenceEqual(Enumerable.Range(0,HarbourRoads.Count)),"every road needs one section number");
         Check(Map.SideRoads.All(road=>road.Ways.Count==road.Points.Count-1),"every span of a side street needs a direction");
         // Where a street's one-way traffic goes, over all of its length.
         static Vector3 Travel(IEnumerable<(List<Vector3> Points,Func<int,int> Way)> lines)=>lines.Aggregate(Vector3.Zero,(sum,line)=>

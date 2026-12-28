@@ -201,6 +201,7 @@ public partial class Main : Node3D
         BuildRoads();
         yield return (65,"Marking junctions and crossings");
         BuildRoadDetails();
+        BuildOneWayArrows();
         yield return (72,"Laying footpaths");
         BuildFootpaths();
         BuildKowloonAreaRoadPaint();
@@ -933,6 +934,7 @@ public partial class Main : Node3D
         Camera.LookAt(Bus.GlobalPosition-Bus.GlobalBasis.Z*vehicle.LookAhead+Vector3.Up*vehicle.LookHeight);
     }
 
+    // These drives test the surface and the kerbs of a side street, so they may run against its one-way traffic.
     private async System.Threading.Tasks.Task CheckSideStreet(string name,float junction,bool west)
     {
         var parts=Map.SideRoads.Where(r=>r.Name==name).Select(r=>new List<Vector3>(r.Points)).ToList();
@@ -1193,6 +1195,7 @@ public partial class Main : Node3D
             await CheckStreetClearance();
             if(OS.GetCmdlineUserArgs().Contains("--harbour-check") || OS.GetCmdlineUserArgs().Contains("--island-check") || OS.GetCmdlineUserArgs().Contains("--central-check") || OS.GetCmdlineUserArgs().Contains("--kowloon-check") || OS.GetCmdlineUserArgs().Contains("--west-check") || OS.GetCmdlineUserArgs().Contains("--northwest-check") || OS.GetCmdlineUserArgs().Contains("--kwai-chung-check") || OS.GetCmdlineUserArgs().Contains("--east-kowloon-check") || OS.GetCmdlineUserArgs().Contains("--wong-tai-sin-check") || OS.GetCmdlineUserArgs().Contains("--west-coast-check") || OS.GetCmdlineUserArgs().Contains("--tsuen-wan-check")){await CheckHarbour();QuitGame();return;}
             CheckRoadMarkings();
+            CheckOneWayArrowSeats();
             if(OS.GetCmdlineUserArgs().Contains("--road-check")) { QuitGame(); return; }
             await CheckBuildings();
             await CheckMongKokOpenSpaces();
