@@ -42,6 +42,8 @@ public partial class Main
                 Check(i==stops.Count-1?stops[i].Passengers==0:stops[i].Passengers is >=2 and <=7,$"{route.Number} {stops[i].Name} waiting passengers: {stops[i].Passengers}");
             }
             Check(stops[^1].Distance<=path.Length-19 && stops[^1].Distance>path.Length-120,$"{route.Number} terminus must close the route: {stops[^1].Distance:0}/{path.Length:0} m");
+            foreach(var stop in stops)
+                Check(!ArrowInBay(path.At(stop.Distance,stop.Lane),path.Forward(stop.Distance)),$"{route.Number} {stop.Name}: a lane arrow lies in the bay");
             for(float d=0;d<=path.Length;d+=5)
                 Check(route.LaneAt(d)<3 && route.LaneAt(d)>-21,$"{route.Number} lane strays from the kerb side at {d} m ({path.StreetAt(d)}): {route.LaneAt(d):0.0}");
             // Routes may cross and repeat their own roads, so progress must follow the bus.
@@ -89,6 +91,7 @@ public partial class Main
             var (time,worst,bay)=SimulateDrive(route);
             GD.Print($"ANTILA_ROUTE_DATA: {route.Number} {path.Length:0} m, {stops.Count} stops, {route.TotalPassengers} passengers, {path.Turns.Count} turns; simulated {time:0} s, worst lane error {worst:0.00} m, worst bay offset {bay:0.0} m");
         }
+        CheckOneWayArrows();
         Check(returns>0,"the rejoin check needs a route that drives a road both ways");
         Check(overshoots>0,"the boarding check needs a lost bus lined up past a bay");
         GD.Print($"ANTILA_ROUTE_DATA_OK: {Routes.Count} routes assembled and drivable");
@@ -551,6 +554,7 @@ public partial class Main
                 var stop=route.Stops[s];var queue=route.Waiting[s].GetChildren().Cast<Node3D>().ToList();
                 Check(s==0 || stop.Distance>route.Stops[s-1].Distance+39,$"{route.Number} stops must stay in order after placement: {stop.Name}");
                 Check(queue.Count==Math.Min(4,stop.Passengers),$"{route.Number} {stop.Name} waiting passengers: {queue.Count}");
+                Check(!ArrowInBay(route.Path.At(stop.Distance,stop.Lane),route.Path.Forward(stop.Distance)),$"{route.Number} {stop.Name}: a lane arrow lies in the fitted bay");
                 if(route.Sites[s].Clear)
                     Check(queue.All(p=>LotClear(new(p.Position.X,p.Position.Z),.2f) && _islandDetails.All(d=>d.Position.DistanceTo(p.Position)>=d.Radius)),
                         $"{route.Number} {stop.Name} queue stands in a building or scenery");

@@ -6,9 +6,9 @@ using System.Linq;
 public partial class Main
 {
     private readonly List<(Vector3 P,Vector3 F,float Width,float Length,bool Lane)> _roadPaintChecks = new();
-    private readonly List<(Vector3 Center,Vector3 P,Vector3 F,int Road)> _arrowChecks = new();
+    private readonly List<(Vector3 Center,Vector3 P,Vector3 F,int Road)> _laneArrows = new();
     private readonly List<(Vector3 Left,Vector3 Right,Vector3 F,int Road)> _doubleLineChecks = new();
-    private int _roadArrows, _junctionBoxes;
+    private int _junctionBoxes;
 
     private static bool MarkingOverlaps(Vector3 p,Vector3 f,float width,float length,
         Vector3 center,Vector3 axis,float halfWidth,float back,float front)
@@ -55,19 +55,53 @@ public partial class Main
         if(SelfTest)_roadPaintChecks.Add((p,f,width,length,true));
     }
 
+    private static bool ArrowsOverlap(Vector3 p,Vector3 f,Vector3 q,Vector3 g)=>p.DistanceSquaredTo(q)<25 &&
+        MarkingOverlaps(p,f,1.5f,4.5f,q,g,.75f,-2.25f,2.25f) && MarkingOverlaps(q,g,1.5f,4.5f,p,f,.75f,-2.25f,2.25f);
+
     private void RoadArrows(Vector3 center,Vector3 forward,float width,int[] ways,int road)
     {
         for(int lane=0;lane<ways.Length;lane++)
         {
             var f=forward*ways[lane];var right=f.Cross(Vector3.Up);
             var p=LaneEdge(center,forward,width,ways,lane+.5f);
-            if(!LanePaintClear(p,f,1.5f,4.5f,road))continue;
+            // Where two streets share their asphalt, the first one keeps its arrow.
+            if(!LanePaintClear(p,f,1.5f,4.5f,road) || _laneArrows.Any(other=>ArrowsOverlap(p,f,other.P,other.F)))continue;
             Stripe(p-f*.7f,f,.25f,3.1f,"e3dfc9");
             p.Y=.072f;
             Triangle(_paint["e3dfc9"],p+f*.6f-right*.75f,p+f*2.25f,p+f*.6f+right*.75f);
-            _roadArrows++;
-            if(SelfTest) { _roadPaintChecks.Add((p,f,1.5f,4.5f,true)); _arrowChecks.Add((center,p,f,road)); }
+            _laneArrows.Add((center,p,f,road));
+            if(SelfTest)_roadPaintChecks.Add((p,f,1.5f,4.5f,true));
         }
+    }
+
+    // How many lanes have room for an arrow there.
+    private int ArrowRoom(Vector3 center,Vector3 forward,float width,int[] ways,int road)=>Enumerable.Range(0,ways.Length)
+        .Count(lane=>LanePaintClear(LaneEdge(center,forward,width,ways,lane+.5f),forward,1.5f,4.5f,road));
+
+    // A one-way stretch has a set of arrows about every 60 m, where most of its lanes have room.
+    private void OneWayStreetArrows()
+    {
+        var stretch=new List<(string Name,Vector3 Point,Vector3 Forward,int Road,float Width,int[] Ways)>();
+        void Mark()
+        {
+            int sets=Mathf.Max(1,Mathf.RoundToInt(stretch.Count*.1f));
+            float share=(float)stretch.Count/sets;
+            for(int set=0;set<sets && stretch.Count>2;set++)
+            {
+                float middle=(set+.5f)*share-.5f;
+                var (_,p,f,id,width,ways)=Enumerable.Range(0,stretch.Count).Where(i=>Mathf.Abs(i-middle)<share/2).OrderBy(i=>Mathf.Abs(i-middle))
+                    .Select(i=>stretch[i]).MaxBy(s=>ArrowRoom(s.Point,s.Forward,s.Width,s.Ways,s.Road));
+                RoadArrows(p,f,width,ways,id);
+            }
+            stretch.Clear();
+        }
+        foreach(var sample in Map.LaneSamples(6))
+        {
+            bool oneWay=sample.Ways.All(way=>way==sample.Ways[0]);
+            if(stretch.Count>0 && (!oneWay || stretch[^1].Road!=sample.Road || stretch[^1].Ways[0]!=sample.Ways[0] || stretch[^1].Point.DistanceTo(sample.Point)>9))Mark();
+            if(oneWay)stretch.Add(sample);
+        }
+        Mark();
     }
 
     private void BuildRoadDetails()
@@ -75,7 +109,8 @@ public partial class Main
         for(float distance=85;distance<Map.Length-30;distance+=95)
             RoadArrows(Map.At(distance),Map.Forward(distance),20,RoadMap.TwoWay(20),-1);
         foreach(var (name,p,f,id,width,ways) in Map.LaneSamples(95))
-            if(width>=16)RoadArrows(p,f,width,ways,id);
+            if(width>=16 && ways.Any(way=>way!=ways[0]))RoadArrows(p,f,width,ways,id);
+        OneWayStreetArrows();
 
         // ponytail: three authored box junctions; use surveyed polygons if exact junction layouts are needed.
         foreach(float distance in new[]{350f,600f,920f})
@@ -102,7 +137,7 @@ public partial class Main
             }
             _junctionBoxes++;
         }
-        GD.Print($"ANTILA_ROAD_DETAILS: {_roadArrows} lane arrows, {_junctionBoxes} yellow boxes");
+        GD.Print($"ANTILA_ROAD_DETAILS: {_laneArrows.Count} lane arrows, {_junctionBoxes} yellow boxes");
     }
 
     private void CheckRoadMarkings()
@@ -126,7 +161,7 @@ public partial class Main
             Mathf.Abs(combined.Width-reversed.Width)>.01f || combined.Owner!=reversed.Owner)
             throw new Exception("Parallel Chatham segments must produce one direction-independent carriageway");
         GD.Print($"ANTILA_CARRIAGEWAY_OK: Chatham width {combined.Width:0.0} m, {RoadMap.LanesPerDirection(combined.Width)*2} lanes, consistent centre in both directions");
-        if(_roadArrows<30 || _junctionBoxes!=3 || _roadPaintChecks.Count<500 || _nathanBays.Count==0)
+        if(_laneArrows.Count<30 || _junctionBoxes!=3 || _roadPaintChecks.Count<500 || _nathanBays.Count==0)
             throw new Exception("Missing road detail coverage");
         foreach(var (p,f,width,length,lane) in _roadPaintChecks)
         {
@@ -137,21 +172,21 @@ public partial class Main
             if(lane && OverlapsNathanBay(p,f,width,length))
                 throw new Exception("Lane guides overlap bus bay at "+p);
         }
-        foreach(var (center,p,f,road) in _arrowChecks)
+        foreach(var (center,p,f,road) in _laneArrows)
         {
             int way=road<0?0:SourceWay(Map.SideRoads[road].Name,p,f);
             if(way<0 || way==0 && (p-center).Dot(f.Cross(Vector3.Up))>=0)throw new Exception("Arrow faces against the traffic at "+p);
         }
+        var bare=Map.LaneSamples(6).Where(s=>s.Ways.All(way=>way==s.Ways[0]) && ArrowRoom(s.Point,s.Forward,s.Width,s.Ways,s.Road)>0).GroupBy(s=>s.Road)
+            .Where(street=>street.Count()>=5 && _laneArrows.All(arrow=>arrow.Road!=street.Key)).Select(street=>street.First().Name).ToArray();
+        if(bare.Length>0)throw new Exception("One-way side streets have no arrow: "+string.Join(", ",bare));
         foreach(var (left,right,f,road) in _doubleLineChecks)
             if(SourceWay(Map.SideRoads[road].Name,left,f)*SourceWay(Map.SideRoads[road].Name,right,f)>0)
                 throw new Exception("Double line inside one-way traffic at "+left);
-        for(int i=0;i<_arrowChecks.Count;i++)for(int j=0;j<i;j++)
+        for(int i=0;i<_laneArrows.Count;i++)for(int j=0;j<i;j++)
         {
-            var a=_arrowChecks[i];var b=_arrowChecks[j];
-            if(a.P.DistanceSquaredTo(b.P)<25 &&
-                MarkingOverlaps(a.P,a.F,1.5f,4.5f,b.P,b.F,.75f,-2.25f,2.25f) &&
-                MarkingOverlaps(b.P,b.F,1.5f,4.5f,a.P,a.F,.75f,-2.25f,2.25f))
-                throw new Exception("Duplicate arrow footprints at "+a.P);
+            var a=_laneArrows[i];var b=_laneArrows[j];
+            if(ArrowsOverlap(a.P,a.F,b.P,b.F))throw new Exception("Duplicate arrow footprints at "+a.P);
         }
         foreach(var bay in _nathanBays)
             if(!ClearOfCrossingPaint(bay.P,bay.F,4.4f,16))
@@ -168,6 +203,6 @@ public partial class Main
             feathered|=coverage>0 && coverage<1;
         }
         if(!feathered)throw new Exception("Road mask edge must retain fractional pixel coverage");
-        GD.Print($"ANTILA_ROADS_OK: {_roadPaintChecks.Count} markings on asphalt; {_crossingStudChecks.Count} crossing studs inside kerbs; crossing/bay clearance; left-hand arrows; all bus bays clear");
+        GD.Print($"ANTILA_ROADS_OK: {_roadPaintChecks.Count} markings on asphalt; {_crossingStudChecks.Count} crossing studs inside kerbs; crossing/bay clearance; {_laneArrows.Count} lane arrows with the traffic; all bus bays clear");
     }
 }
