@@ -553,6 +553,10 @@ class UnitTest(unittest.TestCase):
         self.assertEqual(network.speed_limits(road, [event("0", 70, 50, 100)]), [(0, .5, 50), (.5, 1, 70)])
         # A one-direction posting, drawn against the road, applies both ways.
         self.assertEqual(network.speed_limits(road, [event("1", 30, 25, 0)]), [(0, .25, 30), (.25, 1, 50)])
+        # A posting all the way round a loop starts and ends on the same point.
+        corners = [(0, 0), (30, 0), (30, 30), (0, 0)]
+        ring = event("0", 30, 0, 0) | dict(geometry=dict(coordinates=[[lonlat(*corner) for corner in corners]]))
+        self.assertEqual(network.speed_limits(LineString(corners), [ring]), [(0, 1, 30)])
         for events in ([event("0", 70, 0, 100), event("-1", 80, 0, 100)], [event("0", 70, 0, 100, z=10)]):
             with self.assertRaisesRegex(ValueError, "Unreviewed speed limit"):
                 network.speed_limits(road, events)

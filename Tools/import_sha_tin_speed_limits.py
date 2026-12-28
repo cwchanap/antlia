@@ -118,6 +118,9 @@ def projected_events(road, records, strict=False):
         for part in event['geometry']['coordinates']:
             line = LineString([local(point) for point in part])
             start, end = sorted(road.project(Point(line.coords[i])) / road.length for i in (0, -1))
+            # Both ends of an event around a whole loop lie on the same point.
+            if road.is_closed and line.is_closed:
+                start, end = 0, 1
             if not road.buffer(tolerance).covers(line) or abs((end-start)*road.length-line.length)>tolerance or start >= end:
                 if strict:
                     raise ValueError(f"Speed event off the corresponding centreline on {props['ROAD_ROUTE_ID']}")
