@@ -1,4 +1,5 @@
-"""Compile playable signs from the native TD digitisation, keeping the authoring extracts intact."""
+"""Compile the legal direction of every retained road, and playable signs for the guided drives, from the native TD
+digitisation. The authoring extracts stay intact."""
 import argparse
 import gzip
 import hashlib
@@ -9,16 +10,25 @@ from pathlib import Path
 from pyproj import Transformer
 from shapely import LineString
 
+from import_map import local
+
 DATA = Path(__file__).resolve().parents[1] / 'Data'
 SURVEY = 'drive-direction-survey.json.gz'
 SHA256 = 'ae11bb04b870a95e1994d2111304a2425cf81ee77e8fd989e2f10dce513f6bb5'
 OUTPUT = 'drive-directions.json'
-# The Hammer Hill Road roundabout, which only a Sai Kung circuit uses. Its directions come with sai-kung-source.json.
-SAI_KUNG = {'TD_103019': -1, 'TD_103025': -1}
+SOURCES = ('cross-harbour-source.geojson', 'kowloon-area-source.geojson', 'sha-tin-road-source.geojson')
+# TD's KMZ writes a one-way line against its traffic, and the game stores the lines in that order.
+SIGNS = {'1': 0, '3': -1}
+# TD made Yip Shing Street one-way on 9 November 2026, after the extract.
+AMENDED = {'TD_60060': '3'}
 
 
 def read(name):
     return json.loads((DATA / name).read_bytes())
+
+
+def source_features():
+    return {f['properties']['source_id']: f for name in SOURCES for f in read(name)['features']}
 
 
 def survey_directions():
@@ -26,9 +36,7 @@ def survey_directions():
     if hashlib.sha256(raw).hexdigest() != SHA256:
         raise ValueError('Review the changed native direction and turn survey')
     survey = json.loads(gzip.decompress(raw))
-    features = {f['properties']['source_id']: f for name in
-                ('cross-harbour-source.geojson', 'kowloon-area-source.geojson', 'sha-tin-road-source.geojson')
-                for f in read(name)['features']}
+    features = source_features()
     project = Transformer.from_crs(4326, survey['crs'], always_xy=True)
     signs = {}
     numbers = {}
@@ -59,6 +67,25 @@ def survey_directions():
         if 'FB' not in exclude.split(',') and set(include.split(',')) & {'ALL', 'FB', 'BUS', 'NA', '&lt;Null&gt;'}:
             blocked[tuple(members)] = turn
     return signs, numbers, blocked
+
+
+def retained_directions(surveyed):
+    """The legal direction of every retained section along its stored points: -1 against them, 0 both ways."""
+    codes = {key: f['properties']['TRAVEL_DIRECTION'] for key, f in source_features().items()} | AMENDED
+    signs = {key: SIGNS[code] for key, code in sorted(codes.items())}
+    if any(signs[key] != sign for key, sign in surveyed.items()):
+        raise ValueError('A surveyed one-way line does not run against its traffic')
+    return signs
+
+
+def side_street_directions():
+    """The same for the side streets of Nathan Road, in the order of nathan-road.json, which holds no section numbers."""
+    def key(points):
+        return tuple((round(x, 3), round(z, 3)) for x, z in points)
+
+    codes = {key(map(local, f['geometry']['coordinates'])): f['properties']['travel_direction']
+             for f in read('roads.geojson')['features']}
+    return [SIGNS[codes[key(road['points'])]] for road in read('nathan-road.json')['side_roads']]
 
 
 def reverse(path):
@@ -184,7 +211,8 @@ def compile_paths():
             if source[-1] == '-TD_266883':
                 validate(['-TD_7415', '-TD_8040'] + path)
             store(source, path, arms=source not in physical)
-    return {'survey_sha256': SHA256, 'directions': dict(sorted((signs | SAI_KUNG).items())), 'paths': paths}
+    return {'survey_sha256': SHA256, 'directions': retained_directions(signs),
+            'nathan_side_roads': side_street_directions(), 'paths': paths}
 
 
 def check_output():

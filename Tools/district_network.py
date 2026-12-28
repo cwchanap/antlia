@@ -63,8 +63,9 @@ class Kept:
     width: float
     level: int
     deck: bool = False
-    way: int | None = None  # 1 along the line, -1 against it, 0 both, None when no guided drive needed it
+    way: int | None = None  # 1 along the line, -1 against it, 0 both, None unknown
     district: bool = False  # of another district, whose junctions are level too
+    guided: bool = True  # False for a city street that no guided drive passes
 
 
 @dataclass
@@ -116,12 +117,19 @@ def carriageway(way):
     return 7.4 if way == 1 else 6.8
 
 
+def city_roads(rows):
+    """Retained city streets with their exact game heights."""
+    data = ground.read("drive-directions")
+    guided = {section.lstrip("-") for arms in data["paths"].values() for arm in arms for section in arm}
+    return {r["id"]: Kept(points_line(r["points"]), r["width"], -1 if r["tunnel"] else r["source_level"], r["elevated"],
+                          data["directions"][r["id"]], guided=r["id"] in guided) for r in rows}
+
+
 def kowloon_roads():
-    """The retained city streets with their exact game heights."""
-    area, ways = ground.read("kowloon-area-roads"), ground.read("drive-directions")["directions"]
+    """The city streets that the game holds under their TD section number."""
+    area = ground.read("kowloon-area-roads")
     rows = {r["id"]: r for r in (*ground.read("cross-harbour-runtime")["roads"], *area["roads"], *area["reprofiled_roads"])}
-    return {int(k[3:]): Kept(points_line(r["points"]), r["width"], -1 if r["tunnel"] else r["source_level"], r["elevated"], ways.get(k))
-            for k, r in rows.items() if k.startswith("TD_")}
+    return {int(k[3:]): road for k, road in city_roads(rows.values()).items() if k.startswith("TD_")}
 
 
 def endpoint_labels(ends, positions):
@@ -761,7 +769,7 @@ class Network:
         inside = (along > .01) & (along < sh.length(lines)-.01)
         inner, outer = width/4-HALF_BUS, width/4+HALF_BUS
         # A guided drive along one direction keeps left of the centre, so a ramp right of that leaves it alone.
-        way = np.array([np.nan if road.way is None else road.way for road in roads])[k]
+        way = np.array([np.nan if road.way is None or not road.guided else road.way for road in roads])[k]
         ahead = sh.get_coordinates(sh.line_interpolate_point(lines, along+1))-sh.get_coordinates(sh.line_interpolate_point(lines, along-1))
         aside = self.xy[at]-sh.get_coordinates(sh.line_interpolate_point(lines, along))
         side = (aside[:, 1]*ahead[:, 0]-aside[:, 0]*ahead[:, 1])/np.maximum(np.linalg.norm(ahead, axis=1), 1e-9)

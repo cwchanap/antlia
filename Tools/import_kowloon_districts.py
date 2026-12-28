@@ -50,10 +50,8 @@ def authored_city_roads():
     """The cross-harbour sections that the game holds under their source id."""
     features = json.loads((ground.DATA / "cross-harbour-source.geojson").read_bytes())["features"]
     source = {f["properties"]["source_id"]: int(f["properties"]["ROUTE_ID"]) for f in features}
-    ways = ground.read("drive-directions")["directions"]
-    return {source[r["id"]]: network.Kept(network.points_line(r["points"]), r["width"], -1 if r["tunnel"] else r["source_level"],
-                                          r["elevated"], ways.get(r["id"]))
-            for r in ground.read("cross-harbour-runtime")["roads"] if not r["id"].startswith("TD_")}
+    rows = (r for r in ground.read("cross-harbour-runtime")["roads"] if not r["id"].startswith("TD_"))
+    return {source[k]: road for k, road in network.city_roads(rows).items()}
 
 
 def nathan_roads():
