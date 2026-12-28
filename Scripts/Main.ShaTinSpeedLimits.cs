@@ -301,7 +301,8 @@ public partial class Main
                 ("TD_107772",.44f,null),("TD_107772",.48f,50),
                 ("TD_164284",.19f,70),("TD_164284",.58f,50),
                 ("TD_59485",.012f,50),("TD_59485",.48f,80),
-                ("TD_60375",.5f,80),("TD_56951",.45f,50)})
+                ("TD_60375",.5f,80),("TD_56951",.45f,50),
+                ("TD_102695",.5f,30)}) // the turning circle of Pui Man Street, whose line closes
             {
                 var points=HarbourRoads[_harbourRoadIndex[id]].Points;
                 float length=0;
