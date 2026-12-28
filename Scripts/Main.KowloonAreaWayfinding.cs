@@ -209,9 +209,7 @@ public partial class Main
 
         Node3D Anchor(string name,string sourceId,float station,float offset)
         {
-            if(_travelDirections.TryGetValue(sourceId.TrimStart('-'),out int direction) &&
-                direction!=0 && direction!=(sourceId.StartsWith('-')?-1:1))
-                throw new System.InvalidOperationException("Sign faces oncoming traffic: "+name);
+            if(!WithTraffic(sourceId))throw new System.InvalidOperationException("Sign faces oncoming traffic: "+name);
             var path=new RoutePath();
             foreach(var point in SourcePath(sourceId))path.Add(point,0,sourceId);
             var sign=new Node3D {Name=name,Position=path.At(station,offset),

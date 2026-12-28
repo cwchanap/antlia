@@ -6,7 +6,8 @@ using System.Linq;
 public partial class Main
 {
     private readonly List<(Vector3 P,Vector3 F,float Width,float Length,bool Lane)> _roadPaintChecks = new();
-    private readonly List<(Vector3 Center,Vector3 P,Vector3 F)> _arrowChecks = new();
+    private readonly List<(Vector3 Center,Vector3 P,Vector3 F,int Road)> _arrowChecks = new();
+    private readonly List<(Vector3 Left,Vector3 Right,Vector3 F,int Road)> _doubleLineChecks = new();
     private int _roadArrows, _junctionBoxes;
 
     private static bool MarkingOverlaps(Vector3 p,Vector3 f,float width,float length,
@@ -54,29 +55,27 @@ public partial class Main
         if(SelfTest)_roadPaintChecks.Add((p,f,width,length,true));
     }
 
-    private void RoadArrows(Vector3 center,Vector3 forward,float width,int road)
+    private void RoadArrows(Vector3 center,Vector3 forward,float width,int[] ways,int road)
     {
-        int lanes=RoadMap.LanesPerDirection(width);
-        foreach(int direction in new[]{-1,1})
-            for(int lane=0;lane<lanes;lane++)
-            {
-                var f=forward*direction;var right=f.Cross(Vector3.Up);
-                var p=center-right*(lane+.5f)*width/(lanes*2);
-                if(!LanePaintClear(p,f,1.5f,4.5f,road))continue;
-                Stripe(p-f*.7f,f,.25f,3.1f,"e3dfc9");
-                p.Y=.072f;
-                Triangle(_paint["e3dfc9"],p+f*.6f-right*.75f,p+f*2.25f,p+f*.6f+right*.75f);
-                _roadArrows++;
-                if(SelfTest) { _roadPaintChecks.Add((p,f,1.5f,4.5f,true)); _arrowChecks.Add((center,p,f)); }
-            }
+        for(int lane=0;lane<ways.Length;lane++)
+        {
+            var f=forward*ways[lane];var right=f.Cross(Vector3.Up);
+            var p=LaneEdge(center,forward,width,ways,lane+.5f);
+            if(!LanePaintClear(p,f,1.5f,4.5f,road))continue;
+            Stripe(p-f*.7f,f,.25f,3.1f,"e3dfc9");
+            p.Y=.072f;
+            Triangle(_paint["e3dfc9"],p+f*.6f-right*.75f,p+f*2.25f,p+f*.6f+right*.75f);
+            _roadArrows++;
+            if(SelfTest) { _roadPaintChecks.Add((p,f,1.5f,4.5f,true)); _arrowChecks.Add((center,p,f,road)); }
+        }
     }
 
     private void BuildRoadDetails()
     {
         for(float distance=85;distance<Map.Length-30;distance+=95)
-            RoadArrows(Map.At(distance),Map.Forward(distance),20,-1);
-        foreach(var (name,p,f,id,width) in Map.LaneSamples(95))
-            if(width>=16)RoadArrows(p,f,width,id);
+            RoadArrows(Map.At(distance),Map.Forward(distance),20,RoadMap.TwoWay(20),-1);
+        foreach(var (name,p,f,id,width,ways) in Map.LaneSamples(95))
+            if(width>=16)RoadArrows(p,f,width,ways,id);
 
         // ponytail: three authored box junctions; use surveyed polygons if exact junction layouts are needed.
         foreach(float distance in new[]{350f,600f,920f})
@@ -115,9 +114,9 @@ public partial class Main
                     throw new Exception("Crossing stud extends onto pavement at "+p);
         foreach(var signal in _signals)
         {
-            var r=signal.Forward.Cross(Vector3.Up);var p=signal.Stop-r*signal.Width/4;
-            foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})
-                if(Map.ClearOfRoads(p+r*x*(signal.Width/2-.3f)/2+signal.Forward*z*.175f,-.02f))
+            var r=signal.Forward.Cross(Vector3.Up);
+            foreach(float x in new[]{.15f-signal.Width/2,signal.Reach-.15f})foreach(int z in new[]{-1,1})
+                if(Map.ClearOfRoads(signal.Stop+r*x+signal.Forward*z*.175f,-.02f))
                     throw new Exception("Stop line extends onto pavement at "+signal.Name);
         }
         var chatham=Map.NearestStreet(new(390,0,-545),"CHATHAM ROAD SOUTH");
@@ -138,8 +137,14 @@ public partial class Main
             if(lane && OverlapsNathanBay(p,f,width,length))
                 throw new Exception("Lane guides overlap bus bay at "+p);
         }
-        foreach(var (center,p,f) in _arrowChecks)
-            if((p-center).Dot(f.Cross(Vector3.Up))>=0)throw new Exception("Arrow faces against left-hand traffic");
+        foreach(var (center,p,f,road) in _arrowChecks)
+        {
+            int way=road<0?0:SourceWay(Map.SideRoads[road].Name,p,f);
+            if(way<0 || way==0 && (p-center).Dot(f.Cross(Vector3.Up))>=0)throw new Exception("Arrow faces against the traffic at "+p);
+        }
+        foreach(var (left,right,f,road) in _doubleLineChecks)
+            if(SourceWay(Map.SideRoads[road].Name,left,f)*SourceWay(Map.SideRoads[road].Name,right,f)>0)
+                throw new Exception("Double line inside one-way traffic at "+left);
         for(int i=0;i<_arrowChecks.Count;i++)for(int j=0;j<i;j++)
         {
             var a=_arrowChecks[i];var b=_arrowChecks[j];

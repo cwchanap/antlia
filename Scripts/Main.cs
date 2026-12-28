@@ -371,29 +371,31 @@ public partial class Main : Node3D
     private void Mark(float distance,float lane,float width,float length,string color)
         =>Stripe(Map.At(distance,lane),Map.Forward(distance),width,length,color);
 
+    // The line on the left of a lane, counting lanes from the left. The first is the kerb.
+    private static Vector3 LaneEdge(Vector3 center,Vector3 forward,float width,int[] ways,float lane)
+        =>center+forward.Cross(Vector3.Up)*width*(lane/ways.Length-.5f);
+
     private void BuildRoads()
     {
-        (Vector3 Point,int Road,float Width)? previous=null;
-        foreach(var (name,p,f,id,width) in Map.LaneSamples(6))
+        // Opposing lanes of a wide street part at a double line, all others at a dashed one.
+        var previous=new List<(Vector3 Point,float Across,int Road)>();
+        foreach(var (name,p,f,id,width,ways) in Map.LaneSamples(6))
         {
-            if(width>=16 && previous is { } last && last.Road==id && last.Width>=16 && last.Point.DistanceTo(p)<9)
+            var current=new List<(Vector3 Point,float Across,int Road)>();
+            for(int lane=1;width>=16 && lane<ways.Length;lane++)
+                if(ways[lane-1]!=ways[lane])current.Add((LaneEdge(p,f,width,ways,lane),(float)lane/ways.Length,id));
+            foreach(var (to,across,_) in current)foreach(var (from,_,_) in previous.Where(l=>l.Road==id && l.Across==across && l.Point.DistanceTo(to)<9))
             {
-                var direction=(p-last.Point).Normalized();float length=last.Point.DistanceTo(p);
+                var direction=(to-from).Normalized();float length=from.DistanceTo(to);
                 foreach(int side in new[]{-1,1})
-                    LaneStripe((p+last.Point)/2+direction.Cross(Vector3.Up)*side*.16f,direction,.12f,length+.02f,id,"d8d4b9");
+                    LaneStripe((to+from)/2+direction.Cross(Vector3.Up)*side*.16f,direction,.12f,length+.02f,id,"d8d4b9");
+                if(SelfTest)_doubleLineChecks.Add((LaneEdge(p,f,width,ways,across*ways.Length-.5f),LaneEdge(p,f,width,ways,across*ways.Length+.5f),f,id));
             }
-            previous=(p,id,width);
+            previous=current;
         }
-        foreach(var (name,p,f,id,width) in Map.LaneSamples(12))
-        {
-            int lanes=RoadMap.LanesPerDirection(width);
-            if(lanes==1)LaneStripe(p,f,.14f,3,id);
-            else foreach(int side in new[]{-1,1})
-            {
-                for(int lane=1;lane<lanes;lane++)
-                    LaneStripe(p+f.Cross(Vector3.Up)*side*width*lane/(lanes*2),f,.14f,3,id);
-            }
-        }
+        foreach(var (name,p,f,id,width,ways) in Map.LaneSamples(12))
+            for(int lane=1;lane<ways.Length;lane++)
+                if(width<16 || ways[lane-1]==ways[lane])LaneStripe(LaneEdge(p,f,width,ways,lane),f,.14f,3,id);
         foreach(var (name,p,f,id) in Map.StreetSamples(2))
             foreach(int side in new[]{-1,1})
             {
