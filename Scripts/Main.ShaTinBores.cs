@@ -329,6 +329,7 @@ public partial class Main
         =>Stretches(a,b,t=>Paved(a.Lerp(b,t),own));
 
     private const float LaidDeck=.35f; // no higher than a vehicle rides over
+    private const float ClosedRamp=4.4f; // below this height the side of a flyover reaches down to the street
     private const float DeckLevel=1; // another road this far below a deck is still joining it
     // The edges of deck spans that got no parapet, so that the verges lay no cap on them.
     private readonly HashSet<(int Road,int Span,int Side)> _bareDeckEdges=new();
@@ -412,7 +413,7 @@ public partial class Main
             bool below=Overhangs(a,b,foot,0,strip.Index);
             // The headroom of a road sunk into the ground can reach up beside the ramp.
             float height=Mathf.Max(a.Y,b.Y);
-            bool ramp=raised && height<4.4f && OnGround(side) && !Overhangs(a,b,-height,.1f-height,strip.Index);
+            bool ramp=raised && height<ClosedRamp && OnGround(side) && !Overhangs(a,b,-height,.1f-height,strip.Index);
             Upright(a+top,b+top,ramp?new(a.X,0,a.Z):below?a:a+soffit,ramp?new(b.X,0,b.Z):below?b:b+next);
         }
         if(bridge || raised || (mask&(deck?5:4))!=0)Parapet(from,to,-1);

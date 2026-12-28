@@ -8,7 +8,7 @@ public partial class Main
 {
     private List<(Vector3 P,Vector3 F,int Road)>? _oneWayArrows;
 
-    private bool OneWayStreet(int road)=>RoadWays[road]!=0 && !HarbourRoads[road].Tunnel && !HarbourRoads[road].Elevated;
+    private bool OneWayStreet(int road)=>RoadWays[road]!=0 && !HarbourRoads[road].Tunnel && !HarbourRoads[road].Elevated && !ClosedToDrivers(road);
 
     // Distances along a street from the middle of a stretch outwards, up to this far either way.
     internal static IEnumerable<float> FromMiddle(float middle,float reach,float step)
@@ -71,8 +71,8 @@ public partial class Main
 
     private const float ArrowReach=2.25f; // from the middle of an arrow to its tip
 
-    // True where an arrow lies in its own street alone: in no junction, and no nearer to the line of a parallel
-    // carriageway. The far limb of a loop counts as another street.
+    // True where an arrow lies in its own street alone: in no junction, clear of flyovers and their ramps, and no nearer to
+    // the line of a parallel carriageway. The far limb of a loop counts as another street.
     private bool ArrowClear(Vector3 p,Vector3 f,int own,float offset)
     {
         var right=f.Cross(Vector3.Up).Normalized();
@@ -89,10 +89,12 @@ public partial class Main
             {
                 var (from,to,width)=spans[index];
                 var (height,distance)=OnSpan(from,to,new(at.X,at.Z));
-                if(distance>=width/2 || Mathf.Abs(height-at.Y)>1.5f)continue;
+                // A raised flyover has a rail or a wall along its edge.
+                bool flyover=HarbourRoads[road[index]].Elevated && height>LaidDeck;
+                if(distance>=width/2 || height<at.Y-1.5f || height>at.Y+(flyover?ClosedRamp:1.5f))continue;
                 float heading=(to-from).Normalized().Dot(f);
                 if(road[index]==own && heading*RoadWays[own]>.5f || road[index]!=own && CarriesOn(own,road[index]) ||
-                    Mathf.Abs(heading)>.94f && OnSpan(from,to,new(p.X,p.Z)).Distance>=offset+1)continue;
+                    !flyover && Mathf.Abs(heading)>.94f && OnSpan(from,to,new(p.X,p.Z)).Distance>=offset+1)continue;
                 return false;
             }
         }
@@ -127,14 +129,23 @@ public partial class Main
         foreach(var (p,f,road) in OneWayArrows())
         {
             var right=f.Cross(Vector3.Up).Normalized();
-            foreach(var corner in new[]{p+f*ArrowReach,p-f*ArrowReach,p+f*.6f-right*.75f,p+f*.6f+right*.75f})
+            Vector3 tip=p+f*ArrowReach,tail=p-f*ArrowReach,left=p+f*.6f-right*.75f,far=p+f*.6f+right*.75f;
+            foreach(var corner in new[]{tip,tail,left,far})
             {
                 using var ray=PhysicsRayQueryParameters3D.Create(corner+Vector3.Up*.3f,corner+Vector3.Down*.3f,1);
                 using var hit=space.IntersectRay(ray);
                 if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-corner.Y)>.07f)throw new Exception($"Lane arrow does not lie on {HarbourRoads[road].Name} at {corner}");
             }
+            // Only the wall at the edge of the city, which stands across two of these roads, may cross an arrow.
+            foreach(var (from,to) in new[]{(tail,tip),(left,far)})
+            {
+                using var ray=PhysicsRayQueryParameters3D.Create(from+Vector3.Up*.16f,to+Vector3.Up*.16f,1);
+                using var hit=space.IntersectRay(ray);
+                if(hit.Count>0 && (hit["collider"].AsGodotObject() as Node)?.GetParent().Name!="KowloonBoundary")
+                    throw new Exception($"A wall stands on the lane arrow of {HarbourRoads[road].Name} at {p}");
+            }
         }
-        GD.Print($"ANTILA_ONE_WAY_ARROW_SEATS_OK: {OneWayArrows().Count} lane arrows lie on their road");
+        GD.Print($"ANTILA_ONE_WAY_ARROW_SEATS_OK: {OneWayArrows().Count} lane arrows lie on their road, clear of ramps");
     }
 
     // Arrows point with the traffic of the line they stand on, and no street of some length goes without.
@@ -156,6 +167,7 @@ public partial class Main
                 (nearest,way)=(distance,along>0?RoadWays[roads[index]]:-RoadWays[roads[index]]);
             }
             Check(way>0,$"Arrow faces against the traffic at {p} on {HarbourRoads[own].Name}");
+            Check(!ClosedToDrivers(own),$"Arrow on a closed turn at {p} on {HarbourRoads[own].Name}");
         }
         var marked=arrows.Select(arrow=>arrow.Road).ToHashSet();
         var bare=_harbourRoadIndex.Where(row=>OneWayStreet(row.Value) && !marked.Contains(row.Value))
