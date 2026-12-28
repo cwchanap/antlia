@@ -8,9 +8,10 @@ public partial class Hud
 {
     // The streets in the open, each line in the direction of travel.
     private readonly List<(Vector2[] Points,Rect2 Bounds)> _oneWayLines=new();
-    // The arrows around the view. They keep their place on the street while the map moves.
-    private readonly List<(Vector2 At,Vector2 Heading)> _oneWayMarks=new();
+    // The arrows around the view, each on its stretch of a street. They keep their place while the map moves.
+    private readonly List<(Vector2 At,Vector2 Heading,Vector2[] Line,float Middle,float Reach)> _oneWayMarks=new();
     private (Rect2 Around,float Scale,object? Drive) _oneWayMarksFor;
+    private (Vector2 From,Vector2 To)[] _arrowBarriers=Array.Empty<(Vector2,Vector2)>(); // the bridges and the line of the active drive
 
     private void IndexOneWayLine(Vector2[] line,int way)
     {
@@ -42,7 +43,7 @@ public partial class Hud
         _oneWayMarks.Clear();
         if(view.Scale<.4f)return;
         float scale=view.Scale,clear=ArrowClearance(view);
-        var taken=drive==null?NearbyBridges():NearbyBridges().Concat(NearbyTraces()).ToArray();
+        _arrowBarriers=drive==null?NearbyBridges():NearbyBridges().Concat(NearbyTraces()).ToArray();
         foreach(var (line,bounds) in _oneWayLines)
         {
             if(!bounds.Intersects(_nearbyBounds))continue;
@@ -51,20 +52,38 @@ public partial class Hud
             if(length*scale<24)continue;
             int count=Math.Max(1,Mathf.RoundToInt(length*scale/95));float share=length/count;
             for(int k=0;k<count;k++)
-                foreach(float distance in Main.FromMiddle((k+.5f)*share,share/2-9/scale,6/scale))
+            {
+                float middle=(k+.5f)*share,reach=share/2-9/scale;
+                foreach(var (at,heading) in ArrowSpots(scale,line,middle,reach))
                 {
-                    var mark=Along(line,distance);
-                    if(_oneWayMarks.Any(other=>other.At.DistanceTo(mark.At)*scale<13) ||
-                        taken.Any(span=>PointSegmentDistanceSquared(mark.At,span.From,span.To)<clear*clear))continue;
-                    _oneWayMarks.Add(mark);break;
+                    if(_oneWayMarks.Any(other=>other.At.DistanceTo(at)*scale<13) || OnBarrier(at,clear))continue;
+                    _oneWayMarks.Add((at,heading,line,middle,reach));break;
                 }
+            }
         }
     }
 
-    // The arrows on screen. The names are laid out after the route, so an arrow keeps off those of the last frame.
-    private IEnumerable<(Vector2 Point,Vector2 Ahead)> VisibleArrows(GpsView view)=>
-        _oneWayMarks.Select(mark=>(Point:view.Project(mark.At),Ahead:mark.Heading.Rotated(view.Turn)))
-            .Where(arrow=>Inside(view,arrow.Point,8) && (view.Mini || !_streetLabels.Any(box=>box.Grow(8).HasPoint(arrow.Point))));
+    // The places for an arrow on a stretch of a street, from its middle outwards.
+    private static IEnumerable<(Vector2 At,Vector2 Heading)> ArrowSpots(float scale,Vector2[] line,float middle,float reach)=>
+        Main.FromMiddle(middle,reach,6/scale).Select(distance=>Along(line,distance));
+    private bool OnBarrier(Vector2 at,float clear)=>_arrowBarriers.Any(span=>PointSegmentDistanceSquared(at,span.From,span.To)<clear*clear);
+
+    // The arrows on screen. One behind a street name moves along its street to where it shows. The names are laid out
+    // after the route, so these are the ones of the last frame.
+    private List<(Vector2 Point,Vector2 Ahead)> VisibleArrows(GpsView view)
+    {
+        bool Shows(Vector2 point)=>Inside(view,point,8) && (view.Mini || !_streetLabels.Any(box=>box.Grow(8).HasPoint(point)));
+        var marks=_oneWayMarks.Where(mark=>Inside(view,view.Project(mark.At),8)).ToLookup(mark=>Shows(view.Project(mark.At)));
+        var arrows=marks[true].Select(mark=>(Point:view.Project(mark.At),Ahead:mark.Heading.Rotated(view.Turn))).ToList();
+        foreach(var (_,_,line,middle,reach) in marks[false])
+        foreach(var (at,heading) in ArrowSpots(view.Scale,line,middle,reach))
+        {
+            var point=view.Project(at);
+            if(!Shows(point) || arrows.Any(other=>other.Point.DistanceTo(point)<13) || OnBarrier(at,ArrowClearance(view)))continue;
+            arrows.Add((point,heading.Rotated(view.Turn)));break;
+        }
+        return arrows;
+    }
 
     private void DrawOneWayArrows(GpsView view)
     {
@@ -88,6 +107,29 @@ public partial class Hud
     {
         int shown=VisibleArrows(NavigationView(Game.MapOpen)).Count(arrow=>InkArea(image,new Rect2(arrow.Point,Vector2.Zero).Grow(4),UiKit.Muted)>=8);
         if(shown<(Game.MapOpen?25:6))throw new Exception($"Only {shown} one-way arrows show on the GPS");
+        if(Game.MapOpen)CheckArrowsBesideNames(NavigationView(true));
+    }
+
+    // Every one-way street on the map shows an arrow when the street names leave 30 pixels of it free.
+    private void CheckArrowsBesideNames(GpsView view)
+    {
+        var arrows=VisibleArrows(view).ToArray();var bridges=NearbyBridges();
+        foreach(var (line,open) in Game.OneWaySections())
+        {
+            var street=line.Select(view.Project).ToArray();
+            float length=street.Zip(street.Skip(1),(a,b)=>a.DistanceTo(b)).Sum();
+            if(!open || length<80 || street.Any(point=>!Inside(view,point,12)) ||
+                arrows.Any(arrow=>street.Zip(street.Skip(1)).Any(span=>PointSegmentDistanceSquared(arrow.Point,span.First,span.Second)<4)))continue;
+            float free=0;
+            for(float distance=12;distance<length-12;distance+=2)
+            {
+                var point=Along(street,distance).At;var at=view.World(point);
+                bool taken=_streetLabels.Any(box=>box.Grow(8).HasPoint(point)) || arrows.Any(arrow=>arrow.Point.DistanceTo(point)<13) ||
+                    bridges.Any(span=>PointSegmentDistanceSquared(at,span.From,span.To)*view.Scale*view.Scale<81);
+                free=taken?0:free+2;
+                if(free>=30)throw new Exception($"A street name hides the arrow of a one-way street at {at}");
+            }
+        }
     }
 
     // Every arrow lies on a government line and points with its traffic, and none lies on a bridge. Every one-way
@@ -106,7 +148,7 @@ public partial class Hud
             var bridges=NearbyBridges();
             bool OnBridge(Vector2 at,float pixels)=>bridges.Any(span=>PointSegmentDistanceSquared(at,span.From,span.To)*view.Scale*view.Scale<pixels*pixels);
             var near=streets.Where(street=>street.Bounds.Intersects(_nearbyBounds)).ToArray();
-            foreach(var (at,heading) in _oneWayMarks.Where(mark=>_nearbyBounds.HasPoint(mark.At)))
+            foreach(var (at,heading,_,_,_) in _oneWayMarks.Where(mark=>_nearbyBounds.HasPoint(mark.At)))
             {
                 Check(!OnBridge(at,6),$"Map arrow on a bridge at {at}, scale {view.Scale}");
                 Check(near.Any(street=>street.Line.Zip(street.Line.Skip(1)).Any(span=>(span.Second-span.First).Normalized().Dot(heading)>.99f &&
@@ -118,6 +160,15 @@ public partial class Hud
                     PointSegmentDistanceSquared(mark.At,span.First,span.Second)*view.Scale*view.Scale<20*20)),$"One-way street without an arrow on the map at {line[line.Length/2]}, scale {view.Scale}");
             most[view.Scale]=Math.Max(most.GetValueOrDefault(view.Scale),_oneWayMarks.Count(mark=>Inside(view,view.Project(mark.At),8)));
         }
+        foreach(var start in Enumerable.Range(0,Game.FreeDrivePlaces.Count).Select(place=>Flat(Game.PlacePosition(place))))
+        {
+            // Names over every fourth arrow. The real ones are laid out as the map is drawn.
+            var view=local with {Centre=start};
+            _streetLabels.Clear();SelectGpsRoads(view);PlaceOneWayArrows(view,null);
+            _streetLabels.AddRange(VisibleArrows(view).Where((_,i)=>i%4==0).Select(arrow=>new Rect2(arrow.Point-new Vector2(45,11),new Vector2(90,22))).ToArray());
+            CheckArrowsBesideNames(view);
+        }
+        _streetLabels.Clear();
         PlaceOneWayArrows(local with {Scale=.39f},null);
         Check(_oneWayMarks.Count==0,"The local map keeps its arrows when it is zoomed far out");
         Check(most[corner.Scale]<=40 && most.Values.Max()<=600,"Too many arrows on a map: "+string.Join(", ",most));
