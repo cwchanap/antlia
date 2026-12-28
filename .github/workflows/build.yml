@@ -9,17 +9,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Each push to main gets its own group, so a later push never cancels or replaces its heavy tests.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 jobs:
   game:
     runs-on: ubuntu-latest
-    # The shards together cover the full self-test.
+    # The shards together cover the full self-test. Pull requests run only the core one;
+    # every push to main and manual run runs them all.
     strategy:
       fail-fast: false
       matrix:
-        shard: [core, harbour, shatin, tko, saikung, taipo]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["core"]' || '["core", "harbour", "shatin", "tko", "saikung", "taipo"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

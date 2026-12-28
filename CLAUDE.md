@@ -14,7 +14,7 @@ Antila is a single-scene Godot 4.6 **.NET / C#** bus-driving prototype set in Ts
 ./run.command -- --capture                 # render evidence PNGs, then exit
 ```
 
-Keep `--fixed-fps 60` on test runs; without it the physics drives run in real time. Add `--shard=core|harbour|shatin|tko|saikung|taipo` to `--self-test` to run one part. CI runs all six in parallel.
+Keep `--fixed-fps 60` on test runs; without it the physics drives run in real time. Add `--shard=core|harbour|shatin|tko|saikung|taipo` to `--self-test` to run one part. CI runs all six in parallel on pushes to `main`, and only `core` on pull requests.
 
 `run.command` uses `GODOT_BIN`, defaulting to `/Applications/Godot_mono.app/Contents/MacOS/Godot`. **The plain `godot` on PATH is a non-Mono build and will not work.** Args after `--` are Godot *user* args, read via `OS.GetCmdlineUserArgs()`.
 
