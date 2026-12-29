@@ -394,19 +394,21 @@ public partial class Main
         }
         if(kind==DistrictSpan.Sunk)
         {
-            // Close the gap between the asphalt and the retaining wall at the edge of the opening.
+            // Close the gap between the asphalt, which can be narrower towards a joint, and the retaining wall at the
+            // edge of the opening.
             var drop=Vector3.Down*.1f;var skirt=Vector3.Down*.6f;
             foreach(int side in new[]{-1,1})
             {
-                float inner=side*(road.Width/2-.05f),edge=side*(road.Width/2+.3f);
+                Vector3 Paving(int point)=>points[point]+right[point]*side*(Mathf.Min(DistrictEdge(strip,point,side)*side,road.Width/2)-.05f);
+                var paved=Paving(i-1);var pavedFar=Paving(i);
+                float edge=side*(road.Width/2+.3f);
                 var near=points[i-1]+right[i-1]*edge;var far=points[i]+right[i]*edge;
                 // Where a neighbouring ramp is paved, the slab and its skirt would stand in its lane.
                 for(int k=0;k<4;k++)
                 {
                     Vector3 c=near.Lerp(far,k/4f),d=near.Lerp(far,(k+1)/4f);
                     if(Paved(c) || Paved(d) || Overhangs(c,d,-.7f,0,strip.Index))continue;
-                    var inside=points[i-1].Lerp(points[i],k/4f)+right[i-1].Lerp(right[i],k/4f)*inner;
-                    var beyond=points[i-1].Lerp(points[i],(k+1)/4f)+right[i-1].Lerp(right[i],(k+1)/4f)*inner;
+                    var inside=paved.Lerp(pavedFar,k/4f);var beyond=paved.Lerp(pavedFar,(k+1)/4f);
                     StreetQuad(surface,inside+drop,beyond+drop,c+drop,d+drop,grey);
                     StreetQuad(surface,c+drop,d+drop,c+drop+skirt,d+drop+skirt,grey);
                 }

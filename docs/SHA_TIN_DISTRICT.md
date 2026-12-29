@@ -115,7 +115,7 @@ The game works out the edges from the widths (`Scripts/Main.DistrictLanes.cs`):
 - Where the width changes, the wider road narrows towards the joint by 1 m for every 10 m. A slip road starts at the edge of the wider road that it leaves, and runs straight on until it reaches its own lanes.
 - An outer lane is missing beside a ramp that climbs or drops away, and inside a bend too tight for it. The road table keeps at least 3.4 m clear on both sides of every centreline.
 - On one-way streets at ground level a set of arrows covers every lane. On 11 streets a lane or two go without, because a joint, a bend or a crossing road leaves no room there. Flyovers and tunnels have no arrows.
-- Asphalt, lane lines, kerbs, walls, bus stops, maps and guided drives follow the same edges. A guided drive starts in the left lane.
+- Asphalt, lane lines, kerbs, walls, bus stops, direction signs, maps and guided drives follow the same edges. A guided drive starts in the left lane.
 
 Sha Tin's roads keep these widths up to the district boundary. In Sai Kung and Tai Po District the roads have authored widths, so Tolo Highway narrows from 18.9 m to 6.8 m where it enters Tai Po.
 
@@ -241,7 +241,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
 | User argument | What it checks |
 | --- | --- |
-| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 675,434 lane and body samples, no wall between the edge lines, outer lanes that run on across every joint, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and 16 one-way runs |
+| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 675,434 lane and body samples, no gap beside the paving of a cut road, no wall between the edge lines, direction signs clear of every road, outer lanes that run on across every joint, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and 16 one-way runs |
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` (with the Tai Wai Tunnel), `shing-mun`, `tolo` (the outermost lanes of Tolo Highway) or `forks` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
 | `--map-guides-check` | All 24 starts, 47 guided drives and six services, map switching, restart and resume |

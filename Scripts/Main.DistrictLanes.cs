@@ -15,11 +15,11 @@ public partial class Main
     private const float PointStep=4; // the most between two points of a road
 
     // One lane for each 4.2 m of width, four at most, and as many each way on a two-way road. The road shader counts
-    // them in the same way.
+    // them in the same way. Many roads are 10.5 m wide, just enough for a third lane, so the last .001 absorbs rounding.
     private static int DistrictLanes(float width,bool twoWay)
     {
         int sides=twoWay?2:1;
-        return sides*Math.Clamp((int)(width/(LaneWidth*sides)+.5f),1,4/sides);
+        return sides*Math.Clamp((int)(width/(LaneWidth*sides)+.501f),1,4/sides);
     }
 
     // The middle of the lanes beside a road's line, and half their width. They follow an edge that comes closer. A road
@@ -269,6 +269,15 @@ public partial class Main
             if(Mathf.Abs(left-lane)>.1f || edge-left>TaxiKerbReach[0])
                 throw new Exception($"{name} starts {left:0.0} m left of its line, where the left lane is {lane:0.0} m and the edge {edge:0.0} m from it");
         }
+    }
+
+    // The road shader counts the lanes from a rounded width. A road may not lie so close to a threshold that it finds
+    // another number at some of its pixels than the arrows and drives do.
+    private void CheckLaneCounts()
+    {
+        var unsure=_districtSpeeds.Keys.Where(id=>{var index=_harbourRoadIndex[id];float width=HarbourRoads[index].Width;bool both=RoadWays[index]==0;
+            return DistrictLanes(width-.001f,both)!=DistrictLanes(width+.001f,both);}).ToArray();
+        if(unsure.Length>0)throw new Exception($"{unsure.Length} roads lie on the edge between two lane counts, {unsure[0]} first");
     }
 
     // Where a road runs on across a joint, the outer lanes on both of its sides must come to more paving there: not to
