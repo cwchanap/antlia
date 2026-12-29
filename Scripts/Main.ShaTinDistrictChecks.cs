@@ -275,10 +275,10 @@ public partial class Main
                     {
                         var lane=p[end]+on.Cross(Vector3.Up)*(sign*(road.Width/2-.3f))+Vector3.Up*2;
                         if(!joint)lane+=on*(end==i?-.05f:.05f);
-                        // Twin tubes of the flat city meet at their mouths, where one lining covers the other's outer lane.
                         // The shoulders of a viaduct end at the portal, or their paving would stick out of the lining.
                         if(strip!=null && DistrictEdge(strip,end,sign,false)*sign>road.Width/2+.01f)
                             Fail($"{id} {end}: the paving at {lane} is wider than the lining");
+                        // Twin tubes of the flat city meet at their mouths, where one lining covers the other's outer lane.
                         if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])) && (joint || index<_kowloonDistrictRoadStart || !InsideShaTinTunnel(lane)))
                             Fail($"{id} {(joint?"bend":"portal")} {end}: the outer lane at {lane} is {(joint?"not ":"")}taken as covered");
                         lanes++;
