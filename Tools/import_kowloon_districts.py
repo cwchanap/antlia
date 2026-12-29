@@ -29,7 +29,7 @@ OMITTED = {
 # Two slip roads that run into the lane of an older street where their heights still differ: a ramp onto Lin Cheung
 # Road, and a fork from a sunk carriageway that stays up to cross another. Narrowed, their edges keep clear of it.
 # The Fat Kwong Street Flyover comes down the middle of Man Yue Street.
-NARROWED = ((9675, 4.6), (260979, 4.6), (102598, 6.4))
+NARROWED = {9675: 4.6, 260979: 4.6, 102598: 6.4}
 # The Argyle Street flyovers come down between the carriageways, over a turn from one to the other. Traffic on both
 # still has 7 m beside them (Main.HarbourClearance.cs).
 CLOSED = frozenset({108032})

@@ -232,7 +232,11 @@ public partial class Main
         if(_everyRoadSpan is { } built)return built;
         var spans=HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray();
         var road=HarbourRoads.SelectMany((row,index)=>Enumerable.Range(0,row.Points.Count-1).Select(span=>(index,span))).ToArray();
-        return (_everyRoadSpan=(spans,road,ShaTinTerrainIndex(spans,DeckShoulder+.2f,RoadBinSize))).Value;
+        // A district road can be wider than its table says where it turns off from a wider one.
+        var tapers=DistrictTapers();
+        var reach=spans.Select((row,k)=>tapers.TryGetValue(road[k].index,out var edges)?row with {Width=Mathf.Max(row.Width,
+            2*new[]{road[k].span,road[k].span+1}.Max(point=>Mathf.Max(edges.At[point].X,edges.At[point].Y)))}:row).ToArray();
+        return (_everyRoadSpan=(spans,road,ShaTinTerrainIndex(reach,DeckShoulder+.2f,RoadBinSize))).Value;
     }
 
     // A side wall runs on its own carriageway's edge. It is left out where it stands further than this inside

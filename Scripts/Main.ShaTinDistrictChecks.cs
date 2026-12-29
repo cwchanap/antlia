@@ -243,6 +243,7 @@ public partial class Main
         {
             var road=HarbourRoads[index];
             bool bore=_districtBores.TryGetValue(index,out var lining);
+            strips.TryGetValue(index,out var strip);
             var p=road.Points;
             string id=_harbourRoadIndex.First(row=>row.Value==index).Key;
             for(int i=0;i+1<p.Count;i++)
@@ -276,7 +277,7 @@ public partial class Main
                         if(!joint)lane+=on*(end==i?-.05f:.05f);
                         // Twin tubes of the flat city meet at their mouths, where one lining covers the other's outer lane.
                         // The shoulders of a viaduct end at the portal, or their paving would stick out of the lining.
-                        if(strips.TryGetValue(index,out var strip) && DistrictEdge(strip,end,sign,false)*sign>road.Width/2+.01f)
+                        if(strip!=null && DistrictEdge(strip,end,sign,false)*sign>road.Width/2+.01f)
                             Fail($"{id} {end}: the paving at {lane} is wider than the lining");
                         if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])) && (joint || index<_kowloonDistrictRoadStart || !InsideShaTinTunnel(lane)))
                             Fail($"{id} {(joint?"bend":"portal")} {end}: the outer lane at {lane} is {(joint?"not ":"")}taken as covered");
@@ -294,7 +295,8 @@ public partial class Main
                 // Retained buildings only collide near where they are wanted.
                 if(!DistrictGroundAt(new(middle.X,middle.Z)) && buildings.DistanceTo(middle)>200)EnsureBuildingsAt(buildings=middle);
                 var side=(b-a).Cross(Vector3.Up).Normalized();
-                float reach=road.Width/2-.3f;
+                // Beside a lining, a road can be narrower than its table says.
+                float reach=(strip!=null?Enumerable.Range(i,2).Min(point=>Mathf.Min(strip.Edges[point].X,strip.Edges[point].Y)):road.Width/2)-.3f;
                 foreach(float height in new[]{.5f,1.5f,3,4.4f})
                 foreach(float across in new[]{-reach,-reach/2,0,reach/2,reach})
                 {
@@ -332,6 +334,7 @@ public partial class Main
     {
         var crossings=_districtCrossings.Take(_districtParts[area].Crossings).ToArray();
         using var survey=new RoadSurvey(this);
+        CheckDistrictEdges(area,flatCity);
         var space=GetWorld3D().DirectSpaceState;
         var sections=_districtSpeeds.Keys.Take(_districtParts[area].Roads).ToArray();
         var joins=new List<Vector3>();
@@ -403,10 +406,11 @@ public partial class Main
             var p=road.Points;
             float grade=road.Width<=HillLaneWidth+.01f?HillLaneMaximumGrade:ShaTinMaximumGrade;
             if(p.Any(at=>!bounds.HasPoint(new(at.X,at.Z))))throw new Exception($"Road {id} falls outside the map");
-            // Probe the centreline, both lanes and both sides of each bus.
-            // A lane centre alone misses narrowing on tight corners.
-            float lane=BusLaneCenterOffset(road.Width,road.Elevated),half=BusEnvelopeWidth/2;
-            var offsets=new[]{-lane-half,-lane,-lane+half,0,lane-half,lane,lane+half};
+            // Probe every lane at both sides of a bus and in between, from the line along one edge to that along the other.
+            // Lane centres alone miss narrowing on tight corners.
+            var right=strips[id].Right;var edges=strips[id].Edges;
+            int across=Mathf.CeilToInt((road.Width-.7f)/(BusEnvelopeWidth/2));
+            Vector3 Lane(int k,int n)=>p[k]+right[k]*Mathf.Lerp(.35f-edges[k].X,edges[k].Y-.35f,(float)n/across);
             for(int i=1;i<p.Count;i++)
             {
                 var delta=p[i]-p[i-1];float run=new Vector2(delta.X,delta.Z).Length();
@@ -414,10 +418,10 @@ public partial class Main
                     throw new Exception($"Invalid profile {id}, span {i} {delta}");
                 length+=run;
                 if(flatCity && loaded.DistanceTo(p[i])>300)EnsureBuildingsAt(loaded=p[i]);
-                var side=delta.Cross(Vector3.Up).Normalized();
-                foreach(float offset in offsets)
+                Vector3 Middle(int n)=>(Lane(i-1,n)+Lane(i,n))/2;
+                for(int n=0;n<=across;n++)
                 {
-                    var at=(p[i-1]+p[i])/2+side*offset;
+                    var at=Middle(n);
                     // Inside a sharp corner the paving fans out from the corner, between the profile of this span
                     // and that of the neighbouring one that passes nearer the probe.
                     float Nearer()=>Enumerable.Range(Math.Max(1,i-2),Math.Min(p.Count-1,i+2)-Math.Max(1,i-2)+1)
@@ -425,7 +429,7 @@ public partial class Main
                     // A ray can slip through the hairline between two triangles. Probe 1 cm further on.
                     if(!Paves(at,at.Y,out var body,out float y) && !Paves(at+delta.Normalized()*.01f,at.Y,out body,out y) &&
                         !Paves(at,Nearer(),out body,out y) && bad++<120)
-                        GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} offset {offset} {at} {body?.GetPath()} y={y}");
+                        GD.Print($"ANTILA_DISTRICT_MISSING_FLOOR: {id} {i} lane line {n}/{across} {at} {body?.GetPath()} y={y}");
                     ray.From=at+Vector3.Up*.35f;ray.To=at+Vector3.Up*4.6f;
                     using var overhead=space.IntersectRay(ray);
                     // The retained Tai Po Road bridge leaves the street under it 4.53 m, and a street kept whole over a
@@ -434,18 +438,15 @@ public partial class Main
                         over.Name.ToString().StartsWith("DistrictLid_",StringComparison.Ordinal) && room>4.4f;
                     if(overhead.Count>0 && !(flatCity && Passable((overhead["collider"].AsGodotObject() as Node)!.GetParent(),
                         overhead["position"].AsVector3().Y-at.Y)) && obstacles++<80)
-                        GD.Print($"ANTILA_DISTRICT_OBSTRUCTION: {id} {i} offset {offset} {at} {(overhead["collider"].AsGodotObject() as Node)?.GetPath()} y={overhead["position"].AsVector3().Y}");
+                        GD.Print($"ANTILA_DISTRICT_OBSTRUCTION: {id} {i} lane line {n}/{across} {at} {(overhead["collider"].AsGodotObject() as Node)?.GetPath()} y={overhead["position"].AsVector3().Y}");
                     floors++;
                 }
-                // Nothing may stand between the edge lines: look along them and the lanes, and once from one to the other.
+                // Nothing may stand between the edge lines: look along all of these, and once from one side to the other.
                 // In the flat city the boundary walls and ramps of the older roads still do.
                 if(flatCity)continue;
-                float edge=road.Width/2-.35f;
-                Vector3 Bumper(int k,float offset)=>p[k]+strips[id].Right[k]*offset+Vector3.Up*.5f;
-                Vector3 Middle(float offset)=>(Bumper(i-1,offset)+Bumper(i,offset))/2;
-                foreach(var (from,to) in offsets.Append(-edge).Append(edge).Select(offset=>(Bumper(i-1,offset),Bumper(i,offset))).Append((Middle(-edge),Middle(edge))))
+                foreach(var (from,to) in Enumerable.Range(0,across+1).Select(n=>(Lane(i-1,n),Lane(i,n))).Append((Middle(0),Middle(across))))
                 {
-                    ray.From=from;ray.To=to;
+                    ray.From=from+Vector3.Up*.5f;ray.To=to+Vector3.Up*.5f;
                     using var ahead=space.IntersectRay(ray);
                     if(ahead.Count>0 && walls++<80)
                         GD.Print($"ANTILA_DISTRICT_WALL: {id} {i} {ahead["position"].AsVector3()} {(ahead["collider"].AsGodotObject() as Node)?.GetPath()}");

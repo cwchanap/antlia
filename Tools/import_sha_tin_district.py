@@ -6,11 +6,13 @@ from shapely.geometry import Polygon
 import district_ground as ground
 import district_network as network
 from district_scenery import compile_scenery
+from district_widths import road_widths
 import import_sun_tin_wai as estate
 
 PREFIX = "sha-tin-district"
 SOURCES = {
     "sha-tin-district-source": "60ff0562573d7098ec13a18497a8aff31fb2fdc9668718a3d25062145411b936",
+    "sha-tin-road-widths": "0ecf607467fc9e876bea7936d1084dfe0437edc14745c07ed5df313bac9d99a2",
     "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
     # for the roads that lead on into Sai Kung and Tai Po
     "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
@@ -48,6 +50,10 @@ SHOULDERS = {
 }
 
 
+# Tsing Sha Highway through the hill at Tai Wai, from portal to portal.
+TUNNELS = {112061: (123, 627), 112216: (189, 692)}
+
+
 def adjust(net):
     """Reviewed aprons, and two pairs that run side by side closer than a crossing shows."""
     # The U-turn on Sha Tin Rural Committee Road is one level surface.
@@ -64,11 +70,15 @@ def adjust(net):
 
 
 def area():
+    survey, measured = (ground.pinned(name, SOURCES) for name in ("sha-tin-district-source", "sha-tin-road-widths"))
+    kept = network.kowloon_roads() | tai_wai_roads()
     return network.Area(
-        ground.pinned("sha-tin-district-source", SOURCES), network.kowloon_roads() | tai_wai_roads(), start=58101, drives=DRIVES,
+        survey, kept, start=58101, drives=DRIVES,
         beyond=network.surveyed_roads(ground.pinned("sai-kung-source", SOURCES)) | network.surveyed_roads(ground.pinned("tai-po-source", SOURCES)),
-        loose=97, adjust=adjust,
-        tunnels={112061: (123, 627), 112216: (189, 692)},  # Tsing Sha Highway through the hill at Tai Wai, from portal to portal
+        loose=97, adjust=adjust, tunnels=TUNNELS,
+        # Lion Rock Tunnel Road runs between two older streets here that differ by 4 m in height, 17 m apart. The ramp up
+        # to Tai Po Road climbs over the edge of the Tai Wai Tunnel.
+        widths=road_widths(survey, dict(measured["roads"]), kept, TUNNELS) | {57654: 6.8, 143006: 6.8, 143611: 6.8},
         flush=frozenset({(260699, 7655), (260699, 8642)}),  # the ramp down to Lai Chi Kok, across its last two streets
         merged=frozenset({(57387, 59530)}),  # Chung Ling Lane beside a ramp of Tsing Sha Highway
         apart=frozenset({(112216, 143611)}),  # the ramp up to Tai Po Road, over the edge of that tunnel

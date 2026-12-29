@@ -30,7 +30,7 @@ public partial class Main
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         CheckRoadDirections();
         Check(Routes.Count>0 && Routes.Select(r=>r.Number).Distinct().Count()==Routes.Count,"route numbers must be unique");
-        int returns=0,overshoots=0;
+        int returns=0,overshoots=0,narrows=0;
         foreach(var route in Routes)
         {
             LoadLine(route);
@@ -46,6 +46,25 @@ public partial class Main
                 Check(!ArrowInBay(path.At(stop.Distance,stop.Lane),path.Forward(stop.Distance)),$"{route.Number} {stop.Name}: a lane arrow lies in the bay");
             for(float d=0;d<=path.Length;d+=5)
                 Check(route.LaneAt(d)<3 && route.LaneAt(d)>-21,$"{route.Number} lane strays from the kerb side at {d} m ({path.StreetAt(d)}): {route.LaneAt(d):0.0}");
+            // Where the outer lane of a wide road is missing, the whole bus keeps to the paving that is there.
+            _kerbGrid=BuildKerbGrid(CellsAlong(path),retainedOnly:true);
+            foreach(string id in RouteSections(route))
+            {
+                int index=_harbourRoadIndex[id.TrimStart('-')];bool back=id.StartsWith('-');
+                if(!DistrictTapers().TryGetValue(index,out var edges))continue;
+                var (_,_,_,width,line)=HarbourRoads[index];var right=RoadSides(line).Right;
+                for(int k=1;k<line.Count-1;k++)
+                {
+                    float edge=back?edges.At[k].Y:edges.At[k].X;
+                    if(edge>width/2-PlainStep)continue;
+                    float d=path.Project(line[k]).Distance;
+                    var body=path.At(d,route.LaneAt(d)-BusEnvelopeWidth/2);
+                    float left=edge+(body-line[k]).Dot(right[k].Normalized())*(back?-1:1);
+                    narrows++;
+                    Check(left>0 || Carriageway(body)!=null,$"{route.Number} leaves the paving at {d:0} m ({path.StreetAt(d)}, {id}) by {-left:0.00} m");
+                }
+            }
+            _kerbGrid=null;
             // Routes may cross and repeat their own roads, so progress must follow the bus.
             float progress=route.Start;
             for(float d=route.Start;d<=stops[^1].Distance;d+=5)
@@ -94,6 +113,7 @@ public partial class Main
         CheckOneWayArrows();
         Check(returns>0,"the rejoin check needs a route that drives a road both ways");
         Check(overshoots>0,"the boarding check needs a lost bus lined up past a bay");
+        Check(narrows>0,"the paving check needs a route on a road whose outer lane ends");
         GD.Print($"ANTILA_ROUTE_DATA_OK: {Routes.Count} routes assembled and drivable");
     }
 
