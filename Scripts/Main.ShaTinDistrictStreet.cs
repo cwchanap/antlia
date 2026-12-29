@@ -323,7 +323,7 @@ public partial class Main
             float Bare(int end)=>!Junction(points[end])?-100:Mathf.Max(0,joints[points[end]].Max(arm=>HarbourRoads[arm.Strip.Index].Width/2*
                 Mathf.Abs(ArmWay(points,end).Cross(ArmWay(HarbourRoads[arm.Strip.Index].Points,arm.End))))-3.7f);
             float first=Bare(0),last=station[^1]-Bare(points.Count-1);
-            var ways=new Color(RoadWays[strip.Index]==0?1:0,0,0);
+            var counts=tapers[strip.Index].Lanes;var lanes=new Color();
             void Vertex(Vector3 p,Vector3 normal,float x,int i,bool cap=false)
             {
                 float along=station[i];
@@ -332,11 +332,15 @@ public partial class Main
                 // below, it would disappear. Seat it just above. The ground opens where a road is 3.5 cm down.
                 if(p.Y>=-.035f && p.Y<.012f && !DistrictGroundAt(new(p.X,p.Z)))p.Y=.012f;
                 var (middle,half)=LaneBand(road.Width/2,strip.Edges[i]);
-                floor.SetUV(new(x-middle,along));floor.SetUV2(new(half,cap?0:Mathf.Min(along-first,last-along)));floor.SetColor(ways);floor.SetNormal(normal);
+                floor.SetUV(new(x-middle,along));floor.SetUV2(new(half,cap?0:Mathf.Min(along-first,last-along)));floor.SetColor(lanes);floor.SetNormal(normal);
                 floor.AddVertex(p-origin+Vector3.Up*(cap?.03f:.035f));
             }
             for(int i=piece.From+1;i<=piece.To;i++)
             {
+                // A span is shorter than a dash and its gap, so it lies in two of them at most.
+                int dash=(int)(station[i-1]/LaneDash),next=Math.Min((int)(station[i]/LaneDash),counts.Length-1);
+                lanes=dash%2==0?new(counts[dash]/8f,counts[next]/8f,0):new(counts[next]/8f,counts[dash]/8f,0);
+                if(dash==next)lanes=new(counts[dash]/8f,counts[dash]/8f,0);
                 void Band(float left,float nextLeft,float outer,float nextOuter,bool cap)
                 {
                     var a=points[i-1]+right[i-1]*left;var b=points[i]+right[i]*nextLeft;

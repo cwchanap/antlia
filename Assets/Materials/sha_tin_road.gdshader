@@ -8,14 +8,13 @@ void vertex() {
     plan = (MODEL_MATRIX * vec4(VERTEX,1.0)).xz;
 }
 
-// UV is metres across and along a section. UV2 holds the section half-width
-// and distance to a junction, and red marks a two-way road. Keep markings in the same surface as the road.
+// UV is metres across and along a section. UV2 holds the section half-width and distance to a junction. Red and green are
+// the lanes, in eighths, at the even and the odd dashes (Main.DistrictLanes). Keep markings in the same surface as the road.
 void fragment() {
     vec3 base = texture(asphalt, plan/3.0).rgb;
     float filter_width = max(0.012, fwidth(UV.x)*0.6);
-    // As many lanes as in Main.DistrictLanes. The lines between them share the width equally.
-    float sides = 1.0+step(0.5, COLOR.r);
-    float lanes = sides*clamp(floor(2.0*UV2.x/(4.2*sides)+0.501), 1.0, 4.0/sides);
+    // The lines between the lanes share the width equally.
+    float lanes = floor((mod(floor(UV.y/6.0), 2.0) < 0.5 ? COLOR.r : COLOR.g)*8.0+0.5);
     float across = (UV.x/UV2.x+1.0)*lanes/2.0;
     float mark = clamp(floor(across+0.5), 1.0, lanes-1.0);
     float line = lanes < 1.5 ? 0.0 : 1.0-smoothstep(0.065-filter_width, 0.065+filter_width, abs(across-mark)*2.0*UV2.x/lanes);

@@ -14,8 +14,11 @@ public partial class Main
     private const float ClearDeck=5.2f; // from this height a vehicle passes under a deck (SetDeckDepth)
     private const float PointStep=4; // the most between two points of a road
 
-    // One lane for each 4.2 m of width, four at most, and as many each way on a two-way road. The road shader counts
-    // them in the same way. Many roads are 10.5 m wide, just enough for a third lane, so the last .001 absorbs rounding.
+    private const float LaneDash=6; // one dash of a lane line and the gap to the next, as in the road shader
+    private const int LeastDashes=3; // a lane that ends sooner than this on both sides is not marked
+
+    // One lane for each 4.2 m of width, four at most, and as many each way on a two-way road. Many roads are 10.5 m wide,
+    // just enough for a third lane, so the last .001 absorbs rounding.
     private static int DistrictLanes(float width,bool twoWay)
     {
         int sides=twoWay?2:1;
@@ -30,20 +33,42 @@ public partial class Main
         return ((left+right)/2,(right-left)/2);
     }
 
+    private (float Middle,float Half) LaneBandAt(int road,DistrictEdges edges,float along)
+    {
+        var station=edges.Station;int i=1;
+        while(i<station.Length-1 && station[i]<along)i++;
+        return LaneBand(HarbourRoads[road].Width/2,edges.At[i-1].Lerp(edges.At[i],(along-station[i-1])/(station[i]-station[i-1])));
+    }
+
     // The middle of each lane of a district road at a distance along it, to the right of its line above zero.
     private float[] LanesAt(int road,float along)
     {
-        var (edges,station,_)=DistrictTapers()[road];
-        int i=1;
-        while(i<station.Length-1 && station[i]<along)i++;
-        var (middle,half)=LaneBand(HarbourRoads[road].Width/2,edges[i-1].Lerp(edges[i],(along-station[i-1])/(station[i]-station[i-1])));
-        int lanes=DistrictLanes(2*half,RoadWays[road]==0);
-        return Enumerable.Range(0,lanes).Select(lane=>middle+((2*lane+1f)/lanes-1)*half).ToArray();
+        var edges=DistrictTapers()[road];
+        return LaneMiddles(LaneBandAt(road,edges,along),edges.Lanes[(int)(along/LaneDash)]);
+    }
+    private static float[] LaneMiddles((float Middle,float Half) band,int lanes)
+        =>Enumerable.Range(0,lanes).Select(lane=>band.Middle+((2*lane+1f)/lanes-1)*band.Half).ToArray();
+
+    // How many lanes a road has at each dash of its lane lines, so that a line begins and ends between two dashes.
+    private int[] LaneCounts(int road,DistrictEdges edges)
+    {
+        float length=edges.Station[^1];
+        var lanes=Enumerable.Range(0,(int)(length/LaneDash)+1)
+            .Select(dash=>DistrictLanes(2*LaneBandAt(road,edges,Mathf.Min((dash+.5f)*LaneDash,length)).Half,RoadWays[road]==0)).ToArray();
+        for(int from=0,to;from<lanes.Length;from=to)
+        {
+            for(to=from+1;to<lanes.Length && lanes[to]==lanes[from];)to++;
+            int before=from==0?0:lanes[from-1],after=to==lanes.Length?0:lanes[to],beside=Math.Max(before,after);
+            if(to-from>=LeastDashes || beside==0 || beside>lanes[from])continue;
+            Array.Fill(lanes,beside,from,to-from);
+            from=to=0;
+        }
+        return lanes;
     }
 
-    // Where a drive keeps on the district roads among these, to the right of its way above zero: as far beside the line as
-    // on the older roads, but within the lanes. Side -2 or 2 takes the outermost lane there instead. A drive can come
-    // back along a road the other way, so each point goes with the next one.
+    // Where a drive keeps on the district roads among these, to the right of its way above zero: in the middle of the left
+    // lane, or of the right one with a side above zero. A drive can come back along a road the other way, so each point goes
+    // with the next one.
     private Dictionary<(Vector3 At,Vector3 Next),float> DriveLanes(string[] ids,float side=-1)
     {
         var result=new Dictionary<(Vector3 At,Vector3 Next),float>();
@@ -55,13 +80,12 @@ public partial class Main
             int first=way>0?0:points.Count-1,end=points.Count-1-first;
             if(DistrictTapers().TryGetValue(road,out var edges))
             {
-                float beside=side*BusLaneCenterOffset(HarbourRoads[road].Width,HarbourRoads[road].Elevated);
                 for(int i=first;i!=end;i+=way)
                 {
                     var lanes=LanesAt(road,edges.Station[i]).Select(lane=>way*lane).ToArray();
                     // The path of a drive keeps the point of the road before at a joint, as in SourcePath.
                     var at=i==first && last is { } joint && joint.DistanceTo(points[i])<.12f?joint:points[i];
-                    result[(at,points[i+way])]=side<-1?lanes.Min():side>1?lanes.Max():Mathf.Clamp(beside,lanes.Min(),lanes.Max());
+                    result[(at,points[i+way])]=side<0?lanes.Min():side>0?lanes.Max():Mathf.Clamp(0,lanes.Min(),lanes.Max());
                 }
             }
             last=points[end];
@@ -71,7 +95,10 @@ public partial class Main
 
     // How far the edges of a road lie from its line at each point, on the -1 side in X and on the +1 side in Y, and the
     // distance of each point along it. Across is the cross-section that it shares with a wider road at its start and end.
-    private sealed record DistrictEdges(Vector2[] At,float[] Station,Vector3?[] Across);
+    private sealed record DistrictEdges(Vector2[] At,float[] Station,Vector3?[] Across)
+    {
+        public int[] Lanes=null!; // see LaneCounts
+    }
     // One side of a road at one of its ends.
     private readonly record struct ArmEdge(int Road,int End,int Side);
     private Dictionary<int,DistrictEdges>? _districtTapers;
@@ -258,6 +285,7 @@ public partial class Main
             splayed++;
         }
         GD.Print($"ANTILA_DISTRICT_TAPERS: {pairs.Count} road edges run on across a joint, {splayed} of them along a road that turns off, {refused} refused");
+        foreach(var (road,edges) in roads)edges.Lanes=LaneCounts(road,edges);
         return _districtTapers=roads;
     }
 
@@ -279,13 +307,24 @@ public partial class Main
         }
     }
 
-    // The road shader counts the lanes from a rounded width. A road may not lie so close to a threshold that it finds
-    // another number at some of its pixels than the arrows and drives do.
+    // A lane line may begin or end only between two dashes, and a lane that both begins and ends on a road lasts for some.
     private void CheckLaneCounts()
     {
-        var unsure=_districtSpeeds.Keys.Where(id=>{var index=_harbourRoadIndex[id];float width=HarbourRoads[index].Width;bool both=RoadWays[index]==0;
-            return DistrictLanes(width-.001f,both)!=DistrictLanes(width+.001f,both);}).ToArray();
-        if(unsure.Length>0)throw new Exception($"{unsure.Length} roads lie on the edge between two lane counts, {unsure[0]} first");
+        int changes=0;
+        foreach(var (road,edges) in DistrictTapers())
+        {
+            float last=0;int before=0,lanes=LanesAt(road,0).Length;
+            for(float at=.25f;at<edges.Station[^1];at+=.25f)
+            {
+                int now=LanesAt(road,at).Length;
+                if(now==lanes)continue;
+                float gap=Mathf.Abs(at-Mathf.Round(at/LaneDash)*LaneDash);
+                if(gap>.5f || before!=0 && before<lanes && now<lanes && at-last<LeastDashes*LaneDash-.5f)
+                    throw new Exception($"{HarbourRoads[road].Name} goes from {before} to {lanes} to {now} lanes at {last:0.0} and {at:0.0} m, at {HarbourRoads[road].Points[0]}");
+                (last,before,lanes)=(at,lanes,now);changes++;
+            }
+        }
+        GD.Print($"ANTILA_LANE_COUNTS_OK: {changes} changes of the number of lanes along a district road, all between two dashes");
     }
 
     // Where a road runs on across a joint, the outer lanes on both of its sides must come to more paving there: not to

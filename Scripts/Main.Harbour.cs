@@ -941,7 +941,7 @@ public partial class Main
         var forward=(points[start+1]-points[start]).Normalized();
         var first=HarbourRoads[_harbourRoadIndex[ids[0].TrimStart('-')]];
         var here=ids.Where(id=>HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]].Points.Contains(points[start])).ToArray();
-        float offset=DriveLanes(here,-2).TryGetValue((points[start],points[start+1]),out float lane)?lane:laneSide*BusLaneCenterOffset(first.Width,first.Elevated);
+        float offset=DriveLanes(here).TryGetValue((points[start],points[start+1]),out float lane)?lane:laneSide*BusLaneCenterOffset(first.Width,first.Elevated);
         return (points[start]+forward.Cross(Vector3.Up)*offset,Mathf.Atan2(-forward.X,-forward.Z));
     }
 
@@ -1613,11 +1613,23 @@ public partial class Main
                 =>routeLaneData!=null && routeLaneData.TryGetValue(p,out var routeInfo)?routeInfo:
                     pointLaneData.TryGetValue(p,out var pointInfo)?pointInfo:(12,false);
             var lanes=signedDrives!=null?DriveLanes(signedDrives[route.Name].SourceIds,side):new();
+            var eased=Array.Empty<float>();
             float Aside(int point,float side)
             {
+                if(eased.Length>0)return eased[point];
                 if(lanes.TryGetValue((path[point],path[point+1]),out float at))return at;
                 var lane=LaneInfo(path[point]);
                 return side*BusLaneCenterOffset(lane.Width,lane.Elevated);
+            }
+            if(lanes.Count>0 && side!=0)
+            {
+                // Where the lane moves over, the bus follows by 1 m in every 10 m, before a road narrows and after it widens.
+                float way=Mathf.Sign(side);
+                var ease=Enumerable.Range(0,path.Count-1).Select(point=>way*Aside(point,side)).ToArray();
+                void Follow(int point,int other)=>ease[point]=Mathf.Min(ease[point],ease[other]+.1f*path[point].DistanceTo(path[other]));
+                for(int point=1;point<ease.Length;point++)Follow(point,point-1);
+                for(int point=ease.Length-2;point>=0;point--)Follow(point,point+1);
+                eased=ease.Select(offset=>way*offset).ToArray();
             }
             var launchPosition=path[0]+f.Cross(Vector3.Up)*Aside(0,side);
             Bus.ResetAt(launchPosition,Mathf.Atan2(-f.X,-f.Z));
@@ -1627,6 +1639,8 @@ public partial class Main
             int contacts=Bus.Collisions,closest=0,supportedChassis=0;
             double driven=Bus.DistanceDriven;float minY=0;
             float exitStation=0,exitClearance=float.PositiveInfinity;
+            // From the left lane the bus swings about 8.6 m wide of the road's line where it turns back into Mei Tin Road.
+            float farthest=lanes.Count>0?9:8;
             int tickLimit=Mathf.Max(22000,path.Count*20)*(checkRide!=null?4:1);
             for(int tick=0;tick<tickLimit && closest<path.Count-(guided?2:3);tick++)
             {
@@ -1720,13 +1734,13 @@ public partial class Main
                         horizontalDistance=gap;expectedY=Mathf.Lerp(from.Y,to.Y,along);
                     }
                 }
-                if(!(best<8 && Bus.Position.Y>-40 && Mathf.Abs(Bus.Position.Y-expectedY)<heightTolerance))
+                if(!(best<farthest && Bus.Position.Y>-40 && Mathf.Abs(Bus.Position.Y-expectedY)<heightTolerance))
                 {
                     var position=Bus.Position;
                     using var floorRay=PhysicsRayQueryParameters3D.Create(position+Vector3.Up,position-Vector3.Up*5,1);
                     using var floor=GetWorld3D().DirectSpaceState.IntersectRay(floorRay);
                     float maximumRise=checkShaTinChassis?BusEnvelopeLength*ShaTinMaximumGrade:BusEnvelopeLength/2*.12f;
-                    if((checkShaTinChassis || checkCrossingChassis) && best<8 && position.Y>-40 && position.Y>expectedY &&
+                    if((checkShaTinChassis || checkCrossingChassis) && best<farthest && position.Y>-40 && position.Y>expectedY &&
                         position.Y-expectedY<maximumRise+.08f && SignedDriveBodySupported(expectedY,floor,SignedFloor))
                         supportedChassis++;
                     else
