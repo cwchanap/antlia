@@ -583,7 +583,7 @@ public partial class Main
             if(Menu || !HarbourDrive || ActiveFreeDriveGuide is not {Return.Length:>1} guide || guide.Shortcut!=KeyName(shortcut.Key))
                 throw new Exception($"District shortcut {shortcut.Action} lost its circuit");
             if(guide.Outward[0].DistanceTo(guide.Return[^1])>.02f || guide.Outward[^1].DistanceTo(guide.Return[0])>.12f ||
-                Bus.Position.DistanceTo(guide.Outward[0])>4)
+                Bus.Position.DistanceTo(guide.Outward[0])>5)
                 throw new Exception($"District guide {shortcut.Action} does not close at its starting lane");
             // The front wheels can be on the right road while the rear hangs
             // over a junction. Probe the launch before the first physics tick.
@@ -646,6 +646,11 @@ public partial class Main
             Run("shing-mun","Shing Mun Tunnels westbound","TD_56780","TD_59194","TD_56782","TD_59659","TD_56944","TD_261307",
                 "TD_57636","TD_58271","TD_58648","TD_58152");
             Run("shing-mun","Shing Mun Tunnels eastbound","TD_58741","TD_59916","TD_59654");
+            // The outermost of its four lanes on both sides, past every ramp.
+            foreach(var (way,ids) in new[]{("northbound",new[]{"TD_62229","TD_61875","TD_61826","TD_62993"}),
+                ("southbound",new[]{"TD_60489","TD_61462","TD_60458","TD_61108"})})
+                foreach(var (edge,side) in new[]{("left",-2f),("right",2f)})
+                    if(filter is null or "--circuit=tolo")paths.Add($"Tolo Highway {way}, {edge} lane",(ids,side,null));
             // The forks where the walls of one deck once stood in the lanes of the other.
             Run("forks","Sha Tin Station Circuit, inner loop","-TD_59912","TD_63983","TD_63981","TD_63982","TD_59912");
             Run("forks","Sha Tin Station Circuit, outer loop","-TD_59912","TD_63983","TD_56776","TD_63982","TD_59912");

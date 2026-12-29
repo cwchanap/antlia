@@ -41,6 +41,24 @@ public partial class Main
         return Enumerable.Range(0,lanes).Select(lane=>middle+((2*lane+1f)/lanes-1)*half).ToArray();
     }
 
+    // Where a drive keeps on the district roads among these, to the right of its way above zero: in the middle of the lane
+    // on the line, or else of the next one to its left. Side -2 or 2 takes the outermost lane there instead.
+    private Dictionary<Vector3,float> DriveLanes(string[] ids,float side=-1)
+    {
+        var result=new Dictionary<Vector3,float>();
+        foreach(string signed in ids)
+        {
+            int road=_harbourRoadIndex[signed.TrimStart('-')],way=signed.StartsWith('-')?-1:1;
+            if(!DistrictTapers().TryGetValue(road,out var edges))continue;
+            for(int i=0;i<edges.Station.Length;i++)
+            {
+                var lanes=LanesAt(road,edges.Station[i]).Select(lane=>way*lane).ToArray();
+                result[HarbourRoads[road].Points[i]]=side<-1?lanes.Min():side>1?lanes.Max():lanes.Where(lane=>lane<.5f).DefaultIfEmpty(lanes.Min()).Max();
+            }
+        }
+        return result;
+    }
+
     // How far the edges of a road lie from its line at each point, on the -1 side in X and on the +1 side in Y, and the
     // distance of each point along it. Across is the cross-section that it shares with a wider road at its start and end.
     private sealed record DistrictEdges(Vector2[] At,float[] Station,Vector3?[] Across);
@@ -232,6 +250,24 @@ public partial class Main
         }
         GD.Print($"ANTILA_DISTRICT_TAPERS: {pairs.Count} road edges run on across a joint, {splayed} of them along a road that turns off, {refused} refused");
         return _districtTapers=roads;
+    }
+
+    // A drive round a district starts in the middle of the left lane, close enough to the edge of the road for a taxi's
+    // passenger to wait beside it.
+    private void CheckDriveStarts()
+    {
+        for(int drive=ShaTinCentreIndex;drive<=LastDistrictIndex;drive++)
+        {
+            var (name,points)=_harbourRoutes[drive];var ids=_harbourRouteSources[drive];
+            string start=ids.First(id=>HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]].Points.Contains(points[0]));
+            int road=_harbourRoadIndex[start.TrimStart('-')],way=start.StartsWith('-')?-1:1;
+            if(!DistrictTapers().TryGetValue(road,out var edges))continue;
+            var line=HarbourRoads[road].Points;int point=line.IndexOf(points[0]);
+            float left=-way*(HarbourStart(points,0,ids,-1).Position-points[0]).Dot(RoadSides(line).Right[point]);
+            float lane=LanesAt(road,edges.Station[point]).Max(lane=>-way*lane),edge=way>0?edges.At[point].X:edges.At[point].Y;
+            if(Mathf.Abs(left-lane)>.1f || edge-left>TaxiKerbReach[0])
+                throw new Exception($"{name} starts {left:0.0} m left of its line, where the left lane is {lane:0.0} m and the edge {edge:0.0} m from it");
+        }
     }
 
     // Where a road runs on across a joint, the outer lanes on both of its sides must come to more paving there: not to

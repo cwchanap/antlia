@@ -33,7 +33,7 @@ public partial class Main
             eastbound?"Lung Cheung Road west":"Lung Cheung Road east",eastbound?"Towards Lion Rock Tunnel Road":"Towards Nam Cheong Street",
             eastbound?"Local lanes rejoin":"Lung Cheung Road Lookout",IsInfill:true,
             SecondaryLegend:eastbound?"Local carriageway":"Lookout detour",SecondaryLandmark:landmark);
-        EnterHarbourCab(points,0,through[0],-1);
+        EnterHarbourCab(points,0,through,-1);
         ShowNotice(title,"route");
     }
 

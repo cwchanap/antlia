@@ -29,6 +29,7 @@ public partial class Main
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         CheckRoadDirections();
+        CheckDriveStarts();
         Check(Routes.Count>0 && Routes.Select(r=>r.Number).Distinct().Count()==Routes.Count,"route numbers must be unique");
         int returns=0,overshoots=0,narrows=0;
         foreach(var route in Routes)

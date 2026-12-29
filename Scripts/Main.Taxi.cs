@@ -119,12 +119,14 @@ public partial class Main
     private Vector3 Kerb(int place)=>RoadKerb(place)??_roamPoses[place].Position+
         new Basis(Vector3.Up,_roamPoses[place].Heading)*Vector3.Left*1.2f;
 
+    private static readonly float[] TaxiKerbReach={2.8f,2.4f,2,1.6f};
+
     // Null until there is a surface under the place.
     private Vector3? RoadKerb(int place)
     {
         var (position,heading)=_roamPoses[place];
         var left=new Basis(Vector3.Up,heading)*Vector3.Left;
-        foreach(float reach in new[]{2.8f,2.4f,2,1.6f})
+        foreach(float reach in TaxiKerbReach)
         {
             var at=position+left*reach;
             var hit=GetWorld3D().DirectSpaceState.IntersectRay(
