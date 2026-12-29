@@ -593,7 +593,7 @@ class SceneryTest(unittest.TestCase):
         # A pier stands under its own deck. Other carriageways must stay clear, at any height.
         own = lambda a, b: roads[b][1].distance(shapes[a]) < .02
         self.assertEqual([(piers[a], road, gap) for a, road, gap in self.clearance(shapes, skip=own)], [])
-        linings = [network.points_line(r["points"][slice(*r["covered"])]) for r in district_roads() if "covered" in r]
+        linings = [network.points_line(r["points"][first:last+1]) for r in district_roads() if "covered" in r for first, last in [r["covered"]]]
         at, near = sh.STRtree(linings).query(shapes, predicate="dwithin", distance=3)
         inside = [piers[a] for a, k in zip(at, near) if piers[a][1] < linings[k].interpolate(linings[k].project(shapes[a])).z+network.LINING]
         self.assertEqual(inside, [], "piers in a tunnel")
