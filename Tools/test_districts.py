@@ -330,6 +330,20 @@ class RoadTest(unittest.TestCase):
                     through = in_city & (y > -network.LINING) & (y < .3)
                     self.assertTrue(sh.contains_xy(openings(), *xz[through].T).all(), "flat ground across the bore")
 
+    def test_tsing_sha_highway_runs_below_tai_wai(self):
+        """TD's levels put both carriageways above the roads there. They pass through the hill, between two viaducts."""
+        highway, rows = {112061, 112216}, {r["id"]: r for r in district_roads("sha-tin-district")}
+        crossings = [(upper, lower) for upper, lower, *_ in table("sha-tin-district")["crossings"] if highway & {upper, lower}]
+        self.assertEqual(sorted(pair for pair in crossings if {143005, 143611} & set(pair)),
+                         [(143005, 112061)]*2 + [(143005, 112216)]*2 + [(143611, 112216)], "(upper, lower)")
+        for i in highway:
+            with self.subTest(section=i):
+                self.assertIn((i, 58286), crossings, "a viaduct over Chik Wan Street")
+                self.assertIn("covered", rows[i])
+                first, last = rows[i]["covered"]
+                covered = LineString([(x, z) for x, _, z in rows[i]["points"][first:last+1]]).length
+                self.assertTrue(450 < covered < 550, f"{covered:.0f} m of tunnel")
+
     def test_cuts_in_the_city_have_walls(self):
         """Beside a road below the flat city stands a wall that reaches down to it, or another cut."""
         inner = sh.buffer(openings(), -.45)
@@ -517,6 +531,10 @@ class SceneryTest(unittest.TestCase):
         # A pier stands under its own deck. Other carriageways must stay clear, at any height.
         own = lambda a, b: roads[b][1].distance(shapes[a]) < .02
         self.assertEqual([(piers[a], road, gap) for a, road, gap in self.clearance(shapes, skip=own)], [])
+        linings = [network.points_line(r["points"][slice(*r["covered"])]) for r in district_roads() if "covered" in r]
+        at, near = sh.STRtree(linings).query(shapes, predicate="dwithin", distance=3)
+        inside = [piers[a] for a, k in zip(at, near) if piers[a][1] < linings[k].interpolate(linings[k].project(shapes[a])).z+network.LINING]
+        self.assertEqual(inside, [], "piers in a tunnel")
 
     def test_footbridges(self):
         bridges = table("district-landscape")["footbridges"]
@@ -645,6 +663,20 @@ class UnitTest(unittest.TestCase):
             network.verge_masks([road], old)
             with self.subTest(gap=gap, drop=drop, deck=deck):
                 self.assertEqual(road["verges"], [expected])
+
+    def test_rails_end_at_a_tunnel(self):
+        """A deck that runs into a tunnel has rails up to the portal, and a road beside the deck has them too."""
+        def verges(own, other, drop=0):
+            line = [[x, 303, 0] for x in range(0, 50, 10)]
+            roads = [dict(points=line, width=7, tunnel=False, deck=True) | own,
+                     dict(points=[[x, y-drop, z+8.5] for x, y, z in line], width=7, tunnel=False, deck=True) | other]
+            network.verge_masks(roads, {})
+            return [road["verges"] for road in roads]
+
+        portal = dict(tunnel=True, covered=[2, 4])
+        self.assertEqual(verges({}, {}), [[9]*4, [6]*4])
+        self.assertEqual(verges(portal, {})[0][:2], [9]*2)
+        self.assertEqual(verges({}, portal)[0], [9]*2 + [1]*2)
 
     def test_barriers_run_on_past_a_split(self):
         """A deck in two sections has a barrier on both edges all the way. Only the edge that another arm leaves from is open."""

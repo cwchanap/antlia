@@ -87,6 +87,7 @@ class Area:
     merged: frozenset = frozenset()  # forks whose arms share a surface although their first fits differ
     apart: frozenset = frozenset()  # viaducts over the edge of a road that their first fits do not clear
     recessed: frozenset = frozenset()  # bores whose mouths a lower road cuts out of the hill
+    tunnels: dict = field(default_factory=dict)  # the underground stretch, in metres along it, of a section that TD's level puts above ground
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
     flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
     keep_clear: frozenset = frozenset()  # retained streets, besides the guided ones, where no new ramp may stand
@@ -335,6 +336,13 @@ class Network:
 
         self.low, self.high = np.full(len(self.xy), -np.inf), np.full(len(self.xy), np.inf)
         self.anchors = self.retained_joins()
+        self.station = {i: np.r_[0, np.cumsum(np.linalg.norm(np.diff(self.xy[path], axis=0), axis=1))] for i, path in self.paths.items()}
+        # The part of each path that runs underground, and the level of each vertex.
+        self.bores = {i: slice(None) for i in self.paths if self.level[i] < 0}
+        self.bores |= {i: slice(*np.searchsorted(self.station[i], stretch)) for i, stretch in area.tunnels.items()}
+        self.tier = np.array([self.level[i] for i in self.owner])
+        for i in area.tunnels:
+            self.tier[self.paths[i][self.bores[i]]] = -1
         # The roads of other districts that end at each junction count as its arms. The city streets keep their slopes.
         others = [road for road in (*area.kept.values(), *area.beyond.values()) if road.district]
         ends, nodes = [road.line.coords[k][:2] for road in others for k in (0, -1)], list(self.junctions)
@@ -342,17 +350,17 @@ class Network:
         self.ground = ground.height_at(self.xy, ground.natural())
         self.water = ground.water_level(self.xy)
         self.desired = np.maximum(.35, self.ground)
-        bridged = np.isfinite(self.water) & np.array([self.level[i] >= 0 for i in self.owner])
+        bridged = np.isfinite(self.water) & (self.tier >= 0)
         self.low[bridged] = self.water[bridged] + 2.4
         self.cut = np.interp(self.ground, *CUT)
         # Only tunnels dive under the flat ground, or roads that join lower ones.
-        self.shallow = np.where([self.level[i] >= 0 for i in self.owner], np.minimum(.2, self.ground), -np.inf)
-        self.station = {i: np.r_[0, np.cumsum(np.linalg.norm(np.diff(self.xy[path], axis=0), axis=1))] for i, path in self.paths.items()}
+        self.shallow = np.where(self.tier >= 0, np.minimum(.2, self.ground), -np.inf)
         self.grade = {i: LANE_GRADE if self.names[i] in area.lanes else GRADE for i in lines}
         self.apron = {i: self.junction_distance(i) for i in lines}
         for i, path in self.paths.items():
             if self.level[i] > 0:
-                self.desired[path] = np.maximum(self.desired[path], 6*self.level[i])
+                raised = np.delete(path, self.bores.get(i, slice(0)))
+                self.desired[raised] = np.maximum(self.desired[raised], 6*self.level[i])
 
     def at(self, i, x, z):
         """The vertex of a section nearest to a position."""
@@ -388,14 +396,15 @@ class Network:
 
     def bore_levels(self, floor):
         """Tunnels run straight between their portals, but dive under the ground as soon as the grade allows."""
-        bores = [i for i in self.paths if self.level[i] < 0]
-        if not bores:
+        if not self.bores:
             return
-        index = {v: n for n, v in enumerate(sorted({v for i in bores for v in self.paths[i]}))}
-        edges = [(index[u], index[v], d) for i in bores for (u, v), d in zip(pairwise(self.paths[i]), np.diff(self.station[i]))]
+        bores = {i: self.paths[i][part] for i, part in self.bores.items()}
+        index = {v: n for n, v in enumerate(sorted({v for path in bores.values() for v in path}))}
+        edges = [(index[u], index[v], d) for i, path in bores.items() for (u, v), d in zip(pairwise(path), np.diff(self.station[i][self.bores[i]]))]
         u, v, d = (np.array(column) for column in zip(*edges))
         graph = csr_matrix((np.r_[d, d], (np.r_[u, v], np.r_[v, u])), shape=(len(index),)*2)
-        portals = [v for v in index if v in self.junctions and any(self.level[i] >= 0 for i in self.junctions[v]) or v in self.anchors]
+        ends = {v for i in self.area.tunnels for v in bores[i][[0, -1]]}
+        portals = [v for v in index if v in ends or v in self.junctions and any(self.level[i] >= 0 for i in self.junctions[v]) or v in self.anchors]
         reach = dijkstra(graph, indices=[index[v] for v in portals])
         mouth = np.array([self.anchors.get(v, max(self.desired[v], floor[v])) for v in portals])[:, None]
         weight = 1/np.maximum(reach, 1e-3)
@@ -431,11 +440,18 @@ class Network:
 
     def lining(self, i, heights, over):
         """The first and the last point of the part of a bore that lies below the ground."""
-        path, station = self.paths[i], self.station[i]
-        deep = np.flatnonzero(np.maximum(0, over[path])-heights >= BORE)
+        path, station, part = self.paths[i], self.station[i], self.bores[i]
+        deep = np.arange(len(path))[part][(np.maximum(0, over[path])-heights >= BORE)[part]]
         if len(deep) and np.ptp(station[deep]) >= SHORTEST:
             return [int(deep[0]), int(deep[-1])]
         return None
+
+    def level_at(self, i, p):
+        """The level of a road where it crosses another."""
+        if i in self.area.kept:
+            return self.area.kept[i].level
+        start, end = self.area.tunnels.get(i, (1, 0))
+        return -1 if start <= self.lines[i].project(sh.Point(p)) <= end else self.level[i]
 
     def crossings(self):
         """Actual crossings, never a shared end, with the samples that need headroom."""
@@ -443,7 +459,6 @@ class Network:
         fixed = {i: road for i, road in self.area.kept.items()}
         ids = [*self.lines, *fixed]
         geometry = np.array([*self.lines.values(), *(sh.force_2d(road.line) for road in fixed.values())])
-        level = self.level | {i: road.level for i, road in fixed.items()}
         ends = [{(round(x, 1), round(y, 1)) for x, y in (g.coords[0], g.coords[-1])} for g in geometry]
         for a, b in sh.STRtree(geometry).query(geometry[:len(self.lines)], predicate="crosses").T:
             if a >= b:
@@ -453,12 +468,13 @@ class Network:
                 p = np.array(sh.get_coordinates(point)[0])
                 if any(math.dist(p, q) < .2 for q in ends[a] & ends[b]):
                     continue
-                if level[i] == level[j]:
+                level, other = self.level_at(i, p), self.level_at(j, p)
+                if level == other:
                     # Ends that round apart still meet.
                     if ends[a] & ends[b] or all(any(math.dist(p, q) < .2 for q in ends[k]) for k in (a, b)):
                         continue
                     raise ValueError(f"Unreviewed crossing between {i} and {j} at {p.round()}")
-                upper, lower = (i, j) if (level[i] > level[j]) != bool({(i, j), (j, i)} & self.area.inverted) else (j, i)
+                upper, lower = (i, j) if (level > other) != bool({(i, j), (j, i)} & self.area.inverted) else (j, i)
                 # Span the bus and both shoulders, not just the centreline.
                 near = {k: self.paths[k][np.linalg.norm(self.xy[self.paths[k]]-p, axis=1) <= 8] for k in (i, j) if k in self.paths}
                 if any(not len(n) for n in near.values()):
@@ -514,8 +530,8 @@ class Network:
             i, j = sorted((self.owner[u], self.owner[v]))
             apart, shoulder = abs(h[u]-h[v]), (i, j) in self.area.shoulders
             if (i, j) in self.area.apart and (u, v) not in fork:
-                stacked.append((u, v, STACKED) if self.level[self.owner[u]] > self.level[self.owner[v]] else (v, u, STACKED))
-            elif self.level[i] != self.level[j] and apart >= SHARED and (u, v) not in fork and (i, j) not in self.area.merged:
+                stacked.append((u, v, STACKED) if self.tier[u] > self.tier[v] else (v, u, STACKED))
+            elif self.tier[u] != self.tier[v] and apart >= SHARED and (u, v) not in fork and (i, j) not in self.area.merged:
                 stacked.append((u, v, STACKED) if h[u] > h[v] else (v, u, STACKED))
             elif u not in self.anchors and v not in self.anchors and (
                     (u, v) in fork or gap*gap - along*along < (7.15 if shoulder else LANES)**2 and
@@ -547,7 +563,7 @@ class Network:
         streets, shared = defaultdict(list), dict(self.anchors)
         for v, share, y, n in zip(at, overlap, height, k):
             # A flat city holds a flyover above the streets that run below it, whatever the first fit made of it.
-            if self.area.flat and roads[n].level != self.level[self.owner[v]]:
+            if self.area.flat and roads[n].level != self.tier[v]:
                 continue
             if share > 0 and v not in self.anchors:
                 streets[v].append((share, y))
@@ -578,7 +594,7 @@ class Network:
         at, k = sh.STRtree(spans).query(sh.points(self.xy), predicate="dwithin", distance=widths.max())
         distance = sh.distance(np.array(spans)[k], sh.points(self.xy[at]))
         # Only a road whose centreline the street covers: one that just clips its edge is free to dive, behind a wall.
-        under = {int(v) for v in at[distance < widths[k]] if self.level[self.owner[v]] != 0}
+        under = {int(v) for v in at[distance < widths[k]] if self.tier[v] != 0}
         # Carriageways side by side at one height move together, or one would stand inside the other's bore.
         half = np.array([self.width[i]/2 for i in self.owner])
         a, b = sh.STRtree(sh.points(self.xy)).query(sh.points(self.xy), predicate="dwithin", distance=2*half.max())
@@ -1021,7 +1037,10 @@ def verge_masks(roads, kept, flat=False):
             masks[start:end] &= 1 if sh.is_ccw(axis) else 2
         start = end
     if not flat:
-        bored = np.array([r["tunnel"] for r in roads] + [road.level < 0 for road in kept.values()])
+        # Where walls or a lining take the place of rails, in metres along each road: a whole bore, or what of a viaduct is a tunnel.
+        whole, none = (0, math.inf), (math.inf, math.inf)
+        bored = np.array([none if not r["tunnel"] else whole if not r["deck"] else [sh.line_locate_point(axis, sh.Point(r["points"][k][::2])) for k in r["covered"]]
+                          for r, axis in zip(roads, axes)] + [whole if road.level < 0 else none for road in kept.values()])
         masks |= close_edges(roads, index, widths, bored) & ~(masks*4)
     start = 0
     for row in roads:
@@ -1076,9 +1095,14 @@ def close_edges(roads, index, widths, bored):
     decks = np.array([road["deck"] for road in roads])
     reach = np.where(decks, 2.55, 3.7)[own]
     spots = sh.points(middle[:, [0, 2]] + out*half)
+
+    def walled(road, spots):
+        along = sh.line_locate_point(index.geometries[road], spots)
+        return (along >= bored[road, 0]) & (along <= bored[road, 1])
+
     at, peer = index.query(spots, predicate="dwithin", distance=widths.max()+3.7)
     gap = sh.distance(spots[at], index.geometries[peer]) - widths[peer]
-    near = (peer != own[at]) & (gap < reach[at]) & ~bored[peer] & ~bored[own[at]]
+    near = (peer != own[at]) & (gap < reach[at]) & ~walled(peer, spots[at]) & ~walled(own, spots)[at]
     near[near] = ~runs_on(index.geometries, decks, own[at[near]], peer[near], at[near] // (len(middle)//2), spots[at[near]])
     at, line, gap = at[near], index.geometries[peer[near]], gap[near]
     rise = sh.get_z(sh.line_interpolate_point(line, sh.line_locate_point(line, spots[at]))) - middle[at, 1]
@@ -1268,7 +1292,7 @@ def compile_network(area):
             raise ValueError(f"Excessive grade at {i}")
         limits = speed_limits(traffic.lines[i], area.survey["postings"].get(str(i), []))
         afloat = np.isfinite(network.water[path]).mean()
-        lined = level < 0 and network.lining(i, vertices[path, 1], cut if i in area.recessed else network.ground)
+        lined = i in network.bores and network.lining(i, vertices[path, 1], cut if i in area.recessed else network.ground)
         roads.append(dict(id=i, name=name or "ACCESS ROAD", one_way=way == 3, width=network.width[i],
                           deck=bool(level > 0 or level == 0 and afloat > 0), tunnel=bool(lined), limits=limits,
                           points=vertices[path].tolist()))

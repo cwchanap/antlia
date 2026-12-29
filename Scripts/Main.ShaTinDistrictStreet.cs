@@ -13,7 +13,9 @@ public partial class Main
     // The points From..To of a strip that share their meshes: a whole road, or a part of a tunnel road.
     private readonly record struct DistrictPiece(DistrictStrip Strip,int From,int To,bool Lined);
     private const float DistrictPieceLength=64;
+    private const float DeckShoulder=1.15f; // the paving between the edge of a deck's lane and its parapet
     private readonly List<DistrictStrip> _districtStrips=new();
+    private readonly Dictionary<int,DistrictStrip> _districtStripOf=new(); // by road, while the roads are built
 
     private DistrictSpan[] DistrictSpans(int index)
     {
@@ -106,19 +108,21 @@ public partial class Main
     {
         var road=HarbourRoads[strip.Index];
         float half=road.Width/2;
+        var spans=strip.Spans;
+        bool Beside(DistrictSpan kind)=>point>0 && spans[point-1]==kind || point<spans.Length && spans[point]==kind;
         if(!road.Elevated)
         {
             // A cut is only as wide as its road, so a sunk road keeps a plain edge.
-            var spans=strip.Spans;
-            bool sunk=point>0 && spans[point-1]==DistrictSpan.Sunk || point<spans.Length && spans[point]==DistrictSpan.Sunk;
             float corner=flare?side<0?strip.Flare[point].X:strip.Flare[point].Y:0;
-            return (half+(sunk?0:Mathf.Max(SwingRoom(strip,point,side),corner)))*side;
+            return (half+(Beside(DistrictSpan.Sunk)?0:Mathf.Max(SwingRoom(strip,point,side),corner)))*side;
         }
         // A turning double-decker sweeps beyond its wheels. Leave a paved
-        // shoulder between the painted running lane and the solid parapet.
+        // shoulder between the painted running lane and the solid parapet,
+        // but not in a tunnel, whose walls stand on the edge of the lane.
+        if(Beside(DistrictSpan.Lined))return half*side;
         var flags=_districtVerges[strip.Index];
         int adjacent=(point>0?flags[point-1]:0) | (point<flags.Length?flags[point]:0);
-        return side*(half+((adjacent&(side<0?1:2))==0?0:1.15f));
+        return side*(half+((adjacent&(side<0?1:2))==0?0:DeckShoulder));
     }
 
     // Where the kerb radius at a corner is not enough: the outer side of five turns, which the bus swings out
@@ -284,6 +288,7 @@ public partial class Main
             for(int i=0;i<strip.Spans.Length;i++)
                 if(strip.Spans[i]==DistrictSpan.Lined)_shaTinTunnelSpans.Add((points[i],points[i+1],road.Width));
             strips.Add(strip);
+            _districtStripOf[index]=strip;
             foreach(var (end,sign) in new[]{(0,1),(points.Count-1,-1)})
             {
                 if(!joints.TryGetValue(points[end],out var arms))joints[points[end]]=arms=new();
@@ -435,6 +440,7 @@ public partial class Main
         GD.Print($"ANTILA_DISTRICT_STREETS: {strips.Count} streets in {pieces.Length} pieces, {_districtBores.Count} tunnel roads and {_districtWalls.Count} retaining walls");
         // Only the test drives read them later.
         if(!SelfTest)strips.Clear();
+        _districtStripOf.Clear();
     }
 
     private void RegisterDistrictLamps(DistrictPiece[] tile)
@@ -523,7 +529,8 @@ public partial class Main
                 int flag=sign<0?1:2;
                 bool clear=(verges[i-1]&flag)!=0,rail=(verges[i-1]&flag*4)!=0;
                 // A cap lies on its parapet, so an edge that got none has no cap either.
-                if(_bareDeckEdges.Contains((strip.Index,i,sign)))
+                if(!_parapetParts.TryGetValue((strip.Index,i,sign),out var capped))capped=new[]{(0f,1f)};
+                else if(capped.Length==0)
                 {
                     if(kind==DistrictSpan.Deck && (clear || rail || !road.Elevated))continue;
                     rail=false;
@@ -539,8 +546,12 @@ public partial class Main
                         continue;
                     }
                     var lip=top+Vector3.Up*.1f;
-                    StreetQuad(faces,a+top,b+top,a+lip,b+lip,curb);
-                    StreetQuad(faces,a+lip,b+lip,a+lip+right[i-1]*sign*.25f,b+lip+right[i]*sign*.25f,curb);
+                    foreach(var (start,stop) in capped)
+                    {
+                        Vector3 p=a.Lerp(b,start),q=a.Lerp(b,stop),outward=right[i-1].Lerp(right[i],start)*(sign*.25f),beyond=right[i-1].Lerp(right[i],stop)*(sign*.25f);
+                        StreetQuad(faces,p+top,q+top,p+lip,q+lip,curb);
+                        StreetQuad(faces,p+lip,q+lip,p+lip+outward,q+lip+beyond,curb);
+                    }
                     if(kind==DistrictSpan.Deck)continue;
                 }
                 if(!clear)
