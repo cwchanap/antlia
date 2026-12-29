@@ -62,7 +62,7 @@ The terrain, water and coast come from the two extracts shared with Sha Tin, and
 
 ## Roads
 
-Paths use TD's travel order, in local metres. Widths are authored: two-way sections are 7.4 m, one-way sections 6.8 m, and the eight sections of hill lane above Kowloon (Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline) 6 m. Speed limits come from TD postings (30 km/h 1.06 km, 70 km/h 26.8 km, 80 km/h 8.3 km) and default to 50 km/h (221.9 km).
+Paths use TD's travel order, in local metres. Widths are authored: two-way sections are 7.4 m, one-way sections 6.8 m, and the eight sections of hill lane above Kowloon (Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline) 6 m. Lanes follow from the widths [as in Sha Tin](SHA_TIN_DISTRICT.md#widths-and-lanes): the one-way hill lanes have one, other one-way streets two. Speed limits come from TD postings (30 km/h 1.06 km, 70 km/h 26.8 km, 80 km/h 8.3 km) and default to 50 km/h (221.9 km).
 
 Inner corners of junctions are paved as in [Sha Tin](SHA_TIN_DISTRICT.md).
 
