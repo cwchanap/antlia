@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 public partial class Main
@@ -42,6 +43,18 @@ public partial class Main
 
     // From each sign to the eyes of a driver on the way to it, as wide as the sign.
     private readonly List<(Vector3 From,Vector3 To,float Width)> _signSights=new();
+
+    // The signs beside district roads, with their widths.
+    private readonly List<(Node3D Sign,float Width)> _districtSigns=new();
+
+    // None of them may have a post on a road, or its board over one.
+    private void CheckDirectionSigns()
+    {
+        var faults=_districtSigns.Where(row=>new[]{-.5f,-.36f,0,.36f,.5f}.Any(part=>Paved(row.Sign.Transform*new Vector3(part*row.Width,0,0))))
+            .Select(row=>row.Sign.Name.ToString()).ToArray();
+        if(faults.Length>0)throw new InvalidOperationException($"{faults.Length} direction signs stand over a road: {string.Join(", ",faults)}");
+        GD.Print($"ANTILA_DIRECTION_SIGNS_OK: {_districtSigns.Count} signs beside district roads, clear of every road");
+    }
 
     private void BuildKowloonAreaWayfinding()
     {
@@ -151,7 +164,12 @@ public partial class Main
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {
+            string id=sourceId.TrimStart('-');
+            // The offsets are for a road of 7.4 m. A sign keeps its distance from the edge of a wider one.
+            bool ofDistrict=_districtSpeeds.ContainsKey(id);
+            if(ofDistrict)offset-=Mathf.Max(0,HarbourRoads[_harbourRoadIndex[id]].Width/2-3.7f);
             var sign=Anchor(name,sourceId,station,offset);
+            if(ofDistrict)_districtSigns.Add((sign,width));
             _signSights.Add((sign.Position,sign.Transform*new Vector3(-1.7f-offset,0,35),width));
             // Two 0.51 m lines per destination, with separate space for the
             // through arrow so it clears descenders in names such as Hang Hau.
@@ -160,8 +178,7 @@ public partial class Main
                 !destinations[0].Chinese.StartsWith("↗");
             float height=destinations.Length*rowHeight+(straight?.69f:.16f);
             float postHeight=middle-height*.5f+.06f;
-            string id=sourceId.TrimStart('-');
-            float ground=_sunTinWaiRoads.Contains(id) || _districtSpeeds.ContainsKey(id)?
+            float ground=_sunTinWaiRoads.Contains(id) || ofDistrict?
                 ShaTinGroundHeight(new(sign.Position.X,sign.Position.Z))-sign.Position.Y:name switch
             {
                 "LionRockNorth" or "LionRockSouth" or "TaiWaiApproach" =>

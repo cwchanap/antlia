@@ -15,7 +15,7 @@ void fragment() {
     float filter_width = max(0.012, fwidth(UV.x)*0.6);
     // As many lanes as in Main.DistrictLanes. The lines between them share the width equally.
     float sides = 1.0+step(0.5, COLOR.r);
-    float lanes = sides*clamp(floor(2.0*UV2.x/(4.2*sides)+0.5), 1.0, 4.0/sides);
+    float lanes = sides*clamp(floor(2.0*UV2.x/(4.2*sides)+0.501), 1.0, 4.0/sides);
     float across = (UV.x/UV2.x+1.0)*lanes/2.0;
     float mark = clamp(floor(across+0.5), 1.0, lanes-1.0);
     float line = lanes < 1.5 ? 0.0 : 1.0-smoothstep(0.065-filter_width, 0.065+filter_width, abs(across-mark)*2.0*UV2.x/lanes);

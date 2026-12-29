@@ -33,6 +33,7 @@ public partial class Main
         CheckDistrictRoads("sha-tin-district",
             new[]{(Ends(_shaTinRoads.Select(road=>road.Points)),41),
                 (Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),8)},320419);
+        CheckDirectionSigns();
         CheckSignedCabPostings(new (string,float,int)[]{
             ("TD_57218",42,30),("TD_61929",72,50),("TD_61558",67,50),("TD_62486",47,50),("TD_61640",120,50),
             ("TD_112207",155,70),("TD_62502",220,80),("TD_61108",290,100),
@@ -364,7 +365,7 @@ public partial class Main
                 return distance<width/2+1 && Mathf.Abs(y-height)<=.16f;
             });
         var bounds=NavigationBounds;
-        int floors=0,bad=0,obstacles=0,walls=0;
+        int floors=0,bad=0,obstacles=0,walls=0,gaps=0;
         double length=0;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         var strips=_districtStrips.ToDictionary(strip=>strip.Id);
@@ -441,6 +442,18 @@ public partial class Main
                         GD.Print($"ANTILA_DISTRICT_OBSTRUCTION: {id} {i} lane line {n}/{across} {at} {(overhead["collider"].AsGodotObject() as Node)?.GetPath()} y={overhead["position"].AsVector3().Y}");
                     floors++;
                 }
+                // In an open cut the ground is missing up to the retaining wall, so something must close the gap beside the paving.
+                if(strips[id].Spans[i-1]==DistrictSpan.Sunk)foreach(int side in new[]{-1,1})
+                {
+                    float edge=side<0?Mathf.Min(edges[i-1].X,edges[i].X):Mathf.Min(edges[i-1].Y,edges[i].Y);
+                    for(float x=edge+.1f;x<road.Width/2;x+=.3f)
+                    {
+                        var at=(p[i-1]+p[i]+(right[i-1]+right[i])*side*x)/2;
+                        ray.From=at+Vector3.Up*.5f;ray.To=at+Vector3.Down*.7f;
+                        using var floor=space.IntersectRay(ray);
+                        if(floor.Count==0 && gaps++<40)GD.Print($"ANTILA_DISTRICT_GAP: {id} {i} nothing under {at}, {x:0.0} m from the line");
+                    }
+                }
                 // Nothing may stand between the edge lines: look along all of these, and once from one side to the other.
                 // In the flat city the boundary walls and ramps of the older roads still do.
                 if(flatCity)continue;
@@ -454,7 +467,7 @@ public partial class Main
             }
         }
         if(Math.Abs(length-expectedLength)>1)throw new Exception($"Unexpected district coverage, {length} m");
-        GD.Print($"ANTILA_DISTRICT_PAVEMENT: {floors} lane and body samples, {bad} failures, {obstacles} obstructions, {walls} walls in a lane, {length:0} modelled metres, {joins.Count} retained joins");
+        GD.Print($"ANTILA_DISTRICT_PAVEMENT: {floors} lane and body samples, {bad} failures, {obstacles} obstructions, {walls} walls in a lane, {gaps} gaps beside a cut road, {length:0} modelled metres, {joins.Count} retained joins");
         Vector3 At(int index,Vector2 at)
         {
             var p=HarbourRoads[index].Points;
@@ -476,7 +489,7 @@ public partial class Main
         }
         GD.Print($"ANTILA_DISTRICT_DECKS_OK: {crossings.Length} crossings, minimum {minimum:0.00} m measured headroom");
         if(flatCity)PrepareWorldAt(Bus.Position);
-        if(bad+obstacles+walls>0)throw new Exception($"Found {bad} unsupported district lanes, {obstacles} obstacles and {walls} walls in a lane");
+        if(bad+obstacles+walls+gaps>0)throw new Exception($"Found {bad} unsupported district lanes, {obstacles} obstacles, {walls} walls in a lane and {gaps} gaps beside a cut road");
     }
 
     // How far a point lies outside the paving of every road near its level, kerb flares included, and whether a wall or a
