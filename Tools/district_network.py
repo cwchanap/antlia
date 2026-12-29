@@ -49,6 +49,7 @@ CUT = (8, 60), (.8, .5)  # share of a climb that is too steep taken as a cutting
 SINK = .5  # share of the headroom at a crossing dug out below, the rest as a higher bridge
 STACKED = 5.9  # between carriageways that run above each other
 SHARED = 3.8  # between side-by-side carriageways that come together on one surface
+EDGES = .5  # the same where only the outer lanes of a wide road overlap. Beside a ramp they are missing in the game instead
 COVER = 7.2  # from the ground down to the road in a bore
 LINING = 5.6  # from the road up to the ceiling of a bore, as in the game (ShaTinTunnelHeight)
 BORE = 5.8  # from the ground down to the road where the lining begins
@@ -79,7 +80,7 @@ class Area:
     exits: tuple = ()  # the ends of other roads left out of the game, where a drive may still come and go
     loose: int = 0  # reviewed stubs, private roads and map limits that have no legal round trip
     lanes: frozenset = frozenset()  # streets too narrow and steep for buses
-    widths: tuple = ()  # (section, width) of reviewed sections narrower than their kind
+    widths: dict = field(default_factory=dict)  # of the sections that are not as wide as their kind
     inverted: frozenset = frozenset()  # crossings with the TD levels the wrong way round
     flush: frozenset = frozenset()  # crossings on one surface, too close to a join to bridge: a new road, then the other
     shoulders: frozenset = frozenset()  # carriageways that share a shoulder
@@ -116,6 +117,11 @@ def baked_roads(name):
 
 def carriageway(way):
     return 7.4 if way == 1 else 6.8
+
+
+def wider(width):
+    """How much farther from its centreline the edge of a road lies than that of a two-lane one, for which the distances here are set."""
+    return np.maximum(0, np.asarray(width)/2-3.7)
 
 
 def city_roads(rows):
@@ -316,7 +322,7 @@ class Network:
         self.area, self.lines = area, lines
         self.names = {r[0]: r[1] for r in area.survey["roads"]}
         self.level = {r[0]: r[4] for r in area.survey["roads"]}
-        self.width = {r[0]: LANE_WIDTH if r[1] in area.lanes else carriageway(r[3]) for r in area.survey["roads"]} | dict(area.widths)
+        self.width = {r[0]: LANE_WIDTH if r[1] in area.lanes else carriageway(r[3]) for r in area.survey["roads"]} | area.widths
         samples = {i: section_samples(line) for i, line in lines.items()}
         # Some TD junctions differ by a millimetre after projection.
         ends = [p for xy in samples.values() for p in (xy[0], xy[-1])]
@@ -475,8 +481,10 @@ class Network:
                         continue
                     raise ValueError(f"Unreviewed crossing between {i} and {j} at {p.round()}")
                 upper, lower = (i, j) if (level > other) != bool({(i, j), (j, i)} & self.area.inverted) else (j, i)
-                # Span the bus and both shoulders, not just the centreline.
-                near = {k: self.paths[k][np.linalg.norm(self.xy[self.paths[k]]-p, axis=1) <= 8] for k in (i, j) if k in self.paths}
+                # Span the bus and both shoulders, not just the centreline, and the outer lanes of a wide road in the hills.
+                width = {k: 0 if self.area.flat else self.width[k] if k in self.width else fixed[k].width for k in (i, j)}
+                near = {k: self.paths[k][np.linalg.norm(self.xy[self.paths[k]]-p, axis=1) <= max(8, width[other]/2+3)]
+                        for k, other in ((i, j), (j, i)) if k in self.paths}
                 if any(not len(n) for n in near.values()):
                     raise ValueError("Missing bridge samples")
                 if (i, j) in self.area.flush or j in near and (j, i) in self.area.flush:
@@ -517,25 +525,27 @@ class Network:
 
     def neighbours(self, h, links, over):
         """Tell side-by-side carriageways, which share a surface, from roads stacked above each other."""
-        beside, sideways, stacked = {}, [], []
-        for u, v in cKDTree(self.xy).query_pairs(8.3, output_type="ndarray"):
-            i, j = self.owner[u], self.owner[v]
-            gap = self.xy[v]-self.xy[u]
-            along = max(abs(gap @ self.tangent[u]), abs(gap @ self.tangent[v]))
-            if i != j and along <= 4.2:
-                beside[u, v] = np.linalg.norm(gap), along
+        more, sideways, stacked = wider([self.width[i] for i in self.owner]), [], []
+        u, v = cKDTree(self.xy).query_pairs(8.3+2*more.max(), output_type="ndarray").T
+        gap, extra = self.xy[v]-self.xy[u], more[u]+more[v]
+        along = np.maximum(abs((gap*self.tangent[u]).sum(axis=1)), abs((gap*self.tangent[v]).sum(axis=1)))
+        gap = np.linalg.norm(gap, axis=1)
+        near = (self.owner[u] != self.owner[v]) & (along <= 4.2) & (gap <= 8.3+extra)
+        beside = {(a, b): row for a, b, *row in zip(*(column[near].tolist() for column in (u, v, gap, along, extra)))}
         steps = both_ways(links)
-        fork = self.forks({pair: gap for pair, (gap, _) in beside.items() if gap < LANES+.85}, steps)
-        for (u, v), (gap, along) in beside.items():
+        fork = self.forks({pair: gap for pair, (gap, _, _) in beside.items() if gap < LANES+.85}, steps)
+        for (u, v), (gap, along, extra) in beside.items():
             i, j = sorted((self.owner[u], self.owner[v]))
             apart, shoulder = abs(h[u]-h[v]), (i, j) in self.area.shoulders
+            aside = math.sqrt(max(0, gap*gap - along*along))
             if (i, j) in self.area.apart and (u, v) not in fork:
                 stacked.append((u, v, STACKED) if self.tier[u] > self.tier[v] else (v, u, STACKED))
             elif self.tier[u] != self.tier[v] and apart >= SHARED and (u, v) not in fork and (i, j) not in self.area.merged:
                 stacked.append((u, v, STACKED) if h[u] > h[v] else (v, u, STACKED))
             elif u not in self.anchors and v not in self.anchors and (
-                    (u, v) in fork or gap*gap - along*along < (7.15 if shoulder else LANES)**2 and
-                    (apart < SHARED or (i, j) in self.area.merged or self.names[i] == self.names[j] in self.area.twins)):
+                    (u, v) in fork or aside < (7.15 if shoulder else LANES) and
+                    (apart < SHARED or (i, j) in self.area.merged or self.names[i] == self.names[j] in self.area.twins) or
+                    aside < LANES+extra and apart < EDGES):
                 cost = (along+.13)*GRADE
                 sideways.append((u, v, min(SHOULDER, cost) if shoulder else cost))
         # Ramps part before one crosses the other, and stay free to come together at their shared end.
@@ -553,7 +563,7 @@ class Network:
         roads = list(self.area.kept.values())
         index = sh.STRtree([road.line for road in roads])
         points = sh.points(self.xy)
-        half = np.array([self.width[i]/2 for i in self.owner])
+        half = np.array([self.width[i]/2-wider(self.width[i]) for i in self.owner])  # its outer lanes may be missing there
         at, k = index.query(points, predicate="dwithin", distance=max(road.width for road in roads)/2+half.max()+1)
         lines, width = index.geometries[k], np.array([road.width/2 for road in roads])[k]
         along = sh.line_locate_point(lines, points[at])
@@ -1007,7 +1017,7 @@ def verge_masks(roads, kept, flat=False):
     probe, peer = probe[keep], peer[keep]
     decks = np.array([r["deck"] for r in roads])
     if not flat:  # a street keeps its pavement out of every section, also of the one that goes on from it
-        keep = ~(decks[own[probe]] & runs_on(axes, decks, own[probe], peer, probe % 2, points[probe]))
+        keep = ~(decks[own[probe]] & runs_on(axes, widths, decks, own[probe], peer, probe % 2, points[probe]))
         probe, peer = probe[keep], peer[keep]
     gap = sh.distance(points[probe], index.geometries[peer]) - widths[peer]
 
@@ -1049,7 +1059,7 @@ def verge_masks(roads, kept, flat=False):
         start = end
 
 
-def runs_on(axes, decks, own, peer, right, spots):
+def runs_on(axes, widths, decks, own, peer, right, spots):
     """Which spots on the edge of a road only meet the section that goes on from its end, or an arm that leaves on the other side.
     `right` tells the edge. An arm opens the edge that it turns off from: the next one round the node, unless that arm goes nearly straight on."""
     ends = [(i, k) for i in range(len(axes)) for k in (0, -1)]
@@ -1075,7 +1085,8 @@ def runs_on(axes, decks, own, peer, right, spots):
                     straight = math.inf if not (i < len(decks) and decks[i]) else 135 if j < len(decks) and decks[j] else 160
                 if math.degrees(sector if turn > 0 else math.tau-sector) < straight:
                     opens.add((i, j, (turn > 0) == (k == 0)))
-    return np.array([any(math.dist(tip, (p.x, p.y)) < 8 for tip in meets.get((i, j), ())) and (i, j, bool(r)) not in opens
+    reach = 8+wider(2*widths)
+    return np.array([any(math.dist(tip, (p.x, p.y)) < reach[i] for tip in meets.get((i, j), ())) and (i, j, bool(r)) not in opens
                      for i, j, r, p in zip(own.tolist(), peer.tolist(), right, spots)], dtype=bool)
 
 
@@ -1103,7 +1114,7 @@ def close_edges(roads, index, widths, bored):
     at, peer = index.query(spots, predicate="dwithin", distance=widths.max()+3.7)
     gap = sh.distance(spots[at], index.geometries[peer]) - widths[peer]
     near = (peer != own[at]) & (gap < reach[at]) & ~walled(peer, spots[at]) & ~walled(own, spots)[at]
-    near[near] = ~runs_on(index.geometries, decks, own[at[near]], peer[near], at[near] // (len(middle)//2), spots[at[near]])
+    near[near] = ~runs_on(index.geometries, widths, decks, own[at[near]], peer[near], at[near] // (len(middle)//2), spots[at[near]])
     at, line, gap = at[near], index.geometries[peer[near]], gap[near]
     rise = sh.get_z(sh.line_interpolate_point(line, sh.line_locate_point(line, spots[at]))) - middle[at, 1]
     close, joined = np.zeros((2, len(own)), dtype=bool)

@@ -44,6 +44,13 @@ public partial class Main
         return (line,nathanStart,nathanEnd);
     }
 
+    // The signed road sections of a route, without the Nathan Road corridor.
+    private static string[] RouteSections(ServiceRoute route)
+    {
+        using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/"+route.File));
+        return doc.RootElement.GetProperty("sections").EnumerateArray().Select(section=>section.GetString()!).Where(id=>id!="NATHAN").ToArray();
+    }
+
     // Where the Transport Department puts the stops of every route, on the line of the road.
     private IEnumerable<Vector3> StopPoints()
     {
@@ -102,9 +109,11 @@ public partial class Main
     }
 
     // A segment overlaps at least nine cells. Store its geometry once, keeping the surveyed order in every cell.
+    // EdgeA and EdgeB tell how far the edges lie from the line at both ends, as in DistrictEdges. An outer lane is missing
+    // on a narrow one.
     private sealed class KerbGrid
     {
-        internal readonly List<(Vector2 A,Vector2 B,float Ya,float Yb,float Half,float Width,bool Tube,bool Raised)> Segments=new();
+        internal readonly List<(Vector2 A,Vector2 B,float Ya,float Yb,Vector2 EdgeA,Vector2 EdgeB,float Width,bool Tube,bool Raised,bool Narrow)> Segments=new();
         internal readonly Dictionary<(int,int),List<int>> Cells=new();
     }
     private KerbGrid? _kerbGrid;
@@ -127,7 +136,10 @@ public partial class Main
     private KerbGrid BuildKerbGrid(HashSet<(int,int)>? only=null,bool retainedOnly=false)
     {
         var grid=new KerbGrid();
-        foreach(var r in retainedOnly && _kowloonDistrictRoadStart>=0?HarbourRoads.Take(_kowloonDistrictRoadStart):HarbourRoads)
+        for(int road=0,roads=retainedOnly && _kowloonDistrictRoadStart>=0?_kowloonDistrictRoadStart:HarbourRoads.Count;road<roads;road++)
+        {
+            var r=HarbourRoads[road];
+            var tapers=r.Tunnel?null:DistrictTapers().GetValueOrDefault(road)?.At;
             for(int j=1;j<r.Points.Count;j++)
             {
                 var a=r.Points[j-1];var b=r.Points[j];
@@ -140,29 +152,41 @@ public partial class Main
                         {
                             // Tube ledges stand 3.95 m out; the carriageway between them is the drivable width.
                             index=grid.Segments.Count;
-                            grid.Segments.Add((new(a.X,a.Z),new(b.X,b.Z),a.Y,b.Y,r.Tunnel?3.95f:r.Width/2,r.Tunnel?7.9f:r.Width,r.Tunnel,r.Elevated));
+                            var edge=Vector2.One*(r.Tunnel?3.95f:r.Width/2);
+                            Vector2 edgeA=tapers?[j-1]??edge,edgeB=tapers?[j]??edge;
+                            bool narrow=Mathf.Min(Mathf.Min(edgeA.X,edgeA.Y),Mathf.Min(edgeB.X,edgeB.Y))<edge.X-PlainStep;
+                            grid.Segments.Add((new(a.X,a.Z),new(b.X,b.Z),a.Y,b.Y,edgeA,edgeB,edge.X*2,r.Tunnel,r.Elevated,narrow));
                         }
                         if(!grid.Cells.TryGetValue((x,z),out var cell))grid.Cells[(x,z)]=cell=new();
                         cell.Add(index);
                     }
             }
+        }
         return grid;
     }
 
+    // How far a point lies from the line of a segment, how far the edge on that side, and where along the segment.
+    private static (float Gap,float Edge,float Along) BesideKerb((Vector2 A,Vector2 B,float Ya,float Yb,Vector2 EdgeA,Vector2 EdgeB,float Width,bool Tube,bool Raised,bool Narrow) s,Vector2 p)
+    {
+        var closest=Geometry2D.GetClosestPointToSegment(p,s.A,s.B);
+        float t=s.A.DistanceTo(s.B)<.01f?0:s.A.DistanceTo(closest)/s.A.DistanceTo(s.B);
+        var edges=s.EdgeA.Lerp(s.EdgeB,t);
+        return (p.DistanceTo(closest),(s.B-s.A).Cross(p-s.A)<0?edges.X:edges.Y,t);
+    }
+
     // Same-level carriageway covering a point: its kind, or null where the ground is paving or a drop.
-    private (bool Tube,bool Raised,float Width)? Carriageway(Vector3 p)
+    private (bool Tube,bool Raised,bool Narrow,float Width)? Carriageway(Vector3 p)
     {
         _kerbGrid??=BuildKerbGrid();
-        var flat=new Vector2(p.X,p.Z);(bool Tube,bool Raised,float Width)? hit=null;float nearest=float.MaxValue;
+        var flat=new Vector2(p.X,p.Z);(bool Tube,bool Raised,bool Narrow,float Width)? hit=null;float nearest=float.MaxValue;
         if(_kerbGrid.Cells.TryGetValue(KerbCell(p.X,p.Z),out var near))
             foreach(int index in near)
             {
                 var s=_kerbGrid.Segments[index];
-                var closest=Geometry2D.GetClosestPointToSegment(flat,s.A,s.B);float gap=flat.DistanceTo(closest);
-                float t=s.A.DistanceTo(s.B)<.01f?0:s.A.DistanceTo(closest)/s.A.DistanceTo(s.B);
-                if(gap<s.Half && gap<nearest && Mathf.Abs(Mathf.Lerp(s.Ya,s.Yb,t)-p.Y)<1.5f){nearest=gap;hit=(s.Tube,s.Raised,s.Width);}
+                var (gap,edge,t)=BesideKerb(s,flat);
+                if(gap<edge && gap<nearest && Mathf.Abs(Mathf.Lerp(s.Ya,s.Yb,t)-p.Y)<1.5f){nearest=gap;hit=(s.Tube,s.Raised,s.Narrow,s.Width);}
             }
-        if(hit==null && Mathf.Abs(p.Y)<1.5f && Map.Bounds.Grow(30).HasPoint(flat) && !Map.ClearOfRoads(p,0))hit=(false,false,12);
+        if(hit==null && Mathf.Abs(p.Y)<1.5f && Map.Bounds.Grow(30).HasPoint(flat) && !Map.ClearOfRoads(p,0))hit=(false,false,false,12);
         return hit;
     }
 
@@ -173,7 +197,7 @@ public partial class Main
         var samples=new List<(float Lane,float Floor)>();
         for(float d=0;d<=path.Length+2.5f;d+=2.5f)
         {
-            var centre=Carriageway(path.At(d));bool hard=centre is {Tube:true} or {Raised:true};
+            var centre=Carriageway(path.At(d));bool hard=centre is {Tube:true} or {Raised:true} or {Narrow:true};
             float first=float.NaN,kerb=float.NaN;int clear=0;
             for(float lateral=-.5f;lateral>-30;lateral-=.5f)
             {
@@ -182,7 +206,7 @@ public partial class Main
                 if(++clear==6){kerb=lateral+2.5f;break;}
             }
             float edge=hard?first:kerb;
-            samples.Add((float.IsNaN(edge)?float.NaN:edge+(centre is {Tube:true}?2.15f:2.4f),hard && !float.IsNaN(first)?first+1.55f:float.NegativeInfinity));
+            samples.Add((float.IsNaN(edge)?float.NaN:edge+(centre is {Tube:true}?2.15f:2.4f),hard && !float.IsNaN(first)?first+(centre is {Narrow:true}?2.4f:1.55f):float.NegativeInfinity));
         }
         // A median rejects junction mouths; hard edges bind a bus length either side so the body is inside a tube before its portal.
         int n=samples.Count;float[] target=new float[n],lanes=new float[n];
@@ -418,7 +442,8 @@ public partial class Main
         bool Road(int i)
         {
             var s=_kerbGrid.Segments[i];
-            return s.Yb>-6 && flat.DistanceTo(Geometry2D.GetClosestPointToSegment(flat,s.A,s.B))<s.Half+margin;
+            var (gap,edge,_)=BesideKerb(s,flat);
+            return s.Yb>-6 && gap<edge+margin;
         }
         return LotClear(flat,margin) && !NearParkEntrance(p,margin+3.4f) && !_islandDetails.Any(d=>p.DistanceTo(d.Position)<d.Radius+margin) &&
             !(_stopSiteObstacles??_footpathObstacles.ToArray()).Any(o=>o.Center.DistanceTo(p)<o.Radius+margin) && Map.ClearOfRoads(p,margin) &&

@@ -44,7 +44,11 @@ public partial class Main
         {
             var bays=stops.Where(stop=>stop.DistanceTo(line.At(line.Length/2))<line.Length/2+16).ToArray();
             float width=HarbourRoads[index].Width;
-            var lanes=width<5?new[]{0f}:new[]{-width/4,width/4};
+            bool district=DistrictTapers().ContainsKey(index);
+            // The lanes of an older street are painted in two.
+            float[] Lanes(float at)=>!district?width<5?new[]{0f}:new[]{-width/4,width/4}:
+                RoadWays[index]>0?LanesAt(index,at):LanesAt(index,line.Length-at).Select(lane=>-lane).ToArray();
+            int most=district?DistrictLanes(width,false):width<5?1:2;
             int count=Math.Max(1,Mathf.RoundToInt(line.Length/95));float share=line.Length/count;
             for(int k=0;k<count;k++)
             {
@@ -58,11 +62,11 @@ public partial class Main
                     var f=(front-back).Normalized();var right=f.Cross(Vector3.Up).Normalized();
                     Vector3[] Clear(float[] offsets)=>offsets.Where(lane=>ArrowClear(centre+right*lane,f,index,Mathf.Abs(lane)))
                         .Select(lane=>centre+right*lane).Where(p=>!Near(p).Any(other=>other.Lanes.Any(q=>ArrowsOverlap(p,f,q,other.F)))).ToArray();
-                    var clear=Clear(lanes);
+                    var clear=Clear(Lanes(at));
                     // Between two other carriageways there is room on the line only.
                     if(clear.Length==0 && set.Lanes.Length==0)clear=Clear(new[]{0f});
                     if(clear.Length>set.Lanes.Length)set=(centre,f,clear);
-                    if(set.Lanes.Length==lanes.Length)break;
+                    if(set.Lanes.Length==most)break;
                 }
                 if(set.Lanes.Length==0)continue;
                 if(line.Length<60 && Near(set.Centre).Any(other=>other.Centre.DistanceTo(set.Centre)<40 && other.F.Dot(set.F)>.94f))continue;
@@ -171,7 +175,7 @@ public partial class Main
                 var (from,to,width)=spans[index];
                 var (height,distance)=OnSpan(from,to,plan);
                 float along=new Vector2(to.X-from.X,to.Z-from.Z).Normalized().Dot(heading);
-                if(distance>=nearest || distance>width/2 || Mathf.Abs(height-p.Y)>1 || Mathf.Abs(along)<.9f)continue;
+                if(distance>=nearest || distance>width/2 && roads[index].Index!=own || Mathf.Abs(height-p.Y)>1 || Mathf.Abs(along)<.9f)continue;
                 (nearest,way)=(distance,(along>0?1:-1)*RoadWays[roads[index].Index]);
             }
             Check(way>0,$"Arrow faces against the traffic at {p} on {HarbourRoads[own].Name}");
@@ -188,6 +192,21 @@ public partial class Main
             .Select(row=>(Id:row.Key,HarbourRoads[row.Value].Name,HarbourRoads[row.Value].Points))
             .Where(row=>row.Points.Zip(row.Points.Skip(1),(a,b)=>a.DistanceTo(b)).Sum()>=60 && Map.ClearOfRoads(row.Points[row.Points.Count/2],0)).ToArray();
         Check(bare.Length==0,$"{bare.Length} one-way streets have no arrow: "+string.Join(", ",bare.Take(12).Select(row=>$"{row.Id} {row.Name}")));
-        GD.Print($"ANTILA_ONE_WAY_ARROWS_OK: {arrows.Count} lane arrows on {marked.Count} street sections, all with the traffic");
+        // Every lane of a wide district street has an arrow of its own at one place at least, but for tight loops and lanes
+        // that begin just before the end of a street.
+        var missing=new List<string>();int wide=0;
+        var byStreet=arrows.ToLookup(arrow=>arrow.Road);
+        foreach(string id in _districtSpeeds.Keys)
+        {
+            int road=_harbourRoadIndex[id];float length=DistrictTapers()[road].Station[^1];
+            if(length<60 || !marked.Contains(road))continue;
+            int lanes=Enumerable.Range(7,(int)length-13).Max(at=>LanesAt(road,at).Length);
+            int most=byStreet[road].Max(a=>byStreet[road].Count(b=>Mathf.Abs((b.P-a.P).Dot(a.F))<.5f && b.P.DistanceTo(a.P)<20));
+            if(lanes<3)continue;
+            wide++;
+            if(most<lanes)missing.Add($"{id} {HarbourRoads[road].Name} {most}/{lanes}");
+        }
+        Check(missing.Count<=8,$"{missing.Count} streets have lanes without an arrow: "+string.Join(", ",missing.Take(20)));
+        GD.Print($"ANTILA_ONE_WAY_ARROWS_OK: {arrows.Count} lane arrows on {marked.Count} street sections, all with the traffic, in every lane of {wide-missing.Count} of {wide} wide ones");
     }
 }

@@ -23,17 +23,19 @@ from shapely.geometry import LineString, Point, Polygon
 
 import district_ground as ground
 import district_network as network
+from district_widths import road_widths
 from fetch_district_survey import access_record
 from import_map import ORIGIN
 import import_sai_kung
 import import_sha_tin_district
 import import_tai_po
+from measure_road_widths import SQUARE, carriageways
 
 # Everything the importers read from Data. They must not need a previous bake.
 INPUTS = ("cross-harbour-runtime.json", "district-elevation-source.json", "district-landscape-source.json",
           "drive-directions.json", "east-kowloon-open-spaces.json", "kowloon-area-public-spaces.json",
           "kowloon-area-roads.json", "kowloon-area-terrain.json", "sai-kung-building-source.json", "sai-kung-source.json", "sha-tin-district-building-source.json",
-          "sha-tin-district-source.json", "sha-tin-landscape.json", "sha-tin-road-profiles.json", "sha-tin-roads.json",
+          "sha-tin-district-source.json", "sha-tin-landscape.json", "sha-tin-road-profiles.json", "sha-tin-road-widths.json", "sha-tin-roads.json",
           "sha-tin-terrain.json", "sun-tin-wai-building-source.geojson", "sun-tin-wai-road-source.geojson",
           "tai-po-building-source.json", "tai-po-source.json",
           "cross-harbour-source.geojson", "nathan-road.json", "kowloon-districts-source.json",
@@ -247,7 +249,8 @@ class RoadTest(unittest.TestCase):
         self.assertEqual(sharp, [], "(section, metres between a tyre and the road)")
 
     def test_overlapping_lanes_are_level(self):
-        """Two carriageways that overlap show one surface. Compare their heights halfway between the centrelines."""
+        """Two carriageways that overlap show one surface. Compare their heights halfway between the centrelines.
+        The outer lanes of a wide road may be missing beside a ramp (Main.DistrictLanes.cs)."""
         roads, shoulders = district_roads(), import_sha_tin_district.SHOULDERS | import_sai_kung.SHOULDERS
         home = [name for name in DISTRICTS for _ in district_roads(name)]
         lines = np.array([network.points_line(r["points"]) for r in roads])
@@ -379,6 +382,43 @@ class RoadTest(unittest.TestCase):
                     spans = [line(rows[upper]["points"][a:b+1]) for a, b in rows[upper].get("bridges", [])]
                     self.assertLess(min(span.distance(at) for span in spans), .1, (upper, lower))
         self.assertGreater(plain, 0)
+
+
+class WidthTest(unittest.TestCase):
+    """The roads of Sha Tin against the width of the paved road on the government's 1:1000 map."""
+
+    def test_roads_are_as_wide_as_on_the_map(self):
+        measured, right, total = dict(table("sha-tin-road-widths")["roads"]), 0, 0
+        for r in district_roads("sha-tin-district"):
+            for width in measured.get(r["id"], ()):
+                if width:
+                    step = network.points_line(r["points"]).length/len(measured[r["id"]])
+                    right, total = right+step*(abs(width-r["width"]) <= 1.5), total+step
+        self.assertGreater(total, 250_000)
+        self.assertGreater(right/total, .7)
+
+    def test_main_roads_have_room_for_their_lanes(self):
+        """One lane for each 4.2 m of width, four at most, as in the game (DistrictLanes)."""
+        for name, lanes, share in (("TOLO HIGHWAY", 4, .9), ("TAI CHUNG KIU ROAD", 3, .9)):
+            with self.subTest(name):
+                roads = [(network.points_line(r["points"]).length, r["width"]) for r in district_roads("sha-tin-district") if r["name"] == name]
+                wide = sum(length for length, width in roads if min(4, int(width/4.2+.5)) == lanes)
+                self.assertGreater(wide/sum(length for length, _ in roads), share)
+
+    def test_a_road_changes_its_width_only_at_junctions(self):
+        """Or at the end of a section that the map shows underground, which was not measured."""
+        roads, arms = {r["id"]: r for r in district_roads("sha-tin-district")}, defaultdict(list)
+        measured = {r[0] for r in table("sha-tin-district-source")["roads"] if r[4] >= 0}
+        for i, r in roads.items():
+            for end in (0, -1):
+                arms[tuple(r["points"][end])].append((i, end))
+        self.assertGreaterEqual(min(r["width"] for r in roads.values()), 6)
+        stepped = []
+        for (a, at), (b, there) in (pair for pair in arms.values() if len(pair) == 2):
+            goes_on = roads[a]["one_way"] == roads[b]["one_way"] and (at != there or not roads[a]["one_way"])
+            if goes_on and {a, b} <= measured and roads[a]["width"] != roads[b]["width"]:
+                stepped.append((a, b, roads[a]["width"], roads[b]["width"]))
+        self.assertEqual(stepped, [], "(section, section, width, width)")
 
 
 class TerrainTest(unittest.TestCase):
@@ -554,6 +594,47 @@ def lonlat(x, z):
 
 
 class UnitTest(unittest.TestCase):
+    def test_width_of_a_carriageway(self):
+        """Lines that share one paved area share its width. A line in a wide open space, or off the road, has no width."""
+        road, yard = sh.box(0, -6, 100, 6), sh.box(200, -40, 300, 40)
+        lines = {1: ([[0, 0], [100, 0]], 0), 2: ([[0, 3], [100, 3]], 0), 3: ([[0, -20], [100, -20]], 0), 4: ([[200, 0], [300, 0]], 0),
+                 5: ([[0, 0], [100, 0]], 1), 6: ([[0, 1], [20, 1]], 0)}
+        alone = carriageways({k: lines[k] for k in (1, 4)}, [road, yard], [])
+        self.assertEqual(alone, {1: [12]*4, 4: [None]*4})
+        self.assertGreater(80, SQUARE)
+        both = carriageways({k: lines[k] for k in (1, 2, 3)}, [road], [])
+        self.assertEqual(both, {1: [6]*4, 2: [6]*4, 3: [None]*4})
+        # A viaduct has its own areas, and does not count among the lines below it. A section under 25 m lies in a junction.
+        self.assertEqual(carriageways({k: lines[k] for k in (1, 5, 6)}, [road], [sh.box(0, -4, 100, 4)]), {1: [6, 12, 12, 12], 5: [8]*4})
+
+    def test_a_road_has_one_width(self):
+        def widths(measured, *extra):
+            """Three one-way sections in a row, each 100 m long, and what joins them."""
+            roads = [[i+1, "MAIN ROAD", "", 3, 0, [[100*i, 0], [100*i+100, 0]]] for i in range(3)] + list(extra)
+            return road_widths(dict(roads=roads), {i: w if isinstance(w, list) else [w]*4 for i, w in measured.items()}, {})
+
+        side = [4, "SIDE ROAD", "", 1, 0, [[100, 0], [100, 80]]]
+        self.assertEqual(widths({1: 10, 2: 12, 3: 13}), {1: 12, 2: 12, 3: 12})
+        # A junction lets a road change its width, but not by little.
+        self.assertEqual(widths({1: 10.5, 2: 12, 3: 12, 4: 7.4}, side), {1: 12, 2: 12, 3: 12, 4: 7.4})
+        self.assertEqual(widths({1: 9, 2: 12, 3: 12}, side), {1: 9, 2: 12, 3: 12})
+        # A section too short to measure takes the width of its road. A lane is never under 6 m.
+        self.assertEqual(widths({1: 12, 3: 12, 4: 4}, side), {1: 12, 2: 12, 3: 12, 4: 6})
+        # On a forecourt, most of which is wider than any road, one narrower spot says nothing about its width.
+        self.assertEqual(widths({1: 12, 2: 12, 3: 12, 4: [None, None, 20, None]}, side), {1: 12, 2: 12, 3: 12})
+
+    def test_carriageways_make_room_for_each_other(self):
+        def widths(gap, level=0, old=None):
+            """Two one-way roads of 14 m side by side."""
+            roads = [[1, "A", "", 3, 0, [[0, 0], [400, 0]]], [2, "B", "", 3, level, [[400, gap], [0, gap]]]]
+            return road_widths(dict(roads=roads), {1: [14]*16, 2: [14]*16}, {} if old is None else {3: network.Kept(network.points_line([[0, 0, -old], [400, 0, -old]]), 12, 0)})
+
+        self.assertEqual(widths(16), {1: 14, 2: 14})
+        self.assertEqual(widths(11.1), {1: 12, 2: 12})  # their edge lines may touch
+        self.assertEqual(widths(11.1, 1), {1: 14, 2: 14})  # one above the other
+        self.assertEqual(widths(4), {1: 14, 2: 14})  # one surface
+        self.assertEqual(widths(16, old=11.1), {1: 12, 2: 14})  # a road that the game has already keeps its 12 m
+
     def test_endpoint_labels(self):
         labels = network.endpoint_labels("abcd", [(0, 0), (.03, 0), (.015, 0), (.06, 0)])
         self.assertEqual(labels["a"], labels["b"])
@@ -691,6 +772,9 @@ class UnitTest(unittest.TestCase):
             network.verge_masks(roads, {})
             with self.subTest(lines=lines):
                 self.assertEqual([road["verges"] for road in roads], expected)
+        roads = [dict(points=[[x, 303, z] for x, z in line], width=19, deck=True, tunnel=False) for line in (before, after)]
+        network.verge_masks(roads, {})
+        self.assertEqual([road["verges"] for road in roads], [[3, 3], [3, 3]], "on a wide deck")
 
 
 if __name__ == "__main__":
