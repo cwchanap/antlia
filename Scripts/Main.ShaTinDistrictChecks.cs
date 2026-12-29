@@ -662,7 +662,7 @@ public partial class Main
             // The outermost of its four lanes on both sides, past every ramp.
             foreach(var (way,ids) in new[]{("northbound",new[]{"TD_62229","TD_61875","TD_61826","TD_62993"}),
                 ("southbound",new[]{"TD_60489","TD_61462","TD_60458","TD_61108"})})
-                foreach(var (edge,side) in new[]{("left",-2f),("right",2f)})
+                foreach(var (edge,side) in new[]{("left",-1f),("right",1f)})
                     if(filter is null or "--circuit=tolo")paths.Add($"Tolo Highway {way}, {edge} lane",(ids,side,null));
             // The forks where the walls of one deck once stood in the lanes of the other.
             Run("forks","Sha Tin Station Circuit, inner loop","-TD_59912","TD_63983","TD_63981","TD_63982","TD_59912");
