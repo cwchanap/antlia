@@ -23,7 +23,7 @@ The network covers all of Sha Tin District: both banks of the Shing Mun River, T
 | Road sections | 2,999 |
 | Centreline length | 320.42 km |
 | One-way / two-way sections | 2,025 / 974 |
-| Bridge deck sections | 220 (36.75 km) |
+| Bridge deck sections, without the two of the Tai Wai Tunnel | 220 (36.75 km) |
 | Tunnel sections | 12 (21.83 km) |
 | Grade-separated crossings | 296 |
 | Building parts | 8,250 |
@@ -105,8 +105,8 @@ A road has one lane for each 4.2 m of width, rounded to the nearest, four at mos
 | --- | ---: | ---: |
 | 1 | 32.9 km | |
 | 2 | 159.7 km | 60.6 km |
-| 3 | 42.1 km | |
-| 4 | 20.0 km | 5.1 km |
+| 3 | 41.5 km | |
+| 4 | 20.6 km | 5.1 km |
 
 Tolo Highway has four lanes each way on 7.7 km of its 8.4 km, and three on the rest. Tai Chung Kiu Road has three on 5.5 km of its 5.8 km.
 

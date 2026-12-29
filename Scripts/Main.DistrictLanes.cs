@@ -42,20 +42,29 @@ public partial class Main
     }
 
     // Where a drive keeps on the district roads among these, to the right of its way above zero: as far beside the line as
-    // on the older roads, but within the lanes. Side -2 or 2 takes the outermost lane there instead.
-    private Dictionary<Vector3,float> DriveLanes(string[] ids,float side=-1)
+    // on the older roads, but within the lanes. Side -2 or 2 takes the outermost lane there instead. A drive can come
+    // back along a road the other way, so each point goes with the next one.
+    private Dictionary<(Vector3 At,Vector3 Next),float> DriveLanes(string[] ids,float side=-1)
     {
-        var result=new Dictionary<Vector3,float>();
+        var result=new Dictionary<(Vector3 At,Vector3 Next),float>();
+        Vector3? last=null;
         foreach(string signed in ids)
         {
             int road=_harbourRoadIndex[signed.TrimStart('-')],way=signed.StartsWith('-')?-1:1;
-            if(!DistrictTapers().TryGetValue(road,out var edges))continue;
-            float beside=side*BusLaneCenterOffset(HarbourRoads[road].Width,HarbourRoads[road].Elevated);
-            for(int i=0;i<edges.Station.Length;i++)
+            var points=HarbourRoads[road].Points;
+            int first=way>0?0:points.Count-1,end=points.Count-1-first;
+            if(DistrictTapers().TryGetValue(road,out var edges))
             {
-                var lanes=LanesAt(road,edges.Station[i]).Select(lane=>way*lane).ToArray();
-                result[HarbourRoads[road].Points[i]]=side<-1?lanes.Min():side>1?lanes.Max():Mathf.Clamp(beside,lanes.Min(),lanes.Max());
+                float beside=side*BusLaneCenterOffset(HarbourRoads[road].Width,HarbourRoads[road].Elevated);
+                for(int i=first;i!=end;i+=way)
+                {
+                    var lanes=LanesAt(road,edges.Station[i]).Select(lane=>way*lane).ToArray();
+                    // The path of a drive keeps the point of the road before at a joint, as in SourcePath.
+                    var at=i==first && last is { } joint && joint.DistanceTo(points[i])<.12f?joint:points[i];
+                    result[(at,points[i+way])]=side<-1?lanes.Min():side>1?lanes.Max():Mathf.Clamp(beside,lanes.Min(),lanes.Max());
+                }
             }
+            last=points[end];
         }
         return result;
     }
@@ -238,7 +247,6 @@ public partial class Main
             {
                 if(turning!=b)moved|=Narrow(a,Edge(b,b.End));
                 if(turning!=a)moved|=Narrow(b,Edge(a,a.End));
-                if(turning is { } arm)moved|=Narrow(arm,arm==a?Edge(b,b.End):Edge(a,a.End));
             }
         }while(moved);
         int splayed=0;

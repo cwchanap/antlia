@@ -411,7 +411,7 @@ class WidthTest(unittest.TestCase):
         for name, lanes, share in (("TOLO HIGHWAY", 4, .9), ("TAI CHUNG KIU ROAD", 3, .9), ("SCIENCE PARK ROAD", 2, .9)):
             with self.subTest(name):
                 roads = [(network.points_line(r["points"]).length, r["width"]) for r in district_roads("sha-tin-district") if r["name"] == name]
-                wide = sum(length for length, width in roads if min(4, int(width/4.2+.5)) == lanes)
+                wide = sum(length for length, width in roads if min(4, int(width/4.2+.501)) == lanes)
                 self.assertGreater(wide/sum(length for length, _ in roads), share)
 
     def surface_roads(self):
