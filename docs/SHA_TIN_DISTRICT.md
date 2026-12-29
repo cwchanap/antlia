@@ -28,8 +28,8 @@ The network covers all of Sha Tin District: both banks of the Shing Mun River, T
 | Grade-separated crossings | 296 |
 | Building parts | 8,250 |
 | Park outlines | 97 |
-| Planted trees | 24,572 |
-| Bridge piers | 735 |
+| Planted trees | 24,573 |
+| Bridge piers | 738 |
 
 The importer counts 97 sections with no legal way out and back to the older streets: dead ends, private roads and limits of the map. All are built, but no circuit uses them. A few one-way roads end at the district edge, where their continuation is not in the game.
 
@@ -79,9 +79,10 @@ Widths come from the government's 1:1000 map. `Tools/measure_road_widths.py` mea
 
 - A road takes the median between two junctions, or the usual width of the whole road where the two differ by no more than 2 m. It does not change its width at every bus bay.
 - Carriageways side by side make room for each other. No road is under 6 m, and the widest is 20.4 m.
+- Three sections take only their own part of a wider paving (`OWN_WIDTHS`): two of Science Park Road, which share one of 19.8 m with the ramp beside them, and Tate's Cairn Highway between the toll plaza and the tunnel.
 - The tunnels, 659 other sections (17 km, most of them under 25 m long, with no measured part of the same road at their ends) and three reviewed sections keep 6.8 m (one-way) or 7.4 m (two-way).
 
-73% of the 267 km that the map gives a width for lies within 1.5 m of it. The game's road is narrower than that on 49 km and wider on 23 km. Most of this is where a road widens for a junction, a bus stop or a slip road in the middle of a section. On Tsing Sha Highway it is also the Tai Wai Tunnel and the ramp beside it, which stay at 6.8 m.
+73% of the 267 km that the map gives a width for lies within 1.5 m of it. The game's road is narrower than that on 49 km and wider on 22 km. Most of this is where a road widens for a junction, a bus stop or a slip road in the middle of a section. On Tsing Sha Highway it is also the Tai Wai Tunnel and the ramp beside it, which stay at 6.8 m.
 
 | More than 1.5 m off the map | Measured | Narrower in the game | Wider in the game |
 | --- | ---: | ---: | ---: |
@@ -96,16 +97,16 @@ Widths come from the government's 1:1000 map. `Tools/measure_road_widths.py` mea
 | Ma On Shan Bypass | 6.9 km | 0.9 km | 0.9 km |
 | Tai Chung Kiu Road | 5.7 km | 1.0 km | 0.8 km |
 | Sha Lek Highway | 5.6 km | 1.5 km | 0.3 km |
-| All other roads | 152.8 km | 23.0 km | 10.2 km |
+| All other roads | 152.8 km | 23.1 km | 10.0 km |
 
 A road has one lane for each 4.2 m of width, rounded to the nearest, four at most. A two-way road has as many each way, two at most. The lane count is worked out from the width, not taken from surveyed markings:
 
 | Lanes | One-way | Two-way |
 | --- | ---: | ---: |
-| 1 | 33.0 km | |
-| 2 | 158.9 km | 60.6 km |
-| 3 | 42.3 km | |
-| 4 | 20.5 km | 5.1 km |
+| 1 | 32.9 km | |
+| 2 | 159.7 km | 60.6 km |
+| 3 | 42.1 km | |
+| 4 | 20.0 km | 5.1 km |
 
 Tolo Highway has four lanes each way on 7.7 km of its 8.4 km, and three on the rest. Tai Chung Kiu Road has three on 5.5 km of its 5.8 km.
 
@@ -142,6 +143,7 @@ Government centrelines have no heights. TD's elevation value only says which roa
 - Each road starts from the terrain. Game height is 80% of the surveyed height above 8 m HKPD, eased down to street level near the flat city.
 - The fit keeps junctions level, also where a road of another district joins, shares cuttings and embankments, and aims for grades of 7.7%. Five sections at Hung Mui Kuk and the Lion Rock Tunnel interchange are steeper, because the older roads they meet are. No span in the table exceeds 8.5%.
 - Crests and dips are rounded so that a bus has at most 10 cm of air under a wheel. This is measured over 7.3 m, a little more than the 6.85 m between its first and last axle. Carriageways that overlap lie within 3 cm of each other, and those that only share a shoulder within 10 cm.
+- Where a ramp leaves a wide road, only the lanes next to the centrelines have to be level. The ramp may climb beside the outer ones, so that it does not lift the road.
 - At crossings the fit aims for 6.25 m between road surfaces. The lowest of the 296 crossings in the table has 6.07 m.
 - A road over water stays at least 2.4 m above it.
 - Road heights run from -7.3 m to 314.0 m in the game.
@@ -239,7 +241,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
 | User argument | What it checks |
 | --- | --- |
-| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 676,735 lane and body samples, no wall between the edge lines, outer lanes that run on across every joint, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and 16 one-way runs |
+| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 675,434 lane and body samples, no wall between the edge lines, outer lanes that run on across every joint, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and 16 one-way runs |
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` (with the Tai Wai Tunnel), `shing-mun`, `tolo` (the outermost lanes of Tolo Highway) or `forks` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
 | `--map-guides-check` | All 24 starts, 47 guided drives and six services, map switching, restart and resume |

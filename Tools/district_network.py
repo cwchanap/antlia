@@ -506,14 +506,14 @@ class Network:
                         self.high[near[i]] = np.minimum(self.high[near[i]], ceiling)
         return sorted(spans), over
 
-    def forks(self, beside, steps):
+    def forks(self, beside, steps, reach=LANES):
         """The pairs of vertices on two arms of a junction, from the junction to one step past where their lanes part."""
         near = {node: [node, *(v for v, _ in steps[node])] for node in self.junctions}
         found = {(u, v) for around in near.values() for u in around for v in around if (u, v) in beside}
         pending = list(found)
         while pending:
             u, v = pending.pop()
-            if beside[u, v] > LANES:
+            if beside[u, v] > reach:
                 continue
             for a in (u, *(n for n, _ in steps[u])):
                 for b in (v, *(n for n, _ in steps[v])):
@@ -534,13 +534,15 @@ class Network:
         beside = {(a, b): row for a, b, *row in zip(*(column[near].tolist() for column in (u, v, gap, along, extra)))}
         steps = both_ways(links)
         fork = self.forks({pair: gap for pair, (gap, _, _) in beside.items() if gap < LANES+.85}, steps)
+        # A ramp may climb beside the outer lanes of the wide road that it leaves.
+        ramp = {pair for pair in self.forks({pair: gap for pair, (gap, _, _) in beside.items()}, steps, math.inf) if beside[pair][0] > 8.3}
         for (u, v), (gap, along, extra) in beside.items():
             i, j = sorted((self.owner[u], self.owner[v]))
             apart, shoulder = abs(h[u]-h[v]), (i, j) in self.area.shoulders
             aside = math.sqrt(max(0, gap*gap - along*along))
             if (i, j) in self.area.apart and (u, v) not in fork:
                 stacked.append((u, v, STACKED) if self.tier[u] > self.tier[v] else (v, u, STACKED))
-            elif self.tier[u] != self.tier[v] and apart >= SHARED and (u, v) not in fork and (i, j) not in self.area.merged:
+            elif self.tier[u] != self.tier[v] and apart >= SHARED and (u, v) not in fork and (u, v) not in ramp and (i, j) not in self.area.merged:
                 stacked.append((u, v, STACKED) if h[u] > h[v] else (v, u, STACKED))
             elif u not in self.anchors and v not in self.anchors and (
                     (u, v) in fork or aside < (7.15 if shoulder else LANES) and

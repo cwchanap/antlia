@@ -16,6 +16,7 @@ import tempfile
 import unittest
 
 import numpy as np
+from scipy.cluster.hierarchy import DisjointSet
 from scipy.ndimage import binary_dilation, label
 from scipy.spatial import cKDTree
 import shapely as sh
@@ -276,6 +277,14 @@ class RoadTest(unittest.TestCase):
                 stepped[pair] = max(stepped[pair], round(float(d), 3))
         self.assertEqual(dict(stepped), {}, "metres between the surfaces of two sections")
 
+    def test_ramps_do_not_lift_the_road_beside_them(self):
+        """A ramp climbs beside the outer lanes of the wide road that it leaves, and that road goes on at its own height."""
+        rows = {r["id"]: r for r in district_roads("sha-tin-district")}
+        # Che Kung Miu Road beside two ramps of Tsing Sha Highway, and Tolo Highway beside one of Tate's Cairn Highway.
+        for i, along, height in ((59522, 44, 2), (58584, 255, 3), (61875, 775, 2)):
+            with self.subTest(section=i):
+                self.assertLess(network.points_line(rows[i]["points"]).interpolate(along).z, height)
+
     def test_junctions_are_level(self):
         """The arms of a junction overlap across their whole width, so each has to leave it level. Two roads can also meet on a slope."""
         slopes = defaultdict(list)
@@ -399,26 +408,39 @@ class WidthTest(unittest.TestCase):
 
     def test_main_roads_have_room_for_their_lanes(self):
         """One lane for each 4.2 m of width, four at most, as in the game (DistrictLanes)."""
-        for name, lanes, share in (("TOLO HIGHWAY", 4, .9), ("TAI CHUNG KIU ROAD", 3, .9)):
+        for name, lanes, share in (("TOLO HIGHWAY", 4, .9), ("TAI CHUNG KIU ROAD", 3, .9), ("SCIENCE PARK ROAD", 2, .9)):
             with self.subTest(name):
                 roads = [(network.points_line(r["points"]).length, r["width"]) for r in district_roads("sha-tin-district") if r["name"] == name]
                 wide = sum(length for length, width in roads if min(4, int(width/4.2+.5)) == lanes)
                 self.assertGreater(wide/sum(length for length, _ in roads), share)
 
+    def surface_roads(self):
+        """The sections that the map shows, and the pairs of them that only go on from each other."""
+        shown, arms = {r[0] for r in table("sha-tin-district-source")["roads"] if r[4] >= 0}, defaultdict(list)
+        roads = {r["id"]: r for r in district_roads("sha-tin-district") if r["id"] in shown}
+        for r in district_roads("sha-tin-district"):
+            for end in (0, -1):
+                arms[tuple(r["points"][end])].append((r["id"], end))
+        return roads, [(a, b) for (a, at), (b, there) in (pair for pair in arms.values() if len(pair) == 2)
+                       if {a, b} <= shown and roads[a]["one_way"] == roads[b]["one_way"] and (at != there or not roads[a]["one_way"])]
+
     def test_a_road_changes_its_width_only_at_junctions(self):
         """Or at the end of a section that the map shows underground, which was not measured."""
-        roads, arms = {r["id"]: r for r in district_roads("sha-tin-district")}, defaultdict(list)
-        measured = {r[0] for r in table("sha-tin-district-source")["roads"] if r[4] >= 0}
-        for i, r in roads.items():
-            for end in (0, -1):
-                arms[tuple(r["points"][end])].append((i, end))
-        self.assertGreaterEqual(min(r["width"] for r in roads.values()), 6)
-        stepped = []
-        for (a, at), (b, there) in (pair for pair in arms.values() if len(pair) == 2):
-            goes_on = roads[a]["one_way"] == roads[b]["one_way"] and (at != there or not roads[a]["one_way"])
-            if goes_on and {a, b} <= measured and roads[a]["width"] != roads[b]["width"]:
-                stepped.append((a, b, roads[a]["width"], roads[b]["width"]))
+        self.assertGreaterEqual(min(r["width"] for r in district_roads("sha-tin-district")), 6)
+        roads, joints = self.surface_roads()
+        stepped = [(a, b, roads[a]["width"], roads[b]["width"]) for a, b in joints if roads[a]["width"] != roads[b]["width"]]
         self.assertEqual(stepped, [], "(section, section, width, width)")
+
+    def test_no_road_is_a_lane_wider_than_on_the_map(self):
+        """From one junction to the next, as a road has one width there."""
+        measured, (roads, joints) = dict(table("sha-tin-road-widths")["roads"]), self.surface_roads()
+        joined = DisjointSet(roads)
+        for a, b in joints:
+            joined.merge(a, b)
+        stretches = [(sorted(stretch), [w for i in stretch for w in measured.get(i, ()) if w]) for stretch in joined.subsets()]
+        wide = [(stretch, roads[stretch[0]]["width"], np.median(widths)) for stretch, widths in stretches
+                if widths and roads[stretch[0]]["width"] > np.median(widths)+4.2]
+        self.assertEqual(wide, [], "(sections, width, width on the map)")
 
 
 class TerrainTest(unittest.TestCase):
