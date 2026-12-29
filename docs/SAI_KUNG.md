@@ -112,7 +112,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 
 | User argument | What it checks |
 | --- | --- |
-| `--sai-kung-check` | The counts and joins, grades, 459,249 lane and body samples with no missing pavement or obstruction, 89 crossings (4.6 m of headroom required, 5.59 m measured), probes of the ramps, joins, former map edges, park over the highway bores, sea and High Island Reservoir, cab names and speed postings, and then every drive |
+| `--sai-kung-check` | The counts and joins, grades, 413,085 lane and body samples with no missing pavement, obstruction or wall in a lane, 89 crossings (4.6 m of headroom required, 5.59 m measured), probes of the ramps, joins, former map edges, park over the highway bores, sea and High Island Reservoir, cab names and speed postings, and then every drive |
 | `--sai-kung-drives --circuit=F1` | One drive. Use F1 to F4, `sai_kung_town`, `hkust`, `pak_tam_chung` or `pak_sha_wan` for the circuits, `westbound` or `links` for the Cross Bay Link and the town centre turns, and `tseung-kwan-o-tunnel`, `lam-tin`, `forks` or `on-yu` for the one-way runs |
 | `--map-guides-check` | All 24 starts, 47 guided drives and six services, map switching, restart and resume |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |

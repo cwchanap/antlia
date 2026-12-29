@@ -1,8 +1,8 @@
 """Refresh the pinned government extracts for Sha Tin, Sai Kung, Tai Po and the terrain around them.
 
-This is the only district tool that needs the network. The importers rebuild the game data
-offline from the extracts it writes. Pass the folder with the six TD route archives, and a
-cache folder to keep the raw responses and resume an interrupted download.
+Needs the network. The importers rebuild the game data offline from the extracts it writes, and
+from the widths that measure_road_widths.py measures after it. Pass the folder with the six TD
+route archives, and a cache folder to keep the raw responses and resume an interrupted download.
 """
 import argparse
 from collections import defaultdict
