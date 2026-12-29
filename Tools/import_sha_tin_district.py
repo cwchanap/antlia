@@ -53,6 +53,10 @@ SHOULDERS = {
 # Tsing Sha Highway through the hill at Tai Wai, from portal to portal.
 TUNNELS = {112061: (123, 627), 112216: (189, 692)}
 
+# The road's own part of a wider paving on the map: Science Park Road shares one of 19.8 m with the ramp beside it, and
+# Tate's Cairn Highway runs from its toll plaza into the tunnel.
+OWN_WIDTHS = {163953: [], 163955: [9.9]*5, 261311: [11.5, 7.9]}
+
 
 def adjust(net):
     """Reviewed aprons, and two pairs that run side by side closer than a crossing shows."""
@@ -78,7 +82,7 @@ def area():
         loose=97, adjust=adjust, tunnels=TUNNELS,
         # Lion Rock Tunnel Road runs between two older streets here that differ by 4 m in height, 17 m apart. The ramp up
         # to Tai Po Road climbs over the edge of the Tai Wai Tunnel.
-        widths=road_widths(survey, dict(measured["roads"]), kept, TUNNELS) | {57654: 6.8, 143006: 6.8, 143611: 6.8},
+        widths=road_widths(survey, dict(measured["roads"]) | OWN_WIDTHS, kept, TUNNELS) | {57654: 6.8, 143006: 6.8, 143611: 6.8},
         flush=frozenset({(260699, 7655), (260699, 8642)}),  # the ramp down to Lai Chi Kok, across its last two streets
         merged=frozenset({(57387, 59530)}),  # Chung Ling Lane beside a ramp of Tsing Sha Highway
         apart=frozenset({(112216, 143611)}),  # the ramp up to Tai Po Road, over the edge of that tunnel
