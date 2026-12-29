@@ -940,7 +940,8 @@ public partial class Main
     {
         var forward=(points[start+1]-points[start]).Normalized();
         var first=HarbourRoads[_harbourRoadIndex[ids[0].TrimStart('-')]];
-        float offset=DriveLanes(ids,-2).TryGetValue(points[start],out float lane)?lane:laneSide*BusLaneCenterOffset(first.Width,first.Elevated);
+        var here=ids.Where(id=>HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]].Points.Contains(points[start])).ToArray();
+        float offset=DriveLanes(here,-2).TryGetValue((points[start],points[start+1]),out float lane)?lane:laneSide*BusLaneCenterOffset(first.Width,first.Elevated);
         return (points[start]+forward.Cross(Vector3.Up)*offset,Mathf.Atan2(-forward.X,-forward.Z));
     }
 
@@ -1612,13 +1613,13 @@ public partial class Main
                 =>routeLaneData!=null && routeLaneData.TryGetValue(p,out var routeInfo)?routeInfo:
                     pointLaneData.TryGetValue(p,out var pointInfo)?pointInfo:(12,false);
             var lanes=signedDrives!=null?DriveLanes(signedDrives[route.Name].SourceIds,side):new();
-            float Aside(Vector3 p,float side)
+            float Aside(int point,float side)
             {
-                if(lanes.TryGetValue(p,out float at))return at;
-                var lane=LaneInfo(p);
+                if(lanes.TryGetValue((path[point],path[point+1]),out float at))return at;
+                var lane=LaneInfo(path[point]);
                 return side*BusLaneCenterOffset(lane.Width,lane.Elevated);
             }
-            var launchPosition=path[0]+f.Cross(Vector3.Up)*Aside(path[0],side);
+            var launchPosition=path[0]+f.Cross(Vector3.Up)*Aside(0,side);
             Bus.ResetAt(launchPosition,Mathf.Atan2(-f.X,-f.Z));
             int peakRoadBodies=CheckDriveRoadWindow();
             Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;
@@ -1660,7 +1661,7 @@ public partial class Main
                 }
                 var direction=(path[index+1]-path[index]).Normalized();
                 bool outside=index<=chiKiang && path[index].DistanceTo(path[chiKiang])<50;
-                var target=path[index]+direction.Cross(Vector3.Up)*Aside(path[index],outside?1:side);
+                var target=path[index]+direction.Cross(Vector3.Up)*Aside(index,outside?1:side);
                 if(guided)
                 {
                     var projection=path[closest];
