@@ -113,7 +113,7 @@ The game works out the edges from the widths (`Scripts/Main.DistrictLanes.cs`):
 
 - Where the width changes, the wider road narrows towards the joint by 1 m for every 10 m. A slip road starts at the edge of the wider road that it leaves, and runs straight on until it reaches its own lanes.
 - An outer lane is missing beside a ramp that climbs or drops away, and inside a bend too tight for it. The road table keeps at least 3.4 m clear on both sides of every centreline.
-- Every lane of a one-way street on the ground has its arrow, except on seven streets where a joint or a crossing road leaves no room for one. Flyovers and tunnels have none.
+- On one-way streets at ground level a set of arrows covers every lane. On 11 streets one lane goes without, because a joint, a bend or a crossing road leaves no room there. Flyovers and tunnels have no arrows.
 - Asphalt, lane lines, kerbs, walls, bus stops, maps and guided drives follow the same edges. A guided drive starts in the left lane.
 
 Sha Tin's roads keep these widths up to the district boundary. In Sai Kung and Tai Po District the roads have authored widths, so Tolo Highway narrows from 18.9 m to 6.8 m where it enters Tai Po.
