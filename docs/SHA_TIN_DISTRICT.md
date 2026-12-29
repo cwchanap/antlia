@@ -80,7 +80,7 @@ Widths come from the government's 1:1000 map. `Tools/measure_road_widths.py` mea
 - A road takes the median between two junctions, or the usual width of the whole road where the two differ by no more than 2 m. It does not change its width at every bus bay.
 - Carriageways side by side make room for each other. No road is under 6 m, and the widest is 20.4 m.
 - Three sections take only their own part of a wider paving (`OWN_WIDTHS`): two of Science Park Road, which share one of 19.8 m with the ramp beside them, and Tate's Cairn Highway between the toll plaza and the tunnel.
-- The tunnels, 659 other sections (17 km, most of them under 25 m long, with no measured part of the same road at their ends) and three reviewed sections keep 6.8 m (one-way) or 7.4 m (two-way).
+- The tunnels, 659 other sections (17 km, most of them under 25 m long, with no measured part of the same road at their ends) and three reviewed sections keep 6.8 m (one-way) or 7.4 m (two-way). The 73 retained Tai Wai roads keep their authored 10 to 12 m.
 
 73% of the 267 km that the map gives a width for lies within 1.5 m of it. The game's road is narrower than that on 49 km and wider on 22 km. Most of this is where a road widens for a junction, a bus stop or a slip road in the middle of a section. On Tsing Sha Highway it is also the Tai Wai Tunnel and the ramp beside it, which stay at 6.8 m.
 
@@ -114,7 +114,7 @@ The game works out the edges from the widths (`Scripts/Main.DistrictLanes.cs`):
 
 - Where the width changes, the wider road narrows towards the joint by 1 m for every 10 m. A slip road starts at the edge of the wider road that it leaves, and runs straight on until it reaches its own lanes.
 - An outer lane is missing beside a ramp that climbs or drops away, and inside a bend too tight for it. The road table keeps at least 3.4 m clear on both sides of every centreline.
-- On one-way streets at ground level a set of arrows covers every lane. On 11 streets one lane goes without, because a joint, a bend or a crossing road leaves no room there. Flyovers and tunnels have no arrows.
+- On one-way streets at ground level a set of arrows covers every lane. On 11 streets a lane or two go without, because a joint, a bend or a crossing road leaves no room there. Flyovers and tunnels have no arrows.
 - Asphalt, lane lines, kerbs, walls, bus stops, maps and guided drives follow the same edges. A guided drive starts in the left lane.
 
 Sha Tin's roads keep these widths up to the district boundary. In Sai Kung and Tai Po District the roads have authored widths, so Tolo Highway narrows from 18.9 m to 6.8 m where it enters Tai Po.
