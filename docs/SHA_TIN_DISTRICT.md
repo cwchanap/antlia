@@ -23,13 +23,13 @@ The network covers all of Sha Tin District: both banks of the Shing Mun River, T
 | Road sections | 2,999 |
 | Centreline length | 320.42 km |
 | One-way / two-way sections | 2,025 / 974 |
-| Bridge deck sections | 222 (38.48 km) |
-| Tunnel sections | 10 (20.10 km) |
+| Bridge deck sections | 220 (36.75 km) |
+| Tunnel sections | 12 (21.83 km) |
 | Grade-separated crossings | 296 |
-| Building parts | 8,256 |
-| Park outlines | 98 |
-| Planted trees | 25,227 |
-| Bridge piers | 806 |
+| Building parts | 8,250 |
+| Park outlines | 97 |
+| Planted trees | 24,572 |
+| Bridge piers | 735 |
 
 The importer counts 97 sections with no legal way out and back to the older streets: dead ends, private roads and limits of the map. All are built, but no circuit uses them. A few one-way roads end at the district edge, where their continuation is not in the game.
 
@@ -37,7 +37,7 @@ The [Sai Kung District](SAI_KUNG.md) table carries on from this one. It holds Sh
 
 ## Sources
 
-Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK terms](https://data.gov.hk/en/terms-and-conditions). The extracts below were retrieved on 23 and 26 December 2026 UTC. Their metadata keeps request URLs, times and response hashes. The importers refuse an extract whose SHA-256 differs from the pinned one.
+Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC) and [DATA.GOV.HK terms](https://data.gov.hk/en/terms-and-conditions). The extracts below were retrieved on 23, 26 and 29 December 2026 UTC. Their metadata keeps request URLs, times and response hashes. The importers refuse an extract whose SHA-256 differs from the pinned one.
 
 | Extract | Content | SHA-256 |
 | --- | --- | --- |
@@ -46,6 +46,7 @@ Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/
 | [sai-kung-source.json](../Data/sai-kung-source.json), [tai-po-source.json](../Data/tai-po-source.json) | TD centrelines of the next districts. This bake keeps verges, buildings and trees off the roads that lead on | See [Sai Kung](SAI_KUNG.md#sources) and [Tai Po](TAI_PO.md#sources) |
 | [district-elevation-source.json](../Data/district-elevation-source.json) | 457,229 height controls from CEDD basemap layers 393 (contours) and 382 (spot heights) | `1ac8e5d3e51124c52d00cc60158fc80dfc1839a653fde7bf55ad1217cad6c2e0` |
 | [district-landscape-source.json](../Data/district-landscape-source.json) | CEDD basemap layers 408 and 411 (water), 517 (country parks), 409 (sites), 397 (sports), 402 (footbridges) | `bb0817269c64deb02a25a300d57810b6fb25f290e21bf176409374c43554206b` |
+| [sha-tin-road-widths.json](../Data/sha-tin-road-widths.json) | Width of the paved road, 9,798 values on 2,006 sections, measured on CEDD basemap layers 403 and 405 (roads and flyovers of the Lands Department's 1:1000 map) | `0ecf607467fc9e876bea7936d1084dfe0437edc14745c07ed5df313bac9d99a2` |
 
 The TD route archives of the same edition. Turns, access and speeds come from them, and the centrelines from the CSDI layer above:
 
@@ -62,7 +63,7 @@ The bake also reads retained data: the Lion Rock survey grid and roads, the Sun 
 
 ## Roads
 
-Paths use TD's travel order, in local metres, simplified to 8 cm. Widths are authored: two-way sections are 7.4 m and one-way sections 6.8 m. Speed limits come from TD postings (30 km/h 0.34 km, 70 km/h 32.9 km, 80 km/h 54.1 km, 100 km/h 9.4 km) and default to 50 km/h (223.6 km). A posting drawn for one direction applies to both.
+Paths use TD's travel order, in local metres, simplified to 8 cm. Speed limits come from TD postings (30 km/h 0.34 km, 70 km/h 32.9 km, 80 km/h 54.1 km, 100 km/h 9.4 km) and default to 50 km/h (223.6 km). A posting drawn for one direction applies to both.
 
 The bake checks each of the five circuits against one-way directions, prohibited turns and bus access records (4.6 m height, 11 m length, 24 t), also on the retained roads that they use. A limit on one direction of a retained road closes it both ways, because those roads do not keep TD's point order. Free drive does not enforce turn or access restrictions.
 
@@ -72,18 +73,50 @@ The edge of a deck more than 1 m up, and of any road close beside another with a
 
 The district meets the retained Tai Wai roads at 41 joins and the retained Kowloon streets at 8, at the heights those roads already had. Where a new road leaves an older street on a slope, the game seats the edge of its asphalt on that street.
 
+### Widths and lanes
+
+Widths come from the government's 1:1000 map. `Tools/measure_road_widths.py` measures the paved road across each centreline about every 25 m. Lines of one level that share the paving share its width. The importer then gives each section one width:
+
+- A road takes the median between two junctions, or the usual width of the whole road where the two differ by no more than 2 m. It does not change its width at every bus bay.
+- Carriageways side by side make room for each other. No road is under 6 m, and the widest is 20.4 m.
+- The tunnels, 659 other sections (17 km, most of them under 25 m long, with no measured part of the same road at their ends) and three reviewed sections keep 6.8 m (one-way) or 7.4 m (two-way).
+
+73% of the 267 km that the map gives a width for lies within 1.5 m of it. The game's road is narrower than that on 49 km and wider on 23 km. Most of this is where a road widens for a junction, a bus stop or a slip road in the middle of a section. On Tsing Sha Highway it is also the Tai Wai Tunnel and the ramp beside it, which stay at 6.8 m.
+
+A road has one lane for each 4.2 m of width, rounded to the nearest, four at most. A two-way road has as many each way, two at most. The lane count is worked out from the width, not taken from surveyed markings:
+
+| Lanes | One-way | Two-way |
+| --- | ---: | ---: |
+| 1 | 33.0 km | |
+| 2 | 158.9 km | 60.6 km |
+| 3 | 42.3 km | |
+| 4 | 20.5 km | 5.1 km |
+
+Tolo Highway has four lanes each way on 7.7 km of its 8.4 km, and three on the rest. Tai Chung Kiu Road has three on 5.5 km of its 5.8 km.
+
+The game works out the edges from the widths (`Scripts/Main.DistrictLanes.cs`):
+
+- Where the width changes, the wider road narrows towards the joint by 1 m for every 10 m. A slip road starts at the edge of the wider road that it leaves, and runs straight on until it reaches its own lanes.
+- An outer lane is missing beside a ramp that climbs or drops away, and inside a bend too tight for it. The road table keeps at least 3.4 m clear on both sides of every centreline.
+- Every lane of a one-way street on the ground has its arrow, except on seven streets where a joint or a crossing road leaves no room for one. Flyovers and tunnels have none.
+- Asphalt, lane lines, kerbs, walls, bus stops, maps and guided drives follow the same edges. A guided drive starts in the left lane.
+
+Sha Tin's roads keep these widths up to the district boundary. In Sai Kung and Tai Po District the roads have authored widths, so Tolo Highway narrows from 18.9 m to 6.8 m where it enters Tai Po.
+
 ## Tunnels
 
 | Road | Length of sections | Lined |
 | --- | ---: | ---: |
 | Tate's Cairn Tunnel | 8.06 km | 7.82 km |
-| Tsing Sha Highway | 6.32 km | 6.10 km |
+| Tsing Sha Highway | 8.05 km | 7.02 km |
 | Shing Mun Tunnel | 5.34 km | 5.29 km |
 | Ma On Shan Bypass | 0.39 km | 0.35 km |
 
 Each carriageway counts separately. TD gives no depth. The bake runs each bore from portal to portal and dives under the ground as soon as the grade allows, aiming for 7.2 m from the ground down to the road.
 
-The lining is 5.6 m high and begins where the road is 5.8 m below the ground. In front of it the road runs in an open cut, 148 m long at the south portal of Tate's Cairn Tunnel. Near the mouths the slope can be lower than the lining, and its concrete shows, up to 72 m from a mouth. Where the carriageway of another road runs into a lining from the side, as at the fork at the Sha Tin end of the Tsing Sha Highway, the side wall, its fittings, the outer shell and the portal pier are left out along that stretch. Seven more Tsing Sha Highway sections that TD marks as tunnels (0.77 km in all) have too little cover and are open roads in the game.
+The lining is 5.6 m high and begins where the road is 5.8 m below the ground. In front of it the road runs in an open cut, 148 m long at the south portal of Tate's Cairn Tunnel. Near the mouths the slope can be lower than the lining, and its concrete shows, up to 76 m from a mouth. Where the carriageway of another road runs into a lining from the side, as at the fork at the Sha Tin end of the Tsing Sha Highway, the side wall, its fittings, the outer shell and the portal pier are left out along that stretch. Seven more Tsing Sha Highway sections that TD marks as tunnels (0.77 km in all) have too little cover and are open roads in the game.
+
+TD's elevation value puts Tsing Sha Highway above the roads at Tai Wai. In reality it passes through the hill there, in the Tai Wai Tunnel. The importer (`TUNNELS`) names the stretch between the portals on each carriageway, 0.5 km of a section that is a viaduct on both sides of the hill. The game lines 455 m of the southbound tube and 469 m of the northbound one. The hill is low, so the concrete shows above the slope along about 0.2 km of each tube: within 136 m of the mouths, and at one dip in the middle of the southbound tube. The slip road up to Tai Po Road climbs over the edge of the northbound tube at its north-east mouth. The tubes have two lanes, like the other tunnels.
 
 Where a road goes down through the flat city ground, the road table lists the opening to cut out of that ground (6 openings, one around two islands that stay) and the lines of its retaining walls (11 walls). The faces of that ground are up to 3 km long. An edge that the next face does not share can show as a crack, so the game puts new corners only on the outlines. Where a ramp comes up through the ground, vehicles ride over its edge.
 
@@ -96,13 +129,13 @@ Government centrelines have no heights. TD's elevation value only says which roa
 - Crests and dips are rounded so that a bus has at most 10 cm of air under a wheel. This is measured over 7.3 m, a little more than the 6.85 m between its first and last axle. Carriageways that overlap lie within 3 cm of each other, and those that only share a shoulder within 10 cm.
 - At crossings the fit aims for 6.25 m between road surfaces. The lowest of the 296 crossings in the table has 6.07 m.
 - A road over water stays at least 2.4 m above it.
-- Road heights run from -7.3 m to 314.8 m in the game.
+- Road heights run from -7.3 m to 314.0 m in the game.
 
 ## Cuttings and retaining walls
 
 The ground stays at least 14 cm below a road out to 5 m beyond its edge. Above that, hills rise in a cutting of up to 1.1 m per metre. Below a road the ground may drop 6 m before an embankment (0.65 m per metre) fills it. Bridge decks and retained city streets raise no embankment.
 
-Where one road runs close above another on a slope, the ground follows the lower road and the upper one is left on a vertical face. The tallest is about 27 m, on Tai Po Road at Sha Tin Heights (near x -250, z -8020). Beside 37 road sections the ground within 5 m of the edge is more than 10 m below the road.
+Where one road runs close above another on a slope, the ground follows the lower road and the upper one is left on a vertical face. The tallest is about 27 m, on Tai Po Road at Sha Tin Heights (near x -250, z -8020). Beside 48 road sections the ground within 5 m of the edge is more than 10 m below the road.
 
 ## Terrain
 
@@ -139,7 +172,7 @@ The coast has 152 lines with 24,729 edges, 472 km in all, simplified to about 2 
 
 ## Buildings, parks and trees
 
-Footprints and base and top heights are surveyed. Trimming them around roads and water gives 8,256 parts from 8,220 of the 8,239 records; 463 parts sit on a supporting part and 22 on the retained Tai Wai Depot and Riverpark podiums. Building fronts are generated, not photographed. Roofs and windows are stylised.
+Footprints and base and top heights are surveyed. Trimming them around roads and water gives 8,250 parts from 8,216 of the 8,239 records; 463 parts sit on a supporting part and 22 on the retained Tai Wai Depot and Riverpark podiums. Building fronts are generated, not photographed. Roofs and windows are stylised.
 
 Parks, playgrounds, courts and tracks follow CEDD outlines. Paths and planting inside them are authored. Country park boundaries are surveyed.
 
@@ -155,7 +188,8 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 
 ## Known limits
 
-- Road heights, widths, tunnel depths and bridge structure are estimates or authored.
+- Road heights, tunnel depths and bridge structure are estimates or authored.
+- Widths are one per section, and the lanes follow from them. Bays, hard shoulders and lanes that begin or end in the middle of a section are not drawn.
 - The terrain has cuttings, embankments and vertical faces up to about 27 m beside some roads.
 - Hills near flat Kowloon and at the edge of the survey are lower than in reality. Reservoir 1100143493 keeps its level beside them, so the slope below it drops 58 m within one 32 m cell (near x -3104, z -9632).
 - Reservoir levels are approximate and some end in dams.
@@ -176,7 +210,7 @@ python Tools/import_sun_tin_wai.py
 
 Add `--check` to any of them to compare with the committed files without writing. `python Tools/import_sun_tin_wai.py --td-dir /path/to/archives` also replays its TD records.
 
-`Tools/fetch_district_survey.py --td-dir /path/to/archives` downloads the extracts again. It needs a network. New extracts have new hashes, so review them and update the pinned values before baking.
+`Tools/fetch_district_survey.py --td-dir /path/to/archives` downloads the extracts again, and `Tools/measure_road_widths.py` then measures the widths. Both need a network. New extracts have new hashes, so review them and update the pinned values before baking.
 
 ## Checks
 
@@ -184,14 +218,14 @@ Add `--check` to any of them to compare with the committed files without writing
 python Tools/test_districts.py
 ```
 
-This takes a few minutes and needs no network or game. It rebuilds all nine tables, those of Sai Kung and Tai Po included, in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
+This takes a few minutes and needs no network or game. It rebuilds all nine tables, those of Sai Kung and Tai Po included, in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, widths against the map, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
 
 The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
 | User argument | What it checks |
 | --- | --- |
-| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 571,585 lane and body samples, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and seven one-way runs |
-| `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` or `shing-mun` for the one-way runs |
+| `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 676,735 lane and body samples, no wall between the edge lines, outer lanes that run on across every joint, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and 16 one-way runs |
+| `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` (with the Tai Wai Tunnel), `shing-mun`, `tolo` (the outermost lanes of Tolo Highway) or `forks` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
 | `--map-guides-check` | All 24 starts, 47 guided drives and six services, map switching, restart and resume |
 | `--route-check` | Switch from a running service to F9 after a missed stop, verify a fresh trip and drive KMB 281 to its terminus; `--route=all` drives every service |

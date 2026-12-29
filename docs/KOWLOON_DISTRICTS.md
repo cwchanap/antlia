@@ -12,8 +12,8 @@ This package fills the gaps between the game's Kowloon and the government map in
 | Grade-separated crossings | 722 |
 | Building parts | 261 |
 | Park outlines | 145 |
-| Planted trees | 2,435 |
-| Bridge piers | 1,095 |
+| Planted trees | 2,434 |
+| Bridge piers | 1,094 |
 
 A section counts as already present when its route id is in the game, or 85% of its length lies within 6 m of a game road on the same TD level. The extract also follows a few roads out of the three districts, so that they lead somewhere: the Western Harbour Crossing to Connaught Road Central, Kwai Chung Road with Castle Peak Road, and Prince Edward Road East with Chuk Yuen Road.
 
