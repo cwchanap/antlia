@@ -198,8 +198,7 @@ def bridge_piers(roads, outlines):
     index = sh.STRtree([p for parts in outlines for p in parts])
     columns = []
     for i, road in enumerate(roads):
-        if road["deck"]:
-            axis = points_line(road["points"])
+        for axis in map(points_line, ground.open_parts(road)) if road["deck"] else ():
             for d in np.arange(14, axis.length-8, 34):
                 p = axis.interpolate(d)
                 if all(owners[j] == i for j in index.query(p, predicate="intersects")):

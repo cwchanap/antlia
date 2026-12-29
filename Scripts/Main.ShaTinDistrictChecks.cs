@@ -208,6 +208,7 @@ public partial class Main
         var space=GetWorld3D().DirectSpaceState;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         var buildings=new Vector3(float.PositiveInfinity,0,0);
+        var strips=_districtStrips.ToDictionary(strip=>strip.Index);
         int lined=0,beside=0,clear=0,walls=0,lanes=0,bad=0;
         // True where the span runs into or along a lining at about its height, so a wall could stand across it.
         bool Beside(Vector3 a,Vector3 b,float reach)
@@ -274,6 +275,9 @@ public partial class Main
                         var lane=p[end]+on.Cross(Vector3.Up)*(sign*(road.Width/2-.3f))+Vector3.Up*2;
                         if(!joint)lane+=on*(end==i?-.05f:.05f);
                         // Twin tubes of the flat city meet at their mouths, where one lining covers the other's outer lane.
+                        // The shoulders of a viaduct end at the portal, or their paving would stick out of the lining.
+                        if(strips.TryGetValue(index,out var strip) && DistrictEdge(strip,end,sign,false)*sign>road.Width/2+.01f)
+                            Fail($"{id} {end}: the paving at {lane} is wider than the lining");
                         if(InsideShaTinTunnel(lane)!=(joint || OtherLining(p[end])) && (joint || index<_kowloonDistrictRoadStart || !InsideShaTinTunnel(lane)))
                             Fail($"{id} {(joint?"bend":"portal")} {end}: the outer lane at {lane} is {(joint?"not ":"")}taken as covered");
                         lanes++;
@@ -357,9 +361,10 @@ public partial class Main
                 return distance<width/2+1 && Mathf.Abs(y-height)<=.16f;
             });
         var bounds=NavigationBounds;
-        int floors=0,bad=0,obstacles=0;
+        int floors=0,bad=0,obstacles=0,walls=0;
         double length=0;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
+        var strips=_districtStrips.ToDictionary(strip=>strip.Id);
         // Baked buildings only collide near where they are wanted, so bring them in along the way.
         var loaded=new Vector3(float.PositiveInfinity,0,0);
         (int,int) Block(string id)
@@ -432,10 +437,23 @@ public partial class Main
                         GD.Print($"ANTILA_DISTRICT_OBSTRUCTION: {id} {i} offset {offset} {at} {(overhead["collider"].AsGodotObject() as Node)?.GetPath()} y={overhead["position"].AsVector3().Y}");
                     floors++;
                 }
+                // Nothing may stand between the edge lines: look along them and the lanes, and once from one to the other.
+                // In the flat city the boundary walls and ramps of the older roads still do.
+                if(flatCity)continue;
+                float edge=road.Width/2-.35f;
+                Vector3 Bumper(int k,float offset)=>p[k]+strips[id].Right[k]*offset+Vector3.Up*.5f;
+                Vector3 Middle(float offset)=>(Bumper(i-1,offset)+Bumper(i,offset))/2;
+                foreach(var (from,to) in offsets.Append(-edge).Append(edge).Select(offset=>(Bumper(i-1,offset),Bumper(i,offset))).Append((Middle(-edge),Middle(edge))))
+                {
+                    ray.From=from;ray.To=to;
+                    using var ahead=space.IntersectRay(ray);
+                    if(ahead.Count>0 && walls++<80)
+                        GD.Print($"ANTILA_DISTRICT_WALL: {id} {i} {ahead["position"].AsVector3()} {(ahead["collider"].AsGodotObject() as Node)?.GetPath()}");
+                }
             }
         }
         if(Math.Abs(length-expectedLength)>1)throw new Exception($"Unexpected district coverage, {length} m");
-        GD.Print($"ANTILA_DISTRICT_PAVEMENT: {floors} lane and body samples, {bad} failures, {obstacles} obstructions, {length:0} modelled metres, {joins.Count} retained joins");
+        GD.Print($"ANTILA_DISTRICT_PAVEMENT: {floors} lane and body samples, {bad} failures, {obstacles} obstructions, {walls} walls in a lane, {length:0} modelled metres, {joins.Count} retained joins");
         Vector3 At(int index,Vector2 at)
         {
             var p=HarbourRoads[index].Points;
@@ -457,7 +475,7 @@ public partial class Main
         }
         GD.Print($"ANTILA_DISTRICT_DECKS_OK: {crossings.Length} crossings, minimum {minimum:0.00} m measured headroom");
         if(flatCity)PrepareWorldAt(Bus.Position);
-        if(bad+obstacles>0)throw new Exception($"Found {bad} unsupported district lanes and {obstacles} obstacles");
+        if(bad+obstacles+walls>0)throw new Exception($"Found {bad} unsupported district lanes, {obstacles} obstacles and {walls} walls in a lane");
     }
 
     // How far a point lies outside the paving of every road near its level, kerb flares included, and whether a wall or a
@@ -620,11 +638,17 @@ public partial class Main
             Run("tates-cairn","Tate's Cairn Tunnel southbound","TD_261311","TD_103326","TD_103498","TD_103711");
             Run("tsing-sha","Tsing Sha Highway southbound","TD_112018","TD_164279","TD_125038","TD_164140","TD_261295",
                 "TD_112022","TD_164202","TD_164204","TD_112024");
+            Run("tsing-sha","Tai Wai Tunnel southbound","TD_112218","TD_112061","TD_164279");
+            Run("tsing-sha","Tai Wai Tunnel northbound","TD_164278","TD_112216","TD_143010");
             Run("tsing-sha","Tsing Sha Highway northbound","TD_164203","TD_164205","TD_112021","TD_164139","TD_261292",
                 "TD_261293","TD_125034","TD_112019");
             Run("shing-mun","Shing Mun Tunnels westbound","TD_56780","TD_59194","TD_56782","TD_59659","TD_56944","TD_261307",
                 "TD_57636","TD_58271","TD_58648","TD_58152");
             Run("shing-mun","Shing Mun Tunnels eastbound","TD_58741","TD_59916","TD_59654");
+            // The forks where the walls of one deck once stood in the lanes of the other.
+            Run("forks","Sha Tin Station Circuit, inner loop","-TD_59912","TD_63983","TD_63981","TD_63982","TD_59912");
+            Run("forks","Sha Tin Station Circuit, outer loop","-TD_59912","TD_63983","TD_56776","TD_63982","TD_59912");
+            Run("forks","Chak Cheung Street → Science Park Road","TD_60904","TD_163965","TD_163984");
         }
         if(paths.Count==0)throw new Exception("Unknown district circuit "+filter);
         // A long wheelbase can cut across the inside kerb between surveyed

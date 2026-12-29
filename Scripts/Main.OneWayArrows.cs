@@ -94,13 +94,14 @@ public partial class Main
                 own<RetainedHarbourRoadCount && OpenCutAt(new(beside.X,beside.Z)))return false;
             foreach(int index in near)
             {
+                int other=road[index].Index;
                 var (from,to,width)=spans[index];
                 var (height,distance)=OnSpan(from,to,new(at.X,at.Z));
                 // A raised flyover has a rail or a wall along its edge.
-                bool flyover=HarbourRoads[road[index]].Elevated && height>LaidDeck;
+                bool flyover=HarbourRoads[other].Elevated && height>LaidDeck;
                 if(distance>=width/2 || height<at.Y-1.5f || height>at.Y+(flyover?ClosedRamp:1.5f))continue;
                 float heading=(to-from).Normalized().Dot(f);
-                if(road[index]==own && heading*RoadWays[own]>.5f || road[index]!=own && CarriesOn(own,road[index]) ||
+                if(other==own && heading*RoadWays[own]>.5f || other!=own && CarriesOn(own,other) ||
                     !flyover && Mathf.Abs(heading)>.94f && height<at.Y+.05f && OnSpan(from,to,new(p.X,p.Z)).Distance>=offset+2)continue;
                 return false;
             }
@@ -171,7 +172,7 @@ public partial class Main
                 var (height,distance)=OnSpan(from,to,plan);
                 float along=new Vector2(to.X-from.X,to.Z-from.Z).Normalized().Dot(heading);
                 if(distance>=nearest || distance>width/2 || Mathf.Abs(height-p.Y)>1 || Mathf.Abs(along)<.9f)continue;
-                (nearest,way)=(distance,along>0?RoadWays[roads[index]]:-RoadWays[roads[index]]);
+                (nearest,way)=(distance,(along>0?1:-1)*RoadWays[roads[index].Index]);
             }
             Check(way>0,$"Arrow faces against the traffic at {p} on {HarbourRoads[own].Name}");
             Check(!ClosedToDrivers(own),$"Arrow on a closed turn at {p} on {HarbourRoads[own].Name}");

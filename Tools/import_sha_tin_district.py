@@ -68,9 +68,10 @@ def area():
         ground.pinned("sha-tin-district-source", SOURCES), network.kowloon_roads() | tai_wai_roads(), start=58101, drives=DRIVES,
         beyond=network.surveyed_roads(ground.pinned("sai-kung-source", SOURCES)) | network.surveyed_roads(ground.pinned("tai-po-source", SOURCES)),
         loose=97, adjust=adjust,
-        inverted=frozenset({(143005, 112216), (143005, 112061)}),  # a ramp that passes under Tsing Sha Highway at Tai Wai
+        tunnels={112061: (123, 627), 112216: (189, 692)},  # Tsing Sha Highway through the hill at Tai Wai, from portal to portal
         flush=frozenset({(260699, 7655), (260699, 8642)}),  # the ramp down to Lai Chi Kok, across its last two streets
         merged=frozenset({(57387, 59530)}),  # Chung Ling Lane beside a ramp of Tsing Sha Highway
+        apart=frozenset({(112216, 143611)}),  # the ramp up to Tai Po Road, over the edge of that tunnel
         shoulders=frozenset(SHOULDERS), twins=frozenset({"TAI PO ROAD - SHA TIN HEIGHTS"}))
 
 
