@@ -285,8 +285,10 @@ public partial class Main
                 if(!HarbourDrive || ActiveFreeDriveGuide is not {Outward.Length:>1} guide)
                     throw new Exception($"Missing guide for {key}, shift={shift}");
                 int sample=key==Key.Slash?ChingCheungLaunchSample:0;
-                var forward=(guide.Outward[sample+1]-guide.Outward[sample]).Normalized();
-                if(Bus.Position.DistanceTo(guide.Outward[sample])>=3 || (-Bus.GlobalBasis.Z).Dot(forward)<.98f)
+                Vector3 from=guide.Outward[sample],to=guide.Outward[sample+1];
+                // The drive starts in the left lane, which on a wide road is more than 3 m from the road's line.
+                float room=HarbourRoads.Where(r=>r.Points.Contains(from) && r.Points.Contains(to)).Select(r=>r.Width/2).Append(3).Max();
+                if(Bus.Position.DistanceTo(from)>=room || (-Bus.GlobalBasis.Z).Dot((to-from).Normalized())<.98f)
                     throw new Exception($"Start position or heading disagrees with {guide.Shortcut} guide");
                 CheckMaps(guide.Shortcut);
                 Hud.CheckFreeDriveGuideMap(guide);
