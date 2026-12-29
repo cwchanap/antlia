@@ -28,7 +28,7 @@ public partial class Main
         _freeDriveGuide=new("/",ChingCheungDriveName,points,Array.Empty<Vector3>(),
             "Lung Cheung Road","Butterfly Valley Road",IsInfill:true);
         // Place the full bus beyond the Nam Cheong Street overlap on the retained approach.
-        EnterHarbourCab(points,ChingCheungLaunchSample,sections[0],-1);
+        EnterHarbourCab(points,ChingCheungLaunchSample,sections,-1);
         _streetName=null;
         ShowNotice(ChingCheungDriveName,"route");
     }

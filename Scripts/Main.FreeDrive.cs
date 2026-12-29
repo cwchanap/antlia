@@ -42,7 +42,7 @@ public partial class Main
             if(drive>=0 && !HasHarbourDrive(drive))continue;
             FreeDrivePlaces.Add(place);
             _roamPoses.Add(drive<0?(Map.At(22,-7.3f),Map.Heading(22)):
-                HarbourStart(_harbourRoutes[drive].Points,0,_harbourRouteSources[drive][0],-1));
+                HarbourStart(_harbourRoutes[drive].Points,0,_harbourRouteSources[drive],-1));
         }
     }
 

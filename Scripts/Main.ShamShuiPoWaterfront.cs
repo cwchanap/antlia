@@ -59,7 +59,7 @@ public partial class Main
         var points=WaterfrontLaunchPath(sections,50).ToArray();
         _freeDriveGuide=new("\\","Lai Po Road to Hing Wah Street West",points,Array.Empty<Vector3>(),
             "Lai Po Road approach","Hing Wah Street West eastbound",IsInfill:true);
-        EnterHarbourCab(points,0,sections[0],-1);
+        EnterHarbourCab(points,0,sections,-1);
         ShowNotice(_freeDriveGuide.Title,"route");
     }
 
@@ -101,7 +101,7 @@ public partial class Main
             var points=WaterfrontLaunchPath(sections).ToArray();
             _freeDriveGuide=new("Shift+Z","Lin Cheung Road westbound",points,Array.Empty<Vector3>(),
                 "Lin Cheung Road approach","Westbound Lin Cheung Road",IsInfill:true);
-            EnterHarbourCab(points,0,sections[0],-1);
+            EnterHarbourCab(points,0,sections,-1);
         }
         else
         {
@@ -113,7 +113,7 @@ public partial class Main
             _freeDriveGuide=new("Z","Stonecutters Island drive",main,laiPo,"Lin Cheung Road start","Lai Po Road finish","Lai Po Road detour",
                 IsInfill:true,SecondaryLegend:"Via Lai Po Road",SecondaryLandmark:laiPoRoad[laiPoRoad.Count/2],
                 Branch:new("Via the shipyards","Hing Wah shipyard fork",shipyard));
-            EnterHarbourCab(main,0,StonecuttersApproach,-1);
+            EnterHarbourCab(main,0,new[]{StonecuttersApproach},-1);
         }
         ShowNotice(_freeDriveGuide.Title,"route");
     }

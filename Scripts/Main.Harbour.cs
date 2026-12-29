@@ -936,11 +936,11 @@ public partial class Main
 
     private bool CanStartHarbourDrive=>!Paused && !Complete && !MapOpen && Bus.Kmh<=.5f;
 
-    private (Vector3 Position,float Heading) HarbourStart(IReadOnlyList<Vector3> points,int start,string firstId,float laneSide)
+    private (Vector3 Position,float Heading) HarbourStart(IReadOnlyList<Vector3> points,int start,string[] ids,float laneSide)
     {
         var forward=(points[start+1]-points[start]).Normalized();
-        var first=HarbourRoads[_harbourRoadIndex[firstId.TrimStart('-')]];
-        var offset=laneSide*BusLaneCenterOffset(first.Width,first.Elevated);
+        var first=HarbourRoads[_harbourRoadIndex[ids[0].TrimStart('-')]];
+        float offset=DriveLanes(ids,-2).TryGetValue(points[start],out float lane)?lane:laneSide*BusLaneCenterOffset(first.Width,first.Elevated);
         return (points[start]+forward.Cross(Vector3.Up)*offset,Mathf.Atan2(-forward.X,-forward.Z));
     }
 
@@ -958,9 +958,9 @@ public partial class Main
         Bus.SetPaused(false);Bus.RestartAudio();SetCab(cab);
     }
 
-    private void EnterHarbourCab(IReadOnlyList<Vector3> points,int start,string firstId,float laneSide)
+    private void EnterHarbourCab(IReadOnlyList<Vector3> points,int start,string[] ids,float laneSide)
     {
-        var pose=HarbourStart(points,start,firstId,laneSide);
+        var pose=HarbourStart(points,start,ids,laneSide);
         StartOffDuty(pose.Position,pose.Heading,Vehicle.Cockpit); // start inside only where there is a cockpit
     }
 
@@ -973,7 +973,7 @@ public partial class Main
             return;
         }
         var (name,points)=_harbourRoutes[route];
-        string firstId=_harbourRouteSources[route][0];
+        var ids=_harbourRouteSources[route];
         // Both waterfront starts clear the overlapping roads at their survey nodes.
         int start=route==StonecuttersDriveIndex?StonecuttersStartSample:0;
         if(linCheung)
@@ -981,12 +981,12 @@ public partial class Main
             if(LinCheungWaterfrontPath is not {} path)return;
             name="Lin Cheung Road waterfront";
             points=SourcePath(path).Skip(LinCheungStartSample).ToList();
-            firstId=path[0];start=0;
+            ids=path;start=0;
             _freeDriveGuide=new("Shift+Z",name,points.ToArray(),Array.Empty<Vector3>(),
                 "Lin Cheung Road approach","Lin Cheung Road east",IsInfill:true);
         }
         else _freeDriveGuide=BuildFreeDriveGuide(route);
-        EnterHarbourCab(points,start,firstId,-1);
+        EnterHarbourCab(points,start,ids,-1);
         ShowNotice(name,"route");
     }
 
@@ -1611,8 +1611,14 @@ public partial class Main
             (float Width,bool Elevated) LaneInfo(Vector3 p)
                 =>routeLaneData!=null && routeLaneData.TryGetValue(p,out var routeInfo)?routeInfo:
                     pointLaneData.TryGetValue(p,out var pointInfo)?pointInfo:(12,false);
-            float LaneWidth(Vector3 p){var lane=LaneInfo(p);return BusLaneCenterOffset(lane.Width,lane.Elevated);}
-            var launchPosition=path[0]+f.Cross(Vector3.Up)*side*LaneWidth(path[0]);
+            var lanes=signedDrives!=null?DriveLanes(signedDrives[route.Name].SourceIds,side):new();
+            float Aside(Vector3 p,float side)
+            {
+                if(lanes.TryGetValue(p,out float at))return at;
+                var lane=LaneInfo(p);
+                return side*BusLaneCenterOffset(lane.Width,lane.Elevated);
+            }
+            var launchPosition=path[0]+f.Cross(Vector3.Up)*Aside(path[0],side);
             Bus.ResetAt(launchPosition,Mathf.Atan2(-f.X,-f.Z));
             int peakRoadBodies=CheckDriveRoadWindow();
             Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;
@@ -1654,7 +1660,7 @@ public partial class Main
                 }
                 var direction=(path[index+1]-path[index]).Normalized();
                 bool outside=index<=chiKiang && path[index].DistanceTo(path[chiKiang])<50;
-                var target=path[index]+direction.Cross(Vector3.Up)*(outside?1:side)*LaneWidth(path[index]);
+                var target=path[index]+direction.Cross(Vector3.Up)*Aside(path[index],outside?1:side);
                 if(guided)
                 {
                     var projection=path[closest];
