@@ -96,6 +96,7 @@ public partial class Main
             var beside=at+right*across*.5f;
             if(!cells.TryGetValue(ShaTinTerrainBin(new(at.X,at.Z),RoadBinSize),out var near) ||
                 own<RetainedHarbourRoadCount && OpenCutAt(new(beside.X,beside.Z)))return false;
+            float nearest=float.MaxValue,surface=at.Y;
             foreach(int index in near)
             {
                 int other=road[index].Index;
@@ -104,11 +105,14 @@ public partial class Main
                 // A raised flyover has a rail or a wall along its edge.
                 bool flyover=HarbourRoads[other].Elevated && height>LaidDeck;
                 if(distance>=width/2 || height<at.Y-1.5f || height>at.Y+(flyover?ClosedRamp:1.5f))continue;
+                if(other==own && distance<nearest)(nearest,surface)=(distance,height);
                 float heading=(to-from).Normalized().Dot(f);
                 if(other==own && heading*RoadWays[own]>.5f || other!=own && CarriesOn(own,other) ||
                     !flyover && Mathf.Abs(heading)>.94f && height<at.Y+.05f && OnSpan(from,to,new(p.X,p.Z)).Distance>=offset+2)continue;
                 return false;
             }
+            // Where a slope has a kink, its outer lanes lie higher or lower than the line beside them.
+            if(Mathf.Abs(surface-at.Y)>.07f)return false;
         }
         return true;
     }

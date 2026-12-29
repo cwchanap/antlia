@@ -41,8 +41,8 @@ public partial class Main
         return Enumerable.Range(0,lanes).Select(lane=>middle+((2*lane+1f)/lanes-1)*half).ToArray();
     }
 
-    // Where a drive keeps on the district roads among these, to the right of its way above zero: in the middle of the lane
-    // on the line, or else of the next one to its left. Side -2 or 2 takes the outermost lane there instead.
+    // Where a drive keeps on the district roads among these, to the right of its way above zero: as far beside the line as
+    // on the older roads, but within the lanes. Side -2 or 2 takes the outermost lane there instead.
     private Dictionary<Vector3,float> DriveLanes(string[] ids,float side=-1)
     {
         var result=new Dictionary<Vector3,float>();
@@ -50,10 +50,11 @@ public partial class Main
         {
             int road=_harbourRoadIndex[signed.TrimStart('-')],way=signed.StartsWith('-')?-1:1;
             if(!DistrictTapers().TryGetValue(road,out var edges))continue;
+            float beside=side*BusLaneCenterOffset(HarbourRoads[road].Width,HarbourRoads[road].Elevated);
             for(int i=0;i<edges.Station.Length;i++)
             {
                 var lanes=LanesAt(road,edges.Station[i]).Select(lane=>way*lane).ToArray();
-                result[HarbourRoads[road].Points[i]]=side<-1?lanes.Min():side>1?lanes.Max():lanes.Where(lane=>lane<.5f).DefaultIfEmpty(lanes.Min()).Max();
+                result[HarbourRoads[road].Points[i]]=side<-1?lanes.Min():side>1?lanes.Max():Mathf.Clamp(beside,lanes.Min(),lanes.Max());
             }
         }
         return result;
