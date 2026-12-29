@@ -83,6 +83,21 @@ Widths come from the government's 1:1000 map. `Tools/measure_road_widths.py` mea
 
 73% of the 267 km that the map gives a width for lies within 1.5 m of it. The game's road is narrower than that on 49 km and wider on 23 km. Most of this is where a road widens for a junction, a bus stop or a slip road in the middle of a section. On Tsing Sha Highway it is also the Tai Wai Tunnel and the ramp beside it, which stay at 6.8 m.
 
+| More than 1.5 m off the map | Measured | Narrower in the game | Wider in the game |
+| --- | ---: | ---: | ---: |
+| Slip roads and access roads without a name | 33.1 km | 6.3 km | 3.3 km |
+| Tsing Sha Highway | 9.5 km | 4.0 km | 1.1 km |
+| Tate's Cairn Highway | 13.7 km | 2.7 km | 1.6 km |
+| Sai Sha Road | 10.0 km | 2.3 km | 1.7 km |
+| Tai Po Road, Sha Tin | 8.3 km | 1.9 km | 1.1 km |
+| Ma On Shan Road | 7.7 km | 2.1 km | 0.7 km |
+| Sha Tin Road | 8.0 km | 1.7 km | 0.6 km |
+| Lion Rock Tunnel Road | 5.8 km | 1.7 km | 0.5 km |
+| Ma On Shan Bypass | 6.9 km | 0.9 km | 0.9 km |
+| Tai Chung Kiu Road | 5.7 km | 1.0 km | 0.8 km |
+| Sha Lek Highway | 5.6 km | 1.5 km | 0.3 km |
+| All other roads | 152.8 km | 23.0 km | 10.2 km |
+
 A road has one lane for each 4.2 m of width, rounded to the nearest, four at most. A two-way road has as many each way, two at most. The lane count is worked out from the width, not taken from surveyed markings:
 
 | Lanes | One-way | Two-way |
