@@ -542,8 +542,12 @@ public partial class Main
             }
             for(int end=0;end<2;end++)
             {
-                if(strip?.Wedge[end] is not Vector3 far)continue;
-                var node=points[end*last];var corner=Edge(end*last,end==0?1:-1);
+                if(strip?.Cap[end] is not Vector3 tip)continue;
+                var node=points[end*last];int way=end==0?1:-1;
+                Vector3 Corner(int side)=>node+strip.Right[end*last]*(side<0?-strip.Edges[end*last].X:strip.Edges[end*last].Y);
+                Add(new[]{Corner(-way),Corner(way),tip,tip},node.Y);
+                if(strip.Wedge[end] is not Vector3 far)continue;
+                var corner=Edge(end*last,way);
                 // Where one road simply goes on in another, the three lie in line and nothing is left to pave.
                 if(Mathf.Abs((corner-node).Cross(far-node).Y)>.01f)Add(new[]{corner,far,node,node},node.Y);
             }
