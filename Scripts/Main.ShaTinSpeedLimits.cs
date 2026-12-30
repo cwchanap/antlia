@@ -11,11 +11,12 @@ public partial class Main
     private const string RoadSpeedLimitPath="res://Data/sha-tin-speed-limits.json";
     private readonly record struct RoadSpeedRange(float Start,float End,int? Limit);
     // From and to: the middle of the lanes to the right of the road's line and half their width, at the ends of the segment.
-    private sealed record SpeedLanes((float Middle,float Half) From,(float Middle,float Half) To,float Station,float NextStation,int[] Counts);
+    private sealed record SpeedLanes((float Middle,float Half) From,(float Middle,float Half) To,float Station,float NextStation,int[] Counts,int Way);
     private readonly record struct RoadSpeedSegment(string Name,Vector3 From,Vector3 To,float HalfWidth,
         float Start,float End,RoadSpeedRange[] Ranges,bool VerifiedOneWayOverlap,SpeedLanes? Lanes);
     private List<RoadSpeedSegment> _roadSpeedSegments=new();
     private Dictionary<long,List<int>> _roadSpeedIndex=null!;
+    private RoadSpeedRange[]? _limitRoad; // the postings of the road that the vehicle is on, updated in every physics step
 
     private static RoadSpeedRange[] ReadSpeedRanges(JsonElement rows,string road)
     {
@@ -66,7 +67,7 @@ public partial class Main
                 var a=new Vector2(points[i-1].X,points[i-1].Z);
                 var b=new Vector2(points[i].X,points[i].Z);
                 var low=a.Min(b);
-                var lanes=edges==null?null:new SpeedLanes(LaneBand(width/2,edges.At[i-1]),LaneBand(width/2,edges.At[i]),edges.Station[i-1],edges.Station[i],edges.Lanes);
+                var lanes=edges==null?null:new SpeedLanes(LaneBand(width/2,edges.At[i-1]),LaneBand(width/2,edges.At[i]),edges.Station[i-1],edges.Station[i],edges.Lanes,RoadWays[road]);
                 float reach=lanes==null?halfWidth:.35f+Mathf.Max(Mathf.Abs(lanes.From.Middle)+lanes.From.Half,Mathf.Abs(lanes.To.Middle)+lanes.To.Half);
                 AddHarbourSceneryBounds(index,new Rect2(low,a.Max(b)-low).Grow(reach),segments.Count);
                 segments.Add(new(name,points[i-1],points[i],halfWidth,stations[i-1]/distance,stations[i]/distance,ranges,verifiedOneWayOverlap,lanes));
@@ -128,7 +129,7 @@ public partial class Main
         float t=Mathf.Clamp((at-from).Dot(axis)/axis.LengthSquared(),0,1);
         var off=at-from-axis*t;
         float vertical=height-Mathf.Lerp(segment.From.Y,segment.To.Y,t);
-        float half=segment.HalfWidth;
+        float half=segment.HalfWidth,against=0;
         if(segment.Lanes is { } lanes)
         {
             // Measure from the middle of the nearest lane, as wide roads can share asphalt where they run together.
@@ -140,34 +141,42 @@ public partial class Main
             int lane=Mathf.Clamp(Mathf.FloorToInt(((off.Dot(right)-middle)/half+1)*count/2),0,count-1);
             off-=right*(middle+((2*lane+1f)/count-1)*half);
             half=half/count+.35f;
+            // The other carriageway of the road only counts where there is no lane in the vehicle's direction.
+            if(lanes.Way*axis.Dot(heading)<0)against=1;
         }
         float lateral=off.LengthSquared(),halfWidthSquared=half*half;
         if(lateral>halfWidthSquared || Mathf.Abs(vertical)>1.65f)return (float.PositiveInfinity,0);
         // The sine distinguishes gently diverging carriageways before centreline
         // distance alone can pull the match onto the wrong road.
         float alignment=Mathf.Abs(axis.Normalized().Cross(heading));
-        return (lateral/halfWidthSquared+4*vertical*vertical+1.5f*alignment,Mathf.Lerp(segment.Start,segment.End,t));
+        return (lateral/halfWidthSquared+4*vertical*vertical+1.5f*alignment+against,Mathf.Lerp(segment.Start,segment.End,t));
     }
 
-    private (int Index,float Score,float Fraction) ClosestRoadSegment(List<int> candidates,Vector2 at,float height,Vector2 heading)
+    private (int Index,float Score,float Fraction) ClosestRoadSegment(List<int> candidates,Vector2 at,float height,Vector2 heading,RoadSpeedRange[]? from)
     {
-        int closest=-1;
-        float best=float.PositiveInfinity,fraction=0;
-        foreach(int candidate in candidates)
+        (int Index,float Score,float Fraction) Closest(RoadSpeedRange[]? road)
         {
-            var match=MatchRoadSegment(_roadSpeedSegments[candidate],at,height,heading);
-            if(match.Score>=best)continue;
-            (best,fraction)=match;
-            closest=candidate;
+            var closest=(Index:-1,Score:float.PositiveInfinity,Fraction:0f);
+            foreach(int candidate in candidates)
+            {
+                var segment=_roadSpeedSegments[candidate];
+                if(road!=null && !(segment.Lanes!=null && ReferenceEquals(segment.Ranges,road)))continue;
+                var match=MatchRoadSegment(segment,at,height,heading);
+                if(match.Score<closest.Score)closest=(candidate,match.Score,match.Fraction);
+            }
+            return closest;
         }
-        return (closest,best,fraction);
+        // Lanes of two roads can overlap. A vehicle stays on the road that it came in on, until it leaves the lanes of
+        // that road, turns away or reaches its end. No other road competes with it, hence the score.
+        if(from!=null && Closest(from) is {Score:<1,Fraction:>0 and <1} kept)return kept with {Score=-1};
+        return Closest(null);
     }
 
-    private string? MatchedStreetName(Vector3 position,Vector2 heading)
+    private string? MatchedStreetName(Vector3 position,Vector2 heading,RoadSpeedRange[]? from=null)
     {
         var at=new Vector2(position.X,position.Z);
         if(!_roadSpeedIndex.TryGetValue(HarbourSceneryCellKey(at),out var candidates))return null;
-        var (closest,best,_)=ClosestRoadSegment(candidates,at,position.Y,heading);
+        var (closest,best,_)=ClosestRoadSegment(candidates,at,position.Y,heading,from);
         if(closest<0)return null;
         var nearest=_roadSpeedSegments[closest];
         static float StoredAlignment(RoadSpeedSegment segment,Vector2 direction)
@@ -184,8 +193,22 @@ public partial class Main
         return nearest.Name;
     }
 
-    internal int? PostedRoadLimit(Vector3 position,Vector3 forward)
+    internal int? VehicleRoadLimit()
     {
+        var road=_limitRoad;
+        return PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z,ref road);
+    }
+
+    private int? PostedRoadLimit(Vector3 position,Vector3 forward)
+    {
+        RoadSpeedRange[]? none=null;
+        return PostedRoadLimit(position,forward,ref none);
+    }
+
+    // Road is the one that the vehicle was on before, and becomes the one that it is on now.
+    private int? PostedRoadLimit(Vector3 position,Vector3 forward,ref RoadSpeedRange[]? road)
+    {
+        var from=road;road=null;
         var at=new Vector2(position.X,position.Z);
         if(!_roadSpeedIndex.TryGetValue(HarbourSceneryCellKey(at),out var candidates))return null;
         var heading=new Vector2(forward.X,forward.Z).Normalized();
@@ -200,11 +223,11 @@ public partial class Main
             return null;
         }
 
-        var (closest,best,fraction)=ClosestRoadSegment(candidates,at,position.Y,heading);
+        var (closest,best,fraction)=ClosestRoadSegment(candidates,at,position.Y,heading,from);
         if(closest<0)return null;
         var nearest=_roadSpeedSegments[closest];
         int? limit=LimitAt(nearest,fraction);
-        if(!limit.HasValue)return null;
+        if(!limit.HasValue || best<0){road=nearest.Ranges;return limit;}
 
         // Matching neighbouring segments of one road must not hide a posting
         // transition. Only competing roads with different limits are ambiguous, and less so where the lanes of both are known.
@@ -216,10 +239,12 @@ public partial class Main
             float ambiguityMargin=segment.Lanes!=null && nearest.Lanes!=null?.01f:.035f;
             if(match.Score<=best+ambiguityMargin && LimitAt(segment,match.Fraction)!=limit)return null;
         }
+        road=nearest.Ranges;
         return limit;
     }
 
-    // Every lane of every district road shows the limit of its own road, also where another road runs close beside it.
+    // Every lane of every district road shows the limit of its own road, also where another road runs close beside it: in
+    // the middle of the lane, and for a vehicle that drives along it 80 cm to either side of the middle.
     private void CheckLanePostings()
     {
         _roadSpeedIndex??=BuildRoadSpeedIndex();
@@ -228,18 +253,30 @@ public partial class Main
         {
             // Both share 200 m of asphalt with a street that the game had before.
             if(id is "TD_103648" or "TD_112149")continue;
-            int road=_harbourRoadIndex[id];var points=HarbourRoads[road].Points;
+            int index=_harbourRoadIndex[id];var points=HarbourRoads[index].Points;
             var (right,station)=RoadSides(points);float length=station[^1];
-            for(int i=1;i<points.Count;i++)
+            foreach(int way in RoadWays[index]!=0?new[]{RoadWays[index]}:new[]{1,-1})
+            foreach(float aside in new[]{0,-.8f,.8f})
             {
-                float along=(station[i-1]+station[i])/2;
-                if(Mathf.Min(along,length-along)<3 || ranges.Any(range=>range.End<1 && Mathf.Abs(range.End*length-along)<4))continue;
-                var way=points[i]-points[i-1];int? limit=ranges.First(range=>along<range.End*length || range.End>=1).Limit;
-                foreach(float lane in LanesAt(road,along))
+                var on=new RoadSpeedRange[]?[4];
+                for(int step=1;step<points.Count;step++)
                 {
-                    probes++;
-                    var found=PostedRoadLimit((points[i-1]+points[i]+(right[i-1]+right[i])*lane)/2,way*(RoadWays[road]!=0?RoadWays[road]:lane<0?1:-1));
-                    if(found!=limit)wrong.Add($"{id} {HarbourRoads[road].Name} at {along:0} m, lane {lane:0.0}: {found?.ToString()??"none"} for {limit?.ToString()??"none"}");
+                    int i=way>0?step:points.Count-step;
+                    float along=(station[i-1]+station[i])/2;
+                    if(Mathf.Min(along,length-along)<3)continue;
+                    // The first metres of TD_112223 lie on Kowloon City Road, which the game had before.
+                    bool shared=id=="TD_112223" && along<10;
+                    bool change=ranges.Any(range=>range.End<1 && Mathf.Abs(range.End*length-along)<4);
+                    int? limit=ranges.First(range=>along<range.End*length || range.End>=1).Limit;
+                    int lane=0;
+                    foreach(float middle in LanesAt(index,along).Where(lane=>RoadWays[index]!=0 || lane*way<0))
+                    {
+                        if(aside==0)on[lane]=null;
+                        var found=PostedRoadLimit((points[i-1]+points[i]+(right[i-1]+right[i])*(middle+aside))/2,(points[i]-points[i-1])*way,ref on[lane++]);
+                        if(change || shared)continue;
+                        probes++;
+                        if(found!=limit)wrong.Add($"{id} {HarbourRoads[index].Name} at {along:0} m, lane {middle:0.0}, {aside:0.0} m aside: {found?.ToString()??"none"} for {limit?.ToString()??"none"}");
+                    }
                 }
             }
         }

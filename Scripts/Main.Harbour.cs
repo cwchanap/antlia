@@ -871,7 +871,7 @@ public partial class Main
             (position.Y<-1)==(_streetLookupPosition.Y<-1))return _streetName;
         string name=NearestStreetName(position);
         // Keep an unnamed connector identifiable even when a nearby named road better matches the heading.
-        if(!IsUnnamedStreetName(name))name=MatchedStreetName(position,heading)??name;
+        if(!IsUnnamedStreetName(name))name=MatchedStreetName(position,heading,_limitRoad)??name;
         _streetLookupPosition=position;
         _streetLookupHeading=heading;
         _streetName=IsUnnamedStreetName(name)?"UNNAMED CONNECTION":name;
