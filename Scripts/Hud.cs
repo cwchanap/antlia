@@ -287,7 +287,7 @@ public partial class Hud : Control
     // Free drives have no stops or scoring, so the map leaves the last previewed service off.
     public bool MapShowsService=>!Game.HarbourDrive;
     private bool IsNextStop(int index)=>MapShowsService && !Game.Complete && index==Game.StopIndex;
-    internal int? SpeedLimitBadge=>Game.PostedRoadLimit(Game.Bus.GlobalPosition,-Game.Bus.GlobalTransform.Basis.Z);
+    internal int? SpeedLimitBadge=>Game.VehicleRoadLimit();
 
     private string DistrictConnectionShortcuts(string separator)
     {

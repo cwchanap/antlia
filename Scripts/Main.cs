@@ -838,7 +838,7 @@ public partial class Main : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if(IsLoading || Bus==null || Paused || Complete || MapOpen)return;
-        var (overspeed,speedingStarted)=Overspeed.Step(_overspeed,Bus.Kmh,PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z),(float)delta);
+        var (overspeed,speedingStarted)=Overspeed.Step(_overspeed,Bus.Kmh,PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z,ref _limitRoad),(float)delta);
         _overspeed=overspeed;
         if(speedingStarted)_speedingEvents++;
         if(Overspeeding)_tripSpeedingPeak=Mathf.Max(_tripSpeedingPeak,_overspeed.Peak);
@@ -1311,7 +1311,7 @@ public partial class Main : Node3D
             // A short physical drive on Nathan Road proves the HUD warning, one trip event recorded
             // while still speeding and that a restart clears it, on top of the step checks above.
             Bus.ResetAt(Map.At(22,-7.3f),Map.Heading(22));
-            int postedLimit=PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalTransform.Basis.Z)??throw new Exception("Nathan Road must have a posted limit for the overspeed check");
+            int postedLimit=VehicleRoadLimit()??throw new Exception("Nathan Road must have a posted limit for the overspeed check");
             Bus.TestThrottle=1;Bus.TestBrake=Bus.TestSteer=0;
             int framesToThreshold=0;
             for(;framesToThreshold<900 && Bus.Kmh<=postedLimit+Overspeed.Threshold;framesToThreshold++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
