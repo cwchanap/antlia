@@ -10,7 +10,8 @@ public partial class Main
     // Depth is the thickness of a deck at each point. Edges lie this far from the line, and Flare widens an inner corner,
     // on the -1 side in X and the +1 side in Y.
     // Wedge is the corner of the next arm that the outside of a bend is paved to, at the start and at the end.
-    private sealed record DistrictStrip(string Id,int Index,Vector3[] Right,float[] Station,DistrictSpan[] Spans,float[] Depth,Vector2[] Edges,Vector2[] Flare,Vector3?[] Wedge);
+    // Cap is the tip of the triangle that fills the outside of a fork, beyond the start and the end.
+    private sealed record DistrictStrip(string Id,int Index,Vector3[] Right,float[] Station,DistrictSpan[] Spans,float[] Depth,Vector2[] Edges,Vector2[] Flare,Vector3?[] Wedge,Vector3?[] Cap);
     // The points From..To of a strip that share their meshes: a whole road, or a part of a tunnel road.
     private readonly record struct DistrictPiece(DistrictStrip Strip,int From,int To,bool Lined);
     private const float DistrictPieceLength=64;
@@ -275,7 +276,7 @@ public partial class Main
             var road=HarbourRoads[index];
             var points=road.Points;
             var (right,station)=RoadSides(points);
-            var strip=new DistrictStrip(id,index,right,station,DistrictSpans(index),new float[points.Count],tapers[index].At,new Vector2[points.Count],new Vector3?[2]);
+            var strip=new DistrictStrip(id,index,right,station,DistrictSpans(index),new float[points.Count],tapers[index].At,new Vector2[points.Count],new Vector3?[2],new Vector3?[2]);
             SetDeckDepth(strip,roadSpans,roadCells);
             for(int i=0;i<strip.Spans.Length;i++)
                 if(strip.Spans[i]==DistrictSpan.Lined)_shaTinTunnelSpans.Add((points[i],points[i+1],road.Width));
@@ -306,6 +307,15 @@ public partial class Main
         foreach(var arms in joints.Values)FlareCorners(arms);
         foreach(var strip in strips)KeepRailsOverDrops(strip);
         bool Junction(Vector3 point)=>joints[point].Count!=2 || elbows.Contains(point);
+        foreach(var strip in strips)
+        foreach(int way in new[]{1,-1})
+        {
+            // Through joins already share an edge. A single arm lands on an existing street. Extending a flat cap
+            // behind it would put a step across a sloping through lane.
+            var road=HarbourRoads[strip.Index];int i=way>0?0:road.Points.Count-1;
+            if(joints[road.Points[i]].Count>1 && Junction(road.Points[i]))
+                strip.Cap[way>0?0:1]=road.Points[i]+strip.Right[i].Cross(Vector3.Up)*(way*Mathf.Min(3.5f,road.Width/2));
+        }
         var pieces=strips.SelectMany(DistrictPieces).ToArray();
         Vector2I Tile(DistrictPiece piece)
         {
@@ -362,19 +372,16 @@ public partial class Main
                 Band(E(i-1,-1,true),E(i,-1,true),E(i-1,-1),E(i,-1),true);
                 Band(E(i-1,1),E(i,1),E(i-1,1,true),E(i,1,true),true);
             }
-            // Fill the outside of a fork. Through joins already share an edge.
+            // Fill the outside of a fork.
             foreach(int i in new[]{piece.From,piece.To})
             {
-                if(i>0 && i<points.Count-1)continue;
-                // A single arm lands on an existing street. Extending a flat cap
-                // behind it would put a step across a sloping through lane.
-                if(joints[points[i]].Count<2 || !Junction(points[i]))continue;
+                if(i>0 && i<points.Count-1 || strip.Cap[i==0?0:1] is not Vector3 tip)continue;
                 int way=i==0?1:-1;
                 var middle=points[i];
                 Vector3 Corner(int side)=>middle+right[i]*(side<0?-strip.Edges[i].X:strip.Edges[i].Y);
                 Vertex(Corner(-way),Vector3.Up,0,i,true);
                 Vertex(Corner(way),Vector3.Up,0,i,true);
-                Vertex(middle+right[i].Cross(Vector3.Up)*(way*Mathf.Min(3.5f,road.Width/2)),Vector3.Up,0,i,true);
+                Vertex(tip,Vector3.Up,0,i,true);
                 // Where the road bends at a fork, a wedge stays open between the outer edges of the two arms.
                 if(strip.Wedge[i==0?0:1] is not Vector3 far)continue;
                 Vertex(middle,Vector3.Up,0,i,true);
