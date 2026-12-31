@@ -71,6 +71,9 @@ public partial class Main
                 Bus.GlobalPosition.DistanceTo(pose.Position)>1 || _buildingChunks.Count==0 ||
                 _buildingChunks.Any(c=>c.Instance==null && BuildingDistanceSquared(c.Bounds,pose.Position)<=BuildingLoadRadius*BuildingLoadRadius))
                 throw new Exception("First drive did not prepare Stanley");
+            // Unlike self-test worlds, a normal launch releases the road strips before building the arcades.
+            if(!GetChildren().OfType<OmniLight3D>().Any(light=>light.LightCullMask==1))
+                throw new Exception("Missing arcade lights after loading the first drive");
             for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             StartupMemory("driving-frame-3");
             GD.Print($"ANTILA_DISTRICT_TEXTURE: Stanley {(_districtMask==null?"deferred":"resident")}, position {pose.Position}");

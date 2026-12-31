@@ -159,7 +159,7 @@ python Tools/import_district_terrain.py --check
 python Tools/test_districts.py
 ```
 
-The test suite starts with the saved inputs and compares all nine rebuilt tables byte for byte. It checks the full set of TD section IDs and verifies that road ends meet in three dimensions and that the six launch points connect through signed turns. It also checks every Lane, Path and Terrace section by name and number, the space under retained buildings and the clearance between their supports and the road.
+The test suite starts with the saved inputs and compares all 13 rebuilt tables byte for byte. It checks the full set of TD section IDs and verifies that road ends meet in three dimensions and that the six launch points connect through signed turns. It also checks every Lane, Path and Terrace section by name and number, the space under retained buildings and the clearance between their supports and the road.
 
 Only a survey refresh needs the network. Use `python Tools/fetch_district_survey.py --island --td-dir /path/to/archives --cache /path/to/cache` with the [six TD archives](SHA_TIN_DISTRICT.md#sources). Review new source editions and update the pinned digests before baking.
 
@@ -178,10 +178,10 @@ Pass these user arguments to Godot 4.6.2 .NET. For example, run `./run.command -
 | `--hong-kong-island-drives --circuit=central` | Drive both westbound exits on Connaught Road Central. Use `admiralty` for the upper and lower approaches to the fork or `fleming` for both directions over the flyover. |
 | `--hong-kong-island-drives --circuit=western` | Cross the harbour in both directions. Use `eastern` for the other new crossing, `bypass` for the Central–Wan Chai Bypass and `ramps` for its branches. [All driving groups](../Scripts/Main.ShaTinDistrictChecks.cs) are listed under `KennedyTownIndex`. |
 | `--loading-check` and `--map-guides-check` | The cold selector previews Stanley without loading the world. All 28 starts, 53 guided shortcuts and six services launch, show the corresponding maps and resume correctly. |
-| `--self-test` | The six CI shards cover shared terrain, stream loading, city connections, the old drives, vehicle checks and the default service. |
+| `--self-test` | The full CI run splits the self-test across seven shards. The `island` shard checks Hong Kong Island roads and drives. The other six cover shared terrain, streaming, city connections, vehicles, the default service and drives elsewhere. Pull requests run only `core`. |
 | `--route-check --route=all` | CI also drives all six scheduled services from terminus to terminus with live road loading. It checks every stop, passenger totals, collisions and red lights. |
 | `--map-buffer-check` and `--gps-check` | The native renderer refreshes the map at 2× resolution within the 512 MiB buffer budget. The GPS shows stop approaches, decks, route legends and service status. |
-| `--hong-kong-island-review` | Render at 1440 × 900. Compare the selector and regional overview with both [UI references](#guided-drives). Check the six-row layout, vehicle choice, active marker, street preview, shortcut and Drive button. All 73 place names and their lines must stay clear in Cabin and the fallback font. Inspect the local GPS, six guides, road signs, side streets, building clearances, turning loop, tunnel, beach and skyline views. |
+| `--hong-kong-island-review` | Render at 1440 × 900. Compare the selector and regional overview with both [UI references](#guided-drives). Check that the 28 starts appear in seven rows of four. Verify the selected vehicle, active marker, street preview, shortcut and Drive button. All 82 regional labels and their lines must stay clear in Cabin and the fallback font. Inspect the local GPS, six guides, road signs, side streets, building clearances, turning loop, tunnel, beach and skyline views. |
 
 The rendered review writes PNGs to `evidence/hong-kong-island/`. The same local folder holds the MCP logs and offline test output.
 

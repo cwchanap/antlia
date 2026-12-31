@@ -148,4 +148,6 @@ Lane positions come from road widths, which are authored outside Sha Tin Distric
 
 ## Verification
 
-`--route-data-check` covers the data and the menu, `--route-check` adds the built world and the driven routes, and `--self-test` includes `--route-check` and `--vehicle-check`; [the commands are above](#reproduce-checks-and-views). On 23 December 2026 CI ran `--self-test --route=all` with the real assets: it drove all six routes to their termini and passed. That run was made before the last review fixes and before the 24 December menu and HUD redesign. Pull requests and pushes to `main` run all six self-test shards. The core job also checks the map guides, drives all six services and tests the vehicles with live harbour paging.
+`--route-data-check` covers the data and the menu, `--route-check` adds the built world and the driven routes, and `--self-test` includes `--route-check` and `--vehicle-check`; [the commands are above](#reproduce-checks-and-views). On 23 December 2026 CI ran `--self-test --route=all` with the real assets: it drove all six routes to their termini and passed. That run was made before the last review fixes and before the 24 December menu and HUD redesign.
+
+Pull requests run only the `core` self-test shard. Pushes to `main` and manual runs use all seven shards, including `island`. The core job also checks the map guides, drives all six services and tests the vehicles with live harbour paging.
