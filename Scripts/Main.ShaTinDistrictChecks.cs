@@ -526,19 +526,31 @@ public partial class Main
             strips.TryGetValue(index,out var strip);
             Vector3 Across(int span)=>(points[span]-points[span-1]).Cross(Vector3.Up).Normalized();
             // The older streets are painted with round corners, the district roads have mitred ones.
-            Vector3 Edge(int k,int side)=>points[k]+(strip!=null?strip.Right[k]*DistrictEdge(strip,k,side):
+            Vector3 Edge(int k,int side,bool flare=true)=>points[k]+(strip!=null?strip.Right[k]*DistrictEdge(strip,k,side,flare):
                 (Across(Math.Max(k,1))+Across(Math.Min(k+1,last))).Normalized()*(road.Width/2*side));
             for(int i=1;i<=last;i++)
             {
                 var along=points[i]-points[i-1];
                 if(along.Length()<.001f)continue;
-                Vector3 a=Edge(i-1,-1),b=Edge(i,-1),c=Edge(i,1),d=Edge(i-1,1);
-                // The inner edge of a tight bend can run backwards. Then the piece is a triangle.
-                if((b-a).Dot(along)<0)a=b;
-                if((c-d).Dot(along)<0)c=d;
                 bool Wall(int bit)=>strip!=null && ((_districtVerges[index][i-1]&bit*4)!=0 ||
                     (strip.Spans[i-1]!=DistrictSpan.Deck?strip.Spans[i-1]!=DistrictSpan.Street:!road.Elevated || (_districtVerges[index][i-1]&bit)!=0));
-                Add(new[]{a,b,c,d},(points[i-1].Y+points[i].Y)/2,Wall(1),Wall(2));
+                // The game lays the road and its corner flares apart. As one piece they would lose asphalt where a flare makes
+                // the inner edge run backwards.
+                bool flared=strip!=null && (strip.Flare[i-1]!=Vector2.Zero || strip.Flare[i]!=Vector2.Zero);
+                foreach(bool flare in flared?new[]{false,true}:new[]{true})
+                {
+                    Vector3 a=Edge(i-1,-1,flare),b=Edge(i,-1,flare),c=Edge(i,1,flare),d=Edge(i-1,1,flare);
+                    // As in the game, a half that the inner edge of a tight bend turns over is left out.
+                    bool Turns(Vector3 p,Vector3 q,Vector3 r)=>(r-p).Cross(q-p).Y>0;
+                    bool first=Turns(a,b,d),second=Turns(d,b,c);
+                    float level=(points[i-1].Y+points[i].Y)/2;
+                    if(first && second && Turns(a,b,c) && Turns(a,c,d))Add(new[]{a,b,c,d},level,Wall(1),Wall(2));
+                    else
+                    {
+                        if(first)Add(new[]{a,b,d,d},level,Wall(1));
+                        if(second)Add(new[]{b,b,c,d},level,false,Wall(2));
+                    }
+                }
             }
             for(int end=0;end<2;end++)
             {
@@ -567,6 +579,33 @@ public partial class Main
             }
             return best;
         };
+    }
+
+    // The test drives keep to the paving that PavingDistance knows. Where it misses a piece of the road, they swerve for nothing.
+    private void CheckPavingDistance(Func<Plan,float,(float Outside,bool Wall)> paving)
+    {
+        int triangles=0,missing=0;var worst=(Outside:0f,At:Vector3.Zero);
+        foreach(var road in FindChildren("DistrictRoad_*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
+        {
+            var faces=road.Mesh.GetFaces();
+            for(int i=0;i<faces.Length;i+=3)
+            {
+                triangles++;
+                var middle=(faces[i]+faces[i+1]+faces[i+2])/3;
+                float outside=0;Vector3 at=default;
+                for(int k=0;k<3;k++)
+                {
+                    var point=road.Position+middle.Lerp(faces[i+k],.8f);
+                    float beyond=paving(new(point.X,point.Z),point.Y).Outside;
+                    if(beyond>outside)(outside,at)=(beyond,point);
+                }
+                if(outside<=.05f)continue;
+                missing++;
+                if(outside>worst.Outside)worst=(outside,at);
+            }
+        }
+        if(triangles==0 || missing>0)throw new Exception($"The test drives' map lacks {missing} of {triangles} triangles of the district roads, by {worst.Outside:0.00} m at {worst.At}");
+        GD.Print($"ANTILA_DISTRICT_PAVING_MAP_OK: {triangles} triangles");
     }
 
     [Flags] private enum DistrictDrives {ShaTin=1,TseungKwanO=2,SaiKungCountry=4,TaiPo=8,SaiKung=TseungKwanO|SaiKungCountry}
@@ -682,6 +721,7 @@ public partial class Main
         float maxGap=0;
         Vector3 worst=default,shown=default;
         var paving=checkWheels?PavingDistance():null;
+        if(paving!=null)CheckPavingDistance(paving);
         void CheckWheels(int index)
         {
             var pose=Bus.GlobalTransform;

@@ -119,7 +119,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 | `--sha-tin-check`, `--route-check` and `--self-test` | The shared terrain and roads retain the older drives |
 | `--sai-kung-review` | Captures in `evidence/sai-kung/` |
 
-The bus drives itself (`Scripts/TestDriver.cs`). It keeps 1 m left of the centre line at up to 50 km/h. Before a bend it slows to a crawl and searches for a line that keeps every wheel on the paving and the body off the walls, so a bend that a bus cannot take shows up as a failure.
+The bus drives itself (`Scripts/TestDriver.cs`). It keeps 1 m left of the centre line at up to 50 km/h. Before a bend it slows to a crawl and searches for a line that keeps every wheel on the paving and the body off the walls, so a bend that a bus cannot take shows up as a failure. Its map of the paving is checked first: it must cover every triangle of the district roads (`ANTILA_DISTRICT_PAVING_MAP_OK`).
 
 A drive passes when it touches nothing and keeps all six wheels on road surfaces (the middle of a tyre may pass the edge by 10 cm, and on the painted streets of the older city the flat ground within the road counts), with at most 16 cm between a tyre and the surface, at most 3 cm while the body is off the floor and never off it for two physics steps of 1/30 s. A circuit also has to finish within 3 m of its start.
 
