@@ -384,7 +384,8 @@ public partial class Main
             case "TD_100311":flare[2].X=flare[3].X=.5f;break;
             case "TD_273448":flare[0].X=flare[1].X=.5f;break;
             // 81K through Che Kung Miu Road, Sha Kok Street and Sha Tin town centre.
-            case "TD_59534":case "TD_62561":JoinLeft(false,0,1.25f,.6f,.4f);break;
+            case "TD_59534":JoinLeft(false,0,1.25f,.6f,1.15f);break;
+            case "TD_62561":JoinLeft(false,0,1.25f,.6f,.4f);break;
             case "TD_56830":case "TD_61186":flare[0].X=1.15f;flare[1].X=.6f;break;
             case "TD_61929":flare[2].Y=flare[3].Y=.8f;break;
             case "TD_116782":flare[4].X=flare[5].X=flare[6].X=.5f;break;
@@ -399,6 +400,9 @@ public partial class Main
             // 81K approaching the Fo Tan turn into Sui Wo Road.
             case "TD_61902":flare[2].X=1.5f;flare[3].X=.5f;break;
             case "TD_61199":for(int i=1;i<=4;i++)flare[i].Y=.7f;break;
+            // Keep the inside edge continuous between the two Fo Tan Road tapers at Tsung Tau Ha Road.
+            case "TD_61557":flare[^1].X=2.25f;break;
+            case "TD_61912":flare[0].X=2.25f;break;
             case "TD_62267":JoinLeft(false,2,5,5,4);break;
             case "TD_63855":
                 JoinLeft(true,2,5,5,3);
