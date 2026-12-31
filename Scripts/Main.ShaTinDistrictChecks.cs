@@ -493,14 +493,15 @@ public partial class Main
     }
 
     // How far a point lies outside the paving of every road near its level, kerb flares included, and whether a wall or a
-    // parapet of a district road stands there. Negative inside, and no more than the reach.
+    // parapet of a district road stands there. Negative inside, and no more than the reach or less than the margin.
     private Func<Plan,float,(float Outside,bool Wall)> PavingDistance()
     {
-        const float bin=8,reach=1.5f;
+        const float bin=8,reach=1.5f,margin=.25f;
         // The left, end, right and start side of each piece: where they lie, and whether the left or right one is a wall.
         var cells=new Dictionary<(int,int),List<(Sides X,Sides Y,Sides Offset,float Level,bool Left,bool Right)>>();
+        var none=new List<(Sides X,Sides Y,Sides Offset,float Level,bool Left,bool Right)>();
         // The corners run clockwise from the start on the left.
-        void Add(Vector3[] corners,float level,bool left=false,bool right=false)
+        void Add(float level,bool left,bool right,params Vector3[] corners)
         {
             var ring=corners.Select(corner=>new Plan(corner.X,corner.Z)).ToArray();
             Sides x=default,y=default,offset=default;
@@ -534,51 +535,66 @@ public partial class Main
                 if(along.Length()<.001f)continue;
                 bool Wall(int bit)=>strip!=null && ((_districtVerges[index][i-1]&bit*4)!=0 ||
                     (strip.Spans[i-1]!=DistrictSpan.Deck?strip.Spans[i-1]!=DistrictSpan.Street:!road.Elevated || (_districtVerges[index][i-1]&bit)!=0));
-                // The game lays the road and its corner flares apart. As one piece they would lose asphalt where a flare makes
-                // the inner edge run backwards.
-                bool flared=strip!=null && (strip.Flare[i-1]!=Vector2.Zero || strip.Flare[i]!=Vector2.Zero);
-                foreach(bool flare in flared?new[]{false,true}:new[]{true})
+                float level=(points[i-1].Y+points[i].Y)/2;
+                bool Turns(Vector3 p,Vector3 q,Vector3 r)=>(r-p).Cross(q-p).Y>0;
+                // As in the game, a half that the inner edge of a tight bend turns over is left out.
+                void Band(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool left,bool right)
                 {
-                    Vector3 a=Edge(i-1,-1,flare),b=Edge(i,-1,flare),c=Edge(i,1,flare),d=Edge(i-1,1,flare);
-                    // As in the game, a half that the inner edge of a tight bend turns over is left out.
-                    bool Turns(Vector3 p,Vector3 q,Vector3 r)=>(r-p).Cross(q-p).Y>0;
                     bool first=Turns(a,b,d),second=Turns(d,b,c);
-                    float level=(points[i-1].Y+points[i].Y)/2;
-                    if(first && second && Turns(a,b,c) && Turns(a,c,d))Add(new[]{a,b,c,d},level,Wall(1),Wall(2));
-                    else
-                    {
-                        if(first)Add(new[]{a,b,d,d},level,Wall(1));
-                        if(second)Add(new[]{b,b,c,d},level,false,Wall(2));
-                    }
+                    if(first && second && Turns(a,b,c) && Turns(a,c,d)){Add(level,left,right,a,b,c,d);return;}
+                    // A band that starts or ends at a point is one triangle with both of its sides.
+                    if(first)Add(level,left,right && b==c,a,b,b==c?c:d,d);
+                    if(second)Add(level,left && a==d,right,a==d?a:b,b,c,d);
                 }
+                // The game lays the road and its corner flares apart, so each of them folds by itself.
+                Vector3 a=Edge(i-1,-1),b=Edge(i,-1),c=Edge(i,1),d=Edge(i-1,1);
+                Vector3 e=Edge(i-1,-1,false),f=Edge(i,-1,false),g=Edge(i,1,false),h=Edge(i-1,1,false);
+                Band(e,f,g,h,Wall(1) && a==e && b==f,Wall(2) && c==g && d==h);
+                Band(a,b,f,e,Wall(1),false);
+                Band(h,g,c,d,false,Wall(2));
             }
             for(int end=0;end<2;end++)
             {
                 if(strip?.Cap[end] is not Vector3 tip)continue;
                 var node=points[end*last];int way=end==0?1:-1;
                 Vector3 Corner(int side)=>node+strip.Right[end*last]*(side<0?-strip.Edges[end*last].X:strip.Edges[end*last].Y);
-                Add(new[]{Corner(-way),Corner(way),tip,tip},node.Y);
+                Add(node.Y,false,false,Corner(-way),Corner(way),tip,tip);
                 if(strip.Wedge[end] is not Vector3 far)continue;
                 var corner=Edge(end*last,way);
                 // Where one road simply goes on in another, the three lie in line and nothing is left to pave.
-                if(Mathf.Abs((corner-node).Cross(far-node).Y)>.01f)Add(new[]{corner,far,node,node},node.Y);
+                if(Mathf.Abs((corner-node).Cross(far-node).Y)>.01f)Add(node.Y,false,false,corner,far,node,node);
             }
         }
         return (at,level)=>
         {
             var best=(Outside:reach,Wall:false);
-            if(!cells.TryGetValue(((int)MathF.Floor(at.X/bin),(int)MathF.Floor(at.Y/bin)),out var near))return best;
-            foreach(var piece in near)
+            foreach(var piece in Near(at))
             {
                 if(MathF.Abs(piece.Level-level)>1.5f)continue;
                 var beyond=piece.X*at.X+piece.Y*at.Y-piece.Offset;
-                float outside=MathF.Max(beyond.X,beyond.Z),past=MathF.Max(beyond.Y,beyond.W);
-                // The start and the end count only from beyond them, because the road goes on there.
-                if(past>0)outside=MathF.Max(outside,past);
-                if(outside<best.Outside)best=(outside,outside==beyond.X?piece.Left:outside==beyond.Z && piece.Right);
+                float outside=-margin;int nearest=-1;
+                bool inside=beyond.X<=0 && beyond.Y<=0 && beyond.Z<=0 && beyond.W<=0;
+                bool Wall(int side)=>side==0?piece.Left:side==2 && piece.Right;
+                for(int k=0;k<4;k++)
+                    // From inside, a side counts only where it has a wall or no other piece goes on beyond it.
+                    if(beyond[k]>outside && (!inside || Wall(k) || !Paved(at+new Plan(piece.X[k],piece.Y[k])*margin,level)))(outside,nearest)=(beyond[k],k);
+                if(outside<best.Outside)best=(outside,Wall(nearest));
+                if(outside<=-margin)break;
             }
             return best;
         };
+        List<(Sides X,Sides Y,Sides Offset,float Level,bool Left,bool Right)> Near(Plan at)=>
+            cells.TryGetValue(((int)MathF.Floor(at.X/bin),(int)MathF.Floor(at.Y/bin)),out var near)?near:none;
+        bool Paved(Plan at,float level)
+        {
+            foreach(var piece in Near(at))
+            {
+                if(MathF.Abs(piece.Level-level)>1.5f)continue;
+                var beyond=piece.X*at.X+piece.Y*at.Y-piece.Offset;
+                if(beyond.X<=0 && beyond.Y<=0 && beyond.Z<=0 && beyond.W<=0)return true;
+            }
+            return false;
+        }
     }
 
     // The test drives keep to the paving that PavingDistance knows. Where it misses a piece of the road, they swerve for nothing.
@@ -593,9 +609,9 @@ public partial class Main
                 triangles++;
                 var middle=(faces[i]+faces[i+1]+faces[i+2])/3;
                 float outside=0;Vector3 at=default;
-                for(int k=0;k<3;k++)
+                for(int k=0;k<4;k++)
                 {
-                    var point=road.Position+middle.Lerp(faces[i+k],.8f);
+                    var point=road.Position+(k<3?middle.Lerp(faces[i+k],.8f):middle);
                     float beyond=paving(new(point.X,point.Z),point.Y).Outside;
                     if(beyond>outside)(outside,at)=(beyond,point);
                 }
