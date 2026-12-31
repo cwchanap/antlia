@@ -16,13 +16,15 @@ The [streamer](../Scripts/Main.BuildingStreaming.cs) now calls the synchronous r
 
 All three repeats with the new loader released all 768 discarded building scenes. This test deliberately makes resources arrive in bursts and measures lifetime. Its peak RSS varied between launches. See [the drive measurements](STARTUP_PERFORMANCE.md#compact-terrain-imports) for whole-process memory. The focused `--streaming-loader-check` also checks a missing file, retries after repairing it and verifies that 32 discarded loads leave no cached scene.
 
+When the game adjusts a building to the terrain, it copies the materials on visible meshes. Collision meshes only need their triangles. Copying their default material kept a reference in the Godot cache after each unload until the .NET garbage collector ran. Three passes over the 229 adjusted cells left zero collision materials cached after the change. The test also verified the 3,033 visible surface materials and the triangle counts of all 687 collision shapes.
+
 ## Distant skyline
 
 During first-drive loading, the builder opens each skyline pack when its first chunk appears in the manifest. It replaces each eligible mesh with the compact geometry and releases its reference to the original immediately. This keeps the full-size meshes of earlier packs out of the next pack's loading step. The skyline stays visible across the map and the detailed building window still follows the bus.
 
-Godot imports a second mesh for shadows that shares corners between neighbouring walls and roofs. For flat, untextured neutral concrete, the skyline can render that smaller mesh directly. The shader derives the face normal from the view-space triangle and uses the original concrete colour and roughness. The shader can produce minor lighting differences. The seven meshes adjusted to match the surveyed ridge terrain keep their adjusted geometry. Near buildings, physical collision shapes and the camera far plane stay unchanged.
+Godot imports a second mesh for shadows that shares corners between neighbouring walls and roofs. For flat, untextured neutral concrete, the skyline can render that smaller mesh directly. The shader derives the face normal from the view-space triangle. It cools the concrete walls and adds faint storey bands that fade with distance, keeping the harbour skyline legible from the Peak. The 229 meshes fitted to the terrain and street clearances keep their adjusted geometry and use the same shading. On [Hong Kong Island](HONG_KONG_ISLAND.md#sources-and-modelling), 133 retained building lots have recessed ground floors. The game moves each building’s detail, collision and skyline together, then builds the supports around the street below.
 
-The current pack reuses the compact geometry for 3,680 of 3,687 proxies, removing 3,171,067 render vertices from their main geometry. The engine checks that vertex use falls and that building detail replaces each corresponding proxy. The original Blender and glTF assets are unchanged. See [the gameplay comparison](STARTUP_PERFORMANCE.md#building-and-road-marking-memory).
+The current pack reuses the compact geometry for 3,458 of 3,687 proxies, removing 2,962,711 render vertices from their main geometry. The engine reports these counts in `ANTILA_SKYLINE` and checks that vertex use falls and that building detail replaces each corresponding proxy. The original Blender and glTF assets are unchanged. See [the gameplay comparison](STARTUP_PERFORMANCE.md#building-and-road-marking-memory).
 
 ## Regeneration
 

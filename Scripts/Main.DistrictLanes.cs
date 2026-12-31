@@ -53,6 +53,10 @@ public partial class Main
     private int[] LaneCounts(int road,DistrictEdges edges)
     {
         float length=edges.Station[^1];
+        // The Wong Nai Chung Road slip road shares its left edge with the through lanes
+        // of TD_4982. A second lane here would put two limit postings on the same asphalt.
+        if(_harbourRoadIndex.TryGetValue("TD_5250",out int slip) && road==slip)
+            return Enumerable.Repeat(1,(int)(length/LaneDash)+1).ToArray();
         var lanes=Enumerable.Range(0,(int)(length/LaneDash)+1)
             .Select(dash=>DistrictLanes(2*LaneBandAt(road,edges,Mathf.Min((dash+.5f)*LaneDash,length)).Half,RoadWays[road]==0)).ToArray();
         for(int from=0,to;from<lanes.Length;from=to)
@@ -134,7 +138,7 @@ public partial class Main
         if(_districtTapers!=null)return _districtTapers;
         var sides=new Dictionary<int,(Vector3[] Right,float[] Station)>();
         (Vector3[] Right,float[] Station) Sides(int road)=>sides.TryGetValue(road,out var known)?known:sides[road]=RoadSides(HarbourRoads[road].Points);
-        var roads=_districtSpeeds.Keys.Select(id=>_harbourRoadIndex[id]).ToDictionary(road=>road,road=>
+        var roads=_districtSpeeds.Keys.Concat(_districtApproaches).Select(id=>_harbourRoadIndex[id]).ToDictionary(road=>road,road=>
             new DistrictEdges(Enumerable.Repeat(Vector2.One*(HarbourRoads[road].Width/2),HarbourRoads[road].Points.Count).ToArray(),Sides(road).Station,new Vector3?[2]));
         float Edge(ArmEdge arm,int point)=>!roads.TryGetValue(arm.Road,out var road)?HarbourRoads[arm.Road].Width/2:arm.Side<0?road.At[point].X:road.At[point].Y;
         void Move(ArmEdge arm,int point,float edge)
@@ -160,6 +164,21 @@ public partial class Main
             }
             return true;
         }
+        // The foundations on the access road and Hornsey Road project into the
+        // surveyed verge. Bring just that edge in, tapering back on either side.
+        void Inset(string id,int first,int last,int side,float depth)
+        {
+            if(!_harbourRoadIndex.TryGetValue(id,out int road) || !roads.TryGetValue(road,out var edges))return;
+            var arm=new ArmEdge(road,0,side);
+            for(int i=0;i<edges.At.Length;i++)
+            {
+                float beyond=Mathf.Max(0,Mathf.Max(edges.Station[first]-edges.Station[i],edges.Station[i]-edges.Station[last]));
+                float inset=depth-beyond/TaperLength;
+                if(inset>0)Move(arm,i,Edge(arm,i)-inset);
+            }
+        }
+        Inset("TD_1525",4,5,1,.45f);
+        Inset("TD_2899",16,31,-1,.95f); // foundation 213972 reaches 1.65 m from the line
         var spans=HarbourRoads.SelectMany((road,index)=>road.Points.Skip(1).Select((to,i)=>(Index:index,Start:i,Span:(From:road.Points[i],To:to,road.Width)))).ToArray();
         var cells=ShaTinTerrainIndex(spans.Select(row=>row.Span).ToArray(),0,RoadBinSize);
         // How far another carriageway at a point lies above or below it, where a deck and a vehicle have no room between them.
@@ -224,6 +243,8 @@ public partial class Main
         // The edge of a narrower arm that turns off a wider one, up to where it reaches its own lanes.
         (List<(int Point,float Edge)> Rows,Vector3 Across)? Splay(ArmEdge wide,ArmEdge arm,int[] others)
         {
+            // Drake Street's full width would carry the access lane through the arcade wall.
+            if(arm.End==0 && _harbourRoadIndex.TryGetValue("TD_260017",out int access) && arm.Road==access)return null;
             var points=HarbourRoads[arm.Road].Points;var right=Sides(arm.Road).Right;
             var across=Sides(wide.Road).Right[wide.End].Normalized();
             if(across.Dot(right[arm.End])*arm.Side<0)across=-across;
@@ -362,10 +383,19 @@ public partial class Main
                     var from=joint.Key+strip.Right[end]*(side<0?.47f-strip.Edges[end].X:strip.Edges[end].Y-.47f);
                     var up=Vector3.Up*.5f;
                     edges++;
-                    if(!new[]{-way,along}.Any(on=>
+                    // On a tight hillside bend the first span can turn again within the
+                    // six metres used for ArmWay. Follow the exit span as well.
+                    var other=strip==a.Strip?b:a;
+                    var exit=HarbourRoads[other.Strip.Index].Points[other.End==0?1:^2]-joint.Key;
+                    var across=new Vector2(exit.X,exit.Z).Normalized();
+                    if(!new[]{-way,along,across}.Any(on=>
                     {
                         var to=from+new Vector3(on.X,0,on.Y);
-                        return Hits(to+up,to-up,BusController.GradeSurface|(flatCity?BusController.GroundSurface:0)) && !Hits(from+up,to+up,1);
+                        // The retained waterfront streets also use the flat city's ground at zero.
+                        bool paved=Hits(to+up,to-up,BusController.GradeSurface|(flatCity?BusController.GroundSurface:0));
+                        if(!paved && area=="hong-kong-island" && Mathf.Abs(to.Y)<.005f)
+                            paved=Hits(to+Vector3.Up*.04f,to-Vector3.Up*.04f,BusController.GroundSurface);
+                        return paved && !Hits(from+up,to+up,1);
                     }) && faults++<60)GD.Print($"ANTILA_DISTRICT_EDGE: {strip.Id} ends beside {(strip==a.Strip?b.Strip:a.Strip).Id} at {from}");
                 }
             }

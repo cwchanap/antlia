@@ -46,7 +46,8 @@ public partial class StatsScreen
     internal Rect2? NameTag(Vector2[] badges)
     {
         var at=badges[_place];float gap=_places[_place].Fares.Count>0?26:20,width=Kit.Bold.Width(PlaceName,19)+26;
-        foreach(var corner in new Vector2[]{new(-gap-width,-17),new(gap,-17),new(-width/2,-gap-34),new(-width/2,gap)})
+        foreach(var corner in new Vector2[]{new(-gap-width,-17),new(gap,-17),new(-width/2,-gap-34),new(-width/2,gap),
+            new(-width,-gap-34),new(0,-gap-34),new(-width,gap),new(0,gap)})
         {
             var tag=new Rect2(at+corner,width,34);
             if(MapCard.Grow(-10).Encloses(tag) && !badges.Where((badge,i)=>i!=_place && _places[i].Fares.Count>0 &&

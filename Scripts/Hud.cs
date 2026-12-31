@@ -56,7 +56,7 @@ public partial class Hud : Control
     private static readonly Rect2 ExpandedMapPanel=new(80,100,1280,700);
     // The regional overview carries two more footer rows than the guide maps.
     private static readonly Rect2 OverviewPanel=ExpandedMapPanel.GrowIndividual(0,0,0,43);
-    private const float MapDistrictShortcutBaseline=752,MapSaiKungShortcutBaseline=773,MapTaiPoShortcutBaseline=794;
+    private const float MapDistrictShortcutBaseline=746,MapSaiKungShortcutBaseline=769,MapTaiPoShortcutBaseline=792;
     private const float MapShortcutLeft=112,MapShortcutFirstBaseline=815,MapShortcutSecondBaseline=835;
     // Rows sit 20 apart, 21 in the larger size: Cabin with its Chinese fallback stands that tall.
     private const float MapInfillShortcutBaseline=855;
@@ -67,99 +67,115 @@ public partial class Hud : Control
     private string MapStopLabel(ServiceRoute route,int i)=>Elide($"{route.Number} · {route.Stops[i].Name}",196,13);
 
     private static readonly (string Label,Vector3 At,Vector2 LabelAt)[] MapDistricts={
-        ("KOWLOON CITY",new Vector3(1750,0,-3900),new Vector2(576,540)),
-        ("TO KWA WAN",new Vector3(1900,0,-2700),new Vector2(526,596)),
-        ("HUNG HOM",new Vector3(1300,0,-1400),new Vector2(743,656)),
-        ("WHAMPOA",new Vector3(1850,0,-1100),new Vector2(563,648)),
-        ("WONG TAI SIN",new Vector3(1740,0,-5920),new Vector2(628,462)),
-        ("SHAM TSENG",new Vector3(-11720,0,-7940),new Vector2(303,507)),
-        ("TING KAU",new Vector3(-9400,0,-8260),new Vector2(391,529)),
-        ("TSUEN WAN",new Vector3(-6250,0,-8870),new Vector2(532,497)),
-        ("KWAI CHUNG",new Vector3(-4630,0,-7300),new Vector2(416,485)),
-        ("LAI KING",new Vector3(-4400,0,-6250),new Vector2(468,513)),
-        ("MEI FOO",new Vector3(-3500,0,-5100),new Vector2(479,537)),
-        ("LAI CHI KOK",new Vector3(-3370,0,-4830),new Vector2(450,585)),
-        ("CHEUNG SHA WAN",new Vector3(-2190,0,-4770),new Vector2(401,561)),
-        ("SHAM SHUI PO",new Vector3(-1180,0,-4000),new Vector2(585,566)),
-        ("TAI KOK TSUI",new Vector3(-1000,0,-2850),new Vector2(542,624)),
-        ("WEST KOWLOON",new Vector3(-1420,0,-870),new Vector2(405,681)),
-        ("MONG KOK",new Vector3(-300,0,-2930),new Vector2(662,633)),
-        ("YAU MA TEI",new Vector3(-140,0,-1940),new Vector2(466,633)),
-        ("JORDAN",new Vector3(-70,0,-1110),new Vector2(562,682)),
-        ("TSIM SHA TSUI",new Vector3(-180,0,-470),new Vector2(502,706)),
-        ("TSIM SHA TSUI EAST",new Vector3(590,0,-460),new Vector2(683,680)),
-        ("CROSS-HARBOUR TUNNEL · 1.86 km",new Vector3(975,0,400),new Vector2(856,708)),
-        ("CENTRAL",new Vector3(-1700,0,1680),new Vector2(621,699)),
-        ("ADMIRALTY",new Vector3(-850,0,1680),new Vector2(426,716)),
-        ("WAN CHAI",new Vector3(150,0,1680),new Vector2(689,707)),
-        ("CAUSEWAY BAY",new Vector3(1570,0,1680),new Vector2(757,718))};
+        ("KOWLOON CITY",new Vector3(1750,0,-3900),new Vector2(371,434)),
+        ("TO KWA WAN",new Vector3(1900,0,-2700),new Vector2(461,519)),
+        ("HUNG HOM",new Vector3(1300,0,-1400),new Vector2(521,594)),
+        ("WHAMPOA",new Vector3(1850,0,-1100),new Vector2(731,554)),
+        ("WONG TAI SIN",new Vector3(1740,0,-5920),new Vector2(716,404)),
+        ("SHAM TSENG",new Vector3(-11720,0,-7940),new Vector2(311,409)),
+        ("TING KAU",new Vector3(-9400,0,-8260),new Vector2(461,409)),
+        ("TSUEN WAN",new Vector3(-6250,0,-8870),new Vector2(461,309)),
+        ("KWAI CHUNG",new Vector3(-4630,0,-7300),new Vector2(461,334)),
+        ("LAI KING",new Vector3(-4400,0,-6250),new Vector2(461,359)),
+        ("MEI FOO",new Vector3(-3500,0,-5100),new Vector2(551,444)),
+        ("LAI CHI KOK",new Vector3(-3370,0,-4830),new Vector2(446,459)),
+        ("CHEUNG SHA WAN",new Vector3(-2190,0,-4770),new Vector2(476,384)),
+        ("SHAM SHUI PO",new Vector3(-1180,0,-4000),new Vector2(262,458)),
+        ("TAI KOK TSUI",new Vector3(-1000,0,-2850),new Vector2(311,504)),
+        ("WEST KOWLOON",new Vector3(-1420,0,-870),new Vector2(476,554)),
+        ("MONG KOK",new Vector3(-300,0,-2930),new Vector2(431,494)),
+        ("YAU MA TEI",new Vector3(-140,0,-1940),new Vector2(641,529)),
+        ("JORDAN",new Vector3(-70,0,-1110),new Vector2(551,539)),
+        ("TSIM SHA TSUI",new Vector3(-180,0,-470),new Vector2(491,639)),
+        ("TSIM SHA TSUI EAST",new Vector3(590,0,-460),new Vector2(941,664)),
+        ("CROSS-HARBOUR TUNNEL · 1.86 km",new Vector3(975,0,400),new Vector2(971,689)),
+        ("CENTRAL",new Vector3(-1700,0,1680),new Vector2(476,659)),
+        ("ADMIRALTY",new Vector3(-850,0,1680),new Vector2(446,704)),
+        ("WAN CHAI",new Vector3(150,0,1680),new Vector2(626,704)),
+        ("CAUSEWAY BAY",new Vector3(1570,0,1680),new Vector2(791,699))};
 
     private IEnumerable<(string Label,Vector3 At,Vector2 LabelAt)> DistrictLabels()
     {
         foreach(var district in MapDistricts)yield return district;
         if(Game.HasKaiTakDrive)
         {
-            yield return ("KAI TAK",new Vector3(2600,0,-3130),new Vector2(694,598));
-            yield return ("KAI TAK CRUISE TERMINAL",Game.KaiTakDriveStart,new Vector2(876,587));
+            yield return ("KAI TAK",new Vector3(2600,0,-3130),new Vector2(686,464));
+            yield return ("KAI TAK CRUISE TERMINAL",new Vector3(4051,0,-1510),new Vector2(1091,541));
         }
         if(Game.HasDiamondHillDrive)
-            yield return ("DIAMOND HILL",Game.DiamondHillDriveStart,new Vector2(737,500));
+            yield return ("DIAMOND HILL",new Vector3(2954,0,-5124),new Vector2(881,399));
         if(Game.HasChoiHungDrive)
-            yield return ("CHOI HUNG",Game.ChoiHungDriveEnd,new Vector2(733,526));
+            yield return ("CHOI HUNG",Game.ChoiHungDriveEnd,new Vector2(791,454));
         if(Game.HasKwunTongDrive)
-            yield return ("NGAU TAU KOK",Game.KwunTongDriveEnd,new Vector2(911,563));
+            yield return ("NGAU TAU KOK",Game.KwunTongDriveEnd,new Vector2(1121,494));
         if(Game.HasKwunTongTownCentreDrive)
-            yield return ("KWUN TONG",new Vector3(5579,0,-1908),new Vector2(901,621));
+            yield return ("KWUN TONG",new Vector3(5579,0,-1908),new Vector2(911,529));
         if(Game.HasKowloonInfillDrive(Main.WestKowloonInfillIndex))
-            yield return ("WEST KOWLOON STATION",new Vector3(-699,0,-1037),new Vector2(397,657));
+            yield return ("WEST KOWLOON STATION",new Vector3(-699,0,-1037),new Vector2(551,574));
         if(Game.HasKowloonInfillDrive(Main.TszWanShanInfillIndex))
-            yield return ("TSZ WAN SHAN",Game.KowloonInfillDriveStart(Main.TszWanShanInfillIndex),new Vector2(742,476));
+            yield return ("TSZ WAN SHAN",new Vector3(2624,0,-6179),new Vector2(941,364));
         if(Game.HasKowloonInfillDrive(Main.EastKowloonInfillIndex))
-            yield return ("KOWLOON BAY",new Vector3(4297,0,-3208),new Vector2(760,574));
+            yield return ("KOWLOON BAY",new Vector3(4297,0,-3208),new Vector2(1001,474));
         if(Game.HasKowloonInfillDrive(Main.ChoiWanInfillIndex))
-            yield return ("CHOI WAN",new Vector3(4287,0,-4465),new Vector2(749,550));
+            yield return ("CHOI WAN",new Vector3(4287,0,-4465),new Vector2(1001,444));
         if(Game.HasShamShuiPoWaterfront)
-            yield return ("STONECUTTERS ISLAND",new Vector3(-3550,0,-3550),new Vector2(377,609));
+            yield return ("STONECUTTERS ISLAND",new Vector3(-3550,0,-3550),new Vector2(342,477));
         if(Game.HasShaTinDistrict)
         {
-            yield return ("TAI WAI",new Vector3(910,0,-8630),new Vector2(618,489));
-            yield return ("SHA TIN",new Vector3(1970,0,-9700),new Vector2(562,472));
-            yield return ("FO TAN",new Vector3(1950,0,-11640),new Vector2(634,436));
-            yield return ("SCIENCE PARK",new Vector3(4140,0,-14300),new Vector2(642,385));
-            yield return ("UNIVERSITY STATION",new Vector3(3933,0,-13178),new Vector2(742,413));
-            yield return ("SHA TIN RACECOURSE",new Vector3(3540,0,-11643),new Vector2(586,412));
-            yield return ("SHEK MUN",new Vector3(3494,0,-10448),new Vector2(741,451));
-            yield return ("SHA TIN WAI",new Vector3(2570,0,-9305),new Vector2(612,515));
-            yield return ("WU KAI SHA",new Vector3(7240,0,-15100),new Vector2(811,355));
-            yield return ("MA ON SHAN",new Vector3(6020,0,-14400),new Vector2(790,381));
+            yield return ("TAI WAI",new Vector3(910,0,-8630),new Vector2(641,414));
+            yield return ("SHA TIN",new Vector3(1970,0,-9700),new Vector2(686,439));
+            yield return ("FO TAN",new Vector3(1950,0,-11640),new Vector2(611,364));
+            yield return ("SCIENCE PARK",new Vector3(4140,0,-14300),new Vector2(761,294));
+            yield return ("UNIVERSITY STATION",new Vector3(3933,0,-13178),new Vector2(641,314));
+            yield return ("SHA TIN RACECOURSE",new Vector3(3540,0,-11643),new Vector2(671,339));
+            yield return ("SHEK MUN",new Vector3(3494,0,-10448),new Vector2(791,369));
+            yield return ("SHA TIN WAI",new Vector3(2570,0,-9305),new Vector2(671,389));
+            yield return ("WU KAI SHA",new Vector3(7240,0,-15100),new Vector2(821,319));
+            yield return ("MA ON SHAN",new Vector3(6020,0,-14400),new Vector2(791,344));
         }
         if(Game.HasSaiKung)
         {
-            yield return ("PO LAM",new Vector3(8810,0,-3130),new Vector2(848,611));
-            yield return ("HANG HAU",new Vector3(9670,0,-2290),new Vector2(988,633));
-            yield return ("TSEUNG KWAN O",new Vector3(8960,0,-1360),new Vector2(860,646));
-            yield return ("TIU KENG LENG",new Vector3(8270,0,-1240),new Vector2(970,657));
-            yield return ("CROSS BAY LINK",new Vector3(9250,0,240),new Vector2(957,681));
-            yield return ("LOHAS PARK",new Vector3(10100,0,-150),new Vector2(874,670));
-            yield return ("SAI KUNG TOWN",new Vector3(10550,0,-9850),new Vector2(889,462));
-            yield return ("PAK SHA WAN",new Vector3(8930,0,-7690),new Vector2(850,512));
-            yield return ("HKUST",new Vector3(9320,0,-4340),new Vector2(759,599));
-            yield return ("CLEAR WATER BAY",new Vector3(11810,0,840),new Vector2(1073,696));
-            yield return ("PAK TAM CHUNG",new Vector3(15400,0,-11580),new Vector2(992,436));
-            yield return ("WONG SHEK",new Vector3(16930,0,-15580),new Vector2(916,366));
-            yield return ("HIGH ISLAND RESERVOIR",new Vector3(18680,0,-8990),new Vector2(1057,497));
+            yield return ("PO LAM",new Vector3(8810,0,-3130),new Vector2(926,494));
+            yield return ("HANG HAU",new Vector3(9670,0,-2290),new Vector2(1016,514));
+            yield return ("TSEUNG KWAN O",new Vector3(8960,0,-1360),new Vector2(1121,564));
+            yield return ("TIU KENG LENG",new Vector3(8270,0,-1240),new Vector2(941,569));
+            yield return ("CROSS BAY LINK",new Vector3(9250,0,240),new Vector2(1091,624));
+            yield return ("LOHAS PARK",new Vector3(10100,0,-150),new Vector2(1001,594));
+            yield return ("SAI KUNG TOWN",new Vector3(10550,0,-9850),new Vector2(941,339));
+            yield return ("PAK SHA WAN",new Vector3(8930,0,-7690),new Vector2(851,424));
+            yield return ("HKUST",new Vector3(9320,0,-4340),new Vector2(941,464));
+            yield return ("CLEAR WATER BAY",new Vector3(11810,0,840),new Vector2(1121,649));
+            yield return ("PAK TAM CHUNG",new Vector3(15400,0,-11580),new Vector2(1001,389));
+            yield return ("WONG SHEK",new Vector3(16930,0,-15580),new Vector2(971,314));
+            yield return ("HIGH ISLAND RESERVOIR",new Vector3(18680,0,-8990),new Vector2(1001,414));
+        }
+        if(Game.HasHongKongIsland)
+        {
+            yield return ("KENNEDY TOWN",new Vector3(-4710,0,1410),new Vector2(521,614));
+            yield return ("THE PEAK",new Vector3(-2347,0,2650),new Vector2(431,724));
+            yield return ("POK FU LAM",new Vector3(-4180,0,3120),new Vector2(461,679));
+            yield return ("ABERDEEN",new Vector3(-1670,0,5270),new Vector2(626,664));
+            yield return ("AP LEI CHAU",new Vector3(-1760,0,5880),new Vector2(626,684));
+            yield return ("REPULSE BAY",new Vector3(2530,0,6500),new Vector2(611,724));
+            yield return ("STANLEY",new Vector3(4140,0,8200),new Vector2(701,724));
+            yield return ("NORTH POINT",new Vector3(3000,0,350),new Vector2(881,619));
+            yield return ("HAPPY VALLEY",new Vector3(1100,0,2660),new Vector2(761,724));
+            yield return ("SHAU KEI WAN",new Vector3(6060,0,1550),new Vector2(911,644));
+            yield return ("CHAI WAN",new Vector3(7010,0,3120),new Vector2(1001,714));
+            yield return ("TAI TAM",new Vector3(4910,0,5250),new Vector2(761,644));
+            yield return ("SHEK O",new Vector3(8270,0,7180),new Vector2(821,674));
         }
         if(Game.HasTaiPo)
         {
-            yield return ("TAI PO MARKET",new Vector3(-195,0,-16924),new Vector2(543,325));
-            yield return ("TAI WO",new Vector3(-1330,0,-17780),new Vector2(631,288));
-            yield return ("TAI PO INDUSTRIAL ESTATE",new Vector3(1182,0,-17890),new Vector2(692,301));
-            yield return ("TAI MEI TUK",new Vector3(6254,0,-19554),new Vector2(698,276));
-            yield return ("PLOVER COVE RESERVOIR",new Vector3(8300,0,-19000),new Vector2(842,275));
-            yield return ("BRIDE'S POOL",new Vector3(7309,0,-21191),new Vector2(816,240));
-            yield return ("LAM TSUEN",new Vector3(-3053,0,-17941),new Vector2(509,296));
-            yield return ("PAK SHEK KOK",new Vector3(3738,0,-14881),new Vector2(638,359));
-            yield return ("HOI HA",new Vector3(15300,0,-17900),new Vector2(985,317));
+            yield return ("TAI PO MARKET",new Vector3(-195,0,-16924),new Vector2(581,289));
+            yield return ("TAI WO",new Vector3(-1330,0,-17780),new Vector2(626,259));
+            yield return ("TAI PO INDUSTRIAL ESTATE",new Vector3(1182,0,-17890),new Vector2(641,209));
+            yield return ("TAI MEI TUK",new Vector3(6254,0,-19554),new Vector2(806,269));
+            yield return ("PLOVER COVE RESERVOIR",new Vector3(8300,0,-19000),new Vector2(821,244));
+            yield return ("BRIDE'S POOL",new Vector3(7309,0,-21191),new Vector2(821,219));
+            yield return ("LAM TSUEN",new Vector3(-3053,0,-17941),new Vector2(521,264));
+            yield return ("PAK SHEK KOK",new Vector3(3738,0,-14881),new Vector2(641,234));
+            yield return ("HOI HA",new Vector3(15300,0,-17900),new Vector2(941,269));
         }
     }
 
@@ -168,7 +184,7 @@ public partial class Hud : Control
     {
         Rect2 Box(Vector2 at,string text)=>new(at.X,at.Y-13,_font.Width(text,13),17);
         var (first,count)=StopWindow(route.Stops.Count,focus);
-        return (DistrictLabels().Select(d=>Box(d.LabelAt,d.Label)).ToArray(),
+        return (OverviewCaptions().Select(d=>Box(d.LabelAt,d.Label)).ToArray(),
             Enumerable.Range(0,count).Select(i=>Box(MapStopLabelAt(count,i),MapStopLabel(route,first+i))).ToArray());
     }
 
@@ -343,7 +359,8 @@ public partial class Hud : Control
     private const string EasternShortcutRow="F1  Tseung Kwan O     F2  Hang Hau     F3  Cross Bay Link     F4  Po Lam";
     private const string DistrictShortcutRow="F5  Sha Tin Centre     F6  Fo Tan     F7  University Station     F8  Ma On Shan     F9  District loop";
     private static string SaiKungShortcutRow=>AltRow(1,"Sai Kung Town","HKUST","Pak Tam Chung","Pak Sha Wan");
-    private static string TaiPoShortcutRow=>AltRow(5,"Tai Po Market","Tai Mei Tuk","Tai Wo","Pak Shek Kok");
+    private static string IslandShortcutRow=>$"{Main.KeyName(Key.Alt)}+Shift   1 Kennedy Town   2 North Point   3 Aberdeen   4 Stanley   5 Stubbs Road   6 Chai Wan";
+    private static string TaiPoShortcutRow=>$"{Main.KeyName(Key.Alt)}   5 Tai Po Market   6 Tai Mei Tuk   7 Tai Wo   8 Pak Shek Kok";
     // The key reads Option on a Mac.
     private static string AltRow(int first,params string[] places)=>
         string.Join("     ",places.Select((place,i)=>$"{Main.KeyName(Key.Alt)}+{first+i}  {place}"));
@@ -356,6 +373,7 @@ public partial class Hud : Control
         void CheckFont(Font font)
         {
             float Width(string value)=>font.GetStringSize(value,HorizontalAlignment.Left,-1,MapShortcutFontSize).X;
+            CheckOverviewLabels(font);
             float widest=Mathf.Max(Width(first),Width(second));
             float ascent=font.GetAscent(MapShortcutFontSize),descent=font.GetDescent(MapShortcutFontSize);
             if(widest>available || MapShortcutFirstBaseline+descent>MapShortcutSecondBaseline-ascent ||
@@ -371,6 +389,9 @@ public partial class Hud : Control
                 MapSaiKungShortcutBaseline+font.GetDescent(14)>MapTaiPoShortcutBaseline-font.GetAscent(14) ||
                 MapTaiPoShortcutBaseline+font.GetDescent(14)>MapShortcutFirstBaseline-ascent))
                 throw new InvalidOperationException("The Sai Kung and Tai Po shortcuts need their own rows on the regional map");
+            if(Game.HasHongKongIsland && (font.GetStringSize(IslandShortcutRow,HorizontalAlignment.Left,-1,14).X>688 ||
+                font.GetStringSize(TaiPoShortcutRow,HorizontalAlignment.Left,-1,14).X>510))
+                throw new InvalidOperationException("The island and Tai Po shortcuts overlap or leave the map");
             var bold=font==_font?Kit.Bold:font; // the picker's labels are bold
             float longest=Game.FreeDrivePlaces.Max(place=>bold.Width(place,19));
             if(longest>PlaceButton(0).Size.X-6 || PlaceButton(Game.FreeDrivePlaces.Count-1).End.Y>GuidedHintY-16 ||
@@ -401,15 +422,41 @@ public partial class Hud : Control
         else DrawNavigation(street,true);
     }
 
-    private (string Label,Vector2 LabelAt,float Width,Vector2 From,Vector2 To)[] OverviewCaptions()
+    private (string Label,Vector2 LabelAt,float Width,Vector2 From,Vector2 To)[] OverviewCaptions(Font? font=null)
     {
         var (origin,scale)=MapTransform(true);
         return DistrictLabels().Select(d=>{
             var point=origin+new Vector2(d.At.X,d.At.Z)*scale;
-            float width=_font.GetStringSize(d.Label,HorizontalAlignment.Left,-1,13).X;
-            var end=d.LabelAt+new Vector2(d.LabelAt.X<point.X?width+6:-6,-4);
-            return (d.Label,d.LabelAt,width,point,end);
+            float width=(font??_font).GetStringSize(d.Label,HorizontalAlignment.Left,-1,13).X;
+            // Pin the edge nearest the district. A wider fallback font grows away from the map.
+            bool left=d.LabelAt.X<point.X;
+            var text=left?d.LabelAt-Vector2.Right*width:d.LabelAt;
+            var end=d.LabelAt+new Vector2(left?6:-6,-4);
+            return (d.Label,text,width,point,end);
         }).ToArray();
+    }
+
+    private static Rect2 CaptionBox(Vector2 at,float width)=>new(at.X-3,at.Y-13,width+6,17);
+
+    private void CheckOverviewLabels(Font font)
+    {
+        var labels=OverviewCaptions(font);
+        foreach(var label in labels)
+        {
+            var box=CaptionBox(label.LabelAt,label.Width);
+            if(!ExpandedMapArea.Encloses(box))throw new InvalidOperationException($"Regional map clips {label.Label} in {font.GetFontName()}");
+            foreach(var other in labels)
+            {
+                if(label.Label==other.Label)continue;
+                bool Crosses(Vector2 a,Vector2 b)=>Geometry2D.SegmentIntersectsSegment(other.From,other.To,a,b).VariantType!=Variant.Type.Nil;
+                // A line passing through a rectangle crosses at least one diagonal unless it ends inside.
+                if(box.Intersects(CaptionBox(other.LabelAt,other.Width)) || box.HasPoint(other.From) || box.HasPoint(other.To) ||
+                    Crosses(box.Position,box.End) || Crosses(new(box.Position.X,box.End.Y),new(box.End.X,box.Position.Y)) ||
+                    Crosses(label.From,label.To))
+                    throw new InvalidOperationException($"Regional map conflict between {label.Label} and {other.Label} in {font.GetFontName()}");
+            }
+        }
+        GD.Print($"ANTILA_OVERVIEW_LABELS_OK: {labels.Length} clear captions and leader lines in {font.GetFontName()}");
     }
 
     // The region's roads at the window's own resolution.
@@ -457,7 +504,7 @@ public partial class Hud : Control
         Bold("N ↑",1292,179,13);
         DrawTextureRect(RegionalMap(),MapArea(true),false);
         var path=Game.Route.Path;var stops=Game.Route.Stops;
-        var leader=new Color(UiKit.Muted,.45f);
+        var leader=new Color(UiKit.Muted,.32f);
         if(MapShowsService)
         {
             var line=path.Points.Select(Point).ToArray();
@@ -487,7 +534,7 @@ public partial class Hud : Control
         // Paint the captions over all the leader lines.
         foreach(var (label,labelAt,width,_,_) in districts)
         {
-            DrawRect(new(labelAt.X-3,labelAt.Y-13,width+6,17),Colors.White);
+            DrawRect(CaptionBox(labelAt,width),Colors.White);
             Text(label,labelAt.X,labelAt.Y,13,UiKit.Muted);
         }
         Text($"{bounds.Size.X/1000:0.00} km east–west  ×  {bounds.Size.Y/1000:0.00} km north–south",612,146,14,UiKit.Muted);
@@ -498,6 +545,7 @@ public partial class Hud : Control
             if(Game.HasSaiKung)Text(EasternShortcutRow,MapShortcutLeft,MapDistrictShortcutBaseline,14);
             if(Game.HasSaiKung)Text(SaiKungShortcutRow,MapShortcutLeft,MapSaiKungShortcutBaseline,14);
             if(Game.HasTaiPo)Text(TaiPoShortcutRow,MapShortcutLeft,MapTaiPoShortcutBaseline,14);
+            if(Game.HasHongKongIsland)Text(IslandShortcutRow,640,MapTaiPoShortcutBaseline,14);
             Text(first,MapShortcutLeft,MapShortcutFirstBaseline,MapShortcutFontSize);
             Text(second,MapShortcutLeft,MapShortcutSecondBaseline,MapShortcutFontSize);
             if(Game.HasKowloonInfill)Text(ExpandedMapNorthernShortcuts(),MapShortcutLeft,MapInfillShortcutBaseline,MapShortcutFontSize);

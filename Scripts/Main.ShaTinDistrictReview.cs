@@ -13,6 +13,44 @@ public partial class Main
 
     private static readonly Dictionary<string,DistrictReview> DistrictReviews=new()
     {
+        ["--hong-kong-island-review"]=new("hong-kong-island",
+            new[]{(IslandKeys|Key.Key1,"kennedy-town","Kennedy Town"),(IslandKeys|Key.Key2,"north-point","North Point"),
+                (IslandKeys|Key.Key3,"aberdeen","Aberdeen"),(IslandKeys|Key.Key4,"stanley","Stanley"),
+                (IslandKeys|Key.Key5,"peak-road",""),(IslandKeys|Key.Key6,"shek-o","")},
+            new[]{("victoria-road","TD_3781",460f),("ap-lei-chau-bridge","TD_2898",203),
+                    ("tai-tam","TD_4375",110),("shek-o-road","TD_4357",682),("eastern-corridor","TD_5095",360),
+                    ("lyndhurst-terrace","TD_3078",54),("stone-nullah-lane","TD_448",42),("clarence-terrace","TD_5661",33),
+                    ("moreton-terrace","TD_4240",37),("theatre-lane","TD_3067",21),("lung-tat-path","TD_278005",22),
+                    ("may-road","TD_5372",81),("aberdeen-ramp","TD_827",95),("canal-road","TD_111649",135),
+                    ("moreton-flyover","TD_3604",128),("estoril-court","TD_2178",114),
+                    ("lam-tin-interchange","TD_277112",108),("happy-valley-flyover","TD_4771",102)},
+            new[]{("peak-sign","PeakWest"),("stanley-sign","StanleyEast"),("tai-tam-sign","TaiTamSouth"),
+                    ("shek-o-sign","ShekOSouth"),("aberdeen-sign","WongChukHang"),("victoria-road-sign","VictoriaRoad")},
+            ("aberdeen","TD_296950",new[]{"TD_1082"}),
+            new (string,Vector3,Vector3)[]{
+                ("hung-hing-road",new(1049,54,1213),new(1095,4,1261)),
+                ("garden-road",new(-1195,50,1765),new(-1157,4,1728)),
+                ("macdonnell-road",new(-1080,64,2166),new(-1089,27,2181)),
+                ("repulse-drive",new(1940,54,6497),new(1947,27,6508)),
+                ("fleming-road",new(231,30,1660),new(229,5,1742)),
+                ("kennedy-road",new(-1459,64,2061),new(-1506,6,2033)),
+                ("gloucester-road",new(530,49,1555),new(498,4,1587)),
+                ("robinson-road",new(-2491,61,1504),new(-2491,24,1460)),
+                ("chi-fu-road",new(-3631,144,3908),new(-3660,98,3950)),
+                ("yau-ma-tei",new(-917,74,-1813),new(-819,7,-1885)),
+                ("eastern-street",new(-2964,43,667),new(-2938,5,634)),
+                ("quarry-bay-ramps",new(4394,60,667),new(4346,-4,647)),
+                ("aberdeen-harbour",new(-2650,174,5370),new(-1100,25,5470)),
+                ("western-waterfront",new(-5290,210,675),new(-4050,35,1340)),
+                ("the-peak",new(-2420,475,2520),new(-840,58,870)),
+                ("happy-valley",new(1620,298,3430),new(890,15,2270)),
+                ("quarry-bay",new(3650,205,3),new(4860,25,740)),
+                ("siu-sai-wan",new(8680,192,2790),new(7740,13,3290)),
+                ("tai-tam-reservoir",new(5610,240,6120),new(4530,35,4980)),
+                ("stanley-peninsula",new(3470,325,9060),new(4130,28,8090)),
+                ("repulse-bay",new(2130,175,7180),new(2700,35,6470)),
+                ("shek-o",new(7470,207,7160),new(8370,8,7130))
+            }),
         ["--sha-tin-district-review"]=new("sha-tin-district",
             new[]{(Key.F5,"sha-tin-centre","Sha Tin Centre"),(Key.F6,"fo-tan","Fo Tan"),(Key.F7,"university","University Station"),
                 (Key.F8,"ma-on-shan","Ma On Shan"),(Key.F9,"tai-wai","Tai Wai")},
@@ -112,6 +150,7 @@ public partial class Main
             ShowScreen(AppScreen.FreeDrive);
             foreach(var (_,file,place) in review.Starts)
             {
+                if(place=="")continue;
                 for(int i=0;i<FreeDrivePlaces.Count && FreeDrivePlaces[FreeDrivePlace]!=place;i++)Press(Key.Right);
                 if(Screen!=AppScreen.FreeDrive || FreeDrivePlaces[FreeDrivePlace]!=place || Bus!=null)
                     throw new Exception("Expected a cold start at "+place);
@@ -154,9 +193,18 @@ public partial class Main
                 var lane=at-pose.X*BusLaneCenterOffset(road.Width,road.Elevated);
                 PrepareWorldAt(lane);
                 Bus.GlobalTransform=new(pose,lane+Vector3.Up*.045f);
-                Camera.Position=lane+pose*new Vector3(9,5,-16);
-                Camera.LookAt(lane+pose*new Vector3(-2,2,0));UpdateKowloonAreaCameraFog();
+                bool narrow=road.Width<HillLaneWidth;
+                Camera.Position=lane+pose*(narrow?new Vector3(2,3.4f,-15):new Vector3(9,5,-16));
+                Camera.LookAt(lane+pose*new Vector3(narrow?0:-2,2,0));UpdateKowloonAreaCameraFog();
                 await Save(name);
+                if(name=="stone-nullah-lane")
+                {
+                    _freeDriveGuide=null;
+                    Hud.Visible=true;SetCab(true);
+                    await Save("stone-nullah-cab");
+                    Press(Key.M);await Save("wan-chai-map");Press(Key.M);
+                    SetCab(false);Hud.Visible=false;Camera.Fov=60;
+                }
             }
             Bus.Model.Visible=false;
             // Read the bilingual boards from a bus lane, including any intervening streetlights or trees.

@@ -26,7 +26,7 @@ public partial class Main
         CheckDistrictSize("sha-tin-district",2999,296);
         if(!_estateRoofs.TryGetValue(305948,out float roof) || roof!=42)
             throw new Exception("The Wai must retain its upper podium roof at 42 m");
-        if(DistrictMapCoast().Sum(line=>line.Length-1)!=24729)
+        if(DistrictMapCoast().Sum(line=>line.Length-1)!=34227)
             throw new Exception("The GPS shoreline must follow every surveyed bank and omit the clipping edges");
         // The district meets the Lion Rock and Sun Tin Wai roads, and the Kowloon roads kept from before.
         CheckDistrictBores();
@@ -154,6 +154,13 @@ public partial class Main
             ("TD_101300",200,70),("TD_101299",200,50),("TD_100836",200,70),("TD_101546",600,50),("-TD_101546",600,50),
             ("TD_61847",900,50),("-TD_61847",900,50),("TD_101776",400,70),("TD_101777",400,70),
             ("TD_277035",1200,80),("TD_276971",700,80),("TD_276982",600,50)},true);
+        var turn=new Vector3(8485.45f,1.31f,-3066.59f);
+        if(PostedRoadLimit(turn,Vector3.Back)!=50 || PostedRoadLimit(turn+Vector3.Right*8,Vector3.Back)!=null)
+            throw new Exception("The Po Fung Road posting must cover the 296M turn and end at the kerb");
+        if(PostedRoadLimit(new(8628.44f,.99f,-2812.35f),Vector3.Back)!=50)
+            throw new Exception("The Wan Hang Road posting must cover the 296M turn");
+        if(PostedRoadLimit(new(9224.073f,.35f,-1861.132f),Vector3.Forward)!=50)
+            throw new Exception("The Tong Ming Street turn precedes the change to 70 on Po Hong Road");
         Hud.CheckExpandedMapFooter();
         GD.Print("ANTILA_SAI_KUNG_NETWORK_OK: Kowloon and Sha Tin joins, ramp pitch, former edges, sea and reservoir, road support, street names and 50/70/80 km/h postings");
     }
@@ -176,6 +183,130 @@ public partial class Main
             ("TD_263012",150,80),("TD_296240",200,80)},true);
         Hud.CheckExpandedMapFooter();
         GD.Print("ANTILA_TAI_PO_NETWORK_OK: Sha Tin and Sai Kung joins, former edges, road support, street names and 50/70/80/100 km/h postings");
+    }
+
+    private void CheckHongKongIsland()
+    {
+        CheckDistrictSize("hong-kong-island",6028,734);
+        using(var survey=new RoadSurvey(this))
+        {
+            CheckDistrictRoads("hong-kong-island",
+                new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),312),
+                    (DistrictEnds("sai-kung"),2)},576908,false,
+                // Inner wheel paths at Kam Hong Street, Robinson Road, the Kennedy Road ramp and Glenealy.
+                new Vector3(3037.341f,2.08f,449.733f),new Vector3(-1807.624f,23.14f,2129.184f),
+                new Vector3(-1509.6815f,5.36f,2061.5269f),new Vector3(-1509.242f,5.385f,2060.836f),
+                new Vector3(-1840.763f,16.04f,1798.1893f),
+                // The double-decker can bridge the hollow beside the Upper Albert Road slip road.
+                new Vector3(-1534.63f,3.4375f,1924.63f),
+                // Left tyres at the Watson Road entrance, the loop and its exit under the Eastern Corridor.
+                new Vector3(1854.608f,.89f,828.306f),new Vector3(1806.571f,.07f,780.241f),
+                new Vector3(1811.369f,.063f,778.763f));
+            float Height(string road,Vector3 point)
+            {
+                using var ray=PhysicsRayQueryParameters3D.Create(point+Vector3.Up*.5f,point-Vector3.Up*.5f,BusController.GradeSurface);
+                using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                if(hit.Count==0)throw new Exception($"Missing paving at {road}");
+                return hit["position"].AsVector3().Y;
+            }
+            // Probe 10 cm across each join. An abrupt step under a corner can lift the bus.
+            void CheckJoin(string road,Vector3 at,float tolerance)
+            {
+                var offset=Vector3.Back*.05f;
+                float step=Mathf.Abs(Height(road,at-offset)-Height(road,at+offset));
+                if(step>tolerance)throw new Exception($"{road} steps {step:F3} m across the join");
+            }
+            CheckJoin("Cotton Tree Drive at Queensway",new(-1007.45f,.1f,1713.14f),.01f);
+            CheckJoin("Kennedy Road lower turn",new(-1526f,4.15f,2052.72f),.02f);
+            CheckJoin("Wong Chuk Hang Road split",new(-52.32f,1.75f,4952.52f),.01f);
+            CheckJoin("Cotton Tree Drive access road",new(-1481.04f,3.95f,2029.10f),.01f);
+            CheckJoin("Connaught Road Central inner exit",new(-1483.4f,-4.4f,1319.51f),.01f);
+            CheckJoin("Connaught Road Central outer exit",new(-1483.2f,-4.4f,1319.31f),.01f);
+            CheckJoin("Robinson Road access",new(-2542.35f,31.2f,1462.18f),.025f);
+            CheckJoin("Sassoon Road deck",new(-4335.15f,106.25f,2755.45f),.02f);
+            CheckJoin("Chi Fu Road access",new(-3660.60f,96.80f,3942.70f),.02f);
+            CheckJoin("Garden Road split",new(-1782.52f,22.15f,2149.96f),.025f);
+            CheckJoin("Castle Road at Robinson Road",new(-2512.03f,33.21f,1462.74f),.03f);
+            CheckJoin("Robinson Road downhill fork",new(-2510.61f,28.36f,1496.95f),.03f);
+            CheckJoin("Admiralty fork",new(-535f,5.1f,1868.917f),.01f);
+            CheckJoin("Conduit Road driveway",new(-2871.3f,86.12f,1468.4f),.03f);
+            CheckJoin("Upper Albert Road slip road",new(-1536.22f,3.18f,1924.35f),.05f);
+            CheckJoin("Kennedy Road at Cotton Tree Drive",new(-1494.84f,4.95f,2059.27f),.02f);
+            // A gradual dip can also lift a wheel while the bus straddles the slope change.
+            var fork=new Vector3(-535.23f,5.1f,1871.46f);
+            float Deck(float dz)=>Height("Admiralty fork",fork+Vector3.Back*dz);
+            float dip=(Deck(-4)+Deck(4))*.5f-Deck(0);
+            if(dip>.10f)throw new Exception($"Admiralty fork dips {dip:F3} m over 8 m");
+
+            // The inside of the turn off Fook Yum Road folded back over its preceding segment.
+            var bend=_districtStrips.Single(strip=>strip.Id=="TD_111653");
+            var street=HarbourRoads[bend.Index].Points;
+            var tip=street[^1]+bend.Right[^1]*DistrictEdge(bend,street.Count-1,-1);
+            if((tip-street[^2]).Dot(Vector3.Up.Cross(bend.Right[^2]))<-.01f)
+                throw new Exception("Fook Yum Road access folds back over the preceding segment");
+
+            // The side wall has no collision shape. Check the visible edge at a lowered
+            // shoulder and a raised one, including the gap under the slip road.
+            var sides=_districtStrips.Where(strip=>strip.Id is "TD_4846" or "TD_577");
+            using var material=new StandardMaterial3D();
+            var edges=BuildDistrictVerges(sides.SelectMany(DistrictPieces).ToArray(),material,material);
+            try
+            {
+                var faces=edges.GetNode<MeshInstance3D>("Parapets").Mesh.GetFaces();
+                void CheckWall(string name,float x,float z,Vector3 inside)
+                {
+                    var top=faces.Where(p=>Mathf.Abs(p.X-x)<.01f && Mathf.Abs(p.Z-z)<.01f).Max(p=>p.Y);
+                    // RoadCollisionCell places its collision mesh 35 mm below the visible road.
+                    float gap=top-(Height(name,inside)+.035f);
+                    if(Mathf.Abs(gap)>.01f)throw new Exception($"{name} wall differs from the paving by {gap:F3} m");
+                }
+                CheckWall("Sassoon Road",-4335.131f,2755.527f,new(-4335.15f,106.25f,2755.45f));
+                CheckWall("Upper Albert Road",-1535.465f,1925.702f,new(-1535.48f,3.25f,1925.706f));
+            }
+            finally{edges.Free();}
+        }
+        // Sea has no collider. A drive can pass the wheel checks with the water drawn across the road.
+        var approaches=new List<Vector3>();
+        foreach(string id in _districtSpeeds.Keys.Take(_districtParts["hong-kong-island"].Roads))
+        {
+            int index=_harbourRoadIndex[id];
+            bool tunnel=_districtBores.TryGetValue(index,out var bore);
+            var points=HarbourRoads[index].Points;
+            for(int i=0;i<points.Count;i++)
+                if(points[i].Y< -1.9f && (!tunnel || i<bore.First || i>bore.Last))
+                    approaches.Add(new(points[i].X,0,points[i].Z));
+        }
+        CheckVisualWaterCoverage(Array.Empty<Vector3>(),approaches.ToArray());
+        GD.Print($"ANTILA_ISLAND_CUTS_OK: {approaches.Count} open road samples clear of harbour water");
+        // Mount Austin Road rises well above the lower road at the Peak. The ridge must close over both tunnel tubes.
+        if(HarbourRoads[_harbourRoadIndex["TD_2904"]].Points.Max(p=>p.Y)<400 || ShaTinGroundHeight(new(808,3650))<145)
+            throw new Exception("Missing Peak or gap in the ridge over Aberdeen Tunnel");
+        foreach(int number in new[]{1082,5534,101734,101735,106784,106785})
+        {
+            int index=_harbourRoadIndex[$"TD_{number}"];
+            if(!_districtBores.TryGetValue(index,out var bore) || bore.Last-bore.First<(number<100000?465:450))
+                throw new Exception($"Incomplete tunnel lining on TD_{number}");
+        }
+        CheckSignedCabPostings(new (string,float,int)[]{
+            ("TD_4317",120,30),("TD_4919",70,50),("TD_5095",350,70),("TD_1082",840,70),("TD_5534",900,70),
+            ("TD_4875",85,50),("-TD_4357",950,50),("TD_2206",510,50),
+            // Both bores, the Wan Chai exit and the speed change at the Island Eastern Corridor.
+            ("TD_261654",700,80),("TD_261722",940,80),("TD_261748",40,80),("TD_261748",270,50),
+            // Each 50 km/h ramp approaches the left lane of the 80 km/h bypass at a shallow angle.
+            ("TD_261751",415,80),("TD_261718",326,50),("TD_261716",1859,80),("TD_280703",357,50),
+            // Either side of the Island Eastern Corridor speed change and three local forks.
+            ("TD_2142",84,70),("TD_2142",92,50),("TD_260869",20,50),("TD_285543",12,50),("TD_297282",10,50),
+            ("TD_261658",30,80),("TD_261658",150,70),("TD_4930",300,50),("TD_5232",60,50),
+            ("TD_101734",900,70),("TD_101735",900,70),("TD_106784",900,80),("TD_106785",900,80),
+            ("TD_111649",100,70),("TD_5288",120,50),
+            // Check the narrow streets, both directions on Stone Nullah Lane and the deck above the tunnel.
+            ("TD_3078",54,50),("TD_448",42,50),("-TD_448",42,50),("TD_5661",33,50),
+            ("TD_4240",37,50),("TD_3067",21,50),("TD_278005",22,50),("TD_5012",30,50)},true);
+        // In the right lane the neighbouring carriageway can post a different limit.
+        CheckSignedCabPostings(new (string,float,int)[]{("TD_4982",30,70),("TD_5047",209,50)},
+            checkStreetNames:true,rightLane:true);
+        Hud.CheckExpandedMapFooter();
+        GD.Print("ANTILA_HONG_KONG_ISLAND_NETWORK_OK: retained joins, road support, Peak, Aberdeen Tunnel, Central-Wan Chai Bypass, side streets and 30/50/70/80 km/h postings");
     }
 
     // The first bore ends inside the triangle and leaves a notch in it. The trim line of the second crosses the notch.
@@ -251,7 +382,7 @@ public partial class Main
             {
                 var a=p[i];var b=p[i+1];var middle=(a+b)/2;
                 bool covered=bore && lining.Lines(i);
-                bool sunk=_districtSpeeds.ContainsKey(id) && Mathf.Min(a.Y,b.Y)<-.035f && !DistrictGroundAt(new(middle.X,middle.Z));
+                bool sunk=_districtVerges.ContainsKey(index) && Mathf.Min(a.Y,b.Y)<-.035f && !DistrictGroundAt(new(middle.X,middle.Z));
                 if(bore)
                 {
                     var (name,at)=Hit(middle+Vector3.Up*.35f,middle+Vector3.Up*8);
@@ -308,12 +439,12 @@ public partial class Main
                 }
             }
         }
-        foreach(var line in _districtWalls)
+        foreach(var (line,top) in _districtWalls)
             for(int i=1;i<line.Length;i++)
             {
                 var a=line[i-1];var b=line[i];var middle=(a+b)/2;
                 var side=new Vector3(b.X-a.X,0,b.Z-a.Z).Cross(Vector3.Up).Normalized()*.6f;
-                foreach(float y in new[]{middle.Y+.15f,ShaTinWallTop-.15f})
+                foreach(float y in new[]{middle.Y+.15f,top-.15f})
                 {
                     var from=new Vector3(middle.X,y,middle.Z);
                     var (name,at)=Hit(from+side,from-side);
@@ -331,7 +462,7 @@ public partial class Main
         GD.Print($"ANTILA_DISTRICT_BORES_OK: {_districtBores.Count} tunnel roads, {lined} lined spans, {beside} open spans beside a lining, {lanes} outer lanes at bends and portals, {clear} rays through bores and cuts, {walls} along retaining walls");
     }
 
-    private void CheckDistrictRoads(string area,(Vector3[] Ends,int Joins)[] retained,float expectedLength,bool flatCity=false)
+    private void CheckDistrictRoads(string area,(Vector3[] Ends,int Joins)[] retained,float expectedLength,bool flatCity=false,params Vector3[] corners)
     {
         var crossings=_districtCrossings.Take(_districtParts[area].Crossings).ToArray();
         using var survey=new RoadSurvey(this);
@@ -466,6 +597,9 @@ public partial class Main
                 }
             }
         }
+        // These corners fall between the regular cross-sections, outside both lane centres.
+        foreach(var at in corners)
+            if(!Paves(at,at.Y,out _,out _))throw new Exception($"Unpaved junction at {at}");
         if(Math.Abs(length-expectedLength)>1)throw new Exception($"Unexpected district coverage, {length} m");
         GD.Print($"ANTILA_DISTRICT_PAVEMENT: {floors} lane and body samples, {bad} failures, {obstacles} obstructions, {walls} walls in a lane, {gaps} gaps beside a cut road, {length:0} modelled metres, {joins.Count} retained joins");
         Vector3 At(int index,Vector2 at)
@@ -667,14 +801,15 @@ public partial class Main
         GD.Print($"ANTILA_DISTRICT_PAVING_MAP_OK: {triangles} triangles");
     }
 
-    [Flags] private enum DistrictDrives {ShaTin=1,TseungKwanO=2,SaiKungCountry=4,TaiPo=8,SaiKung=TseungKwanO|SaiKungCountry}
+    [Flags] private enum DistrictDrives {ShaTin=1,TseungKwanO=2,SaiKungCountry=4,TaiPo=8,Island=16,SaiKung=TseungKwanO|SaiKungCountry}
 
     private static DistrictDrives DrivesOf(int route)=>route switch
     {
         <TseungKwanOIndex=>DistrictDrives.ShaTin,
         <SaiKungTownIndex=>DistrictDrives.TseungKwanO,
         <TaiPoMarketIndex=>DistrictDrives.SaiKungCountry,
-        _=>DistrictDrives.TaiPo
+        <KennedyTownIndex=>DistrictDrives.TaiPo,
+        _=>DistrictDrives.Island
     };
 
     private async Task CheckDistrictDrives(DistrictDrives districts)
@@ -720,6 +855,137 @@ public partial class Main
         void Run(string circuit,string name,params string[] sources)
         {
             if(filter==null || filter=="--circuit="+circuit)paths.Add(name,(sources,-1,null));
+        }
+        if(districts.HasFlag(DistrictDrives.Island))
+        {
+            // Cross the former map edge in both directions, on the west and east and up Garden Road.
+            Run("links","Connaught Road westbound","-TD_4936","TD_3089");
+            Run("links","Connaught Road eastbound","TD_5483","TD_3091","-TD_783");
+            Run("links","Magazine Gap to Central","TD_508","TD_2310","TD_4963","TD_5253",
+                "TD_1841","TD_2889","-TD_5373");
+            Run("links","Causeway Bay to Tin Hau","-ID_026356","TD_4599");
+            // Enter from Johnston Road, Lung Wo Road and Tung Lo Wan Road to test the turns into single lanes.
+            Run("streets","Stone Nullah Lane","-ID_00383","-ID_03510","-TD_448");
+            Run("streets","Lung Tat Path","-TD_115754","TD_278985","TD_279003");
+            Run("streets","Moreton Terrace","TD_69","TD_2255","TD_978","TD_3978","TD_131757","TD_4240");
+            Run("streets","Lyndhurst Terrace","TD_3078","TD_1446","TD_183");
+            Run("streets","Clarence Terrace","TD_5661");
+            Run("turn","Hung Hing Road turnaround","-TD_1900","TD_5012","TD_1900");
+            // Run through each bore, then test the diverging and merging lanes at the tunnel forks.
+            Run("bypass","Central to North Point","TD_261634","TD_261633","TD_261650","TD_261654","TD_261713",
+                "TD_261751","TD_261716","TD_261658","TD_261660","TD_262802","TD_5018","TD_5026","TD_4949","TD_279705","TD_4559");
+            Run("bypass","North Point to Central","TD_5077","TD_4632","TD_5016","TD_261665","TD_261722",
+                "TD_261719","TD_261715","TD_261657","TD_261661","TD_261642");
+            Run("ramps","Central to Wan Chai","TD_261622","TD_266464","TD_261635","TD_261652","TD_263306","TD_261748");
+            Run("ramps","Wan Chai to North Point","TD_261754","TD_261750","TD_261718","TD_261716","TD_261658");
+            Run("ramps","North Point to Wan Chai","TD_261665","TD_261722","TD_261719","TD_261721","TD_275584","TD_279523");
+            Run("ramps","Tin Hau to Central","TD_263344","TD_261655","TD_262806","TD_261670","TD_265822","TD_265823","TD_263312",
+                "TD_263307","TD_263309","TD_263308","TD_261661","TD_261642");
+            Run("corridor","Island Eastern Corridor eastbound","TD_125047","TD_5013","TD_5423","TD_837","TD_262801","TD_261660",
+                "TD_262802","TD_5018","TD_5026","TD_4949","TD_279705","TD_4559");
+            Run("corridor","Island Eastern Corridor westbound","TD_5077","TD_4632","TD_5016","TD_261663","TD_111656","TD_5420","TD_127917");
+            Run("flyovers","Wong Chuk Hang westbound","TD_5348","TD_4930","TD_3712");
+            Run("flyovers","Wong Chuk Hang eastbound","TD_4304","TD_163991","TD_3514");
+            Run("flyovers","Wong Nai Chung Gap southbound","TD_272546","TD_6194","TD_2392");
+            Run("flyovers","Wong Nai Chung Gap northbound","TD_2713","TD_3612","TD_2202");
+            Run("canal","Wan Chai to Happy Valley","TD_1056","TD_63722","TD_5381","TD_5129","TD_4973","TD_4781","TD_5122");
+            Run("canal","Happy Valley to Wan Chai","TD_5280","TD_5121","TD_4771","TD_1062","TD_111651","TD_111647","TD_4169","TD_4737");
+            Run("canal","Canal Road to the waterfront","TD_5120","TD_3097","TD_278563","TD_4295","TD_2672",
+                "TD_111652","TD_111650","TD_111646","TD_5379","TD_5131","TD_2876");
+            Run("canal","Canal Road south exit","TD_5138","TD_5686","TD_5129","TD_5288","TD_5128");
+            Run("canal","Canal Road north entrance","TD_5127","TD_111649","TD_111647","TD_5647","TD_1885","TD_1385","TD_3921");
+            Run("interchange","To Tung Lo Wan Drive","TD_2978","TD_1055","TD_427","TD_4557");
+            Run("interchange","Moreton Terrace to Tai Hang","TD_2978","TD_1055","TD_427","TD_5038","TD_5636","TD_4190");
+            Run("interchange","From Tung Lo Wan Drive","TD_4616","TD_4555","TD_3135","TD_1216","TD_4190");
+            Run("interchange","Wan Chai Interchange westbound","TD_2807","TD_5377","TD_5117");
+            Run("interchange","Hung Hing Road Flyover","TD_5118","TD_5380","TD_5342");
+            Run("interchange","Wan Chai to Hung Hing","TD_1415","TD_3910","TD_1642","TD_63804","TD_681","TD_5342");
+            Run("slopes","Old Peak Road to May Road","TD_2840","-TD_75","TD_5372","TD_5157");
+            Run("slopes","Chi Fu underpass","-TD_4845","-TD_256","TD_3750","TD_3378");
+            Run("slopes","Robinson Road eastbound","TD_3738","TD_1152","TD_4718","TD_4378","TD_2000","TD_1752");
+            Run("slopes","Robinson Road westbound","TD_3992","-TD_2000","-TD_4378","-TD_4718","TD_1762","TD_1871");
+            Run("slopes","Kennedy Road to Upper Albert","TD_4990","TD_1180","TD_4722","TD_4726","TD_4906","TD_5000","TD_4657");
+            Run("slopes","Upper Albert to Kennedy Road","-TD_4657","-TD_5000","-TD_4906","-TD_4726","-TD_4722","-TD_1180","-TD_4990");
+            Run("access","Chung Kong Road access","TD_1233","TD_219","TD_122170","TD_1893","TD_255","TD_1258","TD_5431");
+            Run("access","From Tai Hong Street","TD_6258","TD_6257");
+            Run("access","Gough Hill Path access","TD_4166","TD_4475");
+            Run("access","Shek O village entrance","TD_5745","TD_3455","-TD_5628");
+            // Southern approaches and the ramps around Victoria Park.
+            Run("praya","Aberdeen westbound via the slip roads","TD_2950","TD_6162","TD_827","TD_6164","TD_2900");
+            Run("praya","Aberdeen eastbound via the slip roads","TD_1060","TD_6163","TD_64209","TD_2892","TD_6161","TD_3163");
+            Run("carmel","Carmel Road exit","TD_5777","TD_4080","TD_5503");
+            Run("carmel","Carmel Road entrance","TD_2186","-TD_4080","TD_284591");
+            Run("victoria-park","King's Road to Victoria Park Road","TD_2501","TD_4636","TD_263342");
+            Run("victoria-park","Inner ramp from Victoria Park Road","TD_485","TD_1633");
+            Run("victoria-park","Outer ramp from Victoria Park Road","TD_485","TD_3362");
+            Run("victoria-park","From Gloucester Road to Victoria Park Road","TD_371","TD_376");
+            Run("moreton","Tai Hang Road via Moreton Terrace Flyover","TD_3909","TD_4534","TD_5025","TD_3604","-ID_02995");
+            Run("moreton","Tung Lo Wan Road to the flyover","TD_69","TD_2255","TD_978","TD_3978","TD_4560","TD_5065",
+                "TD_3604","-ID_02995");
+            // The connected underpasses and flyovers of Central and Admiralty.
+            Run("central","Connaught Road Central westbound, outer branch","-TD_4280","TD_766","-TD_1301");
+            Run("central","Connaught Road Central westbound, inner branch","-TD_4280","TD_766","-TD_1063");
+            Run("central","Connaught Road Central eastbound, inner branch","-TD_261761","TD_3916","-TD_2193");
+            Run("central","Connaught Road Central eastbound, outer branch","-TD_164690","TD_164681","-TD_2875");
+            Run("underpass","Central westbound underpass, inside lane","TD_1327","TD_5202","TD_5200","TD_1868");
+            Run("underpass","Central westbound underpass, outside lane","TD_5238","TD_5254","TD_4338","TD_1817");
+            Run("justice","Justice Drive to the parking loop","TD_1375","TD_1390","-TD_58","-TD_189");
+            Run("admiralty","Upper approach to Admiralty","-TD_1281","TD_466","-TD_4673","TD_1597");
+            Run("admiralty","Lower approach to Admiralty","TD_5730","TD_4673","TD_981","-TD_4670");
+            Run("garden","Garden Road inside approach","-TD_5006","TD_374","TD_5007","-TD_5334");
+            Run("garden","Garden Road outside approach","-TD_5005","TD_270805","TD_5312","-TD_2464");
+            Run("garden","Garden Road north exit","-TD_5005","TD_270805","TD_5312","-TD_5781");
+            Run("garden","Queensway slip to Garden Road flyover","TD_4014","TD_2412","TD_998","TD_5007","-TD_5334");
+            Run("harcourt","From Gloucester Road to Harcourt, outside","TD_4214","TD_3719","TD_5278","TD_5165");
+            Run("harcourt","From Gloucester Road to Harcourt, inside","TD_4214","TD_3719","TD_5364","TD_5164");
+            Run("harcourt","Harcourt Road eastbound","-TD_451","TD_1048","-TD_1875");
+            Run("harcourt","Harcourt Road westbound, inside ramp","-TD_5245","TD_5010","TD_3540","-TD_4060","-TD_1828");
+            Run("harcourt","Harcourt Road westbound, outside ramp","-TD_5009","TD_5297","TD_3540","-TD_4060","-TD_1828");
+            Run("harcourt","Arsenal Street to Gloucester Road","-TD_4081","-TD_286","TD_3706","-ID_015738","-ID_015739");
+            Run("queensway","Harcourt Road to Cotton Tree Drive","TD_63802","TD_368","TD_2448","TD_5773","TD_1435","TD_5003");
+            Run("queensway","Cotton Tree Drive to Queen's Road Central","TD_5360","TD_2448","TD_1187","TD_958");
+            Run("queensway","Cotton Tree Drive towards Queensway","TD_63802","TD_368","TD_2448","TD_1187","TD_3100",
+                "TD_1435","TD_4014","TD_2412");
+            // Drive the upper and lower levels of the Kennedy Road junction separately.
+            Run("cotton","Cotton Tree Drive via the outside ramp","TD_4383","TD_4381","TD_2312","TD_968","TD_177",
+                "TD_1736","TD_5362","TD_5355");
+            Run("cotton","Cotton Tree Drive via the inside ramp","TD_4382","TD_4381","TD_2312","TD_252","TD_5378",
+                "TD_4992","TD_5362","TD_5355");
+            Run("tramway","Tramway Lane below Cotton Tree Drive","TD_5617");
+            Run("tramway","Left fork over Tramway Lane","TD_4383","TD_4381","TD_5396");
+            Run("tramway","Upper Albert Road ramp","TD_5393","TD_5378","TD_4991","TD_64842","TD_4657");
+            Run("kennedy","Kennedy Road ramp to Cotton Tree Drive","-TD_4726","-TD_4722","-TD_1180","TD_2316",
+                "TD_1736","TD_5362","TD_5355");
+            Run("kennedy","Cotton Tree Drive to Kennedy Road","TD_2312","TD_968","TD_2511","TD_364","TD_5432",
+                "TD_4990","TD_1180","TD_4722");
+            Run("kennedy-lower","Cotton Tree Drive under the Kennedy ramp","TD_2312","TD_968","TD_2511","TD_5330","TD_5374");
+            Run("kennedy-lower","Lower approach from Kennedy Road","-TD_4726","-TD_4722","TD_4993","TD_5374");
+            Run("upper-albert","Upper Albert Road over Albany Road","TD_4888","TD_63434","TD_4886","TD_1463","TD_520");
+            Run("upper-albert","Upper Albert returning east","-TD_520","-TD_1463","-TD_4886","-TD_63434","-TD_4888");
+            Run("upper-albert","Albany Road under Upper Albert Road","TD_5162","TD_5392","TD_948","TD_2322");
+            Run("magazine","From Robinson Road to Magazine Gap Road","TD_3738","TD_1152","TD_4718","TD_1867",
+                "TD_5261","TD_4962","TD_570","-TD_508");
+            Run("magazine","Estate exit to Magazine Gap Road","TD_2178","TD_323","TD_3027","TD_570","-TD_508");
+            Run("magazine","Estate exit towards Robinson Road","TD_2178","TD_4945","TD_889","TD_3228");
+            // Cross the old harbour streets, then take the turn onto each adjoining deck.
+            Run("marsh","Marsh Road northbound over Gloucester Road","TD_4725");
+            Run("marsh","Marsh Road southbound over Gloucester Road","-TD_4725");
+            Run("fleming","Fleming Road northbound","-ID_030599","-ID_030598","TD_5325","-ID_016887");
+            Run("fleming","Fleming Road southbound","-ID_01133","TD_5367","ID_030598","ID_030599");
+            Run("gloucester","Gloucester Road slip to Harbour Road","-ID_024647","TD_2008","-ID_01272","-ID_01880");
+            Run("gloucester","Gloucester Road deck to Tonnochy Road","-ID_024647","-ID_024646","-ID_028223");
+            Run("gloucester","Harbour Road past the Gloucester Road slip","-ID_016054","-ID_01272","-ID_01880");
+            Run("harbour-drive","Harbour Drive to Tonnochy Road","TD_267863","TD_5181","-ID_01823","-ID_028223");
+            Run("harbour-drive","Harbour Road to Tonnochy Road","-ID_013293","-ID_01823","-ID_028223");
+            // The crossings continue to the opposite shore in both directions.
+            Run("eastern","Quarry Bay to Lam Tin","TD_4647","TD_5066","TD_491","TD_101734","TD_261327",
+                "TD_100446","TD_100525","TD_277112","TD_277106","TD_277105");
+            Run("eastern","Lam Tin to Quarry Bay","TD_100439","TD_261326","TD_101735","TD_1912","TD_732","TD_5043","TD_4595");
+            Run("western","Sai Ying Pun to Yau Ma Tei","TD_2932","TD_3345","TD_106784","TD_285423","TD_105994","TD_105595",
+                "TD_163857","TD_106932","TD_106925","TD_107168","TD_106821","TD_265785","TD_106816","TD_106550","TD_106551",
+                "TD_106815","TD_106817","TD_107165","TD_105477","-TD_106879");
+            Run("western","Yau Ma Tei to Sai Ying Pun","-TD_107180","TD_106934","TD_106933","TD_106921","TD_285410","TD_261298",
+                "TD_267663","TD_105596","TD_105993","TD_285414","TD_106785","TD_2485","TD_808","TD_1494","TD_1806","TD_3121");
         }
         if(districts.HasFlag(DistrictDrives.TseungKwanO))
         {
@@ -827,7 +1093,7 @@ public partial class Main
         // Start far along the odometer so the return check still catches a float accumulator, whatever ran before.
         if(checkWheels)Bus.DistanceDriven+=1_000_000;
         await CheckHarbourDrives(signedDrives:paths,checkRide:checkWheels?CheckWheels:null,driverFor:paving==null?null:
-            path=>new(path,contacts,VehicleProfile.Bus,paving));
+            (path,lane)=>new(path,contacts,VehicleProfile.Bus,paving,lane));
         if(misses>0 || maxGap>.16f)throw new Exception($"Found {misses} unsupported wheels, maximum gap {maxGap:F3} m at {worst}");
         if(checkWheels)GD.Print($"ANTILA_DISTRICT_RIDE_OK: {ticks} physics ticks, {ticks*contacts.Length} wheel probes, maximum gap {maxGap:F3} m at {worst}");
         GD.Print($"ANTILA_DISTRICT_DRIVES_OK: complete circuits={circuits}, one-way runs={paths.Count-circuits}");

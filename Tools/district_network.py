@@ -89,6 +89,9 @@ class Area:
     apart: frozenset = frozenset()  # viaducts over the edge of a road that their first fits do not clear
     recessed: frozenset = frozenset()  # bores whose mouths a lower road cuts out of the hill
     tunnels: dict = field(default_factory=dict)  # the underground stretch, in metres along it, of a section that TD's level puts above ground
+    alignments: dict = field(default_factory=dict)  # local offsets to fit the game's full-width lanes between junctions
+    bend: float = BEND  # change of grade at one sample
+    fixed_lanes: bool = False  # streets fitted to the original two-lane envelope, without extra outer lanes
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
     flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
     keep_clear: frozenset = frozenset()  # retained streets, besides the guided ones, where no new ramp may stand
@@ -147,7 +150,7 @@ def endpoint_labels(ends, positions):
 
 
 class Traffic:
-    """The legal turns between directed sections. A negative id runs against the stored points."""
+    """Direct turns between directed sections. A negative id runs against the stored points."""
 
     def __init__(self, area):
         self.area, survey = area, area.survey
@@ -179,7 +182,11 @@ class Traffic:
                       for a, node in self.end.items()}
 
     def without_round_trip(self):
-        """Sections with no legal way in from the retained streets, or no way back out to them."""
+        """Sections lacking a way in or out under one-way and direct turn rules.
+
+        This classifies streets for the road bake. Only circuits() checks vehicle
+        restrictions and bans spanning multiple turns on a complete drive.
+        """
         back = defaultdict(set)
         for a, turns in self.moves.items():
             for b in turns:
@@ -197,7 +204,7 @@ class Traffic:
         return self.lines.keys() - {abs(a) for a in reach(self.moves, self.start) & reach(back, self.end)}
 
     def trace(self, stops):
-        """The shortest legal drive through these sections."""
+        """The shortest path through these sections under one-way and direct turn rules."""
         drive = stops[:1]
         for goal in stops[1:]:
             best, queue = {drive[-1]: 0}, [(0, drive[-1], ())]
@@ -212,7 +219,7 @@ class Traffic:
                         best[b] = total
                         heapq.heappush(queue, (total, b, (*path, b)))
             else:
-                raise ValueError(f"No legal drive from {drive[-1]} to {goal}")
+                raise ValueError(f"No directed path from {drive[-1]} to {goal}")
         return drive
 
     def circuits(self):
@@ -352,7 +359,7 @@ class Network:
         # The roads of other districts that end at each junction count as its arms. The city streets keep their slopes.
         others = [road for road in (*area.kept.values(), *area.beyond.values()) if road.district]
         ends, nodes = [road.line.coords[k][:2] for road in others for k in (0, -1)], list(self.junctions)
-        self.outer = dict(zip(nodes, cKDTree(ends).query_ball_point(self.xy[nodes], JOIN_TOLERANCE, return_length=True)))
+        self.outer = dict(zip(nodes, cKDTree(np.asarray(ends).reshape(-1, 2)).query_ball_point(self.xy[nodes], JOIN_TOLERANCE, return_length=True)))
         self.ground = ground.height_at(self.xy, ground.natural())
         self.water = ground.water_level(self.xy)
         self.desired = np.maximum(.35, self.ground)
@@ -472,7 +479,9 @@ class Network:
             i, j = ids[a], ids[b]
             for point in sh.get_parts(geometry[a].intersection(geometry[b])):
                 p = np.array(sh.get_coordinates(point)[0])
-                if any(math.dist(p, q) < .2 for q in ends[a] & ends[b]):
+                # Two surveyed ends can straddle a rounding boundary while sharing a junction.
+                if (any(math.dist(p, q) < .2 for q in ends[a] & ends[b]) or
+                        all(min(math.dist(p, geometry[k].coords[e]) for e in (0, -1)) < JOIN_TOLERANCE for k in (a, b))):
                     continue
                 level, other = self.level_at(i, p), self.level_at(j, p)
                 if level == other:
@@ -482,7 +491,7 @@ class Network:
                     raise ValueError(f"Unreviewed crossing between {i} and {j} at {p.round()}")
                 upper, lower = (i, j) if (level > other) != bool({(i, j), (j, i)} & self.area.inverted) else (j, i)
                 # Span the bus and both shoulders, not just the centreline, and the outer lanes of a wide road in the hills.
-                width = {k: 0 if self.area.flat else self.width[k] if k in self.width else fixed[k].width for k in (i, j)}
+                width = {k: 0 if self.area.flat or self.area.fixed_lanes else self.width[k] if k in self.width else fixed[k].width for k in (i, j)}
                 near = {k: self.paths[k][np.linalg.norm(self.xy[self.paths[k]]-p, axis=1) <= max(8, width[other]/2+3)]
                         for k, other in ((i, j), (j, i)) if k in self.paths}
                 if any(not len(n) for n in near.values()):
@@ -526,11 +535,17 @@ class Network:
     def neighbours(self, h, links, over):
         """Tell side-by-side carriageways, which share a surface, from roads stacked above each other."""
         more, sideways, stacked = wider([self.width[i] for i in self.owner]), [], []
+        if self.area.fixed_lanes:
+            more.fill(0)
         u, v = cKDTree(self.xy).query_pairs(8.3+2*more.max(), output_type="ndarray").T
         gap, extra = self.xy[v]-self.xy[u], more[u]+more[v]
         along = np.maximum(abs((gap*self.tangent[u]).sum(axis=1)), abs((gap*self.tangent[v]).sum(axis=1)))
         gap = np.linalg.norm(gap, axis=1)
         near = (self.owner[u] != self.owner[v]) & (along <= 4.2) & (gap <= 8.3+extra)
+        # Separate single-lane flyovers once the asphalt parts (Canal Road).
+        widths = np.array([self.width[i] for i in self.owner])
+        narrow = np.maximum(widths[u], widths[v]) <= 4
+        near &= ~narrow | (gap**2-along**2 <= ((widths[u]+widths[v])/2)**2)
         beside = {(a, b): row for a, b, *row in zip(*(column[near].tolist() for column in (u, v, gap, along, extra)))}
         steps = both_ways(links)
         fork = self.forks({pair: gap for pair, (gap, _, _) in beside.items() if gap < LANES+.85}, steps)
@@ -547,7 +562,7 @@ class Network:
             elif u not in self.anchors and v not in self.anchors and (
                     (u, v) in fork or aside < (7.15 if shoulder else LANES) and
                     (apart < SHARED or (i, j) in self.area.merged or self.names[i] == self.names[j] in self.area.twins) or
-                    aside < LANES+extra and apart < EDGES):
+                    extra > 0 and aside < LANES+extra and apart < EDGES):
                 cost = (along+.13)*GRADE
                 sideways.append((u, v, min(SHOULDER, cost) if shoulder else cost))
         # Ramps part before one crosses the other, and stay free to come together at their shared end.
@@ -755,7 +770,7 @@ class Network:
         # A bore over open water raises its floor, and a flat city's clearances are then fitted over that again.
         if not np.array_equal(floors, self.low):
             over, low, high = self.parting(links, wanted)
-        h =Slopes(len(self.xy), links, over).fit(self.desired, low, high, self.shallow, self.cut)
+        h = Slopes(len(self.xy), links, over).fit(self.desired, low, high, self.shallow, self.cut)
         shared = self.meet_retained(h, links)
         if self.area.flat:
             shared |= self.surfacing(h, links)
@@ -941,7 +956,7 @@ class Network:
                 reach = min(3*math.sqrt(max(0, 1-straight)/max(1e-9, 1+straight)), 1/p, 1/q)
                 if reach > .3:
                     limits.append((((a, -reach*p), (b, reach*q), (v, reach*(p-q))), -SHOULDER, SHOULDER, .995))
-        limits += [(bend, -BEND, BEND, .995) for bend in bends]
+        limits += [(bend, -self.area.bend, self.area.bend, .995) for bend in bends]
         for u, v, _ in sideways:
             middle, pair = (self.xy[u]+self.xy[v])/2, tuple(sorted((self.owner[u], self.owner[v])))
             gap = [*self.beside(u, middle, steps[u]), *((n, -share) for n, share in self.beside(v, middle, steps[v]))]
@@ -1141,7 +1156,7 @@ def with_crossing(points, y):
 def bridges(roads, crossings):
     """Mark the spans of a surface road, by their first and last points, that cross an open road below."""
     index = {road["id"]: road for road in roads}
-    for upper, lower, *_ in crossings:
+    for upper, lower, x, z in crossings:
         top, base = index.get(upper), index.get(lower)
         if not top or not base or top["deck"]:
             continue
@@ -1150,7 +1165,11 @@ def bridges(roads, crossings):
         spans = [LineString([(a[0], a[2]), (b[0], b[2])]).buffer(top["width"]/2, cap_style="flat") for a, b in pairwise(top["points"])]
         over = np.flatnonzero(sh.intersects(spans, below))
         for run in np.split(over, np.flatnonzero(np.diff(over) > 1)+1) if len(over) else ():
-            top.setdefault("bridges", []).append([int(run[0]), int(run[-1])+1])
+            # The same roads can merge again beyond the tunnel portal. A parapet there would
+            # close the joining lane. Keep the deck only where it spans the surveyed crossing.
+            start, end = int(run[0]), int(run[-1])+1
+            if points_line(top["points"][start:end+1]).distance(sh.Point(x, z)) <= top["width"]/2:
+                top.setdefault("bridges", []).append([start, end])
 
 
 def below_lids(line):
@@ -1164,23 +1183,24 @@ def below_lids(line):
         yield LineString([(a[0], a[2]), (b[0], b[2])])
 
 
-def city_cuts(roads, kept, flat=False):
+def city_cuts(roads, kept, flat=False, *, waterfront=False, over_cuts=()):
     """Openings to cut from the flat city ground, where a road or the lining of a bore passes through it.
 
     Each is an outline, then the islands of ground in it. Returns them with the retaining walls along
     the open cuts, as [x, z, foot of the wall], and the lids: in a flat city, the parts of a retained
-    street that stay whole over a road far enough below it.
+    street that stay whole over a road far enough below it. The last list indexes walls capped at ground level.
     """
+    threshold = -.001 if waterfront else -.035
     passages, cuts, floors, lids = [], [], [], []
     spans = [LineString([a[:2], b[:2]]).buffer(k.width/2, cap_style="flat") for k in kept.values()
              for a, b in pairwise(k.line.coords) if max(abs(a[2]), abs(b[2])) < .05] if flat else []
     ground_streets = sh.STRtree(spans)
     for road in roads:
         points, half = road["points"], road["width"]/2+RIM
-        parts = [(points, -.035)]
+        parts = [(points, threshold)]
         if "covered" in road:
             first, last = road["covered"]
-            parts = [(points[:first+1], -.035), (points[max(0, first-1):last+2], .3), (points[last:], -.035)]
+            parts = [(points[:first+1], threshold), (points[max(0, first-1):last+2], .3), (points[last:], threshold)]
         for part, top in parts:
             # The cut starts where the surface of the road meets the ground, usually between two points of the line.
             part = with_crossing(part, top)
@@ -1188,13 +1208,16 @@ def city_cuts(roads, kept, flat=False):
             if len(below) < 2:
                 continue
             city = ground.city_ground().intersection(points_line(part))
-            inside = [k for k in below if city.distance(sh.Point(part[k][0], part[k][2])) < 1]
+            reach = half+MAX_SAMPLE if waterfront else 1
+            inside = [k for k in below if city.distance(sh.Point(part[k][0], part[k][2])) < reach]
             for run in np.split(inside, np.flatnonzero(np.diff(inside) > 1)+1) if inside else ():
                 if len(run) > 1:
                     line = [part[k] for k in run]
-                    # Fill the outside of the bend where the next section carries on below the ground.
+                    # Fill the outside of bends, including the gap between parallel waterfront
+                    # approaches where one reaches the mouth of its bore before the other.
+                    portal = waterfront and "covered" in road and top < 0
                     bends = [sh.Point(p[0], p[2]).buffer(half) for p in (line[0], line[-1])
-                             if p[1] < -.4 and p in (points[0], points[-1])]
+                             if p[1] < -.4 and (portal or p in (points[0], points[-1]))]
                     cut = sh.union_all([sh.force_2d(points_line(line)).buffer(half, cap_style="flat"), *bends])
                     deep = list(below_lids(line)) if flat and top < 0 else []
                     if deep:
@@ -1228,10 +1251,11 @@ def city_cuts(roads, kept, flat=False):
     covers = [np.round(part.exterior.coords[:-1], 2).tolist()
               for part in sh.get_parts(sh.union_all(lids).simplify(.02)) if part.geom_type == "Polygon" and part.area > 1]
     if not cuts:
-        return openings, [], covers
+        return openings, [], covers, []
     # Leave the streets open where they come down into a cut.
     near = sh.union_all(cuts).buffer(20)
-    lines = [(points_line(r["points"]), r["width"]) for r in roads] + [(k.line, k.width) for k in kept.values()]
+    lines = [(points_line(r["points"]), r["width"]) for r in roads if r["id"] not in over_cuts]
+    lines += [(k.line, k.width) for k in kept.values()]
     streets = [span.buffer(width/2-.05, cap_style="flat") for line, width in lines if line.intersects(near)
                for a, b in pairwise(line.coords) if min(a[2], b[2]) < 1.5 and (span := LineString([a[:2], b[:2]])).intersects(near)]
     index, walls, reach = sh.STRtree(floors), [], max(r["width"] for r in roads)/2+1
@@ -1262,11 +1286,22 @@ def city_cuts(roads, kept, flat=False):
         opened = sh.union_all([part for part in sh.get_parts(joined) if part.area > 1]).buffer(RIM+.1)
         edge = sh.union_all([edge, *guards]).intersection(opened)
     edge = sh.line_merge(edge)
-    for wall in sh.get_parts(edge):
+    parts, flush = sh.get_parts(edge), []
+    if over_cuts:
+        # Low decks cross the opening without joining the street in the cut.
+        # Keep the retaining wall underneath, but stop the parapet before it reaches the deck.
+        decks = sh.union_all([points_line(r["points"]).buffer(r["width"]/2+2)
+                              for r in roads if r["id"] in over_cuts])
+        above = sh.get_parts(sh.line_merge(edge.difference(decks)))
+        under = sh.get_parts(sh.line_merge(edge.intersection(decks)))
+        parts = np.concatenate((above, under))
+    for k, wall in enumerate(parts):
         if wall.length > .5:
+            if over_cuts and k >= len(above):
+                flush.append(len(walls))
             xz = sh.get_coordinates(sh.segmentize(wall, 8))
-            walls.append(np.round(np.column_stack((xz, depth(xz)-.5)), 2).tolist())
-    return openings, walls, covers
+            walls.append(np.round(np.column_stack((xz, depth(xz)-(1 if waterfront else .5))), 2).tolist())
+    return openings, walls, covers, flush
 
 
 def speed_limits(road, events):
@@ -1284,13 +1319,14 @@ def speed_limits(road, events):
     return ranges
 
 
-def compile_network(area):
+def compile_network(area, *, waterfront=False, over_cuts=(), approaches=()):
     """The road, crossing, circuit and tunnel tables of one district, as the game reads them."""
     traffic = Traffic(area)
     stubs = traffic.without_round_trip()
     if len(stubs) != area.loose:
-        raise ValueError(f"Review {len(stubs)} sections without a legal round trip: {sorted(stubs)[:9]}")
-    network = Network(area, traffic.lines)
+        raise ValueError(f"Review {len(stubs)} sections without a directed round trip: {sorted(stubs)[:9]}")
+    # Speed limits and legal paths use the untouched TD lines. Fit the roadway to any reviewed offsets.
+    network = Network(area, traffic.lines | area.alignments)
     try:
         heights, crossings = network.fit()
     except Conflict as conflict:
@@ -1313,9 +1349,16 @@ def compile_network(area):
             roads[-1] |= dict(zh=chinese, covered=lined)
     verge_masks(roads, area.around(), area.flat)
     bridges(roads, crossings)
-    openings, walls, lids = city_cuts(roads, area.kept, area.flat)
+    # A few of the original city's flat streets now descend into the same openings.
+    ramps = [dict(id=i, width=area.kept[i].width, points=[[x, y, z] for x, z, y in area.kept[i].line.coords])
+             for i in approaches]
+    openings, walls, lids, flush = city_cuts(roads + ramps, area.kept, area.flat, waterfront=waterfront, over_cuts=over_cuts)
     table = dict(roads=roads, crossings=crossings, drives=traffic.circuits(), openings=openings, walls=walls)
-    return table | (dict(lids=lids) if area.flat else {})
+    if area.flat:
+        table["lids"] = lids
+    if flush:
+        table["flush_walls"] = flush
+    return table
 
 
 def publish(prefix, sources, table, scenery, check):

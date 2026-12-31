@@ -4,16 +4,18 @@ This package fills the gaps between the game's Kowloon and the government map in
 
 | In the district tables | |
 | --- | ---: |
-| Road sections | 1,477 |
-| Centreline length | 180.89 km |
-| One-way / two-way sections | 1,192 / 285 |
-| Bridge deck sections | 380 (75.62 km) |
-| Tunnel sections | 21 (18.29 km) |
-| Grade-separated crossings | 722 |
+| Road sections | 1,437 |
+| Centreline length | 171.69 km |
+| One-way / two-way sections | 1,153 / 284 |
+| Bridge deck sections | 373 (74.85 km) |
+| Tunnel sections | 19 (14.33 km) |
+| Grade-separated crossings | 707 |
 | Building parts | 261 |
 | Park outlines | 145 |
-| Planted trees | 2,434 |
-| Bridge piers | 1,094 |
+| Planted trees | 2,358 |
+| Bridge piers | 1,085 |
+
+The [Hong Kong Island package](HONG_KONG_ISLAND.md) supplies the 40 shared sections around the Western Harbour Crossing. The Kowloon importer joins those sections at 17 points.
 
 A section counts as already present when its route id is in the game, or 85% of its length lies within 6 m of a game road on the same TD level. The extract also follows a few roads out of the three districts, so that they lead somewhere: the Western Harbour Crossing to Connaught Road Central, Kwai Chung Road with Castle Peak Road, and Prince Edward Road East with Chuk Yuen Road.
 
@@ -60,7 +62,7 @@ The game raises Jolt's body limit to 32,768 (`project.godot`) for the added road
 
 ## Rebuild
 
-Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). Bake Sha Tin and Sai Kung first, because these districts join their roads. The importer works offline and takes about three minutes.
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). Bake Sha Tin, Sai Kung and Hong Kong Island first, because these districts join their roads. The importer works offline and takes about three minutes.
 
 ```sh
 python Tools/import_kowloon_districts.py

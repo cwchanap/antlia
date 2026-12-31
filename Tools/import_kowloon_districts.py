@@ -1,6 +1,6 @@
 """Bake the roads and scenery that complete Yau Tsim Mong, Kowloon City and Sham Shui Po, offline.
 
-Bake Sha Tin and Sai Kung first: these districts join their roads.
+Bake Sha Tin, Sai Kung and Hong Kong Island first: these districts join their roads.
 """
 import json
 
@@ -84,10 +84,14 @@ def adjust(net):
 
 def area():
     source = ground.pinned("kowloon-districts-source", SOURCES)
-    source["roads"] = [row for row in source["roads"] if row[0] not in OMITTED]
+    # Both surveys follow the Western Harbour Crossing to its landings.
+    # Use the island profiles for the tunnel and its approach roads on both shores.
+    island = network.baked_roads("hong-kong-island")
+    landing = {i: island[i] for i, *_ in source["roads"] if i in island}
+    source["roads"] = [row for row in source["roads"] if row[0] not in OMITTED and row[0] not in landing]
     for row in source["roads"]:
         row[4] = LEVELS.get(row[0], row[4])
-    return network.Area(source, kept(), start=0, exits=tuple(p for ends in source["beyond"] for p in ends), loose=90, widths=NARROWED, flush=FLUSH,
+    return network.Area(source, kept() | landing, start=0, exits=tuple(p for ends in source["beyond"] for p in ends), loose=90, widths=NARROWED, flush=FLUSH,
                         adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()), closed=CLOSED)
 
 

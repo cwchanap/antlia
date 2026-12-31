@@ -55,7 +55,8 @@ public sealed record VehicleProfile
     public static readonly VehicleProfile Bus=new() {Name="Bus",Modes=DriveModes.Service|DriveModes.FreeDrive,
         Model="bus",Doors=true,Cockpit=true,Body=new(2.48f,4.2f,10.55f),WheelRadius=.54f,
         TopKmh=70,Accel=1.7f,Knee=14.4f,Taper=.5f,Braking=5.5f,Wheelbase=6,PitchSpan=4.5f,
-        Chase=new(0,7.6f,15.8f),LookAhead=5,LookHeight=2.6f,SweepHeight=4.6f,TunnelSweepHeight=3.5f,Eye=new(.73f,2.02f,-4.65f),
+        // Start both camera sweeps below bridge edges, even as the bus enters a covered road.
+        Chase=new(0,7.6f,15.8f),LookAhead=5,LookHeight=2.6f,SweepHeight=3.5f,TunnelSweepHeight=3.5f,Eye=new(.73f,2.02f,-4.65f),
         EnginePitch=.85f,PitchKmh=95};
     public static readonly VehicleProfile Minibus=new() {Name="Minibus",Modes=DriveModes.Service|DriveModes.FreeDrive,
         Model="taxi",Placeholder=true,Paint=new("e9eee4"),TrimAbove=1.685f,Body=new(2,2.6f,7),WheelRadius=.38f,

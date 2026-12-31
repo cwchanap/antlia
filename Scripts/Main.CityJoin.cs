@@ -177,7 +177,7 @@ public partial class Main
     }
 
     // Rebuilds a triangle mesh with the indices an edit returns. Null when the edit keeps every surface.
-    private static ArrayMesh? EditSurfaces(Mesh mesh,Func<SurfaceStreams,int[]?> edit)
+    private static ArrayMesh? EditSurfaces(Mesh mesh,Func<SurfaceStreams,int[]?> edit,bool copyMaterials=true)
     {
         var surfaces=Enumerable.Range(0,mesh.GetSurfaceCount()).Select(i=>mesh.SurfaceGetArrays(i)).ToArray();
         try
@@ -199,6 +199,7 @@ public partial class Main
                 var faces=surfaces[i][(int)Mesh.ArrayType.Index];
                 if(faces.VariantType!=Variant.Type.Nil && faces.AsInt32Array().Length==0)continue;
                 result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,surfaces[i]);
+                if(!copyMaterials)continue;
                 // Passed on without a C# wrapper: a released building chunk disposes the wrapper of a material that
                 // its cached scene still holds, and asking Godot for that wrapper again logs an error.
                 using var material=mesh.Call(Mesh.MethodName.SurfaceGetMaterial,i);
@@ -253,18 +254,40 @@ public partial class Main
         }));
     }
 
+    // The harbour mesh includes narrow slivers between almost coincident corners. When a ramp
+    // cuts through one of them the two long faces must start at exactly the same vertex.
+    private static void WeldHarbourGround(List<Vector3> vertices)
+    {
+        const float weld=.006f;
+        var flat=Enumerable.Range(0,vertices.Count).Where(i=>vertices[i].Y==0).OrderBy(i=>vertices[i].X).ToArray();
+        for(int i=0;i<flat.Length;i++)
+        {
+            var p=vertices[flat[i]];
+            for(int j=i-1;j>=0;j--)
+            {
+                var q=vertices[flat[j]];
+                if(p.X-q.X>weld)break;
+                if(p.DistanceSquaredTo(q)>weld*weld)continue;
+                vertices[flat[i]]=q;
+                break;
+            }
+        }
+    }
+
     // Replaces the faces of a ground mesh for which a function returns other triangles, in plan from the first corner of the face.
     private static void ReplaceFaces(MeshInstance3D node,Func<Vector3[],IEnumerable<Vector2[]>?> replace)
     {
         var added=new List<Vector3>();
         var mesh=EditSurfaces(node.Mesh,surface=>
         {
+            if(node.Name=="HarbourGround")WeldHarbourGround(surface.Vertices);
             var indices=new List<int>(surface.Indices.Length);
             bool changed=false;
             for(int i=0;i<surface.Indices.Length;i+=3)
             {
                 int ia=surface.Indices[i],ib=surface.Indices[i+1],ic=surface.Indices[i+2];
                 Vector3 a=surface.Vertices[ia],b=surface.Vertices[ib],c=surface.Vertices[ic];
+                if(a==b || b==c || c==a){changed=true;continue;}
                 var triangles=replace(new[]{a,b,c});
                 if(triangles==null)
                 {
@@ -381,10 +404,13 @@ public partial class Main
         {
             var origin=new Vector2(face[0].X,face[0].Z);
             var plan=face.Select(p=>new Vector2(p.X,p.Z)-origin).ToList();
+            var bounds=new Rect2(origin,Vector2.Zero).Expand(origin+plan[1]).Expand(origin+plan[2]);
             if(PlanArea(plan)<0)plan.Reverse();
             var pieces=new List<List<Vector2>> {plan};
             foreach(var cell in cells)
             {
+                if(cell[2].X<=bounds.Position.X || cell[0].X>=bounds.End.X ||
+                   cell[2].Y<=bounds.Position.Y || cell[0].Y>=bounds.End.Y)continue;
                 var next=new List<List<Vector2>>();
                 foreach(var piece in pieces)
                 {
@@ -502,7 +528,11 @@ public partial class Main
                 // A sample on a shared edge belongs to both faces or neither.
                 bool OnEdge(Vector2[] t)=>Enumerable.Range(0,3).Any(i=>Geometry2D.GetClosestPointToSegment(p,t[i],t[(i+1)%3]).DistanceSquaredTo(p)<4e-6f);
                 if(before.Concat(after).Any(OnEdge))continue;
-                int Count(List<Vector2[]> faces)=>faces.Count(t=>Geometry2D.PointIsInsideTriangle(p,t[0],t[1],t[2]));
+                // Millimetre-wide triangles in the original harbour mesh lose precision when
+                // Godot takes cross products against points several kilometres away.
+                int Count(List<Vector2[]> faces)=>faces.Count(t=>
+                    new Rect2(t[0],Vector2.Zero).Expand(t[1]).Expand(t[2]).HasPoint(p) &&
+                    Geometry2D.PointIsInsideTriangle(p,t[0],t[1],t[2]));
                 int expected=Open(p)?0:Count(before),found=Count(after);
                 Check(found==expected,$"Ground opening leaves {found} faces instead of {expected} at {p}");
                 if(!Open(p)){openSamples++;continue;}

@@ -21,7 +21,8 @@ void fragment() {
     float dash = 1.0-smoothstep(1.15, 1.24, abs(mod(UV.y,6.0)-3.0));
     float margin = abs(abs(UV.x)-UV2.x+0.47);
     float edge = 1.0-smoothstep(0.072-filter_width, 0.072+filter_width, margin);
-    float paint = max(edge,line*dash)*smoothstep(4.8,5.0,UV2.y);
+    // The smallest local streets have room for a single travelling lane.
+    float paint = max(edge,line*dash*step(2.7,UV2.x))*smoothstep(4.8,5.0,UV2.y);
     ALBEDO = mix(base, vec3(0.83,0.81,0.71), paint*(1.0-smoothstep(0.12,0.6,filter_width)));
     ROUGHNESS = 0.94;
 }

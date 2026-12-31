@@ -40,13 +40,13 @@ public sealed class RoutePath
     private readonly List<(Vector3 Centre, Vector3 Right)> _smooth = new();
     private const float SmoothStep = 2.5f;
 
-    public void Smooth()
+    public void Smooth(List<(float At, float Limit)> kerbTurns)
     {
         _smooth.Clear();
         var centres = new List<Vector3>();
         for (float d = 0; d <= Length + SmoothStep; d += SmoothStep)
             centres.Add((Raw(d - 8) + Raw(d - 4) + Raw(d) + Raw(d + 4) + Raw(d + 8)) / 5);
-        Ease(centres);
+        Ease(centres, kerbTurns);
         for (int i = 0; i < centres.Count; i++)
         {
             var chord = centres[Math.Min(i + 4, centres.Count - 1)] - centres[Math.Max(i - 4, 0)];
@@ -55,9 +55,10 @@ public sealed class RoutePath
     }
 
     // Averaging still leaves junction corners tighter than a bus can turn: ease them out to a 12 m radius.
-    private static void Ease(List<Vector3> centres)
+    private static void Ease(List<Vector3> centres, List<(float At, float Limit)> kerbTurns)
     {
         const float radius = 12;
+        var averaged = centres.ToArray();
         for (int pass = 0, moved = 1; moved > 0 && pass < 500; pass++)
         {
             moved = 0;
@@ -72,6 +73,31 @@ public sealed class RoutePath
                 centres[i] = middle;
                 moved++;
             }
+        }
+
+        // If easing cuts more than a turning diameter from a bend, it can
+        // skip a whole loop. Keep the averaged line between its fixed ends.
+        int start = 0;
+        float saved = 0, shift = 0;
+        for (int i = 1; i < centres.Count; i++)
+        {
+            saved += averaged[i].DistanceTo(averaged[i - 1]) - centres[i].DistanceTo(centres[i - 1]);
+            shift = Mathf.Max(shift, centres[i].DistanceTo(averaged[i]));
+            if (centres[i] != averaged[i]) continue;
+            if (saved > 2 * radius)
+                for (int j = start + 1; j < i; j++) centres[j] = averaged[j];
+            else
+            {
+                // Scale the whole bend together so its ends still meet smoothly.
+                foreach (var (at, limit) in kerbTurns)
+                {
+                    if (at < start * SmoothStep || at >= i * SmoothStep || shift <= limit) continue;
+                    float blend = 1 - limit / shift;
+                    for (int j = start + 1; j < i; j++) centres[j] = centres[j].Lerp(averaged[j], blend);
+                }
+            }
+            saved = shift = 0;
+            start = i;
         }
     }
 

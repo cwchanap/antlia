@@ -12,6 +12,7 @@ public partial class Main
     public Vector2[] KowloonWestLand = Array.Empty<Vector2>();
     public Vector2[] IslandLand = Array.Empty<Vector2>();
     private Vector2[] _kwunTongTownLand=Array.Empty<Vector2>();
+    private MeshInstance3D? _harbourWater;
     public readonly List<Vector2[]> KowloonCoastline = new();
     public readonly List<Vector2[]> IslandCoastline = new();
     private readonly List<Vector2[]> _kowloonBoundary = new();
@@ -188,6 +189,8 @@ public partial class Main
         foreach(var mesh in _harbour.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
             string name=mesh.Name;
+            // The former map edge ran across the streets at Sheung Wan, Tin Hau and Happy Valley.
+            if(HasHongKongIsland && name=="IslandBoundary"){mesh.Visible=false;continue;}
             bool deckRail=name.StartsWith("DeckRail",StringComparison.Ordinal);
             // Render layer 2 receives tunnel lamps/ambient, never direct sunlight past the shadow range.
             if((!name.StartsWith("Exterior") && _tubeIds.Any(id=>name.EndsWith("_"+id))) || IsKowloonAreaInteriorMesh(name))mesh.Layers=2;
@@ -201,8 +204,9 @@ public partial class Main
             if(name=="HarbourGround")ground=mesh;
             if(name=="KowloonBoundary")mesh.Mesh=BuildKowloonBoundaryMesh();
             if(name is "HarbourGround" or "KowloonAreaGround")OpenGround(mesh);
-            // The district ground lies at the backdrop's height, so the two would flicker.
-            if(name=="KwunTongTownBackdrop")CutBackdrop(mesh);
+            // The district draws its own land and water. The old sea at -2 m would
+            // run across the open approaches to the two new harbour tunnels.
+            if(name is "KwunTongTownBackdrop" or "HarbourWater")CutBackdrop(mesh);
             if(name=="KowloonAreaGround")
             {
                 if(!_hasKowloonAreaTerrain || _kowloonAreaGround!=null || mesh.Mesh==null)
@@ -213,7 +217,11 @@ public partial class Main
                 throw new Exception("Kowloon area structure mesh has no geometry: "+name);
             RegisterKowloonAreaCoveredApron(name,mesh);
             if(name=="RoadSurface")mesh.Visible=false;
-            if(name=="HarbourWater")mesh.MaterialOverride=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-water.gdshader")};
+            if(name=="HarbourWater")
+            {
+                _harbourWater=mesh;
+                mesh.MaterialOverride=new ShaderMaterial {Shader=GD.Load<Shader>("res://Assets/Materials/harbour-water.gdshader")};
+            }
             if(name.StartsWith("Paint") && mesh.Layers==1)mesh.MaterialOverride=_harbourPaint;
             if(deckRail)mesh.MaterialOverride=deckRailMaterial;
             else if(name.StartsWith("Exterior") || name.StartsWith("Portal") || name.StartsWith("Deck") || name.EndsWith("Seawall") || name.EndsWith("Boundary"))mesh.MaterialOverride=exterior;
@@ -844,6 +852,9 @@ public partial class Main
         UpdateBusLamps();
         uint layer=InsideTunnel(Bus.Position+Vector3.Up*2)?2u:1u;
         foreach(var mesh in _vehicleMeshes)if(mesh.Layers!=layer)mesh.Layers=layer;
+        // The flat sea crosses the upper part of the old Cross-Harbour Tunnel
+        // near its island portal. It can appear between the chase camera and bus.
+        if(_harbourWater!=null)_harbourWater.Visible=layer==1 || Camera.GlobalPosition.Y>=0;
         UpdateKowloonAreaCameraFog();
     }
 
@@ -926,7 +937,8 @@ public partial class Main
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             >=ShaTinCentreIndex and <=DistrictLoopIndex=>HasShaTinDistrict,
             >=TseungKwanOIndex and <=PakShaWanIndex=>HasSaiKung,
-            >=TaiPoMarketIndex and <=LastDistrictIndex=>HasTaiPo,
+            >=KennedyTownIndex and <=ShekOIndex=>HasHongKongIsland,
+            >=TaiPoMarketIndex and <=PakShekKokIndex=>HasTaiPo,
             SunTinWaiIndex=>_harbourRoutes[route].Name==SunTinWaiName,
             ShaTinDriveIndex=>HasShaTinRoads && _harbourRoutes[route].Name==ShaTinDriveName,
             >=WestKowloonInfillIndex=>HasKowloonInfillDrive(route),
@@ -1021,9 +1033,14 @@ public partial class Main
             if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y)>.05f)
                 failures.Add($"Tunnel entrance has a ground / floor gap at {p}");
         }
-        foreach(var p in new[]{new Vector3(508.0855f,7,1592.6369f),new Vector3(-1335.3376f,2.6915f,-3122.6752f),
+        // The Tonnochy Road deck meets the slip road to Harbour Road at 4.98 m.
+        foreach(var p in new[]{new Vector3(508.0855f,4.98f,1592.6369f),new Vector3(-1335.3376f,2.6915f,-3122.6752f),
             new Vector3(-1531.085f,7,-2965.6006f),new Vector3(-1493.0382f,7,-2905.7468f),
-            new Vector3(-1472.9465f,7,-3006.0779f),new Vector3(-1540.3047f,6.8878f,-2951.683f)})
+            new Vector3(-1472.9465f,7,-3006.0779f),new Vector3(-1540.3047f,6.8878f,-2951.683f),
+            // A bus on route 1 at the Fung Mo Street fork, then both legs of 211 at Ma Chai Hang.
+            new Vector3(1751.284f,7,-5066.916f),new Vector3(1736.158f,3.313f,-5388.129f),
+            new Vector3(1742.792f,3.313f,-5361.101f),new Vector3(1759.046f,3.313f,-5372.692f),
+            new Vector3(1747.825f,3.313f,-5368.541f),new Vector3(1725.701f,3.312f,-5373.04f)})
         {
             using var ray=PhysicsRayQueryParameters3D.Create(p+Vector3.Up*.2f,p+Vector3.Down*.2f,1);
             var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
@@ -1085,7 +1102,7 @@ public partial class Main
             finally { _buildingStreamingCheck=priorStreamingCheck; }
         }
         if(failures.Count>0)throw new Exception(string.Join("; ",failures));
-        GD.Print($"ANTILA_GOVERNMENT_MAP_OK: six grade-separated crossings retain lower roads; Two IFC roof restored; Hong Chong carriageway supported; 2 regional roof seams level; 4 tunnel entrances supported; 6 raised joins supported; 4 island land / sea and {walls} seawall probes");
+        GD.Print($"ANTILA_GOVERNMENT_MAP_OK: six grade-separated crossings retain lower roads; Two IFC roof restored; Hong Chong carriageway supported; 2 regional roof seams level; 4 tunnel entrances supported; 12 raised joins supported; 4 island land / sea and {walls} seawall probes");
     }
 
     private int CheckRouteSupport(List<Vector3> route,string name)
@@ -1501,7 +1518,7 @@ public partial class Main
 
     private async Task CheckHarbourDrives(int? driveIndex=null,
         IReadOnlyDictionary<string,(string[] SourceIds,float LaneSide,List<Vector3>? Guide)>? signedDrives=null,
-        bool checkShaTinChassis=false,Action<int>? checkRide=null,Func<List<Vector3>,TestDriver>? driverFor=null)
+        bool checkShaTinChassis=false,Action<int>? checkRide=null,Func<List<Vector3>,float,TestDriver>? driverFor=null)
     {
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         SetPhysicsProcess(false);HarbourDrive=true;Bus.AutomaticTest=true;Engine.TimeScale=4;
@@ -1601,7 +1618,6 @@ public partial class Main
             // The short crest transitions need the same physics step used during play. A drive that checks its wheels in
             // every step takes steps of twice that length.
             Engine.TimeScale=checkCrossingChassis?1:checkRide!=null?2:4;
-            var driver=driverFor?.Invoke(path);
             var crossingAprons=checkCrossingChassis?_kowloonAreaTrimmedSegments
                 .Where(entry=>signedIds!.Contains(entry.Key.Id) && _chingCheungModelJunctions.Contains(entry.Value.Name))
                 .Select(entry=>entry.Value.Name).ToHashSet(StringComparer.Ordinal):null;
@@ -1612,6 +1628,16 @@ public partial class Main
             (float Width,bool Elevated) LaneInfo(Vector3 p)
                 =>routeLaneData!=null && routeLaneData.TryGetValue(p,out var routeInfo)?routeInfo:
                     pointLaneData.TryGetValue(p,out var pointInfo)?pointInfo:(12,false);
+            float LaneWidth(Vector3 p){var lane=LaneInfo(p);return BusLaneCenterOffset(lane.Width,lane.Elevated);}
+            // Start centred on a narrow local street, with enough road behind the rear axle at a dead end.
+            bool narrowStart=driverFor!=null && !district && LaneInfo(path[0]).Width<HillLaneWidth;
+            if(narrowStart)
+            {
+                path=path.Skip(2).ToList();
+                f=(path[1]-path[0]).Normalized();
+            }
+            // Centre the bus on single-lane streets where the usual 1 m left offset won't fit.
+            var driver=driverFor?.Invoke(path,path.Any(p=>LaneWidth(p)<1)?0:1);
             var lanes=signedDrives!=null?DriveLanes(signedDrives[route.Name].SourceIds,side):new();
             var eased=Array.Empty<float>();
             float Aside(int point,float side)
@@ -1631,7 +1657,7 @@ public partial class Main
                 for(int point=ease.Length-2;point>=0;point--)Follow(point,point+1);
                 eased=ease.Select(offset=>way*offset).ToArray();
             }
-            var launchPosition=path[0]+f.Cross(Vector3.Up)*Aside(0,side);
+            var launchPosition=narrowStart?path[0]:path[0]+f.Cross(Vector3.Up)*Aside(0,side);
             Bus.ResetAt(launchPosition,Mathf.Atan2(-f.X,-f.Z));
             int peakRoadBodies=CheckDriveRoadWindow();
             Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;

@@ -119,9 +119,11 @@ public partial class Main
         using var east=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sai-kung-scenery.json"));
         using var north=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/tai-po-scenery.json"));
         using var kowloon=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{KowloonDistricts}-scenery.json"));
+        using var island=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/hong-kong-island-scenery.json"));
+        LoadIslandStreetDetails(island.RootElement);
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
-        BuildShaTinTerrain();
+        var cuts=BuildShaTinTerrain();
         BuildKowloonAreaWayfinding(); // before the street lights and trees, which keep out of the view of a sign
         BuildDistrictRoads();
         BuildShaTinLandscape();
@@ -131,10 +133,11 @@ public partial class Main
         using var extension=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/sun-tin-wai.json"));
         var sunTinWai=extension.RootElement;
         BuildSunTinWai(sunTinWai.GetProperty("buildings"),sunTinWai.GetProperty("trees"));
-        BuildDistrictScenery(district.RootElement,"Sha Tin");
-        BuildDistrictScenery(east.RootElement,"Sai Kung");
-        BuildDistrictScenery(north.RootElement,"Tai Po");
-        BuildDistrictScenery(kowloon.RootElement,"Kowloon",flatCity:true);
+        BuildDistrictScenery(district.RootElement,"Sha Tin",cuts);
+        BuildDistrictScenery(east.RootElement,"Sai Kung",cuts);
+        BuildDistrictScenery(island.RootElement,"Hong Kong Island",cuts);
+        BuildDistrictScenery(north.RootElement,"Tai Po",cuts);
+        BuildDistrictScenery(kowloon.RootElement,"Kowloon",cuts,flatCity:true);
         BuildTownFootbridges();
         BuildCrossBayLink();
     }
@@ -213,7 +216,7 @@ public partial class Main
         }
     }
 
-    private void BuildShaTinTerrain()
+    private List<BoreCut> BuildShaTinTerrain()
     {
         var grid=_builtGround!;
         int columns=grid.Columns,rows=grid.Rows;
@@ -414,6 +417,7 @@ public partial class Main
             faces+=indices.Count/3;
         }
         GD.Print($"ANTILA_SHA_TIN_TERRAIN: {columns}×{rows} district lattice, {faces} ground faces in {body.GetChildCount()} chunks, {openings} road-cut triangles, peak {heights.Max():0.0} m");
+        return cuts;
     }
 
     // True away from every road, whose ground is refined, cut or lowered.

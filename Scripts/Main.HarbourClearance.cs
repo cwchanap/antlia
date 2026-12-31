@@ -44,15 +44,19 @@ public partial class Main
 
     // The surface atlas covers the original ground footprint. A deck eased
     // to meet that ground still has its own road, paint and collision mesh.
-    private readonly Dictionary<int,List<Vector3>> _rampGroundAlignments=new();
+    private readonly Dictionary<int,(float Width,List<Vector3> Points)> _rampGroundAlignments=new();
 
     private void FitHarbourRamp(string id,Func<Vector3,Vector3> fit)
     {
+        _rampFits.Add((id,fit));
+        FitHarbourPath(id,HarbourRoads[_harbourRoadIndex[id]].Points.ToDictionary(p=>p,fit));
+    }
+
+    private void FitHarbourPath(string id,Dictionary<Vector3,Vector3> fitted)
+    {
         int index=_harbourRoadIndex[id];
         var points=HarbourRoads[index].Points;
-        _rampGroundAlignments.Add(index,new(points));
-        var fitted=points.ToDictionary(p=>p,fit);
-        _rampFits.Add((id,fit));
+        _rampGroundAlignments.Add(index,(HarbourRoads[index].Width,new(points)));
         for(int i=0;i<points.Count;i++)points[i]=fitted[points[i]];
         for(int route=0;route<_harbourRouteSources.Count;route++)
         {
@@ -60,6 +64,31 @@ public partial class Main
             var path=_harbourRoutes[route].Points;
             for(int j=0;j<path.Count;j++)if(fitted.TryGetValue(path[j],out var at))path[j]=at;
         }
+    }
+
+    // Harbour Drive and Marsh Road meet existing deck strips. Move each cross-section by
+    // the change in centreline height, including its paint, fascia and collision.
+    private void FitHarbourProfile(string id,float[] heights)
+    {
+        var line=HarbourRoads[_harbourRoadIndex[id]].Points;
+        if(heights.Length!=line.Count)throw new InvalidOperationException("Stale Harbour Road profile "+id);
+        var plan=line.Select(p=>new Vector2(p.X,p.Z)).ToArray();
+        var change=line.Select((p,i)=>heights[i]-p.Y).ToArray();
+        FitHarbourRamp(id,p=>
+        {
+            var at=new Vector2(p.X,p.Z);
+            float best=float.PositiveInfinity,shift=0;
+            for(int i=1;i<plan.Length;i++)
+            {
+                var span=plan[i]-plan[i-1];
+                float t=Mathf.Clamp(span.Dot(at-plan[i-1])/span.LengthSquared(),0,1);
+                float distance=at.DistanceSquaredTo(plan[i-1]+span*t);
+                if(distance>=best)continue;
+                best=distance;
+                shift=Mathf.Lerp(change[i-1],change[i],t);
+            }
+            return p+Vector3.Up*shift;
+        });
     }
 
     // Fit the route geometry for previews now. Apply the same transforms to the GLB at first drive.
@@ -98,8 +127,43 @@ public partial class Main
         EaseMerge("TD_103877",false,26,53);
     }
 
+    // The imported flyovers have separate surfaces, soffits and sides. Extend all
+    // four together before collision is built. The running lanes and paint stay put.
+    private void FitBusShoulders()
+    {
+        void Shoulder(string id,Func<Vector3,Vector3> fit)
+        {
+            foreach(string part in new[]{"Road","DeckSoffit","DeckLeft","DeckRight"})
+                FitHarbourStrip(_harbour.GetNode<MeshInstance3D>(part+"_"+id),fit);
+        }
+
+        // Route 1 crosses the narrow west seam at the Fung Mo Street fork.
+        Shoulder("TD_102579",p=>p.X<1752?p+Vector3.Left*.85f:p);
+        // Route 211 uses different exits from the Ma Chai Hang roundabout on each leg.
+        foreach(string id in new[]{"TD_102668","TD_102658","TD_102663","TD_102601","TD_103804","TD_102667"})
+        {
+            var line=HarbourRoads[_harbourRoadIndex[id]].Points.Select(p=>new Vector2(p.X,p.Z)).ToArray();
+            Shoulder(id,p=>
+            {
+                var at=new Vector2(p.X,p.Z);
+                float extra=1.15f*(1-Mathf.SmoothStep(19,34,at.DistanceTo(new(1744.5f,-5375.5f))));
+                if(extra==0)return p;
+                var nearest=line[0];
+                for(int i=1;i<line.Length;i++)
+                {
+                    var q=Geometry2D.GetClosestPointToSegment(at,line[i-1],line[i]);
+                    if(q.DistanceSquaredTo(at)<nearest.DistanceSquaredTo(at))nearest=q;
+                }
+                var offset=(at-nearest).Normalized()*extra;
+                return p+new Vector3(offset.X,0,offset.Y);
+            });
+        }
+    }
+
     private void FitHarbourJunctions()
     {
+        foreach(string id in _districtApproaches)
+            if(_harbour.GetNodeOrNull<MeshInstance3D>("Paint_"+id) is { } paint)paint.Visible=false;
         foreach(var (id,fit) in _rampFits)
         foreach(string strip in new[]{"Road","DeckSoffit","DeckLeft","DeckRight","DeckRailLeft","DeckRailRight","Paint"})
         {
@@ -110,6 +174,7 @@ public partial class Main
                 throw new InvalidOperationException("Missing ramp strip: "+strip+"_"+id);
         }
         _rampFits.Clear();
+        FitBusShoulders();
         if(!_kowloonAreaUnderpassIds.Contains("TD_260964"))return;
         // Set back the inside corner of the depressed junction along the eastern arm.
         // Move both ends of the vertical wall and the adjoining floor seams together.
@@ -203,7 +268,8 @@ public partial class Main
     // this way. A wall, building or overpass must still fail the scan.
     private static bool IsClearanceSupport(string name)
         =>name=="HarbourGround" || name.StartsWith("Road_",StringComparison.Ordinal) ||
-          name.StartsWith("CoveredRoad_",StringComparison.Ordinal);
+          name.StartsWith("CoveredRoad_",StringComparison.Ordinal) ||
+          name.StartsWith("DistrictRoad_",StringComparison.Ordinal);
 
     // A new district ramp may stand in one lane of a street, where a bus following the street can still get past:
     // at one offset across it, with nothing higher than a lip anywhere along the bus's length. A street that bends

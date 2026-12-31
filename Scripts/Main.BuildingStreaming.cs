@@ -107,14 +107,10 @@ public partial class Main
             // Godot's glTF importer replaces Blender's .001 suffix separator with an underscore.
             chunk.Proxy=cells[row.GetProperty("proxy_name").GetString()!.Replace('.','_')];
             SeatShaTinBuildingMesh(chunk.Id,chunk.Proxy);
-            CutBuildingPassages(chunk.Proxy); // before compaction: a cut proxy keeps its own shading
-            // Godot already welded the corners of these flat, untextured buildings for
-            // shadow rendering. Reuse that geometry and derive each face normal in the shader.
-            // Adjusted ridge meshes have no matching shadow mesh and keep their original shading.
-            if(chunk.Proxy.Mesh is ArrayMesh {ShadowMesh: ArrayMesh compact} original &&
-                original.GetSurfaceCount()==1 && compact.GetSurfaceCount()==1 &&
-                original.SurfaceGetMaterial(0) is StandardMaterial3D {ResourceName:"Proxy neutral concrete",AlbedoTexture:null} material &&
-                original.SurfaceGetArrayIndexLen(0)>0 && original.SurfaceGetArrayIndexLen(0)==compact.SurfaceGetArrayIndexLen(0))
+            CutBuildingPassages(chunk.Proxy);
+            // Raised hillside lots keep their own geometry but share the same skyline shading as the flat city.
+            if(chunk.Proxy.Mesh is ArrayMesh original && original.GetSurfaceCount()==1 &&
+                original.SurfaceGetMaterial(0) is StandardMaterial3D {ResourceName:"Proxy neutral concrete",AlbedoTexture:null} material)
             {
                 var key=(material.AlbedoColor,material.Roughness);
                 if(!skylineMaterials.TryGetValue(key,out var skyline))
@@ -123,11 +119,16 @@ public partial class Main
                     skyline.SetShaderParameter("concrete",material.AlbedoColor);
                     skyline.SetShaderParameter("roughness",material.Roughness);
                 }
-                verticesSaved+=original.SurfaceGetArrayLen(0)-compact.SurfaceGetArrayLen(0);
                 chunk.Proxy.MaterialOverride=skyline;
-                chunk.Proxy.Mesh=compact;
-                original.Dispose();
-                compacted++;
+                // Where Godot already welded a matching shadow mesh, use its shared corners for drawing too.
+                if(original.ShadowMesh is ArrayMesh compact && compact.GetSurfaceCount()==1 &&
+                    original.SurfaceGetArrayIndexLen(0)>0 && original.SurfaceGetArrayIndexLen(0)==compact.SurfaceGetArrayIndexLen(0))
+                {
+                    verticesSaved+=original.SurfaceGetArrayLen(0)-compact.SurfaceGetArrayLen(0);
+                    chunk.Proxy.Mesh=compact;
+                    original.Dispose();
+                    compacted++;
+                }
             }
             _buildingChunks.Add(chunk);
         }
@@ -147,10 +148,11 @@ public partial class Main
         _buildingVertices+=chunk.Vertices;
         foreach(var mesh in model.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
-            SeatShaTinBuildingMesh(chunk.Id,mesh);
+            bool collision=mesh.Name.ToString().StartsWith("Collision");
+            SeatShaTinBuildingMesh(chunk.Id,mesh,collision);
             CutBuildingPassages(mesh);
             var geometry=mesh.Mesh;
-            if(mesh.Name.ToString().StartsWith("Collision"))
+            if(collision)
             {
                 mesh.Visible=false;
                 if(geometry.GetSurfaceCount()>0)

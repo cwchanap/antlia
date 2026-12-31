@@ -218,6 +218,10 @@ public partial class Main
                 }
             }
         }
+        // On the tight Kennedy Road ramp the outside edge dips between the
+        // cross-sections above the lower access lane. Keep the soffit clear there.
+        if(strip.Id=="TD_2316")
+            for(int i=8;i<=10;i++)depth[i]=.025f;
         // Thin the neighbouring points too, so that whole spans stay clear.
         for(int i=0;i<points.Count;i++)
             strip.Depth[i]=Mathf.Min(depth[i],Mathf.Min(depth[Math.Max(0,i-1)],depth[Math.Min(points.Count-1,i+1)]));
@@ -512,7 +516,7 @@ public partial class Main
         var color=new Color("9b9c95");
         for(int k=0;k<_districtWalls.Count;k++)
         {
-            var line=_districtWalls[k];
+            var (line,top)=_districtWalls[k];
             bool closed=new Vector2(line[0].X-line[^1].X,line[0].Z-line[^1].Z).Length()<.1f;
             // Mitred half thickness at each point.
             var offsets=new Vector3[line.Length];
@@ -526,7 +530,7 @@ public partial class Main
             }
             using var surface=new SurfaceTool();
             surface.Begin(Mesh.PrimitiveType.Triangles);
-            Vector3 Top(Vector3 p)=>new(p.X,ShaTinWallTop,p.Z);
+            Vector3 Top(Vector3 p)=>new(p.X,top,p.Z);
             void End(int i)=>StreetQuad(surface,line[i]-offsets[i],line[i]+offsets[i],Top(line[i]-offsets[i]),Top(line[i]+offsets[i]),color);
             for(int i=1;i<line.Length;i++)
             {
