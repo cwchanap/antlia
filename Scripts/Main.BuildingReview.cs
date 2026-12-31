@@ -177,7 +177,7 @@ public partial class Main
             {
                 if(PrepareBuildingProbe(lot.Center))await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 float roof=lot.Height+ShaTinBuildingBase(new(lot.Center.X,lot.Center.Z));
-                using var ray=PhysicsRayQueryParameters3D.Create(lot.Center+Vector3.Up*(roof+2),lot.Center+Vector3.Up*(roof-1),1);
+                using var ray=PhysicsRayQueryParameters3D.Create(lot.Center+Vector3.Up*(roof+.4f),lot.Center+Vector3.Up*(roof-.1f),1);
                 var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
                 if(hit.Count==0 || Mathf.Abs(hit["position"].AsVector3().Y-roof)>.05f)
                 {

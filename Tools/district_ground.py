@@ -33,6 +33,10 @@ SOURCES = {
     "district-elevation-source": "1ac8e5d3e51124c52d00cc60158fc80dfc1839a653fde7bf55ad1217cad6c2e0",
     "district-landscape-source": "bb0817269c64deb02a25a300d57810b6fb25f290e21bf176409374c43554206b",
 }
+ISLAND_SOURCES = {
+    "hong-kong-island-landscape-source": "206768e9e07c6f353f6f1ce1340a53283b6d797a3d4222a4ca998798798112cf",
+    "hong-kong-island-elevation-source": "116cd30bcdd341bb902d76d146ba2ed3aa6422e25f6cbc992ba0840f8b1b7f44",
+}
 # Roads that climb out of the flat city, with the share of the surveyed relief they can reach by each point.
 # The hills beside them rise at the same rate, so that they need no canyons or viaducts.
 CLIMB_REACH = 750  # metres from a climb where the hills are back to their usual share
@@ -58,6 +62,13 @@ CLIMBS = [
     [(5837, -3233, 0), (5954, -3194, .14), (6044, -3077, .26), (6134, -2957, .38), (6226, -2844, .49), (6334, -2742, .58),
      (6438, -2634, .66), (6718, -2606, .75), (7003, -2671, .8), (7210, -2871, .93), (7350, -2891, 1)],
 ]
+
+
+@cache
+def island_frame():
+    """Follow open water between the existing terrain, Victoria Harbour and Hong Kong Island, on grid lines."""
+    return sh.union_all([sh.box(-6976, 320, 5760, 12032), sh.box(1952, -128, 5760, 640),
+                         sh.box(5760, 1120, 9312, 12032), sh.box(9312, 4096, 10112, 12032)])
 
 
 def read(name):
@@ -105,7 +116,7 @@ def polygons(rows):
 
 
 @cache
-def landscape():
+def mainland():
     return pinned("district-landscape-source", SOURCES)
 
 
@@ -116,9 +127,32 @@ def surveyed(bounds):
 
 
 @cache
+def island():
+    return pinned("hong-kong-island-landscape-source", ISLAND_SOURCES)
+
+
+@cache
+def island_extension():
+    # The Central–Causeway Bay waterfront already has water and a seawall. Keep the harbour at its own level.
+    return island_frame().difference(sh.box(-2400, -256, 2048, 1664))
+
+
+@cache
+def survey_frame():
+    north = surveyed(mainland()["metadata"]["bounds_m"])
+    return north.union(island_extension())
+
+
+@cache
+def landscape():
+    return dict(metadata=dict(bounds_m=list(map(int, survey_frame().bounds))),
+                **{k: mainland()[k]+island()[k] for k in ("reservoirs", "parks", "footbridges")})
+
+
+@cache
 def sea():
     """Open sea, bays and the Shing Mun River Channel."""
-    return polygons(landscape()["water"])
+    return polygons(mainland()["water"]).union(polygons(island()["water"]).intersection(island_extension()))
 
 
 @cache
@@ -138,6 +172,7 @@ def buildings():
                        for b in json.loads(path.read_bytes())["buildings"]])
 
 
+@cache
 def lattice():
     x0, z0, x1, z1 = landscape()["metadata"]["bounds_m"]
     z, x = np.mgrid[z0:z1+1:STEP, x0:x1+1:STEP]
@@ -156,17 +191,20 @@ def height_at(points, heights):
     return np.where(u+v <= 1, a+(b-a)*u+(c-a)*v, d+(c-d)*(1-u)+(b-d)*(1-v))
 
 
-@cache
-def survey():
-    """Surveyed heights in metres above Principal Datum, exact on the first Lion Rock grid."""
-    x, z = lattice()
-    e, n, height = np.asarray(pinned("district-elevation-source", SOURCES)["controls"]).T/10
+def controls_for(name, sources):
+    e, n, height = np.asarray(pinned(name, sources)["controls"]).T/10
     controls = np.column_stack(local(Transformer.from_crs(2326, 4326, always_xy=True).transform(e+830000, n+810000)))
     # A handful of spot heights are misprints, tens of metres away from every contour around them.
     distance, around = cKDTree(controls).query(controls, k=9)
     sound = np.abs(height - np.median(height[around[:, 1:]], axis=1)) < np.maximum(25, 1.6*distance[:, 1:].mean(axis=1))
-    misprints = controls[~sound]
-    controls, height = controls[sound], height[sound]
+    return controls[sound], height[sound], controls[~sound]
+
+
+@cache
+def survey():
+    """Interpolate each side of the harbour separately, so a new survey never shifts an existing road."""
+    x, z = lattice()
+    controls, height, misprints = controls_for("district-elevation-source", SOURCES)
     ridge = read("sha-tin-terrain")
     retained = np.array(ridge["north_context"]["heights"] + ridge["heights"]).reshape(-1, ridge["columns"])
     column = int(ridge["origin"][0] - x[0, 0])//STEP
@@ -183,6 +221,9 @@ def survey():
     # The first grid was drawn with those misprints.
     spoiled = sh.dwithin(sh.multipoints(misprints), sh.points(x[inside], z[inside]), 2*STEP)
     result[inside] = np.where(spoiled, result[inside], retained)
+    south = sh.intersects_xy(island_extension(), x, z)
+    controls, height, _ = controls_for("hong-kong-island-elevation-source", ISLAND_SOURCES)
+    result[south] = LinearNDInterpolator(controls, height, fill_value=0)(x[south], z[south])
     if result.min() < -40 or result.max() > 1000:
         raise ValueError("Unexpected elevation in the district survey")
     return result
@@ -238,7 +279,19 @@ def relief_weight(x, z):
 @cache
 def weights():
     x, z = lattice()
-    weight = relief_weight(x.ravel(), z.ravel()).reshape(x.shape)
+    west, north, east, bottom = mainland()["metadata"]["bounds_m"]
+    old = (x >= west) & (z <= bottom)
+    weight = np.zeros_like(x)
+    weight[old] = relief_weight(x[old], z[old])
+    # Any active corner draws its whole cell. Keep the outside corners off so that the last
+    # cell ends at the waterline cut, without a strip of dry land across Victoria Harbour.
+    south = sh.contains_xy(island_extension(), x, z)
+    # The last retained streets below Lugard Road stop well short of the old rectangular limit.
+    # Let the Peak rise behind the real streets so that the ridge does not dip at the former boundary.
+    roads = sh.STRtree([LineString([(x, z) for x, _, z in r["points"]]) for r in read("cross-harbour-runtime")["roads"]
+                        if max(p[2] for p in r["points"]) > 350])
+    _, distance = roads.query_nearest(sh.points(x[south], z[south]), return_distance=True, all_matches=False)
+    weight[south] = np.maximum(1e-6, feather((distance-56)/530))
     # Leave out the knolls that the streets cut off from the hills.
     parts, _ = label(weight > 0, np.ones((3, 3)))
     weight[np.isin(parts, np.flatnonzero(np.bincount(parts.ravel()) < 400))] = 0
@@ -249,8 +302,10 @@ def weights():
 def relief():
     """Surveyed hills eased down to the city and to the edge of the map. The scale matches the original Lion Rock terrain."""
     x, z = lattice()
+    west, north, east, south = mainland()["metadata"]["bounds_m"]
     notch = np.hypot(np.maximum(0, x-NOTCH[0]), np.maximum(0, NOTCH[1]-z))
-    rim = np.minimum.reduce((x-x[0, 0], x[0, -1]-x, z-z[0, 0], z[-1, 0]-z, notch))
+    rim = np.minimum.reduce((x-west, east-x, z-north, south-z, notch))
+    rim[sh.intersects_xy(island_extension(), x, z)] = RIM
     # The hills start just below the city, and elsewhere at the level of the coast.
     city = sh.dwithin(city_ground(), sh.points(x, z), 2*STEP)
     base = np.where(city | (weights() == 0), UNDER_CITY, .04)

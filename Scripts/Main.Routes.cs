@@ -36,17 +36,19 @@ public sealed class ServiceRoute
     // How far left of the bay the queue waits. Without clear pavement it stays on the kerb edge.
     public float QueueOffset(int stop)=>Sites[stop].Clear?Sites[stop].Pole?3.3f:3.8f:2.8f;
 
-    // Bays draw the bus from its running lane to the kerb over the approach, then back after departure.
+    // Follow the kerb around the bend into a stop. The absolute lane at the bay
+    // can lie several metres off the carriageway farther along the approach.
+    public const float BayOffset=.4f;
     public float LaneAt(float distance)
     {
-        float lane=Path.BaseLane(distance);
+        float pull=0;
         foreach(var stop in Stops)
         {
             float d=distance-stop.Distance;
-            float weight=d< -60 || d>45?0:d< -12?Mathf.SmoothStep(-60,-12,d):d>10?1-Mathf.SmoothStep(10,45,d):1;
-            lane=Mathf.Lerp(lane,stop.Lane,weight);
+            if(d< -60 || d>45)continue;
+            pull=Mathf.Max(pull,d< -12?Mathf.SmoothStep(-60,-12,d):d>10?1-Mathf.SmoothStep(10,45,d):1);
         }
-        return lane;
+        return Path.BaseLane(distance)-BayOffset*pull;
     }
 }
 
@@ -89,12 +91,16 @@ public partial class Main
         ("sai_kung_town",Alt|Key.Key1,SaiKungTownIndex),("hkust",Alt|Key.Key2,HkustIndex),
         ("pak_tam_chung",Alt|Key.Key3,PakTamChungIndex),("pak_sha_wan",Alt|Key.Key4,PakShaWanIndex),
         ("tai_po_market",Alt|Key.Key5,TaiPoMarketIndex),("tai_mei_tuk",Alt|Key.Key6,TaiMeiTukIndex),
-        ("tai_wo",Alt|Key.Key7,TaiWoIndex),("pak_shek_kok",Alt|Key.Key8,PakShekKokIndex)};
-    // The plain digits belong to other drives, so these eight keys carry the modifier.
+        ("tai_wo",Alt|Key.Key7,TaiWoIndex),("pak_shek_kok",Alt|Key.Key8,PakShekKokIndex),
+        ("kennedy_town",IslandKeys|Key.Key1,KennedyTownIndex),("north_point",IslandKeys|Key.Key2,NorthPointIndex),
+        ("aberdeen",IslandKeys|Key.Key3,AberdeenIndex),("stanley",IslandKeys|Key.Key4,StanleyIndex),
+        ("peak_road",IslandKeys|Key.Key5,PeakRoadIndex),("shek_o",IslandKeys|Key.Key6,ShekOIndex)};
+    // The plain digits belong to other drives, so these shortcuts carry the modifier.
     private const Key Alt=(Key)KeyModifierMask.MaskAlt;
+    private const Key IslandKeys=Alt|(Key)KeyModifierMask.MaskShift;
     internal static string KeyName(Key key)=>OS.GetKeycodeString(key);
     private static InputEventKey Pressing(Key key,bool shift=false)
-        =>new() {Pressed=true,Keycode=key&~Alt,PhysicalKeycode=key&~Alt,ShiftPressed=shift,AltPressed=(key&Alt)!=0};
+        =>new() {Pressed=true,Keycode=key&~IslandKeys,PhysicalKeycode=key&~IslandKeys,ShiftPressed=shift || (key&IslandKeys)==IslandKeys,AltPressed=(key&Alt)!=0};
 
     private static string StreetName(string name)=>string.IsNullOrWhiteSpace(name) || name is "-99" or "<Null>" or "&lt;Null&gt;"?"":name;
 
@@ -330,10 +336,11 @@ public partial class Main
         }
         // Match Shift+1–9 and Alt+1–8 before Godot matches the same digits without modifiers.
         Key circuit=Key.None;
-        if(e is InputEventKey {Pressed:true,Echo:false,CtrlPressed:false,MetaPressed:false} chord && chord.ShiftPressed!=chord.AltPressed)
+        if(e is InputEventKey {Pressed:true,Echo:false,CtrlPressed:false,MetaPressed:false} chord && (chord.ShiftPressed || chord.AltPressed))
         {
             var digit=chord.PhysicalKeycode==Key.None?chord.Keycode:chord.PhysicalKeycode;
-            if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key8)circuit=Alt|digit;
+            if(chord.AltPressed && chord.ShiftPressed && digit is >=Key.Key1 and <=Key.Key6)circuit=IslandKeys|digit;
+            else if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key8)circuit=Alt|digit;
             else if(chord.ShiftPressed && digit is >=Key.Key1 and <=Key.Key9)circuit=Key.F1+(digit-Key.Key1);
         }
         foreach(var (action,key,drive) in FreeDriveShortcuts)

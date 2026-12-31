@@ -161,6 +161,22 @@ public partial class Main
             AddSign("FanlingSouth","TD_57101",400,-7,5.1f,true,("大埔","Tai Po"),("沙田","Sha Tin"));
         }
 
+        if(HasHongKongIsland)
+        {
+            AddSign("VictoriaRoad","TD_3781",383,-7,5.4f,true,("薄扶林","Pok Fu Lam"),("香港仔","Aberdeen"));
+            AddSign("PokFuLamNorth","TD_2195",83,-7,5.4f,true,("堅尼地城","Kennedy Town"));
+            AddSign("AberdeenEast","TD_2184",235,-7,5.4f,true,("香港仔","Aberdeen"),("黃竹坑","Wong Chuk Hang"));
+            AddSign("WongChukHang","TD_493",231,-7,5.6f,true,("香港仔隧道","Aberdeen Tunnel"));
+            AddSign("ApLeiChau","TD_2898",127,-7,5.1f,true,("鴨脷洲","Ap Lei Chau"));
+            AddSign("PeakWest","TD_2206",407,-7,5.1f,true,("山頂","The Peak"));
+            AddSign("StanleyEast","TD_4501",931,-7,5.1f,true,("赤柱","Stanley"));
+            AddSign("RepulseBayWest","-TD_4501",223,-7,5.4f,true,("淺水灣","Repulse Bay"));
+            AddSign("TaiTamSouth","TD_4858",995,-7,5.1f,true,("大潭","Tai Tam"),("石澳","Shek O"));
+            AddSign("ShekOSouth","TD_4357",687,-7,5.1f,true,("石澳","Shek O"));
+            AddSign("ChaiWanNorth","TD_4375",943,-7,5.1f,true,("柴灣","Chai Wan"));
+            AddSign("ChaiWanEast","TD_2201",47,-7,5.1f,true,("柴灣","Chai Wan"),("小西灣","Siu Sai Wan"));
+        }
+
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {

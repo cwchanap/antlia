@@ -1,6 +1,5 @@
 """Lay out surveyed buildings, parks, planting and bridge piers around the finished district roads."""
 from collections import defaultdict
-from functools import cache
 from itertools import chain
 import math
 
@@ -33,10 +32,11 @@ def pavement(line, width, tunnel, lined=None):
             for k in np.flatnonzero(~covered[:-1] | ~covered[1:])]
 
 
-@cache
-def shore_tiles():
+def shore_tiles(land):
     """The sea and the reservoirs in small pieces, so that each lookup touches few vertices."""
-    water = sh.union_all([ground.sea(), *(area for area, _ in ground.reservoirs().values())])
+    # Tile each survey from its own origin so adding the island cannot recut an existing footprint.
+    lakes = ground.reservoirs()
+    water = sh.union_all([ground.polygons(land["water"]), *(lakes[i][0] for i, _ in land["reservoirs"] if i in lakes)])
     sh.prepare(water)
     x0, z0, x1, z1 = water.bounds
     boxes = [sh.box(x, z, x+256, z+256) for x in np.arange(x0, x1, 256) for z in np.arange(z0, z1, 256)]
@@ -133,8 +133,17 @@ def public_spaces(sites, sports, obstacles, promenades):
                 add("line", edge.difference(edge.buffer(-(.65 if code == "RAT" else .18), quad_segs=2)))
 
     for ident, code, rings in sites:
-        for p in polygon_parts(obstacles.cut(sh.make_valid(Polygon(rings[0], rings[1:]))), 80):
+        site = sh.make_valid(Polygon(rings[0], rings[1:]))
+        # Beach sites also include the swimming area and hillside facilities. Keep a strip
+        # by the water, then cut out the sea, buildings and roads like any other site.
+        if code == "BEA":
+            site = site.intersection(site.intersection(ground.sea()).buffer(65))
+        for p in polygon_parts(obstacles.cut(site), 80):
             patches += 1
+            if code == "BEA":
+                add("sand", p)
+                courts.append(p)
+                continue
             add("infield" if code == "RCO" else "grass", p)
             if code == "RCO":
                 continue
@@ -214,12 +223,12 @@ def standing(*rows):
 def compile_scenery(roads, area, buildings, *, within, promenades, hillside, podiums=(), planted=None, land=None, occupied=()):
     """The scenery table of one district. `within` selects its courts and gardens, and `planted` has trees of its own.
     `land` replaces the shared courts, gardens and footbridges, and `occupied` outlines are kept clear of planting."""
-    land = land or ground.landscape()
+    land = land or ground.mainland()
     outlines = [pavement(points_line(r["points"]), r["width"], r["tunnel"], r.get("covered")) for r in roads]
     reach = sh.box(*sh.total_bounds(sh.union_all([p for parts in outlines for p in parts]))).buffer(600)
     outlines += [pavement(road.line, road.width, road.level < 0) for road in area.around().values() if road.line.intersects(reach)]
     streets = [p for parts in outlines for p in parts]
-    obstacles = Obstacles(streets + shore_tiles())
+    obstacles = Obstacles(streets + shore_tiles(land if "water" in land else ground.mainland()))
     cells, lots = building_cells(buildings, obstacles, podiums)
     sites, sports = ([row for row in land[k] if within(Polygon(row[2][0]).representative_point())] for k in ("sites", "sports"))
     lots = [*lots, *occupied]

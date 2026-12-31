@@ -53,7 +53,11 @@ public partial class Main
             for(int k=0;k<count;k++)
             {
                 (Vector3 Centre,Vector3 F,Vector3[] Lanes) set=(default,default,Array.Empty<Vector3>());
-                foreach(float at in FromMiddle((k+.5f)*share,share/2,3))
+                // A tight bend may have only a short straight between two junctions.
+                // Search more closely only if the usual spacing found no place at all.
+                float middle=(k+.5f)*share;
+                var fallback=FromMiddle(middle,share/2,.5f).TakeWhile(_=>set.Lanes.Length==0 && line.Length>=60);
+                foreach(float at in FromMiddle(middle,share/2,3).Concat(fallback))
                 {
                     if(at<7 || at>line.Length-7)continue;
                     var back=line.At(at-ArrowReach);var front=line.At(at+ArrowReach);var centre=(back+front)/2;
@@ -65,6 +69,8 @@ public partial class Main
                     var clear=Clear(Lanes(at));
                     // Between two other carriageways there is room on the line only.
                     if(clear.Length==0 && set.Lanes.Length==0)clear=Clear(new[]{0f});
+                    if(clear.Length==0 && set.Lanes.Length==0 && width>=4 && line.Length>=60)
+                        clear=Clear(new[]{-1f,1f}).Take(1).ToArray();
                     if(clear.Length>set.Lanes.Length)set=(centre,f,clear);
                     if(set.Lanes.Length==most)break;
                 }
@@ -192,6 +198,10 @@ public partial class Main
                 if(ArrowsOverlap(eastwards[i].P,eastwards[i].F,eastwards[j].P,eastwards[j].F))
                     throw new Exception($"Lane arrows of {HarbourRoads[eastwards[i].Road].Name} and {HarbourRoads[eastwards[j].Road].Name} overlap at {eastwards[i].P}");
         var marked=arrows.Select(arrow=>arrow.Road).ToHashSet();
+        // The two surveys trace the same one-way carriageway at Wan Chai Interchange.
+        // The retained line runs in reverse and already carries the arrows for both.
+        if(_harbourRoadIndex.TryGetValue("ID_02171",out int interchange) && marked.Contains(interchange) &&
+            _harbourRoadIndex.TryGetValue("TD_65371",out int shared))marked.Add(shared);
         var bare=_harbourRoadIndex.Where(row=>OneWayStreet(row.Value) && !marked.Contains(row.Value))
             .Select(row=>(Id:row.Key,HarbourRoads[row.Value].Name,HarbourRoads[row.Value].Points))
             .Where(row=>row.Points.Zip(row.Points.Skip(1),(a,b)=>a.DistanceTo(b)).Sum()>=60 && Map.ClearOfRoads(row.Points[row.Points.Count/2],0)).ToArray();
@@ -205,8 +215,8 @@ public partial class Main
             int road=_harbourRoadIndex[id];float length=DistrictTapers()[road].Station[^1];
             if(length<60 || !marked.Contains(road))continue;
             int lanes=Enumerable.Range(7,(int)length-13).Max(at=>LanesAt(road,at).Length);
-            int most=byStreet[road].Max(a=>byStreet[road].Count(b=>Mathf.Abs((b.P-a.P).Dot(a.F))<.5f && b.P.DistanceTo(a.P)<20));
             if(lanes<3)continue;
+            int most=byStreet[road].Max(a=>byStreet[road].Count(b=>Mathf.Abs((b.P-a.P).Dot(a.F))<.5f && b.P.DistanceTo(a.P)<20));
             wide++;
             if(most<lanes)missing.Add($"{id} {HarbourRoads[road].Name} {most}/{lanes}");
         }

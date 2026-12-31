@@ -56,6 +56,8 @@ At Austin Road West, the inside corner of the trench and its adjoining floor sea
 
 At Fung Mo Street the 3 m single-lane ramp `TD_103954` moves up to 0.75 m outward so the turning bus roof clears the adjacent `TD_103731` deck. The taper preserves both endpoints. On **P**, the moving test sets up for the tight turn at Chi Kiang Street in the outer lane of the one-way approach. Both changes use the standard bus body and collision rules.
 
+On route 1 the bus crossed a gap at the Fung Mo Street fork. The west edge of `TD_102579` moves out 0.85 m. On route 211 both legs use the Ma Chai Hang roundabout. Six short deck sections there gain 1.15 m on each side within 19 m of the centre, tapering to zero by 34 m. The sides, soffit and collision surface follow the new edges together. Lane markings and centrelines stay in place. The government road check samples six additional wheel positions across the two sites.
+
 The clearance log counts headroom margins, low pavement contacts and obstructions separately. The test checks the original pose even at turns and merges. A pavement contact must come from a known floor or its matching side and clear within 12 cm. A wall or ramp intrusion fails. The moving checks cover the northbound Lin Cheung turn, K51, all three lateral positions at Hammer Hill, the Lung Cheung split, the Sham Mong ramp and the Fung Mo approach.
 
 The scan covers retained harbour roads. Sha Tin has its own road and chassis tests. Sampled poses cannot prove continuous clearance on every possible driving line.

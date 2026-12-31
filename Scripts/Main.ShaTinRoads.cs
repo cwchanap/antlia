@@ -548,6 +548,16 @@ public partial class Main
             float edge=road.Width/2;
             (float[] Left,float[] Right)? insets=oppositeRoads.TryGetValue(road.Id,out var opposite) &&
                 roadsById.TryGetValue(opposite,out var peer)?ShaTinParallelInsets(road,points,right,peer,modeled[peer.Id]):null;
+            // The rear tyres on 281 need space at Tai Wai Station and at the
+            // two short joins on Sha Tin Tau Road and Che Kung Miu Road.
+            if(road.Id is "TD_164494" or "TD_59043" or "TD_58101")
+            {
+                insets??=(new float[points.Count],new float[points.Count]);
+                var left=insets.Value.Left;
+                if(road.Id=="TD_164494")
+                    for(int i=1;i<=4;i++)left[i]=left[^(i+1)]=-.45f;
+                else left[0]=left[1]=-.25f;
+            }
             uint layer=road.Tunnel?2u:1u;
             BuildShaTinStrip(model,"Road_"+road.Id,points,right,stations,-edge,.035f,edge,.035f,asphalt,layer,
                 insets:insets,banks:road.Elevated || road.Tunnel?null:banks);

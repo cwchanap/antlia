@@ -10,13 +10,14 @@ using System.Numerics;
 public sealed class TestDriver
 {
     // Metres and metres per second.
-    private const float Lane=1,Crawl=3,Cruise=14,Sight=20;
+    private const float Crawl=3,Cruise=14,Sight=20;
+    private readonly float _lane;
     private static readonly float[] Turns={-1,-.66f,-.33f,0,.33f,.66f,1};
     private sealed record Pose(Vector2 At,float Heading,float Steering,float Along,int Span,float Cost,Pose? From);
 
     private readonly Vector2[] _path,_probes,_corners;
     private readonly float[] _level,_station,_curve;
-    private readonly float _wheelbase,_lock;
+    private readonly float _wheelbase,_lock,_nose;
     private readonly Func<Vector2,float,(float Outside,bool Wall)> _paving;
     private Pose[] _line=Array.Empty<Pose>();
     private int _reached;
@@ -24,11 +25,13 @@ public sealed class TestDriver
     // The wheels lie at X to the right and Z to the rear. The last function tells how far a point at a level lies
     // outside the paving, negative inside it, and whether a wall stands at that edge.
     public TestDriver(IReadOnlyList<Godot.Vector3> path,IReadOnlyList<Godot.Vector3> wheels,VehicleProfile vehicle,
-        Func<Vector2,float,(float Outside,bool Wall)> paving)
+        Func<Vector2,float,(float Outside,bool Wall)> paving,float lane)
     {
+        _lane=lane;
         (_wheelbase,_lock,_paving)=(vehicle.Wheelbase,BusController.SteeringLock(vehicle,0),paving);
-        float half=vehicle.Body.X/2,nose=vehicle.Nose;
-        _corners=new Vector2[]{new(-half,-nose),new(half,-nose),new(-half,nose),new(half,nose)};
+        float half=vehicle.Body.X/2;
+        _nose=vehicle.Nose;
+        _corners=new Vector2[]{new(-half,-_nose),new(half,-_nose),new(-half,_nose),new(half,_nose)};
         // Two more probes under the middle keep the bus from straddling a median.
         _probes=wheels.Select(w=>new Vector2(w.X,w.Z)).Append(new(0,wheels.Min(w=>w.Z))).Append(new(0,wheels.Max(w=>w.Z))).ToArray();
         _path=path.Select(p=>new Vector2(p.X,p.Z)).ToArray();
@@ -87,7 +90,7 @@ public sealed class TestDriver
         // Where the path folds back on itself both neighbours can be the same point.
         if(along.Length()<.001f)along=_path[target+1]-_path[target];
         along=Vector2.Normalize(along);
-        var aim=_path[target]+new Vector2(along.Y,-along.X)*Lane-at;
+        var aim=_path[target]+new Vector2(along.Y,-along.X)*_lane-at;
         float error=Turned(heading,MathF.Atan2(-aim.X,-aim.Y));
         // The next curves limit the speed to a gentle sideways push.
         float sharpest=.0001f;
@@ -140,7 +143,8 @@ public sealed class TestDriver
         int last=first;
         for(int i=first;i<_path.Length && _station[i]<_station[first]+200 && (last==first || _station[i]<_station[last]+35);i++)
             if(Bend(i))last=i;
-        float end=MathF.Min(_station[^1]-1,_station[last]+20);
+        // The path may end at a wall. Plan up to the point where the nose reaches the end of the paving.
+        float end=MathF.Min(_station[^1]-_nose,_station[last]+20);
         var cheapest=new Dictionary<(int,int,int,int),Pose>();
         var open=new PriorityQueue<Pose,float>();
         open.Enqueue(origin,origin.Along);
@@ -167,7 +171,7 @@ public sealed class TestDriver
                 if(distance>7)continue;
                 // Prefer the lane, stay near the path, turn the wheel little and make headway.
                 float stray=MathF.Max(0,distance-4);
-                float cost=pose.Cost+(left-Lane)*(left-Lane)*.02f+stray*stray*20+MathF.Abs(steer-pose.Steering)*.05f+MathF.Max(0,pose.Along+1-along)*.3f;
+                float cost=pose.Cost+(left-_lane)*(left-_lane)*.02f+stray*stray*20+MathF.Abs(steer-pose.Steering)*.05f+MathF.Max(0,pose.Along+1-along)*.3f;
                 var ahead=Forward(yaw);
                 float level=(_level[span]+_level[span+1])/2;
                 void Keep(Vector2 probe,bool wheel)

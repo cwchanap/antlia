@@ -84,8 +84,18 @@ def main():
     table = network.compile_network(district)
     others = sh.union_all([Polygon(ground.read(name+"-source")["boundary"]) for name in ("sha-tin-district", "tai-po")])
     sh.prepare(others)
+    # The old Lam Tin backdrop reaches across the channel to Shau Kei Wan. Its towers
+    # now belong to the island, whose road cutouts must also apply to them.
+    buildings = ground.pinned("sai-kung-building-source", SOURCES)["buildings"]
+    island_ids = {b[0] for b in ground.read("hong-kong-island-building-source")["buildings"]}
+    # Reserve the Eastern Harbour Crossing ramps through the Lam Tin backdrop.
+    # Use the survey here since the island bake itself depends on the Sai Kung roads.
+    island = ground.read("hong-kong-island-source")
+    for i, _, _, _, level, points in island["roads"]:
+        if i in island["links"]["Lam Tin"]:
+            district.kept[i] = network.Kept(sh.force_3d(sh.LineString(points)), 6.8, level)
     scenery = compile_scenery(
-        table["roads"], district, ground.pinned("sai-kung-building-source", SOURCES)["buildings"],
+        table["roads"], district, [row for row in buildings if row[0] not in island_ids],
         within=lambda at: not others.contains(at), promenades=PROMENADES, hillside=hillside_trees(table["roads"], 101838),
         occupied=standing(*(ground.pinned(f"{name}-building-source", SOURCES)["buildings"] for name in ("sha-tin-district", "tai-po"))))
     # The tied arch carries the 200 m main span over the navigation channel without columns.

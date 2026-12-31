@@ -183,9 +183,10 @@ public partial class Main
 
     private void CheckKowloonDistricts()
     {
-        CheckDistrictSize(KowloonDistricts,1477,722);
+        CheckDistrictSize(KowloonDistricts,1437,707);
         CheckDistrictRoads(KowloonDistricts,
-            new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),596)},180892,flatCity:true);
+            new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),594),
+                (DistrictEnds("hong-kong-island"),17)},171693,flatCity:true);
         GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");
         CheckBareDeckEdges();
         CheckStreetsOverOpenings();

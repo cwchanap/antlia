@@ -782,6 +782,20 @@ public partial class Main
         void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         BeginRoute(Routes.IndexOf(route));Bus.AutomaticTest=true;
         var path=route.Path;
+        // A trip can finish with a rear wheel cutting over a kerb or off a deck.
+        // Check the tyre centre and the inner edge of its tread, as on the district drives.
+        var wheels=Bus.Model.FindChildren("Wheel_*","Node3D",true,false).Cast<Node3D>()
+            .Select(w=>Bus.ToLocal(w.GlobalPosition)).Select(p=>new Vector3(p.X,0,p.Z)).ToArray();
+        Check(wheels.Length==6,"The service bus must have six wheel positions");
+        using var ray=new PhysicsRayQueryParameters3D {CollisionMask=BusController.GradeSurface|BusController.GroundSurface};
+        var space=GetWorld3D().DirectSpaceState;
+        bool Supported(Vector3 at)
+        {
+            ray.From=at+Vector3.Up*.16f;ray.To=at-Vector3.Up*.16f;
+            using var hit=space.IntersectRay(ray);
+            return hit.Count>0;
+        }
+        int samples=0;
         bool closingUnderThrottle=false;
         int ticks=(int)((path.Length/3+route.Stops.Count*30)/(4f/60));
         for(int tick=0;tick<ticks && !Complete;tick++)
@@ -794,6 +808,16 @@ public partial class Main
             var (along,lateral,_)=TrackRoute();
             Check(Mathf.Abs(lateral-route.LaneAt(along))<3.5f,$"{route.Number} left its lane at {along:0} m ({path.StreetAt(along)}): lateral {lateral:0.0}, lane {route.LaneAt(along):0.0}, {Bus.Position}");
             Check(TripContacts==0,$"{route.Number} contact at {along:0} m ({path.StreetAt(along)}): {Bus.Position}");
+            if(route.Number=="296M" && along is >=4940 and <=5055)
+                Check(PostedRoadLimit(Bus.GlobalPosition,-Bus.GlobalBasis.Z)==70,$"296M lost the 70 km/h limit at the Po Hong Road fork at {along:0} m");
+            var pose=Bus.GlobalTransform;
+            foreach(var wheel in wheels)
+            {
+                var at=pose*wheel;
+                if(!Supported(at) && !Supported(pose*(wheel-new Vector3(Mathf.Sign(wheel.X)*.1f,0,.01f))))
+                    throw new Exception($"{route.Number} unsupported wheel at {along:0} m ({path.StreetAt(along)}): {at}");
+                samples++;
+            }
             (Bus.TestThrottle,Bus.TestBrake,Bus.TestSteer)=Autopilot(route,along,Bus.Position,Bus.Rotation.Y,Bus.Speed,route.Stops[StopIndex].Distance,TestSignalBrake());
             if(IsAtStop() && Bus.Kmh<.5f){if(!Bus.DoorsOpen)Bus.ToggleDoors();}
             else if(Bus.DoorsOpen)Bus.ToggleDoors();
@@ -804,6 +828,7 @@ public partial class Main
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         }
         Check(closingUnderThrottle,$"{route.Number} did not exercise the door interlock on departure");
+        GD.Print($"ANTILA_SERVICE_SUPPORT_OK: {route.Number} {samples} wheel checks");
         Bus.TestThrottle=Bus.TestBrake=Bus.TestSteer=0;Bus.AutomaticTest=false;
     }
 

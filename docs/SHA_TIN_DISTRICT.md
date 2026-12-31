@@ -158,7 +158,7 @@ Where one road runs close above another on a slope, the ground follows the lower
 
 ## Terrain
 
-One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Tin, Sai Kung and Tai Po District. It is a 32 m grid of 923 × 921 points from x -8,000 to 21,504 and z -25,344 to 4,096, with heights up to 758.5 m. South of z -11,808 it starts at x -3,904, because the retained map lies west of there.
+One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Tin, Sai Kung, Tai Po and Hong Kong Island. It is a 32 m grid of 923 × 1,169 points from x -8,000 to 21,504 and z -25,344 to 12,032, with heights up to 758.5 m. The island survey extends the grid south of Victoria Harbour.
 
 - Heights are interpolated from the contour and spot-height controls. A few spot heights that disagree sharply with their neighbours are dropped. The original Lion Rock grid is used as surveyed where it lies.
 - The retained city is flat. The hills near Kowloon are eased down to street level. Along six climbing roads they rise with the road: Tai Po Road, Cheung Pei Shan Road, and four Sai Kung table roads above the city (Clear Water Bay Road beyond Choi Hung, Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline).
@@ -171,7 +171,7 @@ One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Ti
 
 [district-landscape.json](../Data/district-landscape.json) holds the water, coast, 65 country park parts and 9 footbridges (the footbridges are in the Tseung Kwan O area).
 
-There are ten water bodies in 969 simple pieces. The sea, bays and Shing Mun River Channel are one body at 0.025 m. The nine reservoirs are:
+There are 17 water bodies in 1,216 simple pieces. The sea, bays and Shing Mun River Channel are one body at 0.025 m. The nine reservoirs are:
 
 | CEDD polygon | Level in the game |
 | --- | ---: |
@@ -184,10 +184,17 @@ There are ten water bodies in 969 simple pieces. The sea, bays and Shing Mun Riv
 | 1106587836 | 73.78 m |
 | 1105977639 | 1.17 m |
 | 1108150963 | 75.42 m |
+| 1104519715 | 131.03 m |
+| 1104519716 | 83.20 m |
+| 1104519720 | 59.20 m |
+| 1104519707 | 116.80 m |
+| 1104519712 | 24.11 m |
+| 1104519709 | 117.06 m |
+| 1104519711 | 43.45 m |
 
 Levels are taken from the game terrain, not from water records. Because the hills near Kowloon are eased, 1103515610 sits about 60 m lower than its surveyed ground would put it, and two other small reservoirs in the extract (1103515608 and 1103515609) are left out. Where a road passes below a reservoir's level, or the sea shares a terrain cell with it, the reservoir ends in a dam along the terrain cells. Islands under 400 m² are omitted.
 
-The coast has 152 lines with 24,729 edges, 472 km in all, simplified to about 2 m. Lines along the edge of the survey are removed.
+The coast has 179 lines with 34,227 edges, 625 km in all, simplified to about 2 m. Lines along the edge of the survey are removed.
 
 ## Buildings, parks and trees
 
@@ -212,19 +219,20 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 - The terrain has cuttings, embankments and vertical faces up to about 27 m beside some roads.
 - Hills near flat Kowloon and at the edge of the survey are lower than in reality. Reservoir 1100143493 keeps its level beside them, so the slope below it drops 58 m within one 32 m cell (near x -3104, z -9632).
 - Reservoir levels are approximate and some end in dams.
-- South of the harbour there is no ground between the retained map and the survey, which starts at x 5,888 there.
 - Many private roads, driveways, signs and traffic rules are missing or not enforced.
 
 ## Rebuild
 
-Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The five importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, Tai Po joins both, the terrain reads all three and Sun Tin Wai reads the district. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The seven importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, Tai Po joins both, the island connects to Sai Kung, and Kowloon uses the island crossing profiles. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
 
 ```sh
 python Tools/import_sha_tin_district.py
 python Tools/import_sai_kung.py
 python Tools/import_tai_po.py
+python Tools/import_hong_kong_island.py
 python Tools/import_district_terrain.py
 python Tools/import_sun_tin_wai.py
+python Tools/import_kowloon_districts.py
 ```
 
 Add `--check` to any of them to compare with the committed files without writing. `python Tools/import_sun_tin_wai.py --td-dir /path/to/archives` also replays its TD records.
@@ -237,7 +245,7 @@ Add `--check` to any of them to compare with the committed files without writing
 python Tools/test_districts.py
 ```
 
-This takes a few minutes and needs no network or game. It rebuilds all nine tables, those of Sai Kung and Tai Po included, in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, widths against the map, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
+This takes a few minutes and needs no network or game. It rebuilds all 13 tables, in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, widths against the map, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
 
 The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
@@ -247,7 +255,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` (with the Tai Wai Tunnel), `shing-mun`, `tolo` (the outermost lanes of Tolo Highway) or `forks` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
 | `--route-data-check` | The speed limit in every lane, also 80 cm to either side of its middle (1,369,059 places), lane lines that change only between two dashes, lane arrows, road directions and the bus routes, without the binary assets |
-| `--map-guides-check` | All 24 starts, 47 guided drives and six services, map switching, restart and resume |
+| `--map-guides-check` | All 28 starts, 53 guided drives and six services, map switching, restart and resume |
 | `--route-check` | Switch from a running service to F9 after a missed stop, verify a fresh trip and drive KMB 281 to its terminus; `--route=all` drives every service |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |
 | `--map-buffer-check` and `--gps-check` | Native map cache, rendering budget, resizing and labels |

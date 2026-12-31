@@ -23,7 +23,13 @@ public partial class Main
     private const int TaiMeiTukIndex=TaiPoMarketIndex+1;
     private const int TaiWoIndex=TaiMeiTukIndex+1;
     private const int PakShekKokIndex=TaiWoIndex+1;
-    private const int LastDistrictIndex=PakShekKokIndex;
+    private const int KennedyTownIndex=PakShekKokIndex+1;
+    private const int NorthPointIndex=KennedyTownIndex+1;
+    private const int AberdeenIndex=NorthPointIndex+1;
+    private const int StanleyIndex=AberdeenIndex+1;
+    private const int PeakRoadIndex=StanleyIndex+1;
+    private const int ShekOIndex=PeakRoadIndex+1;
+    private const int LastDistrictIndex=ShekOIndex;
     private static readonly (string Start,string Turn,int Launch)[] DistrictTours={
         ("Sha Tin Centre","Tai Wai",8),("Fo Tan","Sha Tin Wai",5),
         ("University Station","Science Park",4),("Ma On Shan","Shek Mun via Wu Kai Sha",9),
@@ -33,11 +39,15 @@ public partial class Main
         ("Sai Kung Town","Ma On Shan",98),("HKUST","Clear Water Bay",202),
         ("Pak Tam Chung","Wong Shek",54),("Pak Sha Wan","Choi Hung",8),
         ("Tai Po Market","Fu Heng",4),("Tai Mei Tuk","Tai Po Centre",5),
-        ("Tai Wo","Wo Hop Shek",5),("Pak Shek Kok","Tai Po Market",5)
+        ("Tai Wo","Wo Hop Shek",5),("Pak Shek Kok","Tai Po Market",5),
+        ("Kennedy Town","Wah Fu via Victoria Road",4),("North Point","Chai Wan",12),
+        ("Aberdeen","Happy Valley",12),("Stanley","Repulse Bay",9),
+        ("Stubbs Road","Gough Hill via Peak Road",10),("Chai Wan","Shek O",10)
     };
     private readonly List<string[]> _districtReturns=new();
     private readonly Dictionary<string,RoadSpeedRange[]> _districtSpeeds=new(StringComparer.Ordinal);
     private readonly Dictionary<int,byte[]> _districtVerges=new();
+    private readonly List<string> _districtApproaches=new();
     private readonly List<(int Upper,int Lower,Vector2 Point)> _districtCrossings=new();
     // A tunnel road is lined from point First to point Last. Outside them it is an ordinary road in the open air.
     private readonly record struct DistrictBore(int First,int Last,string Chinese)
@@ -48,7 +58,7 @@ public partial class Main
     // Point ranges where a surface road crosses an open road below and needs a deck.
     private readonly Dictionary<int,(int First,int Last)[]> _districtBridges=new();
     // Retaining walls of the open cuts: plan x, foot height, plan z.
-    private readonly List<Vector3[]> _districtWalls=new();
+    private readonly List<(Vector3[] Points,float Top)> _districtWalls=new();
     private Rect2 _districtExtent;
     // Openings in the flat city, where a road runs below it: a plan outline, then the islands of ground in it.
     private readonly List<Vector2[][]> _districtOpenings=new();
@@ -58,7 +68,8 @@ public partial class Main
     private readonly Dictionary<string,(System.Range Roads,System.Range Crossings)> _districtParts=new();
     internal bool HasShaTinDistrict=>_districtReturns.Count>=TseungKwanOIndex-ShaTinCentreIndex;
     internal bool HasSaiKung=>_districtReturns.Count>=TaiPoMarketIndex-ShaTinCentreIndex;
-    internal bool HasTaiPo=>_districtReturns.Count==DistrictTours.Length;
+    internal bool HasTaiPo=>_districtReturns.Count>=KennedyTownIndex-ShaTinCentreIndex;
+    internal bool HasHongKongIsland=>_districtReturns.Count==DistrictTours.Length;
     // The original mask is georeferenced. Only the map camera grows with the district.
     internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(_districtExtent.Grow(60)):HarbourBounds;
 
@@ -91,7 +102,10 @@ public partial class Main
     {
         LoadDistrictNetwork("sha-tin-district",TseungKwanOIndex-ShaTinCentreIndex);
         LoadDistrictNetwork("sai-kung",TaiPoMarketIndex-TseungKwanOIndex);
-        LoadDistrictNetwork("tai-po",LastDistrictIndex-TaiPoMarketIndex+1);
+        LoadDistrictNetwork("tai-po",KennedyTownIndex-TaiPoMarketIndex);
+        LoadDistrictNetwork("hong-kong-island",ShekOIndex-KennedyTownIndex+1);
+        // The coast of Stanley Peninsula runs another kilometre beyond the last road.
+        _districtExtent=_districtExtent.Expand(new(4380,11230));
         // The Kowloon package comes last: its streets are all those from here on.
         _kowloonDistrictRoadStart=HarbourRoads.Count;
         LoadDistrictNetwork(KowloonDistricts,0);
@@ -107,6 +121,23 @@ public partial class Main
             data.GetProperty("drives").GetArrayLength()!=circuits)
             throw new InvalidOperationException("Unsupported district network "+area);
         static string Id(int number)=>(number<0?"-TD_":"TD_")+Math.Abs(number);
+        if(data.TryGetProperty("profiles",out var profiles))
+            foreach(var profile in profiles.EnumerateObject())
+                FitHarbourProfile(profile.Name,profile.Value.EnumerateArray().Select(v=>v.GetSingle()).ToArray());
+        // Formerly painted on flat ground, these streets now need pavement down to the tunnel mouths.
+        if(data.TryGetProperty("approaches",out var approaches))
+        foreach(var entry in approaches.EnumerateObject())
+        {
+            int index=_harbourRoadIndex[entry.Name];
+            var road=HarbourRoads[index];
+            var path=entry.Value.GetProperty("points").EnumerateArray()
+                .Select(p=>new Vector3(p[0].GetSingle(),p[1].GetSingle(),p[2].GetSingle()));
+            FitHarbourPath(entry.Name,road.Points.Zip(path).ToDictionary(p=>p.First,p=>p.Second));
+            road.Width=entry.Value.GetProperty("width").GetSingle();
+            HarbourRoads[index]=road;
+            _districtApproaches.Add(entry.Name);
+            _districtVerges.Add(index,new byte[road.Points.Count-1]);
+        }
         foreach(var road in data.GetProperty("roads").EnumerateArray())
         {
             string id=Id(road.GetProperty("id").GetInt32());
@@ -129,8 +160,12 @@ public partial class Main
             _travelDirections.Add(id,road.GetProperty("one_way").GetBoolean()?1:0);
             _districtSpeeds.Add(id,ReadSpeedRanges(road.GetProperty("limits"),id));
         }
+        // The harbour map uses the original placemark IDs for some of the roads over the bypass.
+        bool haveAliases=data.TryGetProperty("retained",out var aliases);
+        int CrossingRoad(int number)=>_harbourRoadIndex[haveAliases && aliases.TryGetProperty(number.ToString(),out var key)
+            ?key.GetString()!:Id(number)];
         foreach(var row in data.GetProperty("crossings").EnumerateArray())
-            _districtCrossings.Add((_harbourRoadIndex[Id(row[0].GetInt32())],_harbourRoadIndex[Id(row[1].GetInt32())],
+            _districtCrossings.Add((CrossingRoad(row[0].GetInt32()),CrossingRoad(row[1].GetInt32()),
                 new Vector2(row[2].GetSingle(),row[3].GetSingle())));
 
         foreach(var opening in data.GetProperty("openings").EnumerateArray())
@@ -139,11 +174,15 @@ public partial class Main
         if(data.TryGetProperty("lids",out var lids))
             foreach(var lid in lids.EnumerateArray())
                 _districtLids.Add(lid.EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray());
+        var flush=data.TryGetProperty("flush_walls",out var lowWalls)
+            ?lowWalls.EnumerateArray().Select(v=>v.GetInt32()).ToHashSet():new HashSet<int>();
+        int wallIndex=0;
         foreach(var wall in data.GetProperty("walls").EnumerateArray())
         {
             var points=wall.EnumerateArray().Select(p=>new Vector3(p[0].GetSingle(),p[2].GetSingle(),p[1].GetSingle())).ToArray();
             // The tables repeat a corner here and there. A wall needs a direction at every step.
-            _districtWalls.Add(points.Where((p,i)=>i==0 || new Vector2(p.X-points[i-1].X,p.Z-points[i-1].Z).Length()>=.05f).ToArray());
+            var line=points.Where((p,i)=>i==0 || new Vector2(p.X-points[i-1].X,p.Z-points[i-1].Z).Length()>=.05f).ToArray();
+            _districtWalls.Add((line,flush.Contains(wallIndex++)?0:ShaTinWallTop));
         }
 
         foreach(var drive in data.GetProperty("drives").EnumerateArray())
@@ -175,6 +214,6 @@ public partial class Main
         var back=SourcePath(_districtReturns[i]);
         back.AddRange(SourcePath(_harbourRouteSources[drive]).Skip(1).Take(launch));
         string key=KeyName(FreeDriveShortcuts.Single(s=>s.Drive==drive).Key);
-        return new(key,title,points.ToArray(),back.ToArray(),start,turn,"Back to "+start,CabTitle:title);
+        return new(key,title,points.ToArray(),back.ToArray(),start,turn,"Back to "+start,CabTitle:title.Split(" via ",2)[0]);
     }
 }

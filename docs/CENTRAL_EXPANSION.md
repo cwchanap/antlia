@@ -2,7 +2,7 @@
 
 The 8 October 2026 [government-map corrections](GOVERNMENT_MAP_FIXES.md) supersede the earlier island boundary, flattened elevated-road geometry and exact-metre-scale wording below. Earlier verification records apply to their original snapshots.
 
-For the later northern Kowloon extension and current overall bounds, see [Yau Ma Tei / Mong Kok expansion](KOWLOON_EXPANSION.md). The figures below record the Central expansion.
+The [Yau Ma Tei / Mong Kok expansion](KOWLOON_EXPANSION.md) extended Kowloon northwards. See [Hong Kong Island](HONG_KONG_ISLAND.md) for the current island network. The figures below record the Central expansion.
 
 The island apron extends 2.10 km west, from 2.35 to **4.45 km east–west**, at one world unit per metre. Overall map bounds are **4.61 × 3.55 km**. The connected street network reaches Central and Admiralty through Queensway, Des Voeux Road Central, Queen’s Road Central, Pedder Street, Chater Road, Connaught Road Central and Harcourt Road. The rectangular bounds include buildings and open space; not every point is a driveable road.
 

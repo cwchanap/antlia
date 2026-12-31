@@ -40,7 +40,7 @@ The network covers Sai Kung District: Tseung Kwan O with Hang Hau, Po Lam, Tiu K
 | Bridge deck sections | 44 (13.27 km) |
 | Tunnel sections | 11 (9.08 km) |
 | Grade-separated crossings | 89 |
-| Building parts | 15,714 |
+| Building parts | 15,551 |
 | Park outlines | 93 |
 | Planted trees | 39,131 |
 | Bridge piers | 286 |
@@ -64,7 +64,9 @@ The terrain, water and coast come from the two extracts shared with Sha Tin, and
 
 Paths use TD's travel order, in local metres. Widths are authored: two-way sections are 7.4 m, one-way sections 6.8 m, and the eight sections of hill lane above Kowloon (Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline) 6 m. Lanes follow from the widths [as in Sha Tin](SHA_TIN_DISTRICT.md#widths-and-lanes): the one-way hill lanes have one, other one-way streets two. Speed limits come from TD postings (30 km/h 1.06 km, 70 km/h 26.8 km, 80 km/h 8.3 km) and default to 50 km/h (221.9 km).
 
-Inner corners of junctions are paved as in [Sha Tin](SHA_TIN_DISTRICT.md).
+Inner corners of junctions are paved as in [Sha Tin](SHA_TIN_DISTRICT.md). On 296M the inside wheels need extra space leaving Hong Sing Garden, turning from Yan King Road onto Po Fung Road, at either end of Po Hong Road and on both passes through Tong Ming Street. The game joins the asphalt where the rear wheels cut inside the links and moves the footways back. It extends the paved edge by 50 cm at the raised access road and at the turn onto Po Ning Road. The latter tapers back to the regular width over the first four metres. The district checks also test the join between the wheel paths at Tong Ming Street and the outside of the loop at Hong Sing Garden, where the ends of the bus swing beyond the tyres.
+
+On this extra paving the speed badge uses the posted limit for the adjoining span when no regular lane matches. A change on another part of the road does not clear the badge. For example, the Tong Ming Street turn still has a 50 km/h limit before Po Hong Road changes to 70. An unknown limit, a change within that span or a conflict between faces leaves the badge blank.
 
 The network joins the retained Kowloon roads at 6 points and Sha Tin District at 4, at the heights those roads already had.
 
@@ -85,7 +87,7 @@ Each carriageway counts separately. In the Tseung Kwan O - Lam Tin Tunnel one bo
 
 The hills, water and coast are in the [terrain](SHA_TIN_DISTRICT.md#terrain) and [water and coast](SHA_TIN_DISTRICT.md#water-and-coast) tables shared with Sha Tin. High Island Reservoir is drawn at 43.2 m. Like the other reservoirs, its level comes from the game terrain, not from water records.
 
-Building footprints and base and top heights are surveyed. Trimming them around roads and water gives 15,714 parts from 15,695 records. Building fronts are generated, not photographed. Parks, courts and tracks follow CEDD outlines. Planting and all tree positions are authored.
+Building footprints and base and top heights are surveyed. The [Hong Kong Island](HONG_KONG_ISLAND.md) scenery now supplies the 164 Shau Kei Wan records visible across Lei Yue Mun. The Sai Kung importer also reserves the six Eastern Harbour Crossing links in Lam Tin before it fits buildings. It uses the road survey so the island importer can run afterwards. Trimming around the roads and water leaves 15,551 parts. The game generates the building fronts. Parks, courts and tracks follow CEDD outlines. Planting and all tree positions are authored.
 
 The selector loads the street network and map outline. The first drive loads terrain and scenery, and the world streamer brings road collision, buildings, planting and lights in around the bus.
 
@@ -114,7 +116,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 | --- | --- |
 | `--sai-kung-check` | The counts and joins, grades, 413,085 lane and body samples with no missing pavement, obstruction or wall in a lane, 89 crossings (4.6 m of headroom required, 5.59 m measured), probes of the ramps, joins, former map edges, park over the highway bores, sea and High Island Reservoir, cab names and speed postings, and then every drive |
 | `--sai-kung-drives --circuit=F1` | One drive. Use F1 to F4, `sai_kung_town`, `hkust`, `pak_tam_chung` or `pak_sha_wan` for the circuits, `westbound` or `links` for the Cross Bay Link and the town centre turns, and `tseung-kwan-o-tunnel`, `lam-tin`, `forks` or `on-yu` for the one-way runs |
-| `--map-guides-check` | All 24 starts, 47 guided drives and six services, map switching, restart and resume |
+| `--map-guides-check` | All 28 starts, 53 guided drives and six services, map switching, restart and resume |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |
 | `--sha-tin-check`, `--route-check` and `--self-test` | The shared terrain and roads retain the older drives |
 | `--sai-kung-review` | Captures in `evidence/sai-kung/` |

@@ -35,6 +35,17 @@ public partial class Main
         return ranges;
     }
 
+    private static float[] SpeedStations(List<Vector3> points)
+    {
+        var stations=new float[points.Count];
+        for(int i=1;i<points.Count;i++)
+        {
+            var by=points[i]-points[i-1];
+            stations[i]=stations[i-1]+new Vector2(by.X,by.Z).Length();
+        }
+        return stations;
+    }
+
     private Dictionary<long,List<int>> BuildRoadSpeedIndex()
     {
         var index=new Dictionary<long,List<int>>();
@@ -48,12 +59,7 @@ public partial class Main
 
         void AddRoad(string id,string name,List<Vector3> points,float width,RoadSpeedRange[] ranges)
         {
-            var stations=new float[points.Count];
-            for(int i=1;i<points.Count;i++)
-            {
-                var by=points[i]-points[i-1];
-                stations[i]=stations[i-1]+new Vector2(by.X,by.Z).Length();
-            }
+            var stations=SpeedStations(points);
             float distance=stations[^1];
             if(distance<=0)throw new InvalidOperationException($"Missing speed-limit centreline for {id}");
             float halfWidth=width/2+.35f;
@@ -193,6 +199,46 @@ public partial class Main
         return nearest.Name;
     }
 
+    // A turning bus can leave both running lanes while still on the paved corner.
+    // Index only the triangles that were built, since tight turns can fold an edge back on itself.
+    private readonly List<(Vector2 A,Vector2 B,Vector2 C,float Height,int? Limit)> _postedCorners=new();
+    private readonly Dictionary<long,List<int>> _cornerPostingCells=new();
+
+    // A road can change speed well beyond the junction. A change within
+    // the widened span itself leaves that part of the turn unposted.
+    private static int? CornerLimit(RoadSpeedRange[]? limits,float[] stations,int i)
+    {
+        if(limits==null)return null;
+        if(limits.Length==1)return limits[0].Limit;
+        float from=stations[i-1]/stations[^1],to=stations[i]/stations[^1];
+        foreach(var range in limits)
+            if(range.Start<=from && range.End>=to)return range.Limit;
+        return null;
+    }
+
+    private void AddCornerPosting(int? limit,Vector3 a,Vector3 b,Vector3 c)
+    {
+        var x=new Vector2(a.X,a.Z);var y=new Vector2(b.X,b.Z);var z=new Vector2(c.X,c.Z);
+        // Skip sub-millimetre slivers at the end of a flare. Physics can miss those faces.
+        if(z.DistanceSquaredTo(x)<1e-6f || z.DistanceSquaredTo(y)<1e-6f)return;
+        AddHarbourSceneryBounds(_cornerPostingCells,new Rect2(x,Vector2.Zero).Expand(y).Expand(z),_postedCorners.Count);
+        _postedCorners.Add((x,y,z,(a.Y+b.Y+c.Y)/3,limit));
+    }
+
+    private int? CornerPosting(Vector2 at,float height)
+    {
+        if(!_cornerPostingCells.TryGetValue(HarbourSceneryCellKey(at),out var corners))return null;
+        int? posting=null;
+        foreach(int index in corners)
+        {
+            var corner=_postedCorners[index];
+            if(Mathf.Abs(corner.Height-height)>1.65f || !Geometry2D.PointIsInsideTriangle(at,corner.A,corner.B,corner.C))continue;
+            if(corner.Limit==null || posting!=null && posting!=corner.Limit)return null;
+            posting=corner.Limit;
+        }
+        return posting;
+    }
+
     internal int? VehicleRoadLimit()
     {
         var road=_limitRoad;
@@ -210,7 +256,7 @@ public partial class Main
     {
         var from=road;road=null;
         var at=new Vector2(position.X,position.Z);
-        if(!_roadSpeedIndex.TryGetValue(HarbourSceneryCellKey(at),out var candidates))return null;
+        if(!_roadSpeedIndex.TryGetValue(HarbourSceneryCellKey(at),out var candidates))return CornerPosting(at,position.Y);
         var heading=new Vector2(forward.X,forward.Z).Normalized();
 
         static int? LimitAt(RoadSpeedSegment segment,float fraction)
@@ -224,7 +270,7 @@ public partial class Main
         }
 
         var (closest,best,fraction)=ClosestRoadSegment(candidates,at,position.Y,heading,from);
-        if(closest<0)return null;
+        if(closest<0)return CornerPosting(at,position.Y);
         var nearest=_roadSpeedSegments[closest];
         int? limit=LimitAt(nearest,fraction);
         if(!limit.HasValue || best<0){road=nearest.Ranges;return limit;}
@@ -323,24 +369,37 @@ public partial class Main
         GD.Print("ANTILA_SHAM_SHUI_PO_WESTERN_SPEED_LIMITS_OK: five new signed roads and the retained 50 to 80 km/h transition");
     }
 
-    private void CheckSignedCabPostings((string SignedId,float Station,int Limit)[] probes,bool checkStreetNames=false)
+    private void CheckSignedCabPostings((string SignedId,float Station,int Limit)[] probes,bool checkStreetNames=false,bool rightLane=false)
     {
         var original=Bus.GlobalTransform;
         try
         {
             foreach(var (signedId,station,limit) in probes)
             {
-                var road=HarbourRoads[_harbourRoadIndex[signedId.TrimStart('-')]];
+                int index=_harbourRoadIndex[signedId.TrimStart('-')];
+                var road=HarbourRoads[index];
                 var path=SourcePath(signedId);
                 var centre=GradeReviewPoint(path,station);
                 var forward=(GradeReviewPoint(path,station+1)-centre).Normalized();
-                var lane=centre-forward.Cross(Vector3.Up)*BusLaneCenterOffset(road.Width,road.Elevated);
+                float offset=(rightLane?1:-1)*BusLaneCenterOffset(road.Width,road.Elevated);
+                // The painted lanes follow the local taper. A single-lane connector
+                // can share its old nominal kerb position with the through road.
+                if(DistrictTapers().TryGetValue(index,out var edges))
+                {
+                    bool reverse=signedId.StartsWith('-');
+                    float at=Mathf.Clamp(reverse?edges.Station[^1]-station:station,0,edges.Station[^1]);
+                    var lanes=LanesAt(index,at);
+                    offset=(reverse?-1:1)*(rightLane!=reverse?lanes[^1]:lanes[0]);
+                }
+                var lane=centre+forward.Cross(Vector3.Up)*offset;
                 Bus.GlobalTransform=new(Basis.LookingAt(forward,Vector3.Up),lane);
+                // Independent probes on adjacent ramps can share the same 3 m street-name cache.
+                _streetName=null;
                 if(Hud.SpeedLimitBadge!=limit || checkStreetNames && CurrentStreet()!=road.Name)
                     throw new InvalidOperationException($"Expected {road.Name} and {limit} km/h on {signedId} at {station} m, got {CurrentStreet()} and {Hud.SpeedLimitBadge}");
             }
         }
-        finally{Bus.GlobalTransform=original;}
+        finally{Bus.GlobalTransform=original;_streetName=null;}
     }
 
     private void CheckShaTinSpeedLimits()
@@ -377,6 +436,8 @@ public partial class Main
             CheckBadge(new Vector3(2843.722f,.03f,-5121.597f),new Vector3(-.92006f,0,-.39178f),70,"Tai Hom Road at the diverging carriageways");
             CheckBadge(new Vector3(2096.19f,.03f,-5203.531f),new Vector3(1,0,-.00137f),70,"Lung Cheung Road at the diverging carriageways");
             CheckBadge(new Vector3(3661.094f,.03f,-2699.08f),new Vector3(-.84485f,0,-.535f),null,"overlapping Sheung Yee Road sections");
+            // The adjacent lanes of TD_2142 and TD_1643 share asphalt but disagree at the 70 to 50 sign.
+            CheckBadge(new Vector3(4222.555f,.384f,535.609f),new Vector3(.92304f,0,.38469f),null,"Island Eastern Corridor changeover");
             foreach(var (id,station,limit) in new (string,float,int?)[]{
                 ("TD_106247",.5f,30),("TD_107448",.5f,30),("TD_7668",.35f,100),
                 ("TD_107776",.35f,70),("TD_107936",.5f,70),("TD_107937",.5f,70),

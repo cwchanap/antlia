@@ -11,7 +11,17 @@ public partial class Main
     // on the -1 side in X and the +1 side in Y.
     // Wedge is the corner of the next arm that the outside of a bend is paved to, at the start and at the end.
     // Cap is the tip of the triangle that fills the outside of a fork, beyond the start and the end.
-    private sealed record DistrictStrip(string Id,int Index,Vector3[] Right,float[] Station,DistrictSpan[] Spans,float[] Depth,Vector2[] Edges,Vector2[] Flare,Vector3?[] Wedge,Vector3?[] Cap);
+    private sealed record DistrictStrip(string Id,int Index,Vector3[] Right,float[] Station,DistrictSpan[] Spans,float[] Depth,Vector2[] Edges,Vector2[] Flare,Vector3?[] Wedge,Vector3?[] Cap)
+    {
+        // A facing below a sloping junction must stop at the fitted asphalt.
+        public Dictionary<Vector2,float>? FittedEdges;
+        public Vector3 WallTop(Vector3 edge)
+        {
+            if(FittedEdges!=null && FittedEdges.TryGetValue(new(edge.X,edge.Z),out float level))
+                edge.Y=level;
+            return edge;
+        }
+    }
     // The points From..To of a strip that share their meshes: a whole road, or a part of a tunnel road.
     private readonly record struct DistrictPiece(DistrictStrip Strip,int From,int To,bool Lined);
     private const float DistrictPieceLength=64;
@@ -67,7 +77,27 @@ public partial class Main
         return (Mathf.Lerp(from.Y,to.Y,t),at.DistanceTo(start+axis*t));
     }
 
-    private Vector3 DistrictFoot(Vector3 p)=>new(p.X,Mathf.Min(ShaTinGroundHeight(new(p.X,p.Z))-.2f,p.Y-.35f),p.Z);
+    // Terrain is lowered to seat the road beneath a bridge or tunnel mouth.
+    // Stop the kerb's retaining wall above that road, even on an unmarked overpass.
+    private Vector3 DistrictFoot(Vector3 p)
+    {
+        var plan=new Vector2(p.X,p.Z);
+        float foot=ShaTinGroundHeight(plan)-.2f,lip=p.Y-.35f;
+        if(foot<lip)
+        {
+            var (spans,_,cells)=EveryRoadSpan();
+            if(cells.TryGetValue(ShaTinTerrainBin(plan,RoadBinSize),out var near))
+                foreach(int index in near)
+                {
+                    var (from,to,width)=spans[index];
+                    if(Mathf.Min(from.Y,to.Y)>p.Y-3 || Mathf.Max(from.Y,to.Y)+ShaTinShellHeight<=foot)continue;
+                    var (floor,distance)=OnSpan(from,to,plan);
+                    // Include half a sample on either side so the sloping edge clears the opening.
+                    if(p.Y-floor>3 && distance<width/2+2)foot=Mathf.Max(foot,floor+ShaTinShellHeight);
+                }
+        }
+        return new(p.X,Mathf.Min(foot,lip),p.Z);
+    }
 
     // At shared junctions the new branches overlap the existing through
     // road. Follow its transverse section, including on the 8.5% climb at
@@ -75,6 +105,22 @@ public partial class Main
     private Dictionary<Vector2I,List<int>> _shaTinSurfaceCells=null!;
     private Vector3 SeatOnStreet(DistrictStrip strip,float along,Vector3 p)
     {
+        // Carry the 8.5% crossfall to the shoulder of Hung Mui Kuk Road, then
+        // unwind it before the bend. The first sample off the main road sits
+        // 1.3 m beyond the shoulder. Bring the change in slope back to the join.
+        if(strip.Id=="TD_59540" && along is >3 and <12)
+        {
+            var side=strip.Right[0];
+            float x=side.Dot(p-HarbourRoads[strip.Index].Points[0]);
+            if(along<5)p.Y+=.06f-.09f*x;
+            else if(along<9)
+            {
+                p+=side.Cross(Vector3.Up)*1.3f;
+                p.Y+=.11f-.085f*x;
+            }
+            else p.Y+=.02f-.015f*x;
+            return p;
+        }
         var at=new Vector2(p.X,p.Z);
         if(!_shaTinSurfaceCells.TryGetValue(ShaTinTerrainBin(at),out var spans))return p;
         bool first=along<strip.Station[^1]/2;
@@ -132,8 +178,7 @@ public partial class Main
         return (adjacent&(side<0?1:2))==0?0:DeckShoulder;
     }
 
-    // Where the kerb radius at a corner is not enough: the outer side of five turns, which the bus swings out
-    // over. Widened by 1.75 m, tapering back to the normal kerb line.
+    // Widen the shoulder on tight turns and taper back to the normal kerb line.
     private static float SwingRoom(DistrictStrip strip,int point,int side)
     {
         float start=strip.Station[point];
@@ -150,9 +195,21 @@ public partial class Main
             // Clear Water Bay Road at Choi Hung, where the bus swings right before the sharp left turn uphill.
             ("TD_103253",-1)=>strip.Station[^1]-start,
             ("TD_102166",-1)=>start,
+            // A double-decker returning from Gough Hill swings over the outer edge of uphill Peak Road.
+            ("TD_841",-1)=>strip.Station[^1]-start,
+            // Both arms of the hairpin under the Island Eastern Corridor on Watson Road.
+            ("TD_4275",-1)=>strip.Station[^1]-start,
+            ("TD_275063",-1)=>start,
+            // The returning North Point bus crosses the inner kerb of the loop beside Kam Hong Street.
+            ("TD_358",1)=>strip.Station[^1]-start,
+            // Entrance to the roundabout on Shek O Road near Big Wave Bay.
+            ("TD_3438",-1)=>start,
+            // The right-hand bend at the bottom of Chai Wan Road.
+            ("TD_2201",1)=>strip.Station[^1]-start,
             _=>float.PositiveInfinity
         };
-        return 1.75f*Mathf.Clamp((24-distance)/7,0,1);
+        float width=strip.Id is "TD_4275" or "TD_275063"?2.25f:1.75f;
+        return width*Mathf.Clamp((24-distance)/7,0,1);
     }
 
     // A kerb turns a corner on a radius, which gives the inner rear wheels of a long vehicle paving to run over.
@@ -178,6 +235,13 @@ public partial class Main
 
     private void FlareArm(DistrictStrip strip,int end,DistrictStrip other,int otherEnd,Vector2 toOther,float angle)
     {
+        // On Wong Chuk Hang Road the two arms run side by side as the ramp starts climbing.
+        // Close the narrow gap at the split without paving over the lower lane.
+        if(strip.Id=="TD_3575" && other.Id=="TD_3002")
+        {
+            strip.Flare[3].Y=strip.Flare[4].Y=.35f;
+            return;
+        }
         var road=HarbourRoads[strip.Index];var points=road.Points;
         float half=road.Width/2,across=HarbourRoads[other.Index].Width/2;
         // Along this arm: from the node to where the two edges cross, then on to where the arc meets this edge.
@@ -221,7 +285,19 @@ public partial class Main
             // From where the arc leaves the other road's edge the width is held: the rest lies on that road. At corners
             // sharper than 60 degrees a notch stays open between the two arms, clear of the buildings there.
             float back=Mathf.Max(u,tangent*Mathf.Cos(angle))-tangent;
-            widths.Add((i,radius-Mathf.Sqrt(Mathf.Max(0,radius*radius-back*back))));
+            float extra=radius-Mathf.Sqrt(Mathf.Max(0,radius*radius-back*back));
+            // At a mitred bend a wide corner can run beyond the next cross-section,
+            // folding the asphalt back on itself and leaving a spur over the grass.
+            void StopAt(int j)
+            {
+                var axis=strip.Right[j].Cross(Vector3.Up);
+                float advance=strip.Right[i].Dot(axis)*side;
+                float run=(points[j]-points[i]).Dot(axis);
+                if(advance*run>0)extra=Mathf.Min(extra,Mathf.Max(0,run/advance-half));
+            }
+            if(i>0)StopAt(i-1);
+            if(i+1<points.Count)StopAt(i+1);
+            widths.Add((i,extra));
         }
         // A flare must not lie over or under another carriageway.
         bool Crosses(Vector3 at)
@@ -256,6 +332,119 @@ public partial class Main
         }
     }
 
+    // The lane on a long bus can be clear while its rear wheels cross the kerb.
+    // Extend the paved edge only over the affected spans, leaving the lane paint in place.
+    private void FitServiceCorners(DistrictStrip strip)
+    {
+        var flare=strip.Flare;
+        // A turn across two short links needs the inside edges to meet.
+        // Start the footway beyond the joined spans so it stays off the asphalt.
+        void JoinLeft(bool start,int spans,params float[] widths)
+        {
+            for(int i=0;i<widths.Length;i++)
+                flare[start?i:flare.Length-1-i].X=widths[i];
+            var verge=_districtVerges[strip.Index];
+            for(int i=1;i<=spans;i++)verge[start?i:verge.Length-1-i]&=2;
+        }
+
+        switch(strip.Id)
+        {
+            // 296M from Hong Sing Garden via Lam Shing Road to Po Lam Road North.
+            case "TD_100704":for(int i=5;i<=15;i++)flare[i].X=.5f;break;
+            case "TD_100718":flare[8].X=.5f;flare[9].X=2.5f;break;
+            case "TD_101456":flare[0].Y=flare[1].Y=1;break;
+            // Both ends of Po Hong Road, from Po Fung Road onto Wan Hang Road.
+            case "TD_101868":JoinLeft(false,1,6,6,4);break;
+            case "TD_100734":flare[1].X=2;break;
+            case "TD_100736":
+                JoinLeft(true,1,6,6,4);
+                JoinLeft(false,1,3,5,6.58f,3,1);
+                break;
+            case "TD_101854":
+                JoinLeft(true,1,5,5,3.64f,1);
+                flare[3].Y=flare[4].Y=1.25f;flare[5].Y=.5f;
+                break;
+            case "TD_100703":for(int i=49;i<=52;i++)flare[i].Y=.75f;break;
+            case "TD_271089":for(int i=4;i<=8;i++)flare[i].X=.6f;break;
+            // 296M from Yan King Road onto Po Fung Road.
+            case "TD_163782":JoinLeft(false,2,3.6f,3.6f,3.6f,1);break;
+            case "TD_100892":
+                JoinLeft(true,2,4.25f,4.25f,3.6f,1);
+                flare[4].Y=.75f;flare[5].Y=.25f;
+                break;
+            // Both passes through Tong Ming Street at Po Hong Road.
+            case "TD_100692":JoinLeft(true,3,6,6,5,2);break;
+            case "TD_100693":flare[2].Y=4.25f;break;
+            case "TD_100694":JoinLeft(false,3,6,6,5,2);break;
+            case "TD_100695":flare[0].X=flare[1].X=flare[2].X=.75f;break;
+            case "TD_100696":_districtVerges[strip.Index][1]&=2;break;
+            // The access road meets Po Ning Road on the inside of a bend.
+            case "TD_101871":flare[0].X=.5f;break;
+            // Keep the rear tyres on the raised access road.
+            case "TD_100311":flare[2].X=flare[3].X=.5f;break;
+            case "TD_273448":flare[0].X=flare[1].X=.5f;break;
+            // 81K through Che Kung Miu Road, Sha Kok Street and Sha Tin town centre.
+            case "TD_59534":case "TD_62561":JoinLeft(false,0,1.25f,.6f,.4f);break;
+            case "TD_56830":case "TD_61186":flare[0].X=1.15f;flare[1].X=.6f;break;
+            case "TD_61929":flare[2].Y=flare[3].Y=.8f;break;
+            case "TD_116782":flare[4].X=flare[5].X=flare[6].X=.5f;break;
+            case "TD_164228":
+                flare[87].X=flare[91].X=.85f;
+                for(int i=88;i<=90;i++)flare[i].X=1.65f;
+                break;
+            // The left turn from Yuen Wo Road onto Fo Tan Road crosses a short connector.
+            case "TD_61179":JoinLeft(false,2,6,6,3.5f);break;
+            case "TD_61182":JoinLeft(true,3,6,6,6,2.5f);break;
+            case "TD_62260":flare[1].X=1;_districtVerges[strip.Index][1]&=2;break;
+            // 81K approaching the Fo Tan turn into Sui Wo Road.
+            case "TD_61902":flare[2].X=1.5f;flare[3].X=.5f;break;
+            case "TD_61199":for(int i=1;i<=4;i++)flare[i].Y=.7f;break;
+            case "TD_62267":JoinLeft(false,2,5,5,4);break;
+            case "TD_63855":
+                JoinLeft(true,2,5,5,3);
+                flare[2].Y=1.5f;flare[3].Y=3.5f;flare[4].Y=2;flare[5].Y=1;
+                break;
+        }
+    }
+
+    // Small height changes in metres where sloping carriageways overlap beyond the junction.
+    // Along follows the road survey. x is the signed distance across the road.
+    private static float JunctionHeightOffset(string id,float along,float x,float half,bool cap) => id switch
+    {
+        // Match the overlapping access-road flares to Conduit Road and Cotton Tree Drive.
+        "TD_1924" when cap && along>124 && x>half+3 => -.16f,
+        "TD_5233" when cap && along>10 && x>half+3 => -.12f,
+        // Share the change of level. Lowering the whole join leaves the uphill
+        // bus straddling a hollow on the through road.
+        "TD_4726" when along is >113 and <115 && x<0 => -.05f,
+        "TD_577" when along is >43 and <52 && x>0 => along<46?.06f:along<50?.15f:.025f,
+        // Match the rising Kennedy Road ramp, then ease its dip over the lower turn.
+        "TD_1180" when along<5 && x>=half => .03f+(x-half)*.025f,
+        "TD_1180" when along is >19 and <21 => x>=half?-.09f:.035f,
+        // Slope the Pok Fu Lam Road shoulder down to the Sassoon Road deck.
+        "TD_4846" when cap && along<12 && x>half => -(x-half)*Mathf.Min(.04f,.01f+along*.004f),
+        // Match the two shoulders across the turn from Chi Fu Road onto the lower access.
+        "TD_5725" when cap && along>27 && x>half => -.055f,
+        "TD_3750" when along is >3 and <8 => x>half && along<4?-.035f:.04f,
+        // Where Garden Road separates, ease the edge over the steeper left fork.
+        "TD_2054" when along is >3 and <4 && x>0 => -.035f,
+        // Robinson Road bends, the merge with Castle Road and the wide infill at the fork.
+        "TD_2258" when cap && along>13 && x>half+1 => -.16f,
+        "TD_2551" when along is >3 and <4 && x>0 => -.145f,
+        "TD_2551" when along is >18 and <19 && x>0 => .08f,
+        "TD_5232" when along is >124 and <129 && x<0 => along<126?-.10f:-.04f,
+        "TD_1752" when cap && x>half+2 => (x-half)*.05f,
+        // Ease the last downhill span on Robinson Road into both arms of the fork.
+        "TD_1372" when along>33 => x>0?.02f:.08f,
+        "TD_1372" when along>25 => along>29?-.10f:-.05f,
+        "TD_2576" when along<4 => along==0?.08f:.04f,
+        "TD_261" when along<4 => along==0 || x>0?.08f:.04f,
+        // Cotton Tree Drive at the access road and where the shoulder drops to Queensway.
+        "TD_364" when along is >3 and <8 => x<0?.085f:.015f,
+        "TD_5781" when cap && x< -half => (x+half)*.023f,
+        _ => 0
+    };
+
     private void BuildDistrictRoads()
     {
         var district=new Node3D {Name="ShaTinDistrict"};
@@ -270,13 +459,23 @@ public partial class Main
         var strips=_districtStrips;
         var (roadSpans,_,roadCells)=EveryRoadSpan();
         var tapers=DistrictTapers();
-        foreach(string id in _districtSpeeds.Keys)
+        foreach(string id in _districtSpeeds.Keys.Concat(_districtApproaches))
         {
             int index=_harbourRoadIndex[id];
             var road=HarbourRoads[index];
             var points=road.Points;
             var (right,station)=RoadSides(points);
             var strip=new DistrictStrip(id,index,right,station,DistrictSpans(index),new float[points.Count],tapers[index].At,new Vector2[points.Count],new Vector3?[2],new Vector3?[2]);
+            // Give the rear wheels room on the inside of the bend from Glenealy to Upper Albert Road.
+            if(id=="TD_520")strip.Flare[3].Y=1;
+            // Extend the lowest arm to close the 3 m² opening in the Robinson Road fork.
+            if(id=="TD_1752")
+                strip.Flare[2].Y=strip.Flare[3].Y=4.6f;
+            // The outer tyre crosses the short access road join at the start of the Watson Road loop.
+            if(id=="TD_4275")strip.Flare[0].X=.55f;
+            // The left rear wheel cuts across the inside of the turn from Kennedy Road onto the ramp.
+            if(id=="TD_1180")strip.Flare[0].Y=1.6f;
+            FitServiceCorners(strip);
             SetDeckDepth(strip,roadSpans,roadCells);
             for(int i=0;i<strip.Spans.Length;i++)
                 if(strip.Spans[i]==DistrictSpan.Lined)_shaTinTunnelSpans.Add((points[i],points[i+1],road.Width));
@@ -306,6 +505,25 @@ public partial class Main
             if(tapers[strip.Index].Across[end] is { } across)strip.Right[end==0?0:^1]=across;
         foreach(var arms in joints.Values)FlareCorners(arms);
         foreach(var strip in strips)KeepRailsOverDrops(strip);
+        // An ordinary street may bridge a cut right at a junction. Keep the
+        // parapet over the cut, but leave the intersecting carriageways open.
+        foreach(var strip in strips.Where(s=>_districtBridges.ContainsKey(s.Index)))
+        {
+            var road=HarbourRoads[strip.Index];
+            if(road.Elevated)continue;
+            var flags=_districtVerges[strip.Index];
+            for(int i=0;i<strip.Spans.Length;i++)
+            {
+                if(strip.Spans[i]!=DistrictSpan.Deck)continue;
+                bool Rail(int side)
+                {
+                    Vector3 Edge(int j)=>road.Points[j]+strip.Right[j]*DistrictEdge(strip,j,side);
+                    var a=Edge(i);var b=Edge(i+1);
+                    return !Paved(a,strip.Index) && !Paved(b,strip.Index) && !Paved((a+b)/2,strip.Index);
+                }
+                flags[i]=(byte)((Rail(-1)?1:0)|(Rail(1)?2:0));
+            }
+        }
         bool Junction(Vector3 point)=>joints[point].Count!=2 || elbows.Contains(point);
         foreach(var strip in strips)
         foreach(int way in new[]{1,-1})
@@ -313,6 +531,9 @@ public partial class Main
             // Through joins already share an edge. A single arm lands on an existing street. Extending a flat cap
             // behind it would put a step across a sloping through lane.
             var road=HarbourRoads[strip.Index];int i=way>0?0:road.Points.Count-1;
+            // Both descending lanes already cover the end of the Admiralty ramp.
+            // A flat cap here would leave a 5 cm step across the fork.
+            if(strip.Id=="TD_4673" && i>0)continue;
             if(joints[road.Points[i]].Count>1 && Junction(road.Points[i]))
                 strip.Cap[way>0?0:1]=road.Points[i]+strip.Right[i].Cross(Vector3.Up)*(way*Mathf.Min(3.5f,road.Width/2));
         }
@@ -329,6 +550,11 @@ public partial class Main
             var strip=piece.Strip;
             var road=HarbourRoads[strip.Index];var points=road.Points;
             var right=strip.Right;var station=strip.Station;
+            var limits=_districtSpeeds.GetValueOrDefault(strip.Id);
+            var speedStations=limits is {Length:>1}?SpeedStations(points):station;
+            bool start=Junction(points[0]),end=Junction(points[^1]);
+            // Stop the lane lines before the overlapping branches at Kam Hong Street and Robinson Road.
+            float inset=strip.Id is "TD_358" or "TD_3696" or "TD_1752" or "TD_2526" or "TD_3992"?9:0;
             // The paint ends at a junction, clear of the widest road that crosses there.
             float Bare(int end)=>!Junction(points[end])?-100:Mathf.Max(0,joints[points[end]].Max(arm=>HarbourRoads[arm.Strip.Index].Width/2*
                 Mathf.Abs(ArmWay(points,end).Cross(ArmWay(HarbourRoads[arm.Strip.Index].Points,arm.End))))-3.7f);
@@ -337,13 +563,33 @@ public partial class Main
             void Vertex(Vector3 p,Vector3 normal,float x,int i,bool cap=false)
             {
                 float along=station[i];
+                float original=p.Y;
+                // A square end or a flat cap can make a step across a sloping branch.
+                // Lower the overlapping corners to the surface of the adjoining lane.
+                if((start && along==0) || (end && along==station[^1]))
+                {
+                    var middle=points[along==0?0:^1];
+                    foreach(var (arm,j,sign) in joints[middle])
+                    {
+                        var branch=HarbourRoads[arm.Index];
+                        var next=branch.Points[j+sign];
+                        if(next.Y>=middle.Y)continue;
+                        var (level,gap)=OnSpan(middle,next,new(p.X,p.Z));
+                        // Ease the crossfall over the last metre so the kerb cannot pull down the whole fork.
+                        float overlap=Mathf.Clamp(branch.Width/2-gap,0,1);
+                        if(level<middle.Y-.005f)p.Y=Mathf.Min(p.Y,Mathf.Lerp(middle.Y,level,overlap));
+                    }
+                }
                 p=SeatOnStreet(strip,along,p);
+                p.Y+=JunctionHeightOffset(strip.Id,along,x,road.Width/2,cap);
                 // Level with the flat city's ground, the asphalt would flicker through it, and just
                 // below, it would disappear. Seat it just above. The ground opens where a road is 3.5 cm down.
                 if(p.Y>=-.035f && p.Y<.012f && !DistrictGroundAt(new(p.X,p.Z)))p.Y=.012f;
-                var (middle,half)=LaneBand(road.Width/2,strip.Edges[i]);
-                floor.SetUV(new(x-middle,along));floor.SetUV2(new(half,cap?0:Mathf.Min(along-first,last-along)));floor.SetColor(lanes);floor.SetNormal(normal);
-                floor.AddVertex(p-origin+Vector3.Up*(cap?.03f:.035f));
+                var (midpoint,half)=LaneBand(road.Width/2,strip.Edges[i]);
+                floor.SetUV(new(x-midpoint,along));floor.SetUV2(new(half,cap?0:Mathf.Min(along-first,last-along)-inset));floor.SetColor(lanes);floor.SetNormal(normal);
+                float lift=cap?.03f:.035f;
+                if(p.Y!=original)(strip.FittedEdges??=new())[new(p.X,p.Z)]=p.Y+lift;
+                floor.AddVertex(p-origin+Vector3.Up*lift);
             }
             for(int i=piece.From+1;i<=piece.To;i++)
             {
@@ -351,6 +597,7 @@ public partial class Main
                 int dash=(int)(station[i-1]/LaneDash),next=Math.Min((int)(station[i]/LaneDash),counts.Length-1);
                 lanes=dash%2==0?new(counts[dash]/8f,counts[next]/8f,0):new(counts[next]/8f,counts[dash]/8f,0);
                 if(dash==next)lanes=new(counts[dash]/8f,counts[dash]/8f,0);
+                int? limit=null;
                 void Band(float left,float nextLeft,float outer,float nextOuter,bool cap)
                 {
                     var a=points[i-1]+right[i-1]*left;var b=points[i]+right[i]*nextLeft;
@@ -358,17 +605,34 @@ public partial class Main
                     var normal=((c-a)+(d-b)).Cross(points[i]-points[i-1]).Normalized();
                     if((c-a).Cross(b-a).Y>0)
                     {
+                        if(cap)AddCornerPosting(limit,a,b,c);
                         Vertex(a,normal,left,i-1,cap);Vertex(b,normal,nextLeft,i,cap);Vertex(c,normal,outer,i-1,cap);
                     }
                     if((d-c).Cross(b-c).Y>0)
                     {
+                        if(cap)AddCornerPosting(limit,c,b,d);
                         Vertex(c,normal,outer,i-1,cap);Vertex(b,normal,nextLeft,i,cap);Vertex(d,normal,nextOuter,i,cap);
                     }
                 }
                 float E(int point,int side,bool flare=false)=>DistrictEdge(strip,point,side,flare);
-                Band(E(i-1,-1),E(i,-1),E(i-1,1),E(i,1),false);
+                // Keep the through lane level. Only the edge meets the lower turn.
+                if(strip.Id=="TD_1180" && station[i-1]>15)
+                {
+                    float inner=road.Width/2-1.5f;
+                    Band(E(i-1,-1),E(i,-1),inner,inner,false);
+                    Band(inner,inner,E(i-1,1),E(i,1),false);
+                }
+                // Subdivide between the tapered edges to avoid a hollow where the crossfall unwinds.
+                else if(strip.Id=="TD_59540" && i<=4)
+                {
+                    float Quarter(int point,int j)=>Mathf.Lerp(E(point,-1),E(point,1),j/4f);
+                    for(int j=0;j<4;j++)
+                        Band(Quarter(i-1,j),Quarter(i,j),Quarter(i-1,j+1),Quarter(i,j+1),false);
+                }
+                else Band(E(i-1,-1),E(i,-1),E(i-1,1),E(i,1),false);
                 // Corner flares lie unpainted and a little lower, like the caps, so they cannot fight another road's markings.
                 if(strip.Flare[i-1]==Vector2.Zero && strip.Flare[i]==Vector2.Zero)continue;
+                limit=CornerLimit(limits,speedStations,i);
                 Band(E(i-1,-1,true),E(i,-1,true),E(i-1,-1),E(i,-1),true);
                 Band(E(i-1,1),E(i,1),E(i-1,1,true),E(i,1,true),true);
             }
@@ -504,6 +768,23 @@ public partial class Main
         Vertex(c,0,width);Vertex(b,length,0);Vertex(d,length,width);
     }
 
+    private static void StreetBollard(SurfaceTool faces,Vector3 post,Vector3 side)
+    {
+        var x=side*.09f;var z=Vector3.Up.Cross(x);
+        var stripe=Vector3.Up*.63f;var top=Vector3.Up*.88f;
+        var baseColour=new Color("394751");var red=new Color("df543e");
+        for(int k=0;k<4;k++)
+        {
+            var p=post+x+z;var q=post+x-z;
+            StreetQuad(faces,p,q,p+stripe,q+stripe,baseColour);
+            StreetQuad(faces,p+stripe,q+stripe,p+top,q+top,red);
+            StreetQuad(faces,p+top,q+top,p+Vector3.Up,q+Vector3.Up,Colors.White);
+            (x,z)=(z,-x);
+        }
+        var cap=post+Vector3.Up;
+        StreetQuad(faces,cap-x-z,cap-x+z,cap+x-z,cap+x+z,Colors.White);
+    }
+
     private Node3D BuildDistrictVerges(DistrictPiece[] pieces,Material concrete,Material paving)
     {
         var root=new Node3D {Name="ShaTinStreetEdges"};
@@ -511,6 +792,7 @@ public partial class Main
         using var paths=new SurfaceTool();
         faces.Begin(Mesh.PrimitiveType.Triangles);
         paths.Begin(Mesh.PrimitiveType.Triangles);
+        const float walkWidth=1.85f;
         bool sides=false,walks=false;
         var curb=new Color("b8b5ac");var wall=new Color("918f85");
         foreach(var piece in pieces)
@@ -522,11 +804,34 @@ public partial class Main
             }
             var (strip,from,to,_)=piece;
             var road=HarbourRoads[strip.Index];
-            // The kerbs on Tong Yin Street sit on the tunnel roof. Their
-            // retaining walls must never descend into either traffic bore.
-            Vector3 Foot(Vector3 p)=>strip.Id=="TD_165464" && p.Z is >-820 and <-780?p-Vector3.Up*.35f:DistrictFoot(p);
             var points=road.Points;var right=strip.Right;
             var verges=_districtVerges[strip.Index];
+            // Continue the footway behind the end of the asphalt. The markers are scenery
+            // on the footway, outside the running surface.
+            void FinishFootway(int i)
+            {
+                var end=points[i];var side=right[i];
+                var beyond=side.Cross(Vector3.Up)*(i==0?walkWidth:-walkWidth);
+                int flags=i==0?verges[0]:verges[^1];
+                var half=side*(road.Width/2);
+                var a=end-half-side*((flags&1)!=0?walkWidth:0);
+                var b=end+half+side*((flags&2)!=0?walkWidth:0);
+                var c=a+beyond;var d=b+beyond;
+                // A 1.6% fall towards the road keeps the front kerb below the clearance envelope.
+                var lip=Vector3.Up*.15f;var back=Vector3.Up*.18f;
+                StreetQuad(paths,a+lip,b+lip,c+back,d+back,Colors.White);
+                StreetQuad(faces,end-half+lip,end+half+lip,DistrictFoot(end-half),DistrictFoot(end+half),curb);
+                StreetQuad(faces,c+back,d+back,DistrictFoot(c),DistrictFoot(d),wall);
+                StreetQuad(faces,a+lip,c+back,DistrictFoot(a),DistrictFoot(c),wall);
+                StreetQuad(faces,b+lip,d+back,DistrictFoot(b),DistrictFoot(d),wall);
+                var centre=end+lip.Lerp(beyond+back,.45f);
+                var offset=half-side*.25f;
+                StreetBollard(faces,centre-offset,side);
+                StreetBollard(faces,centre+offset,side);
+            }
+            if(from==0 && _footwayEnds.Contains((strip.Index,true)))FinishFootway(0);
+            if(to==points.Count-1 && _footwayEnds.Contains((strip.Index,false)))FinishFootway(to);
+
             bool Walk(int i,int flag)=>i>from && i<=to && strip.Spans[i-1]==DistrictSpan.Street && (verges[i-1]&flag)!=0;
             for(int i=from+1;i<=to;i++)
             for(int sign=-1;sign<=1;sign+=2)
@@ -552,7 +857,7 @@ public partial class Main
                     // A road that crosses a cut keeps both parapets.
                     if(!clear && !rail && road.Elevated)
                     {
-                        StreetQuad(faces,a+Vector3.Down*strip.Depth[i-1],b+Vector3.Down*strip.Depth[i],a,b,wall);
+                        StreetQuad(faces,a+Vector3.Down*strip.Depth[i-1],b+Vector3.Down*strip.Depth[i],strip.WallTop(a),strip.WallTop(b),wall);
                         continue;
                     }
                     var lip=top+Vector3.Up*.1f;
@@ -564,22 +869,27 @@ public partial class Main
                     }
                     if(kind==DistrictSpan.Deck)continue;
                 }
-                if(!clear)
+                if(!clear || strip.Id=="TD_59540")
                 {
                     a=SeatOnStreet(strip,strip.Station[i-1],a);b=SeatOnStreet(strip,strip.Station[i],b);
+                }
+                if(!clear)
+                {
                     // Below a flare's surface, or the wall's top shows as a line where the flare runs onto another road.
                     var rim=Vector3.Up*(strip.Flare[i-1]==Vector2.Zero && strip.Flare[i]==Vector2.Zero?.035f:.028f);
-                    StreetQuad(faces,a+rim,b+rim,Foot(a),Foot(b),wall);
+                    StreetQuad(faces,strip.WallTop(a+rim),strip.WallTop(b+rim),DistrictFoot(a),DistrictFoot(b),wall);
                     continue;
                 }
                 walks=true;
                 var step=Vector3.Up*.18f;
-                var c=a+right[i-1]*sign*1.85f;var d=b+right[i]*sign*1.85f;
-                StreetQuad(faces,Foot(a),Foot(b),a+step,b+step,curb);
-                if(!Walk(i-1,flag))StreetQuad(faces,a+step,c+step,Foot(a),Foot(c),wall);
-                if(!Walk(i+1,flag))StreetQuad(faces,b+step,d+step,Foot(b),Foot(d),wall);
+                var c=a+right[i-1]*sign*walkWidth;var d=b+right[i]*sign*walkWidth;
+                var lowA=DistrictFoot(a);var lowB=DistrictFoot(b);
+                var lowC=DistrictFoot(c);var lowD=DistrictFoot(d);
+                StreetQuad(faces,lowA,lowB,a+step,b+step,curb);
+                if(!Walk(i-1,flag))StreetQuad(faces,a+step,c+step,lowA,lowC,wall);
+                if(!Walk(i+1,flag))StreetQuad(faces,b+step,d+step,lowB,lowD,wall);
                 StreetQuad(paths,a+step,b+step,c+step,d+step,Colors.White);
-                StreetQuad(faces,c+step,d+step,Foot(c),Foot(d),wall);
+                StreetQuad(faces,c+step,d+step,lowC,lowD,wall);
             }
         }
         void AddStrip(SurfaceTool surface,string name,Material material)

@@ -11,10 +11,13 @@ public partial class Main
 
     // Joins the signed road sections as Tools/import_bus_routes.py measured them (plan metres), and tells where the
     // separately modelled Nathan Road corridor lies on that line.
-    private (List<(Vector3 Point,string Street,float At)> Line,float NathanStart,float NathanEnd) JoinSections(ServiceRoute route,JsonElement data)
+    private (List<(Vector3 Point,string Street,float At)> Line,float NathanStart,float NathanEnd,List<(float At,float Limit)> KerbTurns,float PoHongFork) JoinSections(ServiceRoute route,JsonElement data)
     {
         var line=new List<(Vector3 Point,string Street,float At)>();
         float at=0,nathanStart=float.MaxValue,nathanEnd=float.MinValue;
+        var kerbTurns=new List<(float At,float Limit)>();
+        float from=data.GetProperty("from").GetSingle();
+        float poHongFork=float.NegativeInfinity;
         static Vector2 Flat(Vector3 p)=>new(p.X,p.Z);
         string last="";
         foreach(var section in data.GetProperty("sections").EnumerateArray())
@@ -27,6 +30,11 @@ public partial class Main
                 var road=HarbourRoads[_harbourRoadIndex[id.TrimStart('-')]];
                 points=id.StartsWith('-')?road.Points.AsEnumerable().Reverse():road.Points;
                 street=StreetName(road.Name);
+                if((last,id)==("TD_266571","TD_101979"))poHongFork=at-from;
+                // The inside kerbs at Sai Yee Street and Fung Tak Road leave no
+                // room to round off the turn beyond half the road width.
+                if((last,id) is ("-TD_107952","-TD_107951") or ("TD_102949","-TD_102937"))
+                    kerbTurns.Add((at-from,road.Width/2));
             }
             bool first=true;
             foreach(var p in points)
@@ -41,7 +49,7 @@ public partial class Main
             }
             last=id;
         }
-        return (line,nathanStart,nathanEnd);
+        return (line,nathanStart,nathanEnd,kerbTurns,poHongFork);
     }
 
     // The signed road sections of a route, without the Nathan Road corridor.
@@ -74,7 +82,7 @@ public partial class Main
         if(route.Path.Points.Count>0)return;
         using var doc=JsonDocument.Parse(FileAccess.GetFileAsString("res://Data/"+route.File));
         var data=doc.RootElement;
-        var (line,nathanStart,nathanEnd)=JoinSections(route,data);
+        var (line,nathanStart,nathanEnd,kerbTurns,poHongFork)=JoinSections(route,data);
         float from=data.GetProperty("from").GetSingle(),to=from+data.GetProperty("length").GetSingle();
         void Add(Vector3 p,string street,float d)=>route.Path.Add(p,0,street,d-from);
         for(int i=1;i<line.Count;i++)
@@ -85,10 +93,10 @@ public partial class Main
             if(a.At<=from)Add(Cut(from),b.Street,from);
             if(b.At<to)Add(b.Point,b.Street,b.At);else Add(Cut(to),b.Street,to);
         }
-        route.Path.Smooth();
+        route.Path.Smooth(kerbTurns);
         // The services run on the retained streets: a new district's road beside one is no part of its kerb side.
         var shared=_kerbGrid;_kerbGrid=BuildKerbGrid(CellsAlong(route.Path),retainedOnly:true);
-        FitKerbLanes(route.Path);
+        FitKerbLanes(route.Path,poHongFork);
         _kerbGrid=shared;
         // Nathan Road keeps its modelled lane, easing into the fitted kerb lane beyond the corridor.
         for(int i=0;i<route.Path.Points.Count;i++)
@@ -103,7 +111,7 @@ public partial class Main
         {
             float d=stops[i].GetProperty("at").GetSingle();
             // Bays sit 0.4 m nearer the kerb than the running lane.
-            route.Stops.Add((route.StopNames[i],route.StopNamesChinese[i],d,route.Path.BaseLane(d)-.4f,stops[i].GetProperty("passengers").GetInt32()));
+            route.Stops.Add((route.StopNames[i],route.StopNamesChinese[i],d,route.Path.BaseLane(d)-ServiceRoute.BayOffset,stops[i].GetProperty("passengers").GetInt32()));
         }
         route.Start=Mathf.Max(8,route.Stops[0].Distance-33);
     }
@@ -190,33 +198,37 @@ public partial class Main
         return hit;
     }
 
-    // Services run in the kerbside lane of every same-level carriageway to their left.
-    // Painted gaps under 2.5 m between twin carriageways are crossed (street lamps need 2.6 m); tube ledges and deck edges are not.
-    private void FitKerbLanes(RoutePath path)
+    // Even a narrow gap between parallel roads can be an unpaved median.
+    // Measure to the first edge of the carriageway under the guide.
+    private void FitKerbLanes(RoutePath path,float poHongFork)
     {
-        var samples=new List<(float Lane,float Floor)>();
+        var samples=new List<(float Lane,float Floor,bool Hard)>();
         for(float d=0;d<=path.Length+2.5f;d+=2.5f)
         {
-            var centre=Carriageway(path.At(d));bool hard=centre is {Tube:true} or {Raised:true} or {Narrow:true};
-            float first=float.NaN,kerb=float.NaN;int clear=0;
+            var centre=Carriageway(path.At(d));
+            bool hard=centre is {Tube:true} or {Raised:true} or {Narrow:true};
+            float edge=float.NaN;
             for(float lateral=-.5f;lateral>-30;lateral-=.5f)
-            {
-                if(Carriageway(path.At(d,lateral))!=null){clear=0;continue;}
-                if(float.IsNaN(first))first=lateral;
-                if(++clear==6){kerb=lateral+2.5f;break;}
-            }
-            float edge=hard?first:kerb;
-            samples.Add((float.IsNaN(edge)?float.NaN:edge+(centre is {Tube:true}?2.15f:2.4f),hard && !float.IsNaN(first)?first+(centre is {Narrow:true}?2.4f:1.55f):float.NegativeInfinity));
+                if(Carriageway(path.At(d,lateral))==null){edge=lateral;break;}
+            float lane=edge+(centre is {Tube:true}?2.15f:2.4f);
+            float floor=centre==null || float.IsNaN(edge)?float.NegativeInfinity:hard && centre is not {Narrow:true}?edge+1.55f:lane;
+            samples.Add((lane,floor,hard));
         }
-        // A median rejects junction mouths; hard edges bind a bus length either side so the body is inside a tube before its portal.
         int n=samples.Count;float[] target=new float[n],lanes=new float[n];
         for(int i=0;i<n;i++)
         {
+            // The median rejects junction mouths. Respect nearby kerbs for half a bus
+            // length either side, and deck edges and tube portals for a full length.
             var window=samples.Skip(Math.Max(0,i-10)).Take(21).Select(s=>s.Lane).Where(l=>!float.IsNaN(l)).OrderBy(l=>l).ToList();
-            target[i]=Mathf.Max(window.Count==0?-3.6f:window[window.Count/2],samples.Skip(Math.Max(0,i-5)).Take(11).Max(s=>s.Floor));
+            target[i]=window.Count==0?-3.6f:window[window.Count/2];
+            for(int j=Math.Max(0,i-5);j<Math.Min(n,i+6);j++)
+                if(samples[j].Hard || Math.Abs(i-j)<=2)target[i]=Mathf.Max(target[i],samples[j].Floor);
             // Inside a left turn the lane radius is the line's radius less the offset; keep 11 m for the bus to steer round.
             float d=i*2.5f,left=Mathf.AngleDifference(path.Heading(d-6),path.Heading(d+6));
             if(left>.05f)target[i]=Mathf.Max(target[i],Mathf.Min(-1,11-12/left));
+            // At Po Hong Road the slip road shares the asphalt. Keep the usual
+            // offset on the 6.8 m through road across the kerb sampling window.
+            if(Mathf.Abs(d-poHongFork)<25)target[i]=Mathf.Max(target[i],-1.1f);
         }
         // Lane changes are capped at 0.12 m per metre, always resolved toward the line: the bus never runs further out than the kerb allows.
         for(int i=0;i<n;i++)
@@ -269,7 +281,7 @@ public partial class Main
             var stop=route.Stops[i];
             var (d,pole,clear)=FitStop(path,stop.Distance,i==0?41:route.Stops[i-1].Distance+40,
                 i==route.Stops.Count-1?path.Length-19:route.Stops[i+1].Distance-40);
-            route.Stops[i]=(stop.Name,stop.Chinese,d,path.BaseLane(d)-.4f,stop.Passengers);
+            route.Stops[i]=(stop.Name,stop.Chinese,d,path.BaseLane(d)-ServiceRoute.BayOffset,stop.Passengers);
             route.Sites.Add((pole,clear));
         }
         route.Start=Mathf.Max(8,route.Stops[0].Distance-33);
@@ -358,18 +370,18 @@ public partial class Main
         var offsets=new[]{0f,-4,4,-8,8,-12,12,-16,16,-20,20}
             .Where(o=>o==0 || at+o>=low && at+o<=high && Mathf.Abs(Mathf.AngleDifference(path.Heading(at+o-12),path.Heading(at+o+12)))<Mathf.DegToRad(8))
             // A bay never lies across a pedestrian crossing, a signal's stop line or a lane arrow.
-            .Where(o=>ClearOfCrossingPaint(path.At(at+o,path.BaseLane(at+o)-.4f),path.Forward(at+o),4.4f,16) &&
-                !ArrowInBay(path.At(at+o,path.BaseLane(at+o)-.4f),path.Forward(at+o))).ToArray();
+            .Where(o=>ClearOfCrossingPaint(path.At(at+o,path.BaseLane(at+o)-ServiceRoute.BayOffset),path.Forward(at+o),4.4f,16) &&
+                !ArrowInBay(path.At(at+o,path.BaseLane(at+o)-ServiceRoute.BayOffset),path.Forward(at+o))).ToArray();
         foreach(float offset in offsets)
         {
-            float d=at+offset,lane=path.BaseLane(d)-.4f;
+            float d=at+offset,lane=path.BaseLane(d)-ServiceRoute.BayOffset;
             if(ShelterFits(path,d,lane))return (d,false,true);
             if(PoleFits(path,d,lane))return (d,true,true);
         }
         // Nowhere has room for street furniture and a full queue: a pole on the kerb edge, clear of buildings.
         foreach(float offset in offsets)
         {
-            float d=at+offset,lane=path.BaseLane(d)-.4f;
+            float d=at+offset,lane=path.BaseLane(d)-ServiceRoute.BayOffset;
             if(new[]{.5f,1.4f,2.3f,3.1f}.All(k=>{var p=path.At(d+k,lane-2.8f);return LotClear(new(p.X,p.Z),.4f);}))return (d,true,false);
         }
         return (at,true,false);

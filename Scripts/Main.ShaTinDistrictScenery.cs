@@ -1,13 +1,32 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
 public partial class Main
 {
-    private void BuildDistrictScenery(JsonElement data,string district,bool flatCity=false)
+    private readonly HashSet<(int Road,bool Start)> _footwayEnds=new();
+
+    private void LoadIslandStreetDetails(JsonElement data)
     {
-        BuildDistrictParks(data);
+        static Vector2 Point(JsonElement p)=>new(p[0].GetSingle(),p[1].GetSingle());
+        if(data.TryGetProperty("footway_ends",out var ends))
+            foreach(var entry in ends.EnumerateArray())
+            {
+                int id=entry.GetInt32();
+                _footwayEnds.Add((_harbourRoadIndex["TD_"+Math.Abs(id)],id<0));
+            }
+        if(data.TryGetProperty("arcades",out var arcades))
+            foreach(var row in arcades.EnumerateArray())
+                _buildingArcades.Add(Point(row.GetProperty("center")),(row.GetProperty("ceiling").GetSingle(),
+                    row.GetProperty("walls").EnumerateArray().Select(part=>part.EnumerateArray()
+                        .Select(ring=>ring.EnumerateArray().Select(Point).ToArray()).ToArray()).ToArray()));
+    }
+
+    private void BuildDistrictScenery(JsonElement data,string district,List<BoreCut> cuts,bool flatCity=false)
+    {
+        BuildDistrictParks(data,cuts);
         BuildDistrictPiers(data.GetProperty("piers"));
         var material=ShaTinFacade();
         int count=0;
@@ -47,7 +66,33 @@ public partial class Main
         GD.Print($"ANTILA_DISTRICT_SCENERY: {district}, {count} fitted parts in {data.GetProperty("cells").GetArrayLength()} blocks, {data.GetProperty("trees").GetArrayLength()} planted trees");
     }
 
-    private void BuildDistrictParks(JsonElement data)
+    private static void TrafficIsland(SurfaceTool lawn,SurfaceTool paving,JsonElement row)
+    {
+        var centre=new Vector3(row[0].GetSingle(),row[1].GetSingle(),row[2].GetSingle());
+        float radius=row[3].GetSingle(),apron=row[4].GetSingle();
+        var foot=centre-Vector3.Up*.025f;var top=centre+Vector3.Up*.15f;
+        var curb=new Color("ddd8c8");var stone=new Color("938e85");
+        lawn.SetColor(new Color("91a487"));
+        void Grass(Vector3 p)
+        {
+            lawn.SetUV(new Vector2(p.X,p.Z)*.17f);
+            lawn.AddVertex(p);
+        }
+        var a=Vector3.Right;
+        for(int i=1;i<=32;i++)
+        {
+            float angle=Mathf.Tau*i/32;
+            var b=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+            var x=top+a*(radius-.24f);var y=top+b*(radius-.24f);
+            StreetQuad(paving,foot+a*radius,foot+b*radius,foot+a*apron,foot+b*apron,stone);
+            StreetQuad(paving,foot+a*radius,foot+b*radius,top+a*radius,top+b*radius,curb);
+            StreetQuad(paving,top+a*radius,top+b*radius,x,y,curb);
+            Grass(top);Grass(x);Grass(y);
+            a=b;
+        }
+    }
+
+    private void BuildDistrictParks(JsonElement data,List<BoreCut> cuts)
     {
         // Each patch was cut on the terrain diagonals, so the same height
         // interpolation seats the walks on banks and the courts on hills.
@@ -74,21 +119,33 @@ public partial class Main
                 "line"=>("e9e5cf",.17f),
                 _=>throw new InvalidOperationException("Unknown Sha Tin sports surface")
             };
-            var vertices=surface.GetProperty("vertices").EnumerateArray().Select(p=>{
-                var at=new Vector2(p[0].GetSingle(),p[1].GetSingle());
-                // Under the flat city the district ground lies below the city's own.
-                return new Vector3(at.X,Mathf.Max(0,ShaTinGroundHeight(at))+lift,at.Y);
-            }).ToArray();
+            // Under the flat city the district ground lies below the city's own.
+            Vector3 Ground(Vector2 at)=>new(at.X,Mathf.Max(0,ShaTinGroundHeight(at))+lift,at.Y);
+            var vertices=surface.GetProperty("vertices").EnumerateArray().Select(p=>Ground(new(p[0].GetSingle(),p[1].GetSingle()))).ToArray();
             mesh.SetColor(new Color(paint));
-            var triangles=surface.GetProperty("triangles");
-            foreach(var index in triangles.EnumerateArray())
+            void Add(Vector3 p)
             {
-                var p=vertices[index.GetInt32()];
                 mesh.SetUV(new Vector2(p.X,p.Z)*.17f);
                 mesh.AddVertex(p);
             }
-            faces+=triangles.GetArrayLength()/3;
+            // The lawn and footpaths above a portal need the same opening as the terrain.
+            var triangles=surface.GetProperty("triangles").EnumerateArray().Select(p=>p.GetInt32()).ToArray();
+            for(int i=0;i<triangles.Length;i+=3)
+            {
+                var a=vertices[triangles[i]];var b=vertices[triangles[i+1]];var c=vertices[triangles[i+2]];
+                var origin=new Vector2(a.X,a.Z);
+                var bounds=new Rect2(origin,Vector2.Zero).Expand(new(b.X,b.Z)).Expand(new(c.X,c.Z));
+                if(!cuts.Any(cut=>cut.Bounds.Intersects(bounds))){Add(a);Add(b);Add(c);faces++;continue;}
+                foreach(var ring in TrimToBores(cuts,a,b,c))
+                {
+                    var indices=Geometry2D.TriangulatePolygon(ring);
+                    foreach(int index in indices)Add(Ground(origin+ring[index]));
+                    faces+=indices.Length/3;
+                }
+            }
         }
+        if(data.TryGetProperty("traffic_islands",out var islands))
+            foreach(var island in islands.EnumerateArray())TrafficIsland(lawn,paving,island);
         foreach(var (mesh,texture) in new[]{(lawn,"park-ground"),(paving,"pavement-stone")})
         {
             mesh.Index();

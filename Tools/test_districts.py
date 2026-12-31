@@ -1,4 +1,4 @@
-"""Rebuild the district tables offline and check what the game relies on in those of Sha Tin, Sai Kung and Tai Po.
+"""Rebuild the district tables offline and check what the game relies on in them.
 
 The checks also cover the retained eastern roads and the terrain, water and coast that all
 areas share. Run from anywhere with the geodata environment. No network or game is needed.
@@ -27,24 +27,29 @@ import district_network as network
 from district_widths import road_widths
 from fetch_district_survey import access_record
 from import_map import ORIGIN
+import import_hong_kong_island
 import import_sai_kung
 import import_sha_tin_district
 import import_tai_po
 from measure_road_widths import SQUARE, carriageways
 
-# Everything the importers read from Data. They must not need a previous bake.
-INPUTS = ("cross-harbour-runtime.json", "district-elevation-source.json", "district-landscape-source.json",
+# Everything the district importers read from Data. They must not need a previous bake.
+INPUTS = ("cross-harbour-runtime.json", "cross-harbour-source.geojson",
+          "hong-kong-island-source.json", "hong-kong-island-building-source.json",
+          "hong-kong-island-elevation-source.json", "hong-kong-island-landscape-source.json", "district-elevation-source.json", "district-landscape-source.json",
           "drive-directions.json", "east-kowloon-open-spaces.json", "kowloon-area-public-spaces.json",
           "kowloon-area-roads.json", "kowloon-area-terrain.json", "sai-kung-building-source.json", "sai-kung-source.json", "sha-tin-district-building-source.json",
           "sha-tin-district-source.json", "sha-tin-landscape.json", "sha-tin-road-profiles.json", "sha-tin-road-widths.json", "sha-tin-roads.json",
           "sha-tin-terrain.json", "sun-tin-wai-building-source.geojson", "sun-tin-wai-road-source.geojson",
           "tai-po-building-source.json", "tai-po-source.json",
-          "cross-harbour-source.geojson", "nathan-road.json", "kowloon-districts-source.json",
+          "nathan-road.json", "kowloon-districts-source.json",
           "kowloon-districts-building-source.json", "kowloon-districts-landscape-source.json",
           *(path.name for path in sorted(ground.DATA.glob("*-layout.json"))))
-IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_tai_po.py", "import_district_terrain.py", "import_sun_tin_wai.py",
+IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_tai_po.py", "import_hong_kong_island.py",
+             "import_district_terrain.py", "import_sun_tin_wai.py",
              "import_kowloon_districts.py")  # in this order
-OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "tai-po", "tai-po-scenery", "district-terrain",
+OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "tai-po", "tai-po-scenery",
+           "hong-kong-island", "hong-kong-island-scenery", "district-terrain",
            "district-landscape", "sun-tin-wai", "kowloon-districts", "kowloon-districts-scenery")
 UNDRAWN = -.16  # a cell with four such corners is left out
 
@@ -62,6 +67,11 @@ DISTRICTS = {
         buried=.13, bores={"TSEUNG KWAN O TUNNEL ROAD", "TSEUNG LAM HIGHWAY", "ON YU ROAD"}),
     "tai-po": dict(
         drives=4, joins={"sha-tin-district": 14, "sai-kung": 26}, walled=0, lanes=(), crossings=70, uncovered=0, buried=.05, bores=set()),
+    "hong-kong-island": dict(
+        drives=6, joins={"kowloon": 312, "sai-kung": 2}, lanes=import_hong_kong_island.LANES, crossings=733, walled=100,
+        buried=.05, uncovered=80, bores={"ABERDEEN TUNNEL", "SMITHFIELD", "CENTRAL-WAN CHAI BYPASS TUNNEL",
+                                        "EASTERN HARBOUR CROSSING", "WESTERN HARBOUR CROSSING",
+                                        "CONNAUGHT ROAD CENTRAL", "ACCESS ROAD"}),
 }
 
 
@@ -77,8 +87,18 @@ def district_roads(*names):
 @cache
 def kowloon_roads():
     """Retained city streets, with their surveyed game heights."""
-    return [r for name, keys in (("cross-harbour-runtime", ("roads",)), ("kowloon-area-roads", ("roads", "reprofiled_roads")))
-            for key in keys for r in table(name)[key]]
+    profiles = table("hong-kong-island")["profiles"]
+    roads = []
+    for name, keys in (("cross-harbour-runtime", ("roads",)), ("kowloon-area-roads", ("roads", "reprofiled_roads"))):
+        for key in keys:
+            for r in table(name)[key]:
+                if r["id"] in profiles:
+                    points = [[x, y, z] for (x, _, z), y in zip(r["points"], profiles[r["id"]], strict=True)]
+                    r = dict(r, points=points)
+                if r["id"] in table("hong-kong-island")["approaches"]:
+                    r = dict(r, **table("hong-kong-island")["approaches"][r["id"]])
+                roads.append(r)
+    return roads
 
 
 @cache
@@ -158,6 +178,151 @@ class RebuildTest(unittest.TestCase):
 
 
 class RoadTest(unittest.TestCase):
+    def test_island_side_streets(self):
+        """A partly mapped street has the right name but still misses some of its TD sections."""
+        survey = table("hong-kong-island-source")["roads"]
+        small = {i: name for i, name, *_ in survey if name.endswith((" LANE", " PATH", " TERRACE"))}
+        self.assertEqual((len(set(small.values())), len(small)), (90, 191))
+        streets = {r["id"]: r["name"] for r in table("hong-kong-island")["roads"]}
+        self.assertEqual([(i, name) for i, name in small.items() if streets.get(i) != name], [])
+
+    def test_island_links(self):
+        """Account for every TD section, including unnamed ramps and retained waterfront streets."""
+        district = table("hong-kong-island")
+        roads = {r["id"]: r for r in district["roads"]}
+        survey = table("hong-kong-island-source")
+        existing = set(survey["retained"])
+        landings = set().union(*survey["links"].values())
+        self.assertEqual((len(existing), len(landings)), (929, 31))
+        self.assertTrue(existing.isdisjoint(roads))
+        self.assertTrue(landings <= roads.keys())
+        self.assertEqual(len((roads.keys() - landings) | existing), 6926)
+        self.assertEqual(len(roads), len(district["roads"]))
+        self.assertEqual({i: (name or "ACCESS ROAD", way == 3) for i, name, _, way, *_ in survey["roads"]},
+                         {i: (r["name"], r["one_way"]) for i, r in roads.items()})
+        aliases = import_hong_kong_island.harbour_ids()
+        self.assertLessEqual(existing, {aliases[r["id"]] for r in table("cross-harbour-runtime")["roads"]})
+        # Count both packages at the widths the game uses, excluding the Kowloon landings.
+        narrow = {i for i, road in roads.items() if road["width"] < 5} - landings
+        narrow |= existing & {aliases.get(r["id"]) for r in kowloon_roads() if r["width"] < 5}
+        self.assertEqual(len(narrow), 1138)
+        self.assertEqual(sum(not name for i, name, *_ in survey["roads"] if i in narrow), 320)
+        self.assertTrue({115565, 4973, 3478, 2041} <= narrow)  # one documented entrance per district
+        # The Tin Hau slip road crosses the lined tunnel, then merges at grade near its exit.
+        self.assertNotIn("bridges", roads[280703])
+        retained = {i for crossing in district["crossings"] for i in crossing[:2] if i not in roads}
+        mainland = {r["id"] for r in table("sai-kung")["roads"]} | network.kowloon_roads().keys()
+        for i in retained:
+            if i not in mainland:
+                self.assertEqual(aliases[district["retained"].get(str(i), f"TD_{i}")], i)
+
+    def test_island_roads_reach_the_harbour(self):
+        """Every street belongs to the same physical network, including the retained tunnel approaches."""
+        harbour = import_hong_kong_island.harbour_roads(table("cross-harbour-runtime"))
+        lines = [network.points_line(r["points"]) for r in table("hong-kong-island")["roads"]]
+        lines.extend(r.line for r in harbour.values())
+        # Give both ends of each street one label, then join coincident endpoints in three dimensions.
+        ends = [line.coords[k] for line in lines for k in (0, -1)]
+        groups = network.endpoint_labels(np.repeat(np.arange(len(lines)), 2), ends)
+        self.assertEqual(len(set(groups.values())), 1)
+
+    def test_island_drives_connect(self):
+        # A closed circuit on its own could still be isolated from the other starts.
+        traffic = network.Traffic(import_hong_kong_island.area())
+        starts = [out[0] for out, _ in table("hong-kong-island")["drives"]]
+        for start, goal in pairwise(starts+starts[:1]):
+            with self.subTest(start=start, goal=goal):
+                self.assertEqual(traffic.trace([start, goal])[-1], goal)
+        for start, bore, goal in ((4647, 101734, 277105), (100439, 101735, 4595),
+                                  (2932, 106784, -106879), (-107180, 106785, 3121)):
+            with self.subTest(crossing=bore):
+                route = traffic.trace([start, bore, goal])
+                self.assertLess(sum(traffic.length[abs(i)] for i in route), 4300)
+        # Keep the short, direct paths through the bypass and each of its tunnel branches legal.
+        for start, goal in ((261634, 4559), (5077, 261642), (261635, 261748), (261750, 261716),
+                            (261665, 279523), (261655, 261642)):
+            with self.subTest(start=start, goal=goal):
+                path = traffic.trace([start, goal])
+                self.assertTrue(any(road["tunnel"] and road["name"] == "CENTRAL-WAN CHAI BYPASS TUNNEL"
+                                    for road in table("hong-kong-island")["roads"] if road["id"] in path))
+                self.assertLess(sum(traffic.length[abs(i)] for i in path), 6700)
+        for stops in ([1056, 4781, 5122], [5280, 4737], [5120, 278563, 2876], [5138, 5128],
+                      [5127, 3921], [2978, 4190], [4555, 4190], [3910, 681, 5342], [2807, 5117],
+                      [4888, 63434, 1463, 520], [-520, -63434, -4888], [4718, 1867, 5261, 570],
+                      [4214, 3719, 5278, 5165], [4214, 3719, 5364, 5164], [371, 376],
+                      [4383, 968, 5362, 5355], [4382, 5378, 5362, 5355], [5393, 4991, 64842, 4657],
+                      [-4722, -1180, 2316, 1736], [968, 2511, 364, 5432, 4990, 1180], [968, 2511, 5330, 5374],
+                      [374, 5007], [270805, 5312], [2412, 998, 5007], [4560, 5065, 3604],
+                      [5360, 2448, 958], [63802, 368, 5773, 5003], [368, 3100, 4014, 2412],
+                      [1327, 5200, 1868], [5238, 5254, 1817], [1375, 1390, -58, -189],
+                      [2178, 323, 3027, 570, -508], [2178, 4945, 889, 3228], [267863, 5181],
+                      [2840, 5157], [-4845, 3378], [3738, 1752], [3992, -4378, 1871], [1180, 5000],
+                      [-5000, -1180], [1233, 5431], [6258, 6257], [4166, 4475], [5745, -5628]):
+            with self.subTest(stops=stops):
+                self.assertLess(sum(traffic.length[abs(i)] for i in traffic.trace(stops)), 1600)
+
+    def test_island_access_turns(self):
+        """Keep the small turns open for the car without moving their surveyed connections."""
+        survey = {row[0]: row[-1] for row in table("hong-kong-island-source")["roads"]}
+        streets = {r["id"]: r for r in table("hong-kong-island")["roads"]}
+        roads = {i: np.asarray(r["points"]) for i, r in streets.items()}
+        # Both turning circles beside Lung Wo Road need more space than the narrow approach.
+        for i in (260311, 260313):
+            with self.subTest(circle=i):
+                self.assertEqual(streets[i]["points"][0], streets[i]["points"][-1])
+                self.assertGreaterEqual(streets[i]["width"], 6.8)
+        # Include the hairpins on Wan Chai Gap Road, Hatton Road and the Southern District access road.
+        for i in (398, 1916, 263049, 263051, 260051, 260116, 2902, 3761, 269423):
+            with self.subTest(road=i):
+                xy = roads[i][:, ::2]
+                for end in (0, -1):
+                    self.assertLess(math.dist(xy[end], survey[i][end]), .02)
+                dx, dz = np.diff(xy, axis=0).T
+                bends = np.diff(np.unwrap(np.arctan2(dz, dx)))
+                self.assertLess(np.max(np.abs(bends)), math.radians(70))
+        # On a hairpin the upper lane can cut across the lower one even when
+        # both centrelines are clear. A strip of constant width loses area there.
+        for i in (2902, 3761, 269423):
+            with self.subTest(hairpin=i):
+                line = LineString(roads[i][:, ::2])
+                width = streets[i]["width"]
+                surface = line.buffer(width / 2, cap_style="flat", join_style="mitre")
+                self.assertAlmostEqual(surface.area, width * line.length, places=2)
+        # A steeper first span at these forks lifts the rear wheels off the downhill arm.
+        for i, end in ((3228, -1), (262, 0), (63834, 0), (5208, 0), (5208, -1), (40, 0),
+                       (262, -1), (2031, 0), (5725, 0)):
+            with self.subTest(fork=i, span=end):
+                dx, dy, dz = np.diff(roads[i], axis=0)[end]
+                limit = .10 if (i, end) == (262, -1) else .05
+                self.assertLess(abs(dy) / math.hypot(dx, dz), limit)
+
+        # At Robinson Road the edge of this access road overlaps the front of a bus rounding the bend.
+        self.assertLess(abs(roads[2526][-1, 1] - roads[2526][-2, 1]), .01)
+
+        # The level kerb beside the access road extends over the last two spans on Conduit Road.
+        self.assertLess(abs(roads[5208][-1, 1] - roads[5208][-3, 1]), .16)
+
+        # The outside of the Hung Hing Road bend already overlaps the retained deck here.
+        self.assertLess(np.ptp(roads[1434][-4:, 1]), .02)
+
+        # The two branches of Queensway share a strip of road under the Garden Road flyover.
+        harbour = import_hong_kong_island.harbour_roads(table("cross-harbour-runtime"))
+        lane, side = harbour[936], harbour[3080]
+        for vertex in lane.line.coords:
+            point = sh.Point(vertex)
+            if point.distance(side.line) < (lane.width + side.width) / 2:
+                self.assertLess(abs(point.z - side.line.interpolate(side.line.project(point)).z), .03)
+
+    def test_island_coastal_turnarounds(self):
+        # The route can be identical even if the map changes from outward to return kilometres too soon.
+        district = table("hong-kong-island")
+        roads = {r["id"]: r["points"] for r in district["roads"]}
+        beaches = {i: Polygon(rings[0], rings[1:]) for i, code, rings in ground.island()["sites"] if code == "BEA"}
+        for drive, beach in ((3, 6544), (5, 11034)):  # Repulse Bay, Shek O
+            last = district["drives"][drive][0][-1]
+            x, _, z = roads[abs(last)][-1 if last > 0 else 0]
+            self.assertLess(beaches[beach].distance(Point(x, z)), 150)
+
     def test_circuits_use_legal_turns_and_join(self):
         sections, ways = {}, dict(table("drive-directions")["directions"])
         ways |= {f"TD_{i}": road.way for i, road in network.kowloon_roads().items() if road.way is not None}
@@ -226,6 +391,12 @@ class RoadTest(unittest.TestCase):
                     steep.append((r["id"], round(float(excess.max()), 4)))
         self.assertEqual(steep, [], "sections over 8.5%, or 15% on the narrow hill lanes")
 
+        # At the Sassoon Road fork the car can still be supported by the flat junction as its
+        # front wheels reach the decks. Check the first span on both sides of the fork.
+        roads = {r["id"]: r["points"] for r in district_roads("hong-kong-island")}
+        for arm in (roads[1383], roads[2579][::-1]):
+            self.assertLessEqual(abs(arm[0][1]-arm[1][1]), .16, "Sassoon Road deck drops too quickly")
+
     def test_no_sharp_crests_or_dips(self):
         """The game lets no tyre hang more than 16 cm over the road. Its bus has 6.85 m between the first and the last axle, so 7.3 m leaves a margin."""
         arms = defaultdict(list)
@@ -252,7 +423,7 @@ class RoadTest(unittest.TestCase):
     def test_overlapping_lanes_are_level(self):
         """Two carriageways that overlap show one surface. Compare their heights halfway between the centrelines.
         The outer lanes of a wide road may be missing beside a ramp (Main.DistrictLanes.cs)."""
-        roads, shoulders = district_roads(), import_sha_tin_district.SHOULDERS | import_sai_kung.SHOULDERS
+        roads, shoulders = district_roads(), import_sha_tin_district.SHOULDERS | import_sai_kung.SHOULDERS | import_hong_kong_island.SHOULDERS
         home = [name for name in DISTRICTS for _ in district_roads(name)]
         lines = np.array([network.points_line(r["points"]) for r in roads])
         points = sh.points(np.array([(p[0], p[2]) for r in roads for p in r["points"]]))
@@ -261,7 +432,10 @@ class RoadTest(unittest.TestCase):
         at, other = at[own[at] != other], other[own[at] != other]
         across = sh.line_interpolate_point(lines[other], sh.line_locate_point(lines[other], points[at]))
         middle = sh.points((sh.get_coordinates(points[at])+sh.get_coordinates(across))/2)
-        beside, height = np.ones(len(at), bool), []
+        # The old full-width search radius can span the space between two narrow streets.
+        half = np.array([r["width"]/2 for r in roads])
+        beside = sh.distance(points[at], across) <= half[own[at]]+half[other]-.25
+        height = []
         for line in (lines[own[at]], lines[other]):
             along = sh.line_locate_point(line, middle)
             beside &= (along > .01) & (along < sh.length(line)-.01)
@@ -287,18 +461,21 @@ class RoadTest(unittest.TestCase):
 
     def test_junctions_are_level(self):
         """The arms of a junction overlap across their whole width, so each has to leave it level. Two roads can also meet on a slope."""
+        # The mainland districts share level aprons. Island streets also have sloping
+        # junctions fitted to their neighbours, checked in CheckHongKongIsland.
         slopes = defaultdict(list)
-        for r in district_roads():
+        for r in district_roads("sha-tin-district", "sai-kung", "tai-po"):
             for (x, y, z), (i, j, k) in (r["points"][:2], r["points"][:-3:-1]):
                 slopes[round(x, 1), round(z, 1)].append((abs(j-y)/math.dist((x, z), (i, k)), r["id"]))
         self.assertEqual([max(arms) for arms in slopes.values() if len(arms) > 2 and max(arms)[0] > .01], [], "(slope, section)")
 
     def test_crossings_have_headroom(self):
-        rows = {int(r["id"][3:]): r for r in kowloon_roads() if r["id"].startswith("TD_")}
-        rows |= {r["id"]: r for r in (*table("sha-tin-road-profiles")["roads"], *district_roads())}
+        lines = {int(r["id"][3:]): network.points_line(r["points"]) for r in kowloon_roads() if r["id"].startswith("TD_")}
+        lines.update({i: r.line for i, r in import_hong_kong_island.harbour_roads(table("cross-harbour-runtime")).items()})
+        lines.update({r["id"]: network.points_line(r["points"]) for r in (*table("sha-tin-road-profiles")["roads"], *district_roads())})
 
         def height(i, x, z):
-            line = LineString([(p[0], p[2], p[1]) for p in rows[i]["points"]])
+            line = lines[i]
             return line.interpolate(line.project(Point(x, z))).z
 
         for name, facts in DISTRICTS.items():
@@ -386,7 +563,7 @@ class RoadTest(unittest.TestCase):
                 # The crossing is on the source line, which the samples of a bend cut by some decimetres.
                 top = line(rows[upper]["points"])
                 at = top.interpolate(top.project(Point(x, z)))
-                if min(line(part).distance(Point(x, z)) for part in ground.open_parts(rows[lower])) < .1:
+                if any(line(part).distance(Point(x, z)) < .1 for part in ground.open_parts(rows[lower])):
                     plain += 1
                     spans = [line(rows[upper]["points"][a:b+1]) for a, b in rows[upper].get("bridges", [])]
                     self.assertLess(min(span.distance(at) for span in spans), .1, (upper, lower))
@@ -446,7 +623,7 @@ class WidthTest(unittest.TestCase):
 class TerrainTest(unittest.TestCase):
     def test_size(self):
         t = table("district-terrain")
-        x0, z0, x1, z1 = table("district-landscape-source")["metadata"]["bounds_m"]
+        x0, z0, x1, z1 = ground.landscape()["metadata"]["bounds_m"]
         self.assertEqual((t["origin"], t["step"]), ([x0, z0], 32))
         self.assertEqual((t["columns"], t["rows"]), ((x1-x0)//32+1, (z1-z0)//32+1))
         self.assertEqual(len(t["heights"]), t["columns"]*t["rows"])
@@ -468,6 +645,14 @@ class TerrainTest(unittest.TestCase):
         self.assertGreater(len(cells), 500)
         holes = ~sh.covers(flat_city(), cells)
         self.assertEqual(np.column_stack((x[north], z[north]))[holes].tolist(), [], "holes between the hills and the city")
+
+    def test_open_water_at_harbour_edges(self):
+        """A single active corner would draw a strip across the harbour at the edge of the island survey."""
+        x0, z0 = table("district-terrain")["origin"]
+        for west, east, north in ((-6976, -2400, 288), (2048, 5760, -160)):
+            row = (north-z0)//ground.STEP
+            left, right = (west-x0)//ground.STEP, (east-x0)//ground.STEP
+            self.assertLessEqual(terrain()[row:row+2, left:right+1].max(), UNDRAWN)
 
     def test_no_isolated_knolls(self):
         parts, _ = label(terrain() > UNDRAWN, np.ones((3, 3)))
@@ -550,7 +735,7 @@ class WaterTest(unittest.TestCase):
         adrift = points[~sh.dwithin(edge, sh.points(points), 2.5)]
         self.assertEqual(adrift[::20].tolist(), [], f"{len(adrift)} coast points away from the water's edge")
 
-        survey = ground.surveyed(table("district-landscape-source")["metadata"]["bounds_m"]).exterior
+        survey = ground.survey_frame().boundary
         along = [line.intersection(survey.buffer(1)).length for line in coast]
         self.assertEqual([(k, round(d)) for k, d in enumerate(along) if d > 20], [], "coast along the edge of the survey")
 
@@ -585,6 +770,105 @@ class SceneryTest(unittest.TestCase):
         shapes = np.array([Polygon(b["rings"][0], b["rings"][1:]) for b in parts])
         covering = [(parts[a]["id"], road, gap) for a, road, gap in self.clearance(shapes) if gap < -.05]
         self.assertEqual(covering, [], "(building, section, gap) buildings on a carriageway")
+
+    def test_island_turning_circles(self):
+        """Raised centres must leave the entire surveyed carriageway open."""
+        scenery = table("hong-kong-island-scenery")
+        circles = np.array(scenery["traffic_islands"])
+        self.assertEqual(len(circles), 33)
+        self.assertTrue((circles[:, 4] > circles[:, 3]).all())
+        centres = sh.points(circles[:, [0, 2]])
+        disks = sh.buffer(centres, circles[:, 3], quad_segs=16)
+        self.assertFalse(sh.intersects(water(), disks).any())
+        self.assertEqual(sh.STRtree(sh.points(scenery["trees"])).query(disks, predicate="intersects").size, 0)
+        self.assertEqual([(i, road) for i, road, gap in self.clearance(disks) if gap < .15], [])
+        # Nam Fung Path is one clockwise circle made of three IDs.
+        roads = {r["id"]: r for r in district_roads("hong-kong-island")}
+        centre = Point(438.17, 4934.67)
+        self.assertEqual(sh.contains(disks, centre).sum(), 1)
+        for i in (2300, 3425, 4908):
+            self.assertTrue(roads[i]["one_way"])
+            self.assertFalse(any(mask & 2 for mask in roads[i]["verges"]), "isolated footpath inside the circle")
+
+    def test_island_footway_ends(self):
+        """The footway behind a dead end belongs on land, clear of other lanes and buildings."""
+        scenery = table("hong-kong-island-scenery")
+        ends = scenery["footway_ends"]
+        self.assertEqual(len(ends), 604)
+        self.assertTrue({3478, -2041, 115565, 4078}.issubset(ends))
+        self.assertTrue({-2286, 5568}.isdisjoint(ends))  # a building entrance and the water at Wong Ma Kok
+        roads = {r["id"]: r for r in district_roads("hong-kong-island")}
+        paths = []
+        for end in ends:
+            road = roads[abs(end)]
+            at, other = (0, 1) if end < 0 else (-1, -2)
+            self.assertFalse(road["deck"] or road["tunnel"])
+            flags = road["verges"][at] & 3
+            self.assertIn(flags, (1, 2, 3))
+            point = np.array(road["points"][at][::2])
+            axis = point - road["points"][other][::2]
+            axis /= np.linalg.norm(axis)
+            # A single path shifts the centre by half a footway towards the paved side.
+            if flags != 3:
+                right = axis[::-1] * ([1, -1] if end < 0 else [-1, 1])
+                point = point + right*(.925 if flags == 2 else -.925)
+            width = road["width"] + 1.85*flags.bit_count()
+            paths.append(LineString([point, point+axis*1.85]).buffer(width/2, cap_style="flat"))
+        self.assertFalse(sh.intersects(water(), paths).any())
+        a, b = sh.STRtree(paths).query(paths, predicate="intersects")
+        self.assertTrue((a == b).all())
+        lots = [*table("island-building-layout")["buildings"],
+                *(part for cell in scenery["cells"] for part in cell["buildings"])]
+        buildings = sh.STRtree([Polygon(p["rings"][0], p["rings"][1:]) for p in lots])
+        self.assertEqual(buildings.query(paths, predicate="intersects").size, 0)
+        hits = self.clearance(np.array(paths))
+        self.assertEqual([(ends[i], road) for i, road, gap in hits if abs(ends[i]) != road and gap < .1], [])
+
+    def test_island_arcades(self):
+        """The original lot still covers the upper floors. Its supports must leave the lane open below."""
+        parts = [(r, network.points_line(part)) for r in district_roads("hong-kong-island") for part in ground.open_parts(r)]
+        lines = sh.STRtree([line for _, line in parts])
+        reach = max(r["width"]/2 for r, _ in parts) + .15
+        arcades = {tuple(a["center"]): a for a in table("hong-kong-island-scenery")["arcades"]}
+        covered = set()
+        for b in table("island-building-layout")["buildings"]:
+            center = tuple(b["center"])
+            lot = Polygon(b["rings"][0], b["rings"][1:])
+            for k in lines.query(lot, predicate="dwithin", distance=reach):
+                road, path = parts[k]
+                radius = road["width"]/2
+                if lot.distance(path) >= radius+.15:
+                    continue
+                section = path.intersection(lot.buffer(radius+.15))
+                levels = sh.get_coordinates(section, include_z=True)[:, 2]
+                if levels.min() > b["height"]+.5 or levels.max() < -network.LINING:
+                    continue  # the ramp clears the roof or passes wholly beneath the lot
+                with self.subTest(building=b["id"], street=road["id"]):
+                    self.assertIn(center, arcades)
+                    arcade = arcades[center]
+                    covered.add(center)
+                    self.assertTrue(arcade["walls"])
+                    for outline, *courts in arcade["walls"]:
+                        self.assertGreater(Polygon(outline, courts).distance(path), radius+.15)
+                    self.assertGreaterEqual(arcade["ceiling"]-levels.max(), 5.5)
+        self.assertGreater(len(covered), 50)
+
+    def test_island_beaches(self):
+        beaches = [Polygon(rings[0], rings[1:]) for _, code, rings in ground.island()["sites"] if code == "BEA"]
+        self.assertEqual(len(beaches), 11)
+        sand = next(s for s in table("hong-kong-island-scenery")["surfaces"] if s["kind"] == "sand")
+        triangles = np.array(sand["vertices"])[sand["triangles"]].reshape(-1, 3, 2)
+        centres = triangles.mean(axis=1)
+        self.assertFalse(sh.contains_xy(water(), *centres.T).any(), "sand out in the water")
+        for beach in beaches:
+            self.assertTrue(sh.contains_xy(beach, *centres.T).any(), f"missing beach at {beach.bounds}")
+
+    def test_shau_kei_wan_buildings_appear_once(self):
+        """The old view across Lei Yue Mun overlaps the new island survey."""
+        def ids(area):
+            return {b["id"] for cell in table(area+"-scenery")["cells"] for b in cell["buildings"]}
+
+        self.assertFalse(ids("sai-kung") & ids("hong-kong-island"))
 
     def test_piers(self):
         piers = [p for name in DISTRICTS for p in table(name+"-scenery")["piers"]]

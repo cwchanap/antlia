@@ -292,11 +292,14 @@ public partial class Main
 
     private async Task CheckDistrictWater(PhysicsDirectSpaceState3D space)
     {
-        if(DistrictMapCoast().Sum(line=>line.Length-1)!=24729)
-            throw new InvalidOperationException("The map coast needs all 24729 shoreline edges");
+        if(DistrictMapCoast().Sum(line=>line.Length-1)!=34227)
+            throw new InvalidOperationException("The map coast needs all 34227 shoreline edges");
         var levels=new Dictionary<string,float> {["TidalWater"]=.025f,["Reservoir1100143493"]=147.32f,["Reservoir1101480801"]=43.2f,
             ["Reservoir1103515611"]=67.2f,["Reservoir1103515610"]=45.34f,["Reservoir1103515607"]=153.19f,
-            ["Reservoir1106587836"]=73.78f,["Reservoir1106587835"]=6.4f,["Reservoir1105977639"]=1.17f,["Reservoir1108150963"]=75.42f};
+            ["Reservoir1106587836"]=73.78f,["Reservoir1106587835"]=6.4f,["Reservoir1105977639"]=1.17f,["Reservoir1108150963"]=75.42f,
+            ["Reservoir1104519715"]=131.03f,["Reservoir1104519716"]=83.2f,["Reservoir1104519720"]=59.2f,
+            ["Reservoir1104519707"]=116.8f,["Reservoir1104519712"]=24.11f,["Reservoir1104519709"]=117.06f,
+            ["Reservoir1104519711"]=43.45f};
         if(_shaTinWater.Length!=levels.Count || _shaTinWater.Any(body=>!levels.TryGetValue(body.Name,out float level) ||
             Mathf.Abs(body.Surface-level)>.001f || body.IsReservoir!=(body.Name!="TidalWater")))
             throw new InvalidOperationException("Unexpected water bodies or levels");
@@ -375,7 +378,7 @@ public partial class Main
                 throw new InvalidOperationException($"The bed of {name} does not hold the bus at {Bus.Position}");
         }
         Bus.AutomaticTest=false;Bus.TestBrake=0;Bus.SetPaused(true);
-        GD.Print($"ANTILA_DISTRICT_WATER_OK: 24729 shoreline edges, {levels.Count} levels, {banks} banks, {cuts} open-water cuts, two beds hold the bus");
+        GD.Print($"ANTILA_DISTRICT_WATER_OK: 34227 shoreline edges, {levels.Count} levels, {banks} banks, {cuts} open-water cuts, two beds hold the bus");
     }
 
     private void BuildShaTinLandscape()

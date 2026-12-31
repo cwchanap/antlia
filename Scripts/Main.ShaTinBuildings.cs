@@ -40,6 +40,7 @@ public partial class Main
     // Every lot of the 128 m building cells that hold a lifted one.
     private readonly Dictionary<Vector2I,List<ShaTinBuildingSeat>> _shaTinBuildingCells=new();
     private readonly Dictionary<Vector2,ShaTinBuildingSeat> _shaTinBuildingSeatsByCenter=new();
+    private readonly Dictionary<Vector2,(float Ceiling,Vector2[][][] Walls)> _buildingArcades=new();
 
     private static Vector2I ShaTinBuildingCell(Vector2 center)=>new(Mathf.FloorToInt(center.X/128),Mathf.FloorToInt(center.Y/128));
 
@@ -69,7 +70,7 @@ public partial class Main
 
     private float ShaTinBuildingBase(Vector2 center)=>_shaTinBuildingSeatsByCenter.TryGetValue(center,out var seat)?seat.Base:0;
 
-    // Returns the lift of a lot: zero unless ground under its footprint stands above .25 m.
+    // Keep the original footprint for the streamed meshes, even where a street passes under the first floor.
     private float RegisterShaTinBuildingSeat(JsonElement building,Vector2 center,float height,Vector2[][] rings,Rect2 bounds)
     {
         var seat=new ShaTinBuildingSeat(building.GetProperty("id").GetInt32(),center,height,rings,bounds);
@@ -83,7 +84,8 @@ public partial class Main
         int top=Math.Max(0,Mathf.FloorToInt(first.Y)),bottom=Math.Min(_shaTinTerrainRows-1,Mathf.CeilToInt(last.Y));
         bool raised=false;
         for(int z=top;z<=bottom;z++)for(int x=left;x<=right;x++)raised|=_shaTinGround[z*_shaTinTerrainColumns+x]>.25f;
-        if(!raised)return 0;
+        bool arcade=_buildingArcades.TryGetValue(center,out var passage);
+        if(!raised && !arcade)return 0;
         float low=float.PositiveInfinity,high=float.NegativeInfinity;
         for(int z=top;z<bottom;z++)
         for(int x=left;x<right;x++)
@@ -101,8 +103,9 @@ public partial class Main
                         low=Mathf.Min(low,y);high=Mathf.Max(high,y);
                     }
         }
-        if(high<=.25f)return 0;
-        seat.Base=high+.035f;seat.Bottom=low-.15f;
+        if(high<=.25f && !arcade)return 0;
+        seat.Base=Mathf.Max(high+.035f,passage.Ceiling);
+        seat.Bottom=(float.IsFinite(low)?low:0)-.15f;
         seat.Roof=building.GetProperty("roof").EnumerateArray().SelectMany(triangle=>triangle.EnumerateArray())
             .Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())).ToArray();
         _shaTinBuildingSeatsByCenter.Add(center,seat);
@@ -123,21 +126,27 @@ public partial class Main
         surface.Begin(Mesh.PrimitiveType.Triangles);
         foreach(var seat in seats)
         {
+            bool arcade=_buildingArcades.TryGetValue(seat.Center,out var passage);
             Vector3 Top(Vector2 p)=>new(p.X,seat.Base,p.Y);
             Vector3 Bottom(Vector2 p)=>new(p.X,seat.Bottom,p.Y);
             void Face(Vector3 a,Vector3 b,Vector3 c)
             {
+                // A two-sided slab needs opposing face normals for the triplanar texture.
+                surface.SetNormal((c-a).Cross(b-a).Normalized());
                 surface.AddVertex(a);surface.AddVertex(b);surface.AddVertex(c);
             }
+            surface.SetColor(arcade?new Color("b6b5a9"):new Color("807c67"));
             for(int i=0;i<seat.Roof.Length;i+=3)
             {
                 var a=Top(seat.Roof[i]);var b=Top(seat.Roof[i+1]);var c=Top(seat.Roof[i+2]);
                 if((b-a).Cross(c-a).Y>0)(b,c)=(c,b);
                 Face(a,b,c);
+                if(arcade)Face(a,c,b);
             }
-            for(int r=0;r<seat.Rings.Length;r++)
+            foreach(var rings in passage.Walls??new[]{seat.Rings})
+            for(int r=0;r<rings.Length;r++)
             {
-                var ring=seat.Rings[r];
+                var ring=rings[r];
                 // Walls face out of the lot, so into its courtyards.
                 bool reverse=Geometry2D.IsPolygonClockwise(ring)!=r>0;
                 for(int i=0;i<ring.Length;i++)
@@ -149,20 +158,48 @@ public partial class Main
                 }
             }
         }
-        surface.GenerateNormals();
         var mesh=surface.Commit();
         var foundations=new MeshInstance3D {Name="BuildingFoundations",Mesh=mesh,
-            MaterialOverride=new StandardMaterial3D {AlbedoColor=new("807c67"),Roughness=.97f,
+            MaterialOverride=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.97f,
                 AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/pavement-stone.png"),
                 Uv1Triplanar=true,Uv1Scale=new(.15f,.15f,.15f)}};
         _city.AddChild(foundations);
         var body=new StaticBody3D {Name="FoundationSupport"};foundations.AddChild(body);
         body.AddChild(new CollisionShape3D {Shape=mesh.CreateTrimeshShape()});
-        GD.Print($"ANTILA_SHA_TIN_BUILDINGS: {seats.Count} retained LandsD parts seated on the district hills, in {_shaTinBuildingCells.Count} building cells");
+        LightBuildingArcades();
+        GD.Print($"ANTILA_SHA_TIN_BUILDINGS: {seats.Count} retained LandsD parts including {_buildingArcades.Count} arcades, in {_shaTinBuildingCells.Count} building cells");
+    }
+
+    private void LightBuildingArcades()
+    {
+        var roofs=_buildingArcades.Keys.Select(center=>_shaTinBuildingSeatsByCenter[center]).ToArray();
+        var fittings=new List<Transform3D>();
+        foreach(var strip in _districtStrips)
+        {
+            var road=HarbourRoads[strip.Index];
+            if(road.Width>=HillLaneWidth)continue;
+            var line=road.Points;
+            // Sample every third vertex (about 12 m). Keep the entire fixture under the slab.
+            for(int i=1;i<line.Count-1;i+=3)
+            {
+                var at=new Vector2(line[i].X,line[i].Z);
+                var roof=Array.Find(roofs,s=>s.Contains(at) && s.EdgeDistance(at)>1.2f);
+                if(roof==null)continue;
+                var point=new Vector3(at.X,roof.Base-.08f,at.Y);
+                var direction=line[i+1]-line[i-1];
+                fittings.Add(new(Basis.LookingAt(new(direction.X,0,direction.Z)),point));
+                var light=AddHarbourTunnelLight(point-Vector3.Up*.6f);
+                light.LightCullMask=1;
+                light.OmniRange=9;
+            }
+        }
+        if(fittings.Count==0)return;
+        var lamp=new StandardMaterial3D {EmissionEnabled=true,Emission=new("fff3d4")};
+        RegisterBatch(new SceneryBatch(SharedBox(new(1.9f,.12f,.34f)),fittings.ToArray(),200,20,Material:lamp));
     }
 
     // Building chunks merge a whole cell, so each triangle moves with the lot that owns it.
-    private void SeatShaTinBuildingMesh(string chunkId,MeshInstance3D node)
+    private void SeatShaTinBuildingMesh(string chunkId,MeshInstance3D node,bool collision=false)
     {
         var key=chunkId[(chunkId.LastIndexOf("District_",StringComparison.Ordinal)+9)..].Split('_','.');
         if(!_shaTinBuildingCells.TryGetValue(new(int.Parse(key[0],CultureInfo.InvariantCulture),
@@ -202,7 +239,9 @@ public partial class Main
             }
             return indices;
         }
-        var seated=EditSurfaces(original,Lift);
+        // Only the shape survives on a collision node. Reading its default material
+        // leaves a managed reference in Godot's cache until the next collection.
+        var seated=EditSurfaces(original,Lift,copyMaterials:!collision);
         if(seated==null)return;
         node.Mesh=seated;
         original.Dispose();
@@ -236,8 +275,11 @@ public partial class Main
     {
         var seats=_shaTinBuildingSeatsByCenter.Values;
         // One lot or more from each layer that reaches the district ground, with the Observatory and police post.
-        if(seats.Count!=271 || new[]{193976,82329,245944,44768,92563}.Any(id=>!seats.Any(s=>s.Id==id)))
-            throw new Exception($"The district hills need all 271 surveyed retained lots seated, not {seats.Count}");
+        int onIsland=seats.Count(s=>s.Center.Y>350 && s.Center.X is >=-2400 and <=2050);
+        if(seats.Count-onIsland!=271 || onIsland!=688 || new[]{193976,82329,245944,44768,92563}.Any(id=>!seats.Any(s=>s.Id==id)))
+            throw new Exception($"Expected 271 retained mainland lots and 688 island lots on foundations, found {seats.Count-onIsland} and {onIsland}");
+        if(_buildingArcades.Count!=133 || _buildingArcades.Any(a=>ShaTinBuildingBase(a.Key)<a.Value.Ceiling))
+            throw new Exception("A retained building blocks a local street");
         var original=Bus.Position;
         bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
         int unmoved=0;

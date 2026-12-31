@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["core"]' || '["core", "harbour", "shatin", "tko", "saikung", "taipo"]') }}
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["core"]' || '["core", "harbour", "shatin", "tko", "saikung", "taipo", "island"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -30,18 +30,24 @@ jobs:
         id: setup
         with:
           drive-credentials: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
-      - name: Build, import and run the self-test shard
-        run: ./run.command --headless --fixed-fps 60 --single-threaded-scene -- --self-test --shard=${{ matrix.shard }}
-      - name: Check map guides
-        if: matrix.shard == 'core'
-        run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --map-guides-check'
-      # The self-test runs in terrain-mask check mode; these two repeat the routes and vehicles with the game's live harbour paging.
-      - name: Drive the service routes as the game loads them
-        if: matrix.shard == 'core'
-        run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --route-check'
-      - name: Check the drivable vehicles as the game loads them
-        if: matrix.shard == 'core'
-        run: '"$GODOT_BIN" --headless --fixed-fps 60 --single-threaded-scene -- --vehicle-check'
+      - name: Build, import and run game checks
+        shell: bash
+        run: |
+          run_game_check() {
+            local launcher="$1"
+            shift
+            echo "Running $*"
+            "$launcher" --headless --fixed-fps 60 --single-threaded-scene -- "$@" 2>&1 | tee "$RUNNER_TEMP/game.log"
+            # Godot can log a managed exception and still exit successfully.
+            if grep -qE '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/game.log"; then return 1; fi
+          }
+          run_game_check ./run.command --self-test --shard=${{ matrix.shard }}
+          if [[ "${{ matrix.shard }}" == core ]]; then
+            run_game_check "$GODOT_BIN" --map-guides-check
+            # Repeat with the game's live harbour paging after the terrain-mask checks.
+            run_game_check "$GODOT_BIN" --route-check --route=all
+            run_game_check "$GODOT_BIN" --vehicle-check
+          fi
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: steps.setup.outputs.import-cache-hit != 'true'
         with:

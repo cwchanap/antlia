@@ -222,8 +222,13 @@ public partial class Main
             var center=wheel.Transform*hub.Position;
             if(!center.IsEqualApprox(wheel.Position+Vector3.Right*(Math.Sign(wheel.Position.X)*.159f)))
                 throw new Exception($"Off-axis cap on {wheel.Name}");
-            var bounds=wheel.Transform*hub.Transform*hub.GetAabb();
-            if(travel.Any(panel=>panel.Intersects(bounds)))
+            // A rotated box has corners well beyond the rim. Sweep the actual hub around its X axle
+            // so the result is independent of the wheel angle left by the last drive.
+            var placement=wheel.Transform*hub.Transform;
+            float radius=hub.Mesh.GetFaces().Select(p=>placement.Basis*p).Max(p=>new Vector2(p.Y,p.Z).Length());
+            var bounds=placement*hub.GetAabb();
+            var sweep=new Aabb(new(bounds.Position.X,center.Y-radius,center.Z-radius),new(bounds.Size.X,2*radius,2*radius));
+            if(travel.Any(panel=>panel.Intersects(sweep)))
                 throw new Exception($"Sliding door intersects {wheel.Name} hub");
         }
         var atlas=(_fittings["Coachwork"].SurfaceGetMaterial(0) as StandardMaterial3D)?.AlbedoTexture;

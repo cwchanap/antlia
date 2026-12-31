@@ -1,4 +1,4 @@
-"""Refresh the pinned government extracts for Sha Tin, Sai Kung, Tai Po and the terrain around them.
+"""Refresh the pinned government extracts for the districts and the terrain around them.
 
 Needs the network. The importers rebuild the game data offline from the extracts it writes, and
 from the widths that measure_road_widths.py measures after it. Pass the folder with the six TD
@@ -23,7 +23,7 @@ from pyproj import Transformer
 import shapely as sh
 from shapely.geometry import LineString, Polygon
 
-from district_ground import NOTCH, city_ground, surveyed
+from district_ground import NOTCH, city_ground, island_frame, surveyed
 from import_map import ROOT, local
 
 DATA = ROOT / "Data"
@@ -38,6 +38,15 @@ TERMS = dict(terms="https://portal.csdi.gov.hk/csdi-webpage/doc/TNC", source_crs
 ROAD_WINDOW = (828500, 814000, 858000, 840700)
 GROUND_WINDOW = (827400, 813100, 857500, 842900)
 GRID = (-8000, -25344, 21504, 4096)  # the terrain grid in game metres
+ISLAND_WINDOW = (828600, 804000, 846500, 818000)
+ISLAND = "hong-kong-island"
+# Continue the two undersea routes to the first usable junction in each direction.
+HARBOUR_LANDINGS = {
+    "Lam Tin": {261326, 261327, 100446, 100525, 277112, 277106},
+    "West Kowloon": {285423, 105994, 105595, 163857, 106932, 106925, 107168, 106821, 265785, 106816,
+                      106550, 106551, 106815, 106817, 107165, 105477,
+                      106934, 106933, 106921, 285410, 261298, 267663, 105596, 105993, 285414},
+}
 
 # Sections outside a district that join it to the retained city, in reviewed groups.
 # Shatin Pass Road crosses the boundary, but its only ways out are on the Sai Kung side.
@@ -105,7 +114,9 @@ def fetch(url, cache):
         return json.loads(key.with_suffix(".json").read_bytes()), json.loads(key.with_suffix(".meta").read_text())
     for attempt in range(16):  # the basemap server refuses about every second query
         try:
-            with urlopen(Request(url, headers={"User-Agent": "map-survey-client"}), timeout=120) as response:
+            # CEDD occasionally rejects an otherwise valid page. Request just the XY geometry explicitly on retry.
+            request = url + "&returnM=false" if attempt % 2 and "returnZ=false" in url else url
+            with urlopen(Request(request, headers={"User-Agent": "map-survey-client"}), timeout=120) as response:
                 body = response.read()
             data = json.loads(body)
             if "error" in data:
@@ -116,6 +127,8 @@ def fetch(url, cache):
                 raise
             time.sleep(min(2 * (attempt+1), 10))
     receipt = dict(retrieved_utc=datetime.now(timezone.utc).isoformat(), sha256=sha256(body).hexdigest())
+    if request != url:
+        receipt["returnM"] = "false"
     if key:
         key.with_suffix(".json").write_bytes(body)
         key.with_suffix(".meta").write_text(json.dumps(receipt))
@@ -138,8 +151,9 @@ def layer(endpoint, fields, cache, *, window=None, where="1=1", page=1000, **opt
     if len(features) != count:
         raise ValueError(f"{endpoint} returned {len(features)} of {count} features")
     print(f"{endpoint.split('/')[-4 if 'csdi' in endpoint else -2]}: {count} features", flush=True)
+    xy = [n for n, (_, receipt) in enumerate(pages) if "returnM" in receipt]
     return features, dict(endpoint=endpoint, query=query, retrieved_utc=pages[0][1]["retrieved_utc"], features=count,
-                          pages=[receipt["sha256"] for _, receipt in pages])
+                          pages=[receipt["sha256"] for _, receipt in pages], **({"returnM_false_pages": xy} if xy else {}))
 
 
 PROJECT = Transformer.from_crs(2326, 4326, always_xy=True).transform
@@ -196,12 +210,21 @@ def retained_buildings():
     return sh.STRtree(sh.make_valid(shapes)), {f["properties"]["BuildingID"] for f in estate["features"]}
 
 
-def road_extracts(td, cache):
-    """Split the TD sections between the districts, with their turn, access and speed records."""
+def road_extracts(td, cache, island=False):
+    """Collect TD sections for each road package with their turn, access and speed records."""
     found, boundary_receipt = layer(DISTRICTS, ["AREA_CODE"], cache)
     districts = {f["attributes"]["AREA_CODE"]: polygon(f["geometry"]) for f in found}
-    found, road_receipt = layer(CENTRELINES, ["ROUTE_ID", "STREET_ENAME", "STREET_CNAME", "ELEVATION", "TRAVEL_DIRECTION"],
-                                cache, window=ROAD_WINDOW)
+    areas, links_for = AREAS, LINKS
+    if island:
+        # The four HAD boundaries include Ap Lei Chau and the island ends of the harbour crossings.
+        districts["HK"] = sh.union_all([districts[code] for code in ("CW", "WC", "EST", "STH")])
+        areas, links_for = {ISLAND: "HK"}, {ISLAND: HARBOUR_LANDINGS}
+    fields = ["ROUTE_ID", "STREET_ENAME", "STREET_CNAME", "ELEVATION", "TRAVEL_DIRECTION"]
+    found, road_receipt = layer(CENTRELINES, fields, cache, window=ISLAND_WINDOW if island else ROAD_WINDOW)
+    if island:
+        ids = sorted(set().union(*HARBOUR_LANDINGS.values()))
+        extra, road_receipt["landings"] = layer(CENTRELINES, fields, cache, where="ROUTE_ID IN ("+",".join(map(str, ids))+")")
+        found.extend(extra)
     if any(len(f["geometry"]["paths"]) != 1 for f in found):
         raise ValueError("Review the multipart sections")
     sections = {f["attributes"]["ROUTE_ID"]: (f["attributes"], LineString(f["geometry"]["paths"][0])) for f in found}
@@ -210,11 +233,17 @@ def road_extracts(td, cache):
         with (td / (table+".kmz")).open("rb") as stream:
             archives[table] = dict(url=ARCHIVES.format(table), sha256=file_digest(stream, "sha256").hexdigest())
 
-    links = {area: set().union(*LINKS[area].values()) for area in AREAS}
-    retained, chosen = retained_ids(), {}
+    links = {area: set().union(*links_for[area].values()) for area in areas}
+    retained, chosen, existing = retained_ids(), {}, {}
+    if island:
+        retained |= {277105, 100439}  # the two Sai Kung network joins at Lam Tin
+        # The first island streets still have KML placemark keys in the game.
+        retained |= {int(f["properties"]["ROUTE_ID"]) for f in
+                     json.loads((DATA / "cross-harbour-source.geojson").read_bytes())["features"]}
     taken = retained.union(*links.values())
-    for area, code in AREAS.items():
+    for area, code in areas.items():
         inside = {i for i, (_, line) in sections.items() if line.intersects(districts[code])} - BEYOND
+        existing[area] = inside & retained
         chosen[area] = (inside - taken) | links[area]
         taken |= chosen[area]
     movements = [[int(a["TURN_ID"]), *(int(a[f"Edge{i}FID"]) for i in range(1, 9) if a[f"Edge{i}FID"].isdigit())]
@@ -229,7 +258,7 @@ def road_extracts(td, cache):
             geometry=dict(coordinates=lines)))
     # Guided circuits also use the roads that the game already had, so their turn and access records come along.
     surveys, known = {}, retained
-    for area, code in AREAS.items():
+    for area, code in areas.items():
         new, rows = chosen[area], []
         known = known | new
         for i in sorted(new):
@@ -247,30 +276,36 @@ def road_extracts(td, cache):
                           "Turn and access records also cover the sections that the game already had.",
                           boundary=boundary_receipt, roads=road_receipt, archive=archives),
             boundary=np.round(sh.get_coordinates(LineString(game_xz(shell.coords)).simplify(.3)), 2).tolist(),
-            links={name: sorted(ids) for name, ids in LINKS[area].items()},
+            links={name: sorted(ids) for name, ids in links_for[area].items()},
             fields=["route_id", "street_ename", "street_cname", "travel_direction", "elevation", "points_xz"], roads=rows,
             access={table: [access_record(a) for a in records if int(a["ROAD_ROUTE_ID"]) in known]
                     for table, records in access.items()},
             prohibited_turns=sorted(m for m in movements if known.issuperset(m[1:])),
             postings={str(i): postings[i] for i in sorted(new & postings.keys())})
+        if island:
+            # Keep the district denominator reproducible without copying the old waterfront geometry.
+            surveys[area]["retained"] = sorted(existing[area])
     return surveys, districts, sections
 
 
-def building_extracts(districts, sections, cache):
+def building_extracts(districts, sections, cache, island=False):
     """Active Tower and Podium parts that no retained layout already covers."""
-    found, receipt = layer(BUILDINGS, ["BuildingID", "BuildingNameEN", "BaseHeight", "TopHeight"], cache, window=ROAD_WINDOW,
+    areas, links_for = ({ISLAND: "HK"}, {ISLAND: {}}) if island else (AREAS, LINKS)
+    found, receipt = layer(BUILDINGS, ["BuildingID", "BuildingNameEN", "BaseHeight", "TopHeight"], cache,
+                           window=ISLAND_WINDOW if island else ROAD_WINDOW,
                            where="Status='Active' AND BuildingBlockType IN ('Tower','Podium') AND Shape_Area>=42", page=900)
     found = [f for f in found if (f["attributes"]["TopHeight"] or 0) - (f["attributes"]["BaseHeight"] or 0) >= 2]
     kept, estate = retained_buildings()
     centres = sh.centroid(sh.make_valid([Polygon(f["geometry"]["rings"][0]) for f in found]))
     taken, result = np.zeros(len(found), dtype=bool), {}
-    for code in AREAS.values():
+    for code in areas.values():
         sh.prepare(districts[code])
-    home = {area: sh.contains(districts[code], centres) for area, code in AREAS.items()}
-    for area in AREAS:
-        links = sh.union_all([sections[i][1] for ids in LINKS[area].values() for i in ids])
-        # Sai Sha Road runs through Tai Po District, and Sai Kung keeps what stands beside it.
-        beside = sh.dwithin(centres, links, LINK_SCENERY) & ~home["sha-tin-district"] & ~home["sai-kung"]
+    home = {area: sh.contains(districts[code], centres) for area, code in areas.items()}
+    for area in areas:
+        links = sh.union_all([sections[i][1] for ids in links_for[area].values() for i in ids])
+        beside = sh.dwithin(centres, links, LINK_SCENERY)
+        if not island:
+            beside &= ~home["sha-tin-district"] & ~home["sai-kung"]
         if area == "sai-kung":
             beside |= sh.contains(sh.box(*BACKDROP), centres)
         rows = []
@@ -285,20 +320,22 @@ def building_extracts(districts, sections, cache):
                 continue
             rings = [np.round(sh.get_coordinates(LineString(r).simplify(.43)), 2).tolist() for r in outlines]
             rows.append([a["BuildingID"], a["BuildingNameEN"] or "", a["BaseHeight"], a["TopHeight"], rings])
+        extent = "in the four Hong Kong Island districts" if island else (
+            f"in the district, in the Lam Tin backdrop and within {LINK_SCENERY} m of the connecting roads")
         result[area] = dict(
             metadata=dict(version=1, provider="Lands Department, HKSAR Government", **TERMS, source=receipt,
-                          method="Active Tower and Podium parts of at least 42 m² and 2 m in height in the district, in the Lam Tin "
-                          f"backdrop and within {LINK_SCENERY} m of the connecting roads, less those in the retained layouts. "
+                          method=f"Active Tower and Podium parts of at least 42 m² and 2 m in height {extent}, less those in the retained layouts. "
                           "Local XZ metres, simplified at 0.43 m before rounding."),
             fields=["building_id", "name", "base_mpd", "top_mpd", "rings_xz"], buildings=sorted(rows))
     return result
 
 
-def elevation_extract(cache):
+def elevation_extract(cache, island=False):
     """The contour vertex nearest to each 32 m grid point, then every ground spot height."""
-    contours, contour_receipt = layer(BASEMAP.format(393), ["CONTOURHEIGHT"], cache, window=GROUND_WINDOW,
+    window = ISLAND_WINDOW if island else GROUND_WINDOW
+    contours, contour_receipt = layer(BASEMAP.format(393), ["CONTOURHEIGHT"], cache, window=window,
                                       where="FEATURETYPE IN ('CNS','CIS')", page=700, maxAllowableOffset=2.5)
-    spots, spot_receipt = layer(BASEMAP.format(382), ["HEIGHTVALUE"], cache, window=GROUND_WINDOW,
+    spots, spot_receipt = layer(BASEMAP.format(382), ["HEIGHTVALUE"], cache, window=window,
                                 where="FEATURETYPE='SHG' AND SPOTHEIGHTSTATUS='E'")
     vertices = np.array([(e, n, f["attributes"]["CONTOURHEIGHT"]) for f in contours for path in f["geometry"]["paths"] for e, n in path])
     grid = (game_xz(vertices) - GRID[:2])/32
@@ -309,7 +346,7 @@ def elevation_extract(cache):
                        if f["attributes"]["HEIGHTVALUE"]])  # a few unmeasured spots read zero
     controls = np.vstack((vertices[order[first]], ground))
     x, z = game_xz(controls).T
-    controls = controls[((x > 5600) | (z < -4000)) & ((x > NOTCH[0]) | (z < NOTCH[1]))]  # The retained city is flat.
+    controls = controls[sh.contains_xy(island_frame(), x, z) if island else ((x > 5600) | (z < -4000)) & ((x > NOTCH[0]) | (z < NOTCH[1]))]  # The retained city is flat.
     controls = np.unique(np.round((controls - (830000, 810000, 0))*10).astype(int), axis=0)
     return dict(metadata=dict(version=1, provider="Lands Department via CEDD Basemap, HKSAR Government", **TERMS,
                               contour=contour_receipt, ground=spot_receipt,
@@ -318,27 +355,38 @@ def elevation_extract(cache):
                 controls=controls.tolist())
 
 
-def landscape_extract(districts, sections, cache):
+def landscape_extract(districts, sections, cache, island=False):
     receipts = {}
+    window = ISLAND_WINDOW if island else GROUND_WINDOW
 
     def features(number, fields, where, offset, page=500):
-        found, receipts[str(number)] = layer(BASEMAP.format(number), fields, cache, window=GROUND_WINDOW, where=where, page=page,
+        found, receipts[str(number)] = layer(BASEMAP.format(number), fields, cache, window=window, where=where, page=page,
                                              maxAllowableOffset=offset)
         return [(f["attributes"], sh.transform(sh.make_valid(polygon(f["geometry"])), game_xz)) for f in found]
 
     grid = surveyed(GRID)
     hydro = features(408, ["HYDROPOLYGONID", "HYDROPOLYGONTYPE"], "SHAPE_Area>10000", .25)
-    channel = next(area for a, area in hydro if a["OBJECTID"] == SHING_MUN_CHANNEL)
+    if island:
+        grid = island_frame()
+        channel = Polygon()
+    else:
+        channel = next(area for a, area in hydro if a["OBJECTID"] == SHING_MUN_CHANNEL)
     sea = sh.union_all([channel, *(area for _, area in features(411, ["SHAPE_Area"], "1=1", .25))]).intersection(grid)
+    if island:
+        # Use the retained ferry piers and tunnel apron at the Central and Wan Chai waterfronts.
+        sea = sea.difference(city_ground())
     sea = [[shell, *(hole for hole in holes if Polygon(hole).area >= 400)] for shell, *holes in polygon_rings(sea)
            if Polygon(shell).area >= 10000]
     # The parks layer repeats the village enclaves as one feature. Take them out of the parks around them.
     parks = {a["OBJECTID"]: (a["CODE"], area) for a, area in features(517, ["NAME", "CODE"], "1=1", 1.5, 250)}
     enclaves = sh.union_all([area for code, area in parks.values() if code == "EXC"])
-    # Courts and gardens are laid out in the districts, along Sai Sha Road between them, and east of Kwun Tong.
-    sai_sha = sh.union_all([sections[i][1] for i in LINKS["sai-kung"]["Sai Sha Road"]]).buffer(LINK_SCENERY)
-    playable = sh.transform(sh.union_all([sai_sha, *(districts[code] for code in AREAS.values())]).simplify(1), game_xz)
-    playable = playable.union(sh.box(5760, -5000, 8000, 610).difference(city_ground()))
+    # Include the public spaces on each playable side of the harbour.
+    if island:
+        playable = sh.transform(districts["HK"].simplify(1), game_xz).intersection(grid).difference(city_ground())
+    else:
+        sai_sha = sh.union_all([sections[i][1] for i in LINKS["sai-kung"]["Sai Sha Road"]]).buffer(LINK_SCENERY)
+        playable = sh.transform(sh.union_all([sai_sha, *(districts[code] for code in AREAS.values())]).simplify(1), game_xz)
+        playable = playable.union(sh.box(5760, -5000, 8000, 610).difference(city_ground()))
     sh.prepare(playable)
 
     def grounds(found, codes):
@@ -348,24 +396,27 @@ def landscape_extract(districts, sections, cache):
     sites = features(409, ["SITECODE", "SITESTYPE", "SHAPE_Area"], "STATUS='E' AND SHAPE_Area>800", .8)
     sports = features(397, ["USAGETYPE", "SHAPE_Area"], "STATUS='E' AND SHAPE_Area>20", .1, 700)
     bridges = []
-    for a, area in features(402, ["FEATURE_ID"], "FEATURECODE='FBR' AND DATASTATUS='E'", .1, 700):
+    for a, area in () if island else features(402, ["FEATURE_ID"], "FEATURECODE='FBR' AND DATASTATUS='E'", .1, 700):
         if a["OBJECTID"] in FOOTBRIDGES:
             p = sh.get_coordinates(sh.minimum_rotated_rectangle(area))
             if math.dist(p[0], p[1]) > math.dist(p[1], p[2]):
                 p = p[1:]
             ends = sorted(np.round([(p[0]+p[1])/2, (p[2]+p[3])/2], 2).tolist())
             bridges.append(dict(id=a["OBJECTID"], start=ends[0], end=ends[1], width=round(math.dist(p[0], p[1]), 2)))
+    method = ("Island water and country parks in local XZ metres, retaining the Central and Wan Chai waterfronts. "
+              "Islets under 400 m² and country park enclaves omitted." if island else
+              "Local XZ metres, clipped to the terrain grid. Sea fill joined to the Shing Mun "
+              "River Channel, without islands under 400 m². Country parks exclude their enclaves. Nine mall footbridges "
+              "use the long axis and width of their minimum bounding rectangle.")
     return dict(
         metadata=dict(version=1, provider="Lands Department via CEDD Basemap, HKSAR Government", **TERMS, layers=receipts,
-                      bounds_m=list(GRID), method="Local XZ metres, clipped to the terrain grid. Sea fill joined to the Shing Mun "
-                      "River Channel, without islands under 400 m². Country parks exclude their enclaves. Nine mall footbridges "
-                      "use the long axis and width of their minimum bounding rectangle."),
+                      bounds_m=list(grid.bounds) if island else list(GRID), method=method),
         water=sea,
         reservoirs=[[a["HYDROPOLYGONID"], rings] for a, area in hydro if a["HYDROPOLYGONTYPE"] == "RES"
                     for rings in polygon_rings(area.intersection(grid))],
         parks=[[code, rings] for code, area in parks.values() if code != "EXC" and playable.intersects(area)
                for rings in polygon_rings(area.intersection(grid).difference(enclaves))],
-        sites=grounds([(dict(a, CODE=a["SITECODE"]), area) for a, area in sites], SITES),
+        sites=grounds([(dict(a, CODE=a["SITECODE"]), area) for a, area in sites], SITES | {"BEA"} if island else SITES),
         sports=grounds([(dict(a, CODE=a["USAGETYPE"]), area) for a, area in sports], SPORTS), footbridges=bridges)
 
 
@@ -380,18 +431,20 @@ def main():
     parser.add_argument("--td-dir", type=Path, required=True, help="Folder with the six TD KMZ route archives")
     parser.add_argument("--cache", type=Path, help="Existing folder for raw responses")
     parser.add_argument("--only", choices=("roads", "buildings", "elevation", "landscape"))
+    parser.add_argument("--island", action="store_true", help="Refresh the four Hong Kong Island districts only")
     args = parser.parse_args()
-    surveys, districts, sections = road_extracts(args.td_dir, args.cache)
+    region = ISLAND if args.island else "district"
+    surveys, districts, sections = road_extracts(args.td_dir, args.cache, args.island)
     if args.only in (None, "roads"):
         for area, survey in surveys.items():
             write(area+"-source", survey)
     if args.only in (None, "buildings"):
-        for area, survey in building_extracts(districts, sections, args.cache).items():
+        for area, survey in building_extracts(districts, sections, args.cache, args.island).items():
             write(area+"-building-source", survey)
     if args.only in (None, "elevation"):
-        write("district-elevation-source", elevation_extract(args.cache))
+        write(region+"-elevation-source", elevation_extract(args.cache, args.island))
     if args.only in (None, "landscape"):
-        write("district-landscape-source", landscape_extract(districts, sections, args.cache))
+        write(region+"-landscape-source", landscape_extract(districts, sections, args.cache, args.island))
 
 
 if __name__ == "__main__":

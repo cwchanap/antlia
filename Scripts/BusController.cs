@@ -323,12 +323,19 @@ public partial class BusController : CharacterBody3D
         var engine=_audio["engine"];
         // ponytail: one pitched engine loop; add RPM layers with a simulated gearbox.
         engine.PitchScale=Mathf.Lerp(engine.PitchScale,Profile.EnginePitch+Kmh/Profile.PitchKmh+throttle*.18f,blend);
-        engine.VolumeDb=Mathf.Lerp(engine.VolumeDb,-14+throttle*5-(CabAudio?2:0),blend);
-        _audio["rolling"].VolumeDb=Mathf.Lerp(_audio["rolling"].VolumeDb,
-            Mathf.Lerp(-60,-12,Mathf.Clamp(Kmh/40,0,1)),blend);
-        _audio["city"].VolumeDb=CabAudio?(DoorsOpen?-18:-24):-18;
-        _audio["music"].VolumeDb=Mathf.Lerp(_audio["music"].VolumeDb,
-            DoorsOpen || _audio["stop-bell"].Playing?-22:-16,blend);
+        // Godot 4.6 retires playback bus data after two main frames. During
+        // fast drives the mixer can still be reading it. Update between mixes.
+        AudioServer.Lock();
+        try
+        {
+            engine.VolumeDb=Mathf.Lerp(engine.VolumeDb,-14+throttle*5-(CabAudio?2:0),blend);
+            _audio["rolling"].VolumeDb=Mathf.Lerp(_audio["rolling"].VolumeDb,
+                Mathf.Lerp(-60,-12,Mathf.Clamp(Kmh/40,0,1)),blend);
+            _audio["city"].VolumeDb=CabAudio?(DoorsOpen?-18:-24):-18;
+            _audio["music"].VolumeDb=Mathf.Lerp(_audio["music"].VolumeDb,
+                DoorsOpen || _audio["stop-bell"].Playing?-22:-16,blend);
+        }
+        finally {AudioServer.Unlock();}
     }
 
     // Plug doors pull clear of the coachwork before sliding along the wheel arches.

@@ -24,6 +24,9 @@ public partial class Main : Node3D
     public float TripSpeedingPeak => _tripSpeedingPeak;
     private Node3D _cab = null!, _stopMarker = null!;
     private readonly List<(StaticBody3D Body, float Distance)> _traffic = new();
+    private Vector3 _followEye;
+    private readonly PhysicsShapeQueryParameters3D _tightSweep = new() {
+        Shape=new SphereShape3D {Radius=.85f},CollisionMask=1,Margin=.02f};
     private readonly PhysicsShapeQueryParameters3D _cameraSweep = new() {
         Shape=new SphereShape3D {Radius=1.2f},CollisionMask=1,Margin=.02f};
     private readonly Dictionary<string,SurfaceTool> _paint = new();
@@ -54,8 +57,8 @@ public partial class Main : Node3D
         Settings.Load(args.Length==0);
         TripLog.Load(args.Length==0?TripLog.PlayerFile:null);
         var shards=args.Where(a=>a.StartsWith("--shard")).ToArray();
-        if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko" or "--shard=saikung" or "--shard=taipo")))
-            throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko|saikung|taipo, not "+string.Join(" ",shards));
+        if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko" or "--shard=saikung" or "--shard=taipo" or "--shard=island")))
+            throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko|saikung|taipo|island, not "+string.Join(" ",shards));
         bool driveMemory=args.Contains("--drive-memory");
         _profileStartup=args.Contains("--startup-memory") || driveMemory;
         StartupMemory("initial");
@@ -82,6 +85,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sham-shui-po-waterfront-check");
         SelfTest |= args.Contains("--east-open-spaces-check");
         SelfTest |= args.Contains("--kowloon-city-north-check");
+        SelfTest |= args.Contains("--hong-kong-island-check") || args.Contains("--hong-kong-island-drives");
         SelfTest |= args.Contains("--sai-kung-check") || args.Contains("--sai-kung-drives");
         SelfTest |= args.Contains("--tai-po-check") || args.Contains("--tai-po-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
@@ -240,7 +244,7 @@ public partial class Main : Node3D
             .Concat(FreeDriveShortcuts.Select(s=>(s.Action,s.Key))))
         {
             InputMap.AddAction(name);
-            InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = key & ~Alt, AltPressed = (key & Alt) != 0 });
+            InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = key & ~IslandKeys, ShiftPressed = (key & IslandKeys) == IslandKeys, AltPressed = (key & Alt) != 0 });
         }
         foreach (var (name, key) in new[] { ("accelerate", Key.Up), ("brake", Key.Down), ("steer_left", Key.Left), ("steer_right", Key.Right),
             ("confirm", Key.KpEnter), ("menu_up", Key.W), ("menu_down", Key.S) })
@@ -510,12 +514,12 @@ public partial class Main : Node3D
     private IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> SurfaceSegments(int index)
     {
         var road=HarbourRoads[index];
-        var points=_rampGroundAlignments.GetValueOrDefault(index,road.Points);
+        var (width,points)=_rampGroundAlignments.GetValueOrDefault(index,(road.Width,road.Points));
         for(int i=1;i<points.Count;i++)
         {
             var from=points[i-1];var to=points[i];
             if(Mathf.Max(from.Y,to.Y)<.05f && Mathf.Min(from.Y,to.Y)>-.05f)
-                yield return (new(from.X,from.Z),new(to.X,to.Z),road.Elevated?6f:road.Width/2);
+                yield return (new(from.X,from.Z),new(to.X,to.Z),road.Elevated?6f:width/2);
         }
     }
     private IEnumerable<(Vector2 A,Vector2 B,float HalfWidth)> HarbourSurfaceRoads()=>Enumerable.Range(0,RetainedHarbourRoadCount)
@@ -923,14 +927,60 @@ public partial class Main : Node3D
             Camera.GlobalTransform=Bus.GlobalTransform*new Transform3D(Basis.Identity,vehicle.Eye);
             return;
         }
-        target=Bus.ToGlobal(vehicle.Chase);
+        float Travel(Vector3 from,Vector3 to,PhysicsShapeQueryParameters3D sweep)
+        {
+            sweep.Transform=new(Basis.Identity,from);
+            sweep.Motion=to-from;
+            return GetWorld3D().DirectSpaceState.CastMotion(sweep)[0];
+        }
+        // A tunnel roof or a low bridge can force a tall chase camera inside the
+        // double-decker. Check the full boom before smoothing, then lower it as a unit.
+        var chase=vehicle.Chase;
+        var pivot=Bus.GlobalPosition+Vector3.Up*vehicle.TunnelSweepHeight;
+        bool low=Bus.Position.Y< -1 || chase.Y>4 && Travel(pivot,Bus.ToGlobal(chase),_cameraSweep)<1;
+        if(low)chase.Y=Mathf.Min(chase.Y,vehicle.TunnelSweepHeight+.35f);
+        target=Bus.ToGlobal(chase);
         // Above the bus's top speed the follow rate rises with speed, so a fast car does not leave the camera behind.
-        target=snap?target:Camera.GlobalPosition.Lerp(target,1-Mathf.Exp(-5*dt*Mathf.Max(1,Mathf.Abs(Bus.Speed)/VehicleProfile.Bus.TopSpeed)));
-        var origin=Bus.GlobalPosition+Vector3.Up*(Bus.Position.Y<-1?vehicle.TunnelSweepHeight:vehicle.SweepHeight);
-        _cameraSweep.Transform=new(Basis.Identity,origin);
-        _cameraSweep.Motion=target-origin;
-        float fraction=GetWorld3D().DirectSpaceState.CastMotion(_cameraSweep)[0];
-        Camera.GlobalPosition=origin+_cameraSweep.Motion*fraction;
+        // Keep the follow path independent of the short lateral detour around a pillar.
+        target=snap?target:_followEye.Lerp(target,1-Mathf.Exp(-5*dt*Mathf.Max(1,Mathf.Abs(Bus.Speed)/VehicleProfile.Bus.TopSpeed)));
+        var origin=low?pivot:Bus.GlobalPosition+Vector3.Up*vehicle.SweepHeight;
+        _followEye=origin.Lerp(target,Travel(origin,target,_cameraSweep));
+        // A sweep from below can miss the back face of a bridge as the camera rises past it.
+        if(!low && chase.Y>4)
+        {
+            _tightSweep.Transform=new(Basis.Identity,_followEye);
+            _tightSweep.Motion=Vector3.Zero;
+            var overlaps=GetWorld3D().DirectSpaceState.IntersectShape(_tightSweep,1);
+            if(overlaps.Count>0)_followEye=_followEye.MoveToward(origin,1.1f);
+        }
+        var eye=_followEye;
+        // Even outside the near plane, the vehicle can fill the view. Sweep a low
+        // arm from the roofline, trying the current side before either neighbour.
+        float clearance=vehicle.Nose+vehicle.Body.X*.8f;
+        var local=Bus.ToLocal(eye);
+        if(local.Z<=clearance)
+        {
+            var start=Bus.ToGlobal(Vector3.Up*vehicle.TunnelSweepHeight);
+            float side=Mathf.Clamp(local.X,-3,3);
+            for(int i=0;i<=8;i++)
+            {
+                float offset=side+(i%2==0?-1:1)*((i+1)/2)*.65f;
+                var next=start+Bus.GlobalBasis.Z*(clearance+.05f)+Bus.GlobalBasis.X*offset;
+                if(Travel(start,next,_tightSweep)<1)continue;
+                eye=next;
+                break;
+            }
+        }
+        // Ease abrupt zooms only while the intermediate view is clear of the vehicle and scenery.
+        float step=60*dt;
+        if(!snap && Camera.GlobalPosition.DistanceSquaredTo(eye)>step*step)
+        {
+            var next=Camera.GlobalPosition.MoveToward(eye,step);
+            if(Bus.ToLocal(next).Z>clearance && Travel(pivot,next,_tightSweep)>=1)eye=next;
+        }
+        // A wall directly behind the bus can still leave no room.
+        Bus.Model.Visible=Bus.ToLocal(eye).Z>clearance;
+        Camera.GlobalPosition=eye;
         Camera.LookAt(Bus.GlobalPosition-Bus.GlobalBasis.Z*vehicle.LookAhead+Vector3.Up*vehicle.LookHeight);
     }
 
@@ -1047,6 +1097,11 @@ public partial class Main : Node3D
                 if(drives.HasFlag(DistrictDrives.SaiKungCountry))CheckSaiKung();
                 await CheckDistrictDrives(drives);
             }
+            async System.Threading.Tasks.Task CheckIslandSuite()
+            {
+                CheckHongKongIsland();
+                await CheckDistrictDrives(DistrictDrives.Island);
+            }
             async System.Threading.Tasks.Task CheckTaiPoSuite()
             {
                 CheckTaiPo();
@@ -1060,6 +1115,7 @@ public partial class Main : Node3D
                     "shatin"=>CheckShaTinSuite(),
                     "tko"=>CheckSaiKungSuite(DistrictDrives.TseungKwanO),
                     "saikung"=>CheckSaiKungSuite(DistrictDrives.SaiKungCountry),
+                    "island"=>CheckIslandSuite(),
                     _=>CheckTaiPoSuite()
                 });
                 GD.Print("ANTILA_SELF_TEST_SHARD_OK: "+shard);
@@ -1073,6 +1129,8 @@ public partial class Main : Node3D
                 await CheckSunTinWai();
                 QuitGame();return;
             }
+            if(OS.GetCmdlineUserArgs().Contains("--hong-kong-island-check")){await CheckIslandSuite();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--hong-kong-island-drives")){await CheckDistrictDrives(DistrictDrives.Island);QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check") || OS.GetCmdlineUserArgs().Contains("--sai-kung-drives"))
             {
                 if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check"))CheckSaiKung();
@@ -1220,6 +1278,7 @@ public partial class Main : Node3D
                     await CheckShaTinSuite();
                     await CheckSaiKungSuite(DistrictDrives.SaiKung);
                     await CheckTaiPoSuite();
+                    await CheckIslandSuite();
                 }
             }
             await CheckRoutes();
@@ -1489,6 +1548,45 @@ public partial class Main : Node3D
             UpdateCamera(1f/60,false);
             cameraQuery.Transform=new(Basis.Identity,Camera.GlobalPosition);
             Check(GetWorld3D().DirectSpaceState.IntersectShape(cameraQuery,1).Count==0,"camera smoothing re-enters the wall");
+        }
+        if(HasHongKongIsland)
+        {
+            var link=HarbourRoads[_harbourRoadIndex["TD_266464"]];
+            Bus.ResetAt(link.Points[0],0);
+            for(int i=10;i<=280;i++)
+            {
+                var at=GradeReviewPoint(link.Points,i*.1f);
+                var pose=Basis.LookingAt(GradeReviewPoint(link.Points,(i+1)*.1f)-at,Vector3.Up);
+                Bus.GlobalTransform=new(pose,at-pose.X*BusLaneCenterOffset(link.Width,link.Elevated)+Vector3.Up*.04f);
+                UpdateCamera(.01f,i==10);
+                Check(Bus.Model.Visible && Bus.ToLocal(Camera.GlobalPosition).Z>Bus.Profile.Nose+Camera.Near,
+                    "chase camera loses the bus under Man Po Street");
+            }
+            Bus.ResetAt(new(-2078.635f,.206702f,792.4922f),-2.791128f);
+            UpdateCamera(1,true);
+            Check(Bus.Model.Visible && Bus.ToLocal(Camera.GlobalPosition).Z>=Bus.Profile.Nose+Bus.Profile.Body.X*.8f,
+                "chase camera loses the view on Chung Kong Road");
+            // Sweep ten metres through each bridge entrance at 3 m/s.
+            void CheckRamp(string road,Vector3 at,Vector3 rotation)
+            {
+                Bus.ResetAt(at,rotation.Y);
+                Bus.Rotation=rotation;
+                var back=Bus.GlobalBasis.Z;
+                const int steps=100;
+                for(int i=-steps;i<=steps;i++)
+                {
+                    Bus.GlobalPosition=at-back*(i*.05f);
+                    var previous=Camera.GlobalPosition;
+                    UpdateCamera(1f/60,i==-steps);
+                    cameraQuery.Transform=new(Basis.Identity,Camera.GlobalPosition);
+                    Check(i==-steps || previous.DistanceTo(Camera.GlobalPosition)<2,$"chase camera jumps at {road}");
+                    var blocked=GetWorld3D().DirectSpaceState.IntersectShape(cameraQuery,1);
+                    Check(Bus.Model.Visible && blocked.Count==0,
+                        $"chase camera obstructed at {road}");
+                }
+            }
+            CheckRamp("Kennedy Road",new(-1495.6f,2.985f,2031.19f),new(-.082f,Mathf.Pi/2,0));
+            CheckRamp("Magazine Gap Road",new(-1674.312f,24.852f,2224.861f),new(-.052f,1.227f,0));
         }
         Bus.ResetAt(Map.At(220,-7.3f),Map.Heading(220));UpdateCamera(1,true);
         Check(Camera.Position.DistanceTo(Bus.ToGlobal(new(0,7.6f,15.8f)))<.01f,"clear chase camera must retain its full distance");

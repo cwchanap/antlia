@@ -16,7 +16,6 @@ public partial class Main
     private int _kowloonInfillRouteCount;
     internal bool HasKowloonInfill=>_kowloonInfillRouteCount>0;
     internal bool HasKowloonInfillDrive(int route)=>route>=WestKowloonInfillIndex && route<WestKowloonInfillIndex+_kowloonInfillRouteCount;
-    internal Vector3 KowloonInfillDriveStart(int route)=>_harbourRoutes[route].Points[0];
     private bool _showMapOverview;
     internal bool MapOverview=>MapOpen && _showMapOverview;
 

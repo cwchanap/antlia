@@ -4,7 +4,7 @@ import shapely as sh
 
 import district_ground as ground
 
-NETWORKS = ("sha-tin-district", "sai-kung", "tai-po")
+NETWORKS = ("sha-tin-district", "sai-kung", "tai-po", "hong-kong-island")
 BLOCK = 40*ground.STEP  # largest piece of water, in whole cells
 
 
@@ -30,7 +30,13 @@ def shape_ground():
     height = np.where(fixed, natural, np.minimum(np.maximum(natural, low), high))
     corners, squares = sh.points(x, z)[:-1, :-1], sh.box(x[:-1, :-1], z[:-1, :-1], x[1:, 1:], z[1:, 1:])
     reservoirs = {}
+    # Tai Tam's narrow dams fall inside two grid cells. Leave the smaller patch of water in
+    # each cell dry so that the cell carries one water level, as on the rest of the lattice.
+    dams = {1104519707: (3904, 4256), 1104519712: (4096, 5152)}
     for ident, (area, surface) in ground.reservoirs().items():
+        if ident in dams:
+            u, v = dams[ident]
+            area = area.difference(sh.box(u, v, u+ground.STEP, v+ground.STEP))
         # Where a road passes below the water, a dam along the terrain cells keeps the two apart.
         shore = surface + .04
         dry = high < shore
@@ -80,7 +86,7 @@ def water_pieces(area):
 
 def coast_lines():
     """Shorelines for the map, without the edges where the survey stops."""
-    frame = ground.surveyed(ground.landscape()["metadata"]["bounds_m"]).exterior
+    frame = ground.survey_frame().boundary
     # Close the hairline slits in the survey, which would draw as coast across open water.
     sea = ground.sea().buffer(.1, join_style="mitre").buffer(-.1, join_style="mitre")
     lines = sh.get_parts(sh.line_merge(sea.boundary.difference(frame.buffer(.2))))
@@ -94,7 +100,7 @@ def main():
     height, reservoirs = shape_ground()
     # Just outside the city the hills are still level with it. Keep that ground a step above the cells left out.
     grid = np.maximum(np.round(height*100).astype(int), np.where(ground.weights() > 0, -15, -16))
-    metadata = dict(version=1, inputs_sha256=ground.SOURCES)
+    metadata = dict(version=1, inputs_sha256=ground.SOURCES | ground.ISLAND_SOURCES)
     water = [dict(name="TidalWater", reservoir=False, surface=ground.WATERLINE, pieces=water_pieces(ground.sea()))]
     water += [dict(name=f"Reservoir{ident}", reservoir=True, surface=surface, pieces=water_pieces(area))
               for ident, (area, surface) in reservoirs.items()]
