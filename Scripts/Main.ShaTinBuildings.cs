@@ -174,9 +174,10 @@ public partial class Main
     {
         var roofs=_buildingArcades.Keys.Select(center=>_shaTinBuildingSeatsByCenter[center]).ToArray();
         var fittings=new List<Transform3D>();
-        foreach(var strip in _districtStrips)
+        // Road strips have already been released on a normal launch.
+        foreach(int index in _districtVerges.Keys)
         {
-            var road=HarbourRoads[strip.Index];
+            var road=HarbourRoads[index];
             if(road.Width>=HillLaneWidth)continue;
             var line=road.Points;
             // Sample every third vertex (about 12 m). Keep the entire fixture under the slab.
@@ -193,6 +194,7 @@ public partial class Main
                 light.OmniRange=9;
             }
         }
+        GD.Print($"ANTILA_ARCADE_LIGHTS: {fittings.Count} fixtures under {roofs.Length} arcades");
         if(fittings.Count==0)return;
         var lamp=new StandardMaterial3D {EmissionEnabled=true,Emission=new("fff3d4")};
         RegisterBatch(new SceneryBatch(SharedBox(new(1.9f,.12f,.34f)),fittings.ToArray(),200,20,Material:lamp));

@@ -80,7 +80,7 @@ public partial class Hud : Control
         ("MEI FOO",new Vector3(-3500,0,-5100),new Vector2(551,444)),
         ("LAI CHI KOK",new Vector3(-3370,0,-4830),new Vector2(446,459)),
         ("CHEUNG SHA WAN",new Vector3(-2190,0,-4770),new Vector2(476,384)),
-        ("SHAM SHUI PO",new Vector3(-1180,0,-4000),new Vector2(262,458)),
+        ("SHAM SHUI PO",new Vector3(-1180,0,-4000),new Vector2(245,457)),
         ("TAI KOK TSUI",new Vector3(-1000,0,-2850),new Vector2(311,504)),
         ("WEST KOWLOON",new Vector3(-1420,0,-870),new Vector2(476,554)),
         ("MONG KOK",new Vector3(-300,0,-2930),new Vector2(431,494)),
@@ -450,7 +450,7 @@ public partial class Hud : Control
                 if(label.Label==other.Label)continue;
                 bool Crosses(Vector2 a,Vector2 b)=>Geometry2D.SegmentIntersectsSegment(other.From,other.To,a,b).VariantType!=Variant.Type.Nil;
                 // A line passing through a rectangle crosses at least one diagonal unless it ends inside.
-                if(box.Intersects(CaptionBox(other.LabelAt,other.Width)) || box.HasPoint(other.From) || box.HasPoint(other.To) ||
+                if(box.GrowIndividual(0,3,0,3).Intersects(CaptionBox(other.LabelAt,other.Width)) || box.HasPoint(other.From) || box.HasPoint(other.To) ||
                     Crosses(box.Position,box.End) || Crosses(new(box.Position.X,box.End.Y),new(box.End.X,box.Position.Y)) ||
                     Crosses(label.From,label.To))
                     throw new InvalidOperationException($"Regional map conflict between {label.Label} and {other.Label} in {font.GetFontName()}");
