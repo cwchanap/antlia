@@ -14,9 +14,10 @@ SOURCES = {
     "sha-tin-district-source": "60ff0562573d7098ec13a18497a8aff31fb2fdc9668718a3d25062145411b936",
     "sha-tin-road-widths": "0ecf607467fc9e876bea7936d1084dfe0437edc14745c07ed5df313bac9d99a2",
     "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
-    # for the roads that lead on into Sai Kung and Tai Po
+    # for the roads that lead on into the next districts
     "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
     "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
+    "tsuen-wan-district-source": "3d5d34d30019cf0a956be47214d5749d183b27ca241b7695a31317fda71f5587",
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
@@ -78,7 +79,8 @@ def area():
     kept = network.kowloon_roads() | tai_wai_roads()
     return network.Area(
         survey, kept, start=58101, drives=DRIVES,
-        beyond=network.surveyed_roads(ground.pinned("sai-kung-source", SOURCES)) | network.surveyed_roads(ground.pinned("tai-po-source", SOURCES)),
+        beyond={i: road for name in ("sai-kung", "tai-po", "tsuen-wan-district")
+                for i, road in network.surveyed_roads(ground.pinned(name+"-source", SOURCES)).items()},
         loose=97, adjust=adjust, tunnels=TUNNELS,
         # Lion Rock Tunnel Road runs between two older streets here that differ by 4 m in height, 17 m apart. The ramp up
         # to Tai Po Road climbs over the edge of the Tai Wai Tunnel.

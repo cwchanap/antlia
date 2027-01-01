@@ -10,6 +10,8 @@ PREFIX = "tai-po"
 SOURCES = {
     "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
     "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
+    # for Route Twisk, which leads on into it
+    "tsuen-wan-district-source": "3d5d34d30019cf0a956be47214d5749d183b27ca241b7695a31317fda71f5587",
     # for the trees, which keep out of the neighbours' buildings
     "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
     "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
@@ -34,7 +36,8 @@ def area():
     return network.Area(
         ground.pinned("tai-po-source", SOURCES),
         network.kowloon_roads() | network.baked_roads("sha-tin-district") | network.baked_roads("sai-kung"),
-        start=57538, drives=DRIVES, loose=80, apart=frozenset(APART))
+        start=57538, drives=DRIVES,
+        beyond=network.surveyed_roads(ground.pinned("tsuen-wan-district-source", SOURCES)), loose=79, apart=frozenset(APART))
 
 
 def main():
