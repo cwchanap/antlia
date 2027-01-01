@@ -11,7 +11,7 @@ BLOCK = 40*ground.STEP  # largest piece of water, in whole cells
 def baked_roads():
     """Each open stretch of the finished and retained roads, as (points, width, deck)."""
     # Retained streets only cap the hills beside them. Like a deck, they raise no embankment.
-    retained = (dict(r, deck=True) for name in ("cross-harbour-runtime", "kowloon-area-roads") for r in ground.read(name)["roads"])
+    retained = (dict(r, deck=True) for name in ("cross-harbour-runtime", "kowloon-area-roads", "tsuen-wan-town") for r in ground.read(name)["roads"])
     for road in (*(r for name in NETWORKS for r in ground.read(name)["roads"]), *retained):
         if not road["tunnel"] or "covered" in road:
             for part in ground.open_parts(road):

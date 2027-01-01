@@ -202,7 +202,8 @@ def tides():
 @cache
 def sea():
     """Open sea, bays and the Shing Mun River Channel."""
-    return sh.union_all([area for area, _ in tides().values()])
+    # The two bodies lie far apart. A union would only start their rings at other points.
+    return sh.multipolygons([part for area, _ in tides().values() for part in sh.get_parts(area)])
 
 
 @cache
@@ -338,13 +339,15 @@ def away_from(area, x, z, reach):
 
 
 def pull(points, weight, stops):
-    """Beside a climb every stretch of it pulls the hills towards its own share, the nearest ones the most."""
+    """The weight beside a climb, where every stretch of it pulls the hills towards its own share, the nearest ones the most."""
     away, which = cKDTree(stops[:, :2]).query(points, k=min(len(stops), 256), distance_upper_bound=CLIMB_REACH)
     force = np.maximum(1/np.maximum(away, 1) - 1/CLIMB_REACH, 0)**4
     total = force.sum(axis=1)
     beside = total > 0
     share = (force*np.append(stops[:, 2], 0)[which]).sum(axis=1)[beside]/total[beside]
+    weight = weight.copy()
     weight[beside] += (share - weight[beside])*feather((CLIMB_REACH-away[beside, 0])/500)
+    return weight
 
 
 def rise(area, points):
@@ -367,8 +370,10 @@ def relief_weight(x, z):
     flat_edge = feather((-1300-x[west])/600)
     weight[west] += (feather(edge/260) - weight[west])*flat_edge
 
-    pull(np.column_stack((x, z)), weight, np.vstack([
-        sh.get_coordinates(sh.line_interpolate_point(line, np.arange(0, line.length+20, 20)), include_z=True) for line in map(LineString, CLIMBS)]))
+    climbs = [LineString(c) for c in CLIMBS]
+    stops = np.vstack([sh.get_coordinates(sh.line_interpolate_point(line, np.arange(0, line.length+20, 20)), include_z=True) for line in climbs])
+    beside = sh.dwithin(points, sh.union_all(climbs), CLIMB_REACH-1)
+    weight[beside] = pull(np.column_stack((x, z))[beside], weight[beside], stops)
 
     weight[near] *= feather((street-15)/90)
     weight[west] *= 1 - flat_edge*(1-feather(edge/120))
@@ -434,7 +439,7 @@ def west_weight(x, z, present):
     _, street = west_streets().query_nearest(sh.points(x, z), return_distance=True, all_matches=False)
     weight = np.maximum.reduce((height_at(np.column_stack((x, z)), present), feather((street-25)/420),
                                 feather(away_from(city_ground(), x, z, 260)/260)))
-    pull(np.column_stack((x, z)), weight, west_climbs(present))
+    weight = pull(np.column_stack((x, z)), weight, west_climbs(present))
     return np.minimum(weight, west_ceiling(x, z, street))
 
 

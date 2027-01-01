@@ -31,6 +31,15 @@ OMITTED = {
 LOWLAND = {
     59915,  # Shek Wai Kok Road below Cheung Pei Shan Road
 }
+# The sections that each guided drive passes, out and back.
+DRIVES = (
+    ((57708, -92914, 92913, 93179), (93180, -57708, 59983)),  # Route Twisk over Tai Mo Shan to Lam Kam Road
+    ((108996, 97394), (-93564, 164150)),  # the Tai Lam Tunnel to Pat Heung, and back round Tsuen Wan
+    ((110708, 110666, 109124), (-92963, -110711)),  # out by Siu Lam and Tuen Mun Road, home along the coast
+    ((9190, 96893), (93659, 8182)),  # Sunny Bay to Sham Tseng over the three big bridges
+)
+# The 10 m length limit of Route Twisk. TD's table exempts franchised buses from it, and KMB 51 runs the whole road.
+ROUTE_TWISK = frozenset({57708, 92914, 92945})
 # The slip road under the Tai Lam Tunnel toll plaza, and the ramp off Ting Kau Bridge.
 LIMITS = {93547: [(0, .235, 80), (.235, 1, 30)], 98683: [(0, 1, 30)], 96617: [(0, .926, 70), (.926, 1, 80)]}
 
@@ -83,7 +92,7 @@ def hills():
 
 def town():
     _, rows = split()
-    return area(rows, (*NEIGHBOURS, HILLS), loose=12, flat=True, keep_clear=bus_route_roads())
+    return area(rows, (*NEIGHBOURS, HILLS), loose=12, flat=True, keep_clear=bus_route_roads(), drives=DRIVES, exempt=ROUTE_TWISK)
 
 
 def quays():
