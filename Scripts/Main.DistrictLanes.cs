@@ -391,9 +391,10 @@ public partial class Main
                     if(!new[]{-way,along,across}.Any(on=>
                     {
                         var to=from+new Vector3(on.X,0,on.Y);
-                        // The retained waterfront streets also use the flat city's ground at zero.
+                        // The retained streets, painted on the flat city's ground at zero, count too, as does all of that ground on
+                        // the island's waterfront.
                         bool paved=Hits(to+up,to-up,BusController.GradeSurface|(flatCity?BusController.GroundSurface:0));
-                        if(!paved && area=="hong-kong-island" && Mathf.Abs(to.Y)<.005f)
+                        if(!paved && Mathf.Abs(to.Y)<.005f && (area=="hong-kong-island" || Paved(to)))
                             paved=Hits(to+Vector3.Up*.04f,to-Vector3.Up*.04f,BusController.GroundSurface);
                         return paved && !Hits(from+up,to+up,1);
                     }) && faults++<60)GD.Print($"ANTILA_DISTRICT_EDGE: {strip.Id} ends beside {(strip==a.Strip?b.Strip:a.Strip).Id} at {from}");
