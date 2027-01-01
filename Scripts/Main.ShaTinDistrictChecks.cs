@@ -199,6 +199,8 @@ public partial class Main
                 new Vector3(-1840.763f,16.04f,1798.1893f),
                 // The double-decker can bridge the hollow beside the Upper Albert Road slip road.
                 new Vector3(-1534.63f,3.4375f,1924.63f),
+                // Outer tyre on the return to Stubbs Road, with room for a small steering correction.
+                new Vector3(851.8f,104.3f,3193.4f),new Vector3(851.8f,104.3f,3193.8f),
                 // Left tyres at the Watson Road entrance, the loop and its exit under the Eastern Corridor.
                 new Vector3(1854.608f,.89f,828.306f),new Vector3(1806.571f,.07f,780.241f),
                 new Vector3(1811.369f,.063f,778.763f));
