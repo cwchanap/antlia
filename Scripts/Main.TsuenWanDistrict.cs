@@ -15,7 +15,7 @@ public partial class Main
         ["TD_93492"]=("大欖隧道","Tai Lam Tunnel"),["TD_108997"]=("大欖隧道","Tai Lam Tunnel")
     };
 
-    private static readonly Color BridgeConcrete=new("a4a8a3"),BridgeGirder=new("5c676a"),BridgeCable=new("bcc5c7"),BridgeHanger=new("9ba7ab");
+    private static readonly Color BridgeConcrete=new("a4a8a3"),BridgeGirder=new("5c676a"),BridgeBox=new("2e3436"),BridgeCable=new("bcc5c7"),BridgeHanger=new("9ba7ab");
 
     // A straight bridge between the middles of two of its towers, with the roads that it carries.
     private sealed class TowerBridge
@@ -60,14 +60,14 @@ public partial class Main
 
         public float Deck(float station)=>Lanes(station).Min(lane=>lane.Height);
 
-        // One box girder below both carriageways.
+        // One box girder below both carriageways, dark where it shows between them, with a wider and lighter edge.
         public void Girder(float from,float to,float width,float depth)
         {
             int pieces=Mathf.CeilToInt((to-from)/18);
             var ends=Enumerable.Range(0,pieces+1).Select(i=>from+(to-from)*i/pieces).Select(station=>(station,Deck(station))).ToArray();
             foreach(var ((a,ya),(b,yb)) in ends.Zip(ends.Skip(1)))
             {
-                Steel.Beam(At(a,0,ya-.9f-depth/2),At(b,0,yb-.9f-depth/2),width,depth,BridgeGirder);
+                Steel.Beam(At(a,0,ya-.9f-depth/2),At(b,0,yb-.9f-depth/2),width,depth,BridgeBox);
                 Steel.Beam(At(a,0,ya-2.6f),At(b,0,yb-2.6f),width+9,2.2f,BridgeGirder);
             }
         }
