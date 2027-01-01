@@ -312,8 +312,6 @@ public partial class Main
             Mathf.Abs(body.Surface-level)>.001f || body.IsReservoir!=body.Name.StartsWith("Reservoir",StringComparison.Ordinal)))
             throw new InvalidOperationException("Unexpected water bodies or levels");
         var roads=DistrictRoadClearance();
-        // A road lowers whole cells of the ground beside it, which can end at a shore some way off.
-        var natural=DistrictRoadClearance(72);
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         (Vector3 At,string Name) Cast(Vector3 from,Vector3 to)
         {
@@ -353,9 +351,7 @@ public partial class Main
                 if(!ShaTinWaterAt(wet) || ShaTinWaterAt(dry) || OnShore(wet) || OnShore(dry) || !roads(middle) ||
                     !DistrictGroundAt(dry))continue;
                 float ground=ShaTinGroundHeight(dry);
-                if(ground<body.Surface && !natural(middle))continue;
-                // At the rim of the map and below the flat city's own ground it lies a little lower.
-                if(ground<body.Surface+DistrictUnderCity-.05f)throw new InvalidOperationException($"{body.Name} stands above the ground beside it at {At(dry,ground)}");
+                if(ground<body.Surface)throw new InvalidOperationException($"{body.Name} stands above the ground beside it at {At(dry,ground)}");
                 var bed=Cast(At(wet,body.Surface+.3f),At(wet,body.Bed-1));
                 var shore=Cast(At(dry,ground+.1f),At(dry,ground-.1f));
                 var wall=Cast(At(wet,body.Surface-.3f),At(dry,body.Surface-.3f));
