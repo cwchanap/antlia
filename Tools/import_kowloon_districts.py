@@ -84,6 +84,14 @@ def adjust(net):
     net.high[net.paths[267664][5:14]] = .32
     # Carry the Lin Cheung Road ramp high enough to clear the outer lane below.
     net.low[net.paths[106822][19:21]] = 1.5
+    # Hoi Po Road meets the Yau Ma Tei deck before the two centrelines
+    # join. Start climbing at the foot of the ramp and share the upper surface.
+    deck = net.area.kept[106821].line
+    net.apron[106820][:] = float("inf")
+    net.grade[106820] = .084
+    for v, distance in zip(net.paths[106820][1:-1], net.station[106820][1:-1]):
+        along = deck.project(Point(net.xy[v]))
+        net.anchors[v] = min(.083 * distance, deck.interpolate(along).z)
     return ()
 
 

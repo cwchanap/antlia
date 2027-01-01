@@ -76,6 +76,23 @@ public partial class Main
     private bool ClearOfKowloonCarriageways(Vector3 at)
         =>(_clearOfKowloonCarriageways??=ClearOfSpans(KowloonGroundSpans(),.8f))(new(at.X,at.Z));
 
+    // A pedestrian fits below a low flyover where a tree crown would reach the road.
+    private bool TreeReachesKowloonDeck(Vector3 at,float height)
+    {
+        if(_kowloonDistrictRoadStart<0)return false;
+        var (spans,roads,cells)=EveryRoadSpan();
+        var plan=new Vector2(at.X,at.Z);
+        if(!cells.TryGetValue(ShaTinTerrainBin(plan,RoadBinSize),out var nearby))return false;
+        foreach(int i in nearby)
+        {
+            if(roads[i].Index<_kowloonDistrictRoadStart)continue;
+            var (from,to,width)=spans[i];
+            var (level,distance)=OnSpan(from,to,plan);
+            if(level>=at.Y && level<=at.Y+height && distance<=width/2+DeckShoulder)return true;
+        }
+        return false;
+    }
+
     private Passage[] Passages()
     {
         if(_passages!=null)return _passages;
