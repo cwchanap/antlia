@@ -19,14 +19,10 @@ from district_scenery import compile_scenery, hillside_trees, standing
 
 HILLS, TOWN = "tsuen-wan-district", "tsuen-wan-town"
 NEIGHBOURS = "sha-tin-district", "tai-po", "kowloon-districts"
-SOURCES = {
-    "tsuen-wan-district-source": "deebb320148d3206bf49cbf28dfbc2e9968d1f0bee5a2a55d287cafea927903d",
-    "tsuen-wan-district-building-source": "99f77815a9bd46cb55fcf0c5f8554f08a3a2fd25522138e62e3204405278afcd",
+SOURCES = ground.inputs(
+    "tsuen-wan-district-source", "tsuen-wan-district-building-source",
     # for the trees, which keep out of the neighbours' buildings
-    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
-    "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
-    "kowloon-districts-building-source": "a98543b91072350c9a66d1c6a3cc69c1d4c2ddbd1b194e4148242589e6adf09c",
-}
+    "sha-tin-district-building-source", "tai-po-building-source", "kowloon-districts-building-source")
 # Reviewed sections left out of the game.
 OMITTED = {
     280865, 280883,  # the bus lane of Tuen Mun Road, which TD draws as a road of its own on the same carriageway

@@ -122,7 +122,7 @@ python Tools/import_tsuen_wan.py --check
 python Tools/test_districts.py
 ```
 
-`Tools/fetch_tsuen_wan_survey.py --td-dir /path/to/archives` downloads the four extracts again. It is the only tool for this district that needs a network. New extracts have new hashes, so review them and update the pinned values before baking.
+`Tools/fetch_tsuen_wan_survey.py --td-dir /path/to/archives` downloads the four extracts again. It is the only tool for this district that needs a network. New extracts have new hashes, so review them and update the pinned values in `Tools/district_ground.py` before baking.
 
 ## Checks
 

@@ -32,18 +32,41 @@ BEDDING = .14
 WALL = 6  # tallest retaining wall below an embankment
 CUTTING, BANK = 1.1, .65  # steepest slopes above and below a road
 SHORE = (0, 20, 150), (0, 5, 135)  # tallest land by the distance from the water, in metres
-SOURCES = {
+# The pinned extracts. A changed one stops every importer that reads it, and each table records those that it was made from.
+DIGESTS = {
     "district-elevation-source": "1ac8e5d3e51124c52d00cc60158fc80dfc1839a653fde7bf55ad1217cad6c2e0",
     "district-landscape-source": "bb0817269c64deb02a25a300d57810b6fb25f290e21bf176409374c43554206b",
-}
-ISLAND_SOURCES = {
-    "hong-kong-island-landscape-source": "206768e9e07c6f353f6f1ce1340a53283b6d797a3d4222a4ca998798798112cf",
+    "sha-tin-district-source": "60ff0562573d7098ec13a18497a8aff31fb2fdc9668718a3d25062145411b936",
+    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
+    "sha-tin-road-widths": "0ecf607467fc9e876bea7936d1084dfe0437edc14745c07ed5df313bac9d99a2",
+    "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
+    "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
+    "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
+    "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
+    "hong-kong-island-source": "eaa5be53f868c002b762f8db82b983af23efaee79f3900871323bb02622f38fe",
+    "hong-kong-island-building-source": "db02e4723803ce71e1ef8396b5a90f1cfa7eda201864a69cf7e48f82e72c7c21",
     "hong-kong-island-elevation-source": "116cd30bcdd341bb902d76d146ba2ed3aa6422e25f6cbc992ba0840f8b1b7f44",
-}
-WEST_SOURCES = {
-    "tsuen-wan-district-landscape-source": "c410a3b48c709089b4e608384b29dacec6971832e0b8ad6eadc925c2d9a25422",
+    "hong-kong-island-landscape-source": "206768e9e07c6f353f6f1ce1340a53283b6d797a3d4222a4ca998798798112cf",
+    "kowloon-districts-source": "11d26ea115c8b3fcaa66d86edd67009c3164460db0a52f6d8a328c2d600925c0",
+    "kowloon-districts-building-source": "a98543b91072350c9a66d1c6a3cc69c1d4c2ddbd1b194e4148242589e6adf09c",
+    "kowloon-districts-landscape-source": "754d40bb2f021884b5e64ebb0b3c42392d923adea864149fb69fa6f38cdd51fe",
+    "tsuen-wan-district-source": "deebb320148d3206bf49cbf28dfbc2e9968d1f0bee5a2a55d287cafea927903d",
+    "tsuen-wan-district-building-source": "99f77815a9bd46cb55fcf0c5f8554f08a3a2fd25522138e62e3204405278afcd",
     "tsuen-wan-district-elevation-source": "3abdf0440daca40bfdeb262d13fd661f07ae48918d8f71b7886064f52cc0ee1f",
+    "tsuen-wan-district-landscape-source": "c410a3b48c709089b4e608384b29dacec6971832e0b8ad6eadc925c2d9a25422",
 }
+
+
+def inputs(*names):
+    """The extracts that an importer reads, with their hashes."""
+    return {name: DIGESTS[name] for name in names}
+
+
+SOURCES = inputs("district-elevation-source", "district-landscape-source")
+ISLAND_SOURCES = inputs("hong-kong-island-landscape-source", "hong-kong-island-elevation-source")
+# The roads shape the land of the west too: the hills rise beside the new ones, and stay as they are beside the finished ones.
+WEST_SOURCES = inputs("tsuen-wan-district-landscape-source", "tsuen-wan-district-elevation-source", "tsuen-wan-district-source",
+                      "sha-tin-district-source", "tai-po-source")
 # Roads that climb out of the flat city, with the share of the surveyed relief they can reach by each point.
 # The hills beside them rise at the same rate, so that they need no canyons or viaducts.
 CLIMB_REACH = 750  # metres from a climb where the hills are back to their usual share
@@ -341,7 +364,7 @@ def streets():
 def west_streets():
     """From Kwai Chung to Tsing Lung Tau, with the flyovers that the town of Tsuen Wan lacked."""
     town = sh.box(-7000, -9700, -3800, -6900)
-    decks = [LineString(r[5]) for r in read("tsuen-wan-district-source")["roads"] if r[4] > 0]
+    decks = [LineString(r[5]) for r in pinned("tsuen-wan-district-source", WEST_SOURCES)["roads"] if r[4] > 0]
     return settled(sh.box(-14300, -11300, -3000, -6500), [line for line in decks if town.contains(line)], reach=150)
 
 
@@ -406,7 +429,7 @@ def west_ceiling(x, z, street):
     # The retained harbour keeps its low shore, and Kwai Chung its flat ground.
     harbour = polygons(west()["water"]).difference(west_extension())
     kwai_chung = city_ground().intersection(sh.box(-7000, -10000, *NOTCH[:1], -3200)).difference(
-        Polygon(read("tsuen-wan-district-source")["districts"]["TW"]))
+        Polygon(pinned("tsuen-wan-district-source", WEST_SOURCES)["districts"]["TW"]))
     for area, start, run in ((harbour, 48, 150), (kwai_chung, 0, 150)):
         share *= feather((away_from(area, x, z, start+run)-start)/run)
     return share
@@ -417,7 +440,8 @@ def west_climbs(present):
 
     Every road starts as low as the flat streets, the shore and the finished hills beside it, given by their present share.
     """
-    lines = [(LineString(r[5]), r[4], STEEP_CLIMB if r[1] in STEEP else CLIMB) for r in read("tsuen-wan-district-source")["roads"]]
+    lines = [(LineString(r[5]), r[4], STEEP_CLIMB if r[1] in STEEP else CLIMB)
+             for r in pinned("tsuen-wan-district-source", WEST_SOURCES)["roads"]]
     steps = [np.linspace(0, line.length, max(2, math.ceil(line.length/40)+1)) for line, *_ in lines]
     points = np.vstack([sh.get_coordinates(sh.line_interpolate_point(line, step)) for (line, *_), step in zip(lines, steps)])
     level, rate = (np.concatenate([np.full(len(step), row[k]) for row, step in zip(lines, steps)]) for k in (1, 2))
@@ -466,7 +490,8 @@ def reshaped():
     near = np.flatnonzero((x.ravel() < -2850) & (z.ravel() > -17000) & ((z.ravel() < -3200) | sh.intersects_xy(west_frame(), x, z).ravel()))
     points = np.column_stack((x.ravel(), z.ravel()))[near]
     corner = sh.box(-9000, -17000, -2000, -3200)
-    roads = [line for name in ("sha-tin-district-source", "tai-po-source") for line in (LineString(r[5]) for r in read(name)["roads"]) if line.intersects(corner)]
+    roads = [line for name in ("sha-tin-district-source", "tai-po-source")
+             for line in (LineString(r[5]) for r in pinned(name, WEST_SOURCES)["roads"]) if line.intersects(corner)]
     lake = next(Polygon(rings[0], rings[1:]) for ident, rings in mainland()["reservoirs"] if ident == SHING_MUN)
     kept = [*roads, lake, sh.box(NOTCH[0], -9300, -2400, -3200)]
     _, away = sh.STRtree(kept).query_nearest(sh.points(points), return_distance=True, all_matches=False)
