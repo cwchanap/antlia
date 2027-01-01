@@ -112,7 +112,30 @@ public partial class Main
                 ("lam-tsuen-valley",new(-3000,330,-17100),new(-4200,60,-16600)),
                 ("fanling-highway-north",new(-1500,300,-20900),new(-2400,20,-21400)),
                 ("pak-shek-kok-waterfront",new(4250,170,-15450),new(3500,5,-14900)),
-                ("hoi-ha",new(15900,200,-18500),new(15300,5,-17850))})
+                ("hoi-ha",new(15900,200,-18500),new(15300,5,-17850))}),
+        ["--tsuen-wan-district-review"]=new("tsuen-wan-district",
+            new[]{(IslandKeys|Key.Key7,"route-twisk","Route Twisk"),(IslandKeys|Key.Key8,"tai-lam-tunnel","Tai Lam Tunnel"),
+                (IslandKeys|Key.Key9,"tsing-lung-tau","Tsing Lung Tau"),(IslandKeys|Key.Key0,"sunny-bay","Sunny Bay")},
+            new[]{("twisk-road","TD_92930",1200f),("tsing-ma-deck","TD_8466",320),("kap-shui-mun-deck","TD_8475",90),
+                ("ting-kau-deck","TD_96604",60),("tuen-mun-road","TD_279257",300),("castle-peak-road","TD_110608",200),
+                ("cheung-pei-shan-road","TD_111732",300),("texaco-road-flyover","TD_58546",40),("ma-wan-road","TD_9476",120)},
+            new[]{("twisk-sign","RouteTwiskNorth"),("tai-lam-sign","TaiLamNorth"),("lantau-link-sign","LantauLinkEast"),
+                ("sunny-bay-sign","SunnyBayExit")},
+            ("tai-lam","TD_108996",new[]{"TD_93492"}),
+            new (string,Vector3,Vector3)[]{
+                ("tsing-ma-bridge",new(-10600,130,-5350),new(-10100,60,-6250)),
+                ("kap-shui-mun-bridge",new(-11900,60,-4950),new(-12030,60,-5470)),
+                ("ting-kau-bridge",new(-8900,90,-7900),new(-9520,75,-7680)),
+                ("route-twisk-bends",new(-6400,330,-10700),new(-6100,200,-11000)),
+                ("route-twisk-summit",new(-6600,420,-11900),new(-6200,250,-11400)),
+                ("shek-wai-kok-underpass",new(-4740,46,-9170),new(-4798,-3,-9236)),
+                ("town-centre",new(-5200,260,-9600),new(-4700,0,-8300)),
+                ("rambler-channel",new(-4300,180,-4300),new(-5600,0,-6300)),
+                ("tsing-tsuen-bridge",new(-7400,160,-8100),new(-6500,0,-7700)),
+                ("ma-wan",new(-11900,190,-6700),new(-11300,0,-6000)),
+                ("tsing-lung-tau-coast",new(-13300,140,-7000),new(-13300,10,-7600)),
+                ("tai-lam-chung-reservoir",new(-13600,220,-8200),new(-14300,40,-9700)),
+                ("sunny-bay-coast",new(-14300,200,-3700),new(-15100,0,-4700))})
     };
 
     private async void CaptureDistrict()

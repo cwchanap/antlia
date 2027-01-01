@@ -289,7 +289,7 @@ public partial class Main
             throw new Exception("A retained building blocks a local street");
         var original=Bus.Position;
         bool priorStreamingCheck=_buildingStreamingCheck;_buildingStreamingCheck=true;
-        int unmoved=0;
+        int unmoved=0,opened=0;
         try
         {
             var space=GetWorld3D().DirectSpaceState;
@@ -333,6 +333,7 @@ public partial class Main
 
             void VerifyHeight(ShaTinBuildingSeat seat,Vector3 point,string owner,bool underFoundation=false)
             {
+                if(PassageOpens(point))return;
                 using var ray=PhysicsRayQueryParameters3D.Create(point+Vector3.Up*.4f,point-Vector3.Up*.1f,1);
                 if(underFoundation)ray.Exclude=excludeFoundation;
                 using var hit=space.IntersectRay(ray);
@@ -346,7 +347,7 @@ public partial class Main
             try {PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
             finally {_buildingStreamingCheck=priorStreamingCheck;}
         }
-        GD.Print($"ANTILA_SHA_TIN_BUILDING_SEATS_OK: {seats.Length} surveyed roofs on terrain-connected foundations and {unmoved} unmoved neighbours in {cells.Length} building cells");
+        GD.Print($"ANTILA_SHA_TIN_BUILDING_SEATS_OK: {seats.Length} surveyed roofs on terrain-connected foundations and {unmoved} unmoved neighbours in {cells.Length} building cells, {opened} with a street through the probed roof");
 
         BuildingChunk[] ChunksIn(Vector2I cell)
         {
@@ -370,6 +371,7 @@ public partial class Main
             {
                 var at=SolidPoint(part);
                 float roof=part.Base+part.Height;
+                if(PassageOpens(new(at.X,roof,at.Y))){opened++;continue;}
                 foreach(var faces in new[]{detail,skyline})
                     if(!Enumerable.Range(0,faces.Length/3).Any(i=>
                     {

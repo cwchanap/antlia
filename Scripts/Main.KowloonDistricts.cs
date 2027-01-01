@@ -134,6 +134,9 @@ public partial class Main
         return _passages=cut.ToArray();
     }
 
+    // A new street's passage through a low building opens its roof.
+    private bool PassageOpens(Vector3 at)=>Passages().Any(passage=>passage.Planes.All(plane=>plane.DistanceTo(at)<=0));
+
     // Whether every point between two of a line lies within 15 cm of the straight run from one to the other.
     private static bool Straight(List<Vector3> points,int from,int to)
     {
