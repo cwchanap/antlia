@@ -116,6 +116,7 @@ public partial class Main
         // The packages that meet the flat city's own streets come last: their roads are all those from here on.
         _kowloonDistrictRoadStart=HarbourRoads.Count;
         LoadDistrictNetwork(KowloonDistricts,0);
+        _tsuenWanRoadStart=HarbourRoads.Count;
         LoadDistrictNetwork(TsuenWanHills,0);
         LoadDistrictNetwork(TsuenWanTown,LastDistrictIndex-RouteTwiskIndex+1);
         LoadDistrictLandscape();
