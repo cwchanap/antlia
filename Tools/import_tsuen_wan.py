@@ -171,6 +171,10 @@ def adjust(net):
             net.desired[path] = np.maximum(net.desired[path], net.ground[path] + np.interp(net.station[i], along[order], above[near][order]))
     if not net.area.flat:
         even_out(net)
+        # A street that runs down to the flat town stays on its ground. Only Cheung Pei Shan Road dives below it.
+        down = np.concatenate([path for i, path in net.paths.items() if net.level[i] == 0 and net.names[i] != "CHEUNG PEI SHAN ROAD"])
+        down = down[sh.contains_xy(ground.city_ground(), *net.xy[down].T)]
+        net.low[down] = np.maximum(net.low[down], 0)
     grounded = [v for i, x in GROUNDED.items() for v in net.paths.get(i, ()) if net.xy[v, 0] > x]
     net.low[grounded], net.high[grounded] = 0, CITY_LEVEL
     return ()
