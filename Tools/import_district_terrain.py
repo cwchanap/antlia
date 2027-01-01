@@ -4,7 +4,7 @@ import shapely as sh
 
 import district_ground as ground
 
-NETWORKS = ("sha-tin-district", "sai-kung", "tai-po", "hong-kong-island")
+NETWORKS = ("sha-tin-district", "sai-kung", "tai-po", "hong-kong-island", "tsuen-wan-district")
 BLOCK = 40*ground.STEP  # largest piece of water, in whole cells
 
 
@@ -58,7 +58,7 @@ def shape_ground():
 
 def water_pieces(area):
     """Cut water along the terrain cells into simple polygons, so that each cell only touches one of them."""
-    x0, z0, *_ = ground.landscape()["metadata"]["bounds_m"]
+    x0, z0 = ground.lattice_origin()
     sh.prepare(area)
     pieces = []
 
@@ -100,8 +100,9 @@ def main():
     height, reservoirs = shape_ground()
     # Just outside the city the hills are still level with it. Keep that ground a step above the cells left out.
     grid = np.maximum(np.round(height*100).astype(int), np.where(ground.weights() > 0, -15, -16))
-    metadata = dict(version=1, inputs_sha256=ground.SOURCES | ground.ISLAND_SOURCES)
-    water = [dict(name="TidalWater", reservoir=False, surface=ground.WATERLINE, pieces=water_pieces(ground.sea()))]
+    metadata = dict(version=1, inputs_sha256=ground.SOURCES | ground.ISLAND_SOURCES | ground.WEST_SOURCES)
+    water = [dict(name=name, reservoir=False, surface=surface, pieces=water_pieces(area))
+             for name, (area, surface) in ground.tides().items()]
     water += [dict(name=f"Reservoir{ident}", reservoir=True, surface=surface, pieces=water_pieces(area))
               for ident, (area, surface) in reservoirs.items()]
     terrain = dict(metadata=metadata, origin=[x0, z0], step=ground.STEP, columns=grid.shape[1], rows=grid.shape[0],

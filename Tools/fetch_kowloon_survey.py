@@ -3,9 +3,11 @@
 The only tool for these districts that needs the network. Each extract holds what the game
 does not already have: road sections, building parts and recreation grounds. Pass the folder
 with the six TD route archives, and a cache folder to resume an interrupted download.
+fetch_tsuen_wan_survey.py does the same for Tsuen Wan with these functions.
 """
 import argparse
 from collections import defaultdict
+from dataclasses import dataclass
 from hashlib import file_digest
 import json
 from pathlib import Path
@@ -19,20 +21,32 @@ from fetch_district_survey import (ARCHIVES, BASEMAP, BUILDINGS, CENTRELINES, DA
                                    UNNAMED, access_record, archive_rows, game_xz, layer, polygon, polygon_rings, write)
 from import_map import local
 
-CODES = {"YTM", "KLC", "SSP"}  # Kowloon City is KLC; KC is Kwai Tsing
 NATHAN_WIDE = {"CANTON ROAD", "CHATHAM ROAD SOUTH", "KOWLOON PARK DRIVE", "AUSTIN ROAD", "AUSTIN ROAD WEST",
                "JORDAN ROAD", "SALISBURY ROAD", "SCIENCE MUSEUM ROAD", "MODY ROAD"}  # widths as in RoadMap
 COVERED = .85  # share of a section that must lie beside a game road of its level to count as present
 BESIDE = 6  # metres
-# Reviewed sections outside the three districts that lead on to the rest of the city.
-LINKS = {
-    "Western Harbour Crossing to Connaught Road Central": {2485, 2192, 2152, 321, 176, 4232, 813, 5483, 3091,
-                                                          3345, 2932, 5111, 5240, 595},
-    "Kwai Chung Road and Castle Peak Road": {8468, 8723, 7760, 8648},
-    "Prince Edward Road East and Chuk Yuen Road": {103660, 107904},
-}
-# Trunk Road T2 and the Shing Fung Road underpass end nowhere in TD's data.
-UNCONNECTED = {295751, 295752, 266643, 266644}
+
+
+@dataclass(frozen=True)
+class Region:
+    """Whole districts to complete, and what joins them to the rest of the game."""
+    codes: frozenset  # district codes of the Home Affairs Department. Kowloon City is KLC; KC is Kwai Tsing
+    title: str
+    links: dict  # reviewed sections outside the districts that lead on
+    omitted: frozenset  # reviewed sections to leave out
+    packages: tuple  # baked districts that the game already has
+    margin: int = 500  # metres around the districts to search for roads
+    scenery: int = 0  # metres beside the links whose buildings come along
+
+
+KOWLOON = Region(
+    frozenset({"YTM", "KLC", "SSP"}), "the three districts",
+    {"Western Harbour Crossing to Connaught Road Central": {2485, 2192, 2152, 321, 176, 4232, 813, 5483, 3091,
+                                                            3345, 2932, 5111, 5240, 595},
+     "Kwai Chung Road and Castle Peak Road": {8468, 8723, 7760, 8648},
+     "Prince Edward Road East and Chuk Yuen Road": {103660, 107904}},
+    # Trunk Road T2 and the Shing Fung Road underpass end nowhere in TD's data.
+    frozenset({295751, 295752, 266643, 266644}), ("sha-tin-district", "sai-kung"))
 
 
 def read(name):
@@ -43,7 +57,7 @@ def number(ident):
     return int(str(ident).rpartition("_")[2])
 
 
-def game_roads():
+def game_roads(packages):
     """(route id or None, level, width, [x, y, z] points) of every road the game has."""
     source = {f["properties"]["source_id"]: int(f["properties"]["ROUTE_ID"]) for f in read("cross-harbour-source.geojson")["features"]}
     harbour, area = read("cross-harbour-runtime.json")["roads"], read("kowloon-area-roads.json")
@@ -53,7 +67,7 @@ def game_roads():
         yield ident, -1 if r["tunnel"] else r["source_level"], r["width"], r["points"]
     for r in read("sha-tin-road-profiles.json")["roads"]:
         yield r["id"], r["level"], r["width"], r["points"]
-    for name in ("sha-tin-district", "sai-kung"):
+    for name in packages:
         levels = {r[0]: r[4] for r in read(name+"-source.json")["roads"]}
         for r in read(name+".json")["roads"]:
             yield r["id"], levels[r["id"]], r["width"], r["points"]
@@ -81,13 +95,13 @@ def present(sections, levels, roads):
     return result
 
 
-def road_extract(td, cache):
+def road_extract(region, td, cache):
     found, boundary_receipt = layer(DISTRICTS, ["AREA_CODE"], cache)
-    districts = {f["attributes"]["AREA_CODE"]: polygon(f["geometry"]) for f in found if f["attributes"]["AREA_CODE"] in CODES}
-    if districts.keys() != CODES:
+    districts = {f["attributes"]["AREA_CODE"]: polygon(f["geometry"]) for f in found if f["attributes"]["AREA_CODE"] in region.codes}
+    if districts.keys() != region.codes:
         raise ValueError(f"Review the district codes: {sorted(f['attributes']['AREA_CODE'] for f in found)}")
     home = sh.union_all(list(districts.values()))
-    window = tuple(np.round(home.bounds).astype(int) + (-500, -500, 500, 500))
+    window = tuple(np.round(home.bounds).astype(int) + np.array((-1, -1, 1, 1))*region.margin)
     found, road_receipt = layer(CENTRELINES, ["ROUTE_ID", "STREET_ENAME", "STREET_CNAME", "ELEVATION", "TRAVEL_DIRECTION"],
                                 cache, window=window)
     if any(len(f["geometry"]["paths"]) != 1 for f in found):
@@ -98,13 +112,15 @@ def road_extract(td, cache):
         with (td / (table+".kmz")).open("rb") as stream:
             archives[table] = dict(url=ARCHIVES.format(table), sha256=file_digest(stream, "sha256").hexdigest())
 
-    roads = list(game_roads())
+    roads = list(game_roads(region.packages))
     held = {ident for ident, *_ in roads if ident is not None}
     local_home = sh.transform(home, game_xz)
     sh.prepare(local_home)
-    links = set().union(*LINKS.values())
+    links = set().union(*region.links.values())
+    if not links <= rows.keys():
+        raise ValueError(f"Linking sections outside the window: {sorted(links - rows.keys())}")
     wanted = {i: line for i, (_, line) in rows.items()
-              if i not in held | UNCONNECTED and (i in links or line.intersection(local_home).length > 1)}
+              if i not in held | region.omitted and (i in links or line.intersection(local_home).length > 1)}
     chosen = sorted(wanted.keys() - present(wanted, {i: rows[i][0]["ELEVATION"] for i in wanted}, roads))
     picked = set(chosen)
 
@@ -129,7 +145,7 @@ def road_extract(td, cache):
     for a, row in archive_rows(td, "SPEED_LIMIT"):
         if int(a["ROAD_ROUTE_ID"]) not in picked:
             continue
-        lines = [[[float(v) for v in p.split(",")[:2]] for p in body.split()]
+        lines = [[[round(float(v), 8) for v in p.split(",")[:2]] for p in body.split()]
                  for body in re.findall(r"<coordinates>(.*?)</coordinates>", row, re.S)]
         postings[int(a["ROAD_ROUTE_ID"])].append(dict(
             properties={k: a[k] for k in ("SPEED_LIMIT", "ROAD_ROUTE_ID", "BOUND", "SPEED_LIMIT_ID")},
@@ -139,12 +155,12 @@ def road_extract(td, cache):
         metadata=dict(version=1, provider="HKSAR Government • TD street centrelines, directions, turns, vehicle restrictions "
                       "and speed limits. Home Affairs Department district boundary.", **TERMS,
                       td_terms="https://data.gov.hk/en/terms-and-conditions",
-                      method="Every TD section of the three districts that the game does not already have: neither its route id "
+                      method=f"Every TD section of {region.title} that the game does not already have: neither its route id "
                       f"nor {COVERED:.0%} of its length within {BESIDE} m of a game road of its level. Local XZ metres, "
                       "simplified to 0.08 m before rounding to millimetres. `beyond` holds the ends of other sections that "
                       "share a junction with these.",
                       boundary=boundary_receipt, roads=road_receipt, archive=archives),
-        links={name: sorted(ids) for name, ids in LINKS.items()},
+        links={name: sorted(ids) for name, ids in region.links.items()},
         districts={code: np.round(sh.get_coordinates(max(sh.get_parts(sh.transform(area, game_xz)), key=lambda p: p.area)
                                                      .exterior.simplify(.3)), 2).tolist() for code, area in districts.items()},
         beyond=beyond,
@@ -154,12 +170,12 @@ def road_extract(td, cache):
     return survey, districts, window
 
 
-def retained_footprints():
+def retained_footprints(packages):
     """Every building the game already has, in game metres."""
     shapes = [Polygon(b["rings"][0]) for path in sorted(DATA.glob("*layout.json")) for b in read(path.name)["buildings"]]
     shapes += [Polygon(b["rings"][0]) for b in read("sun-tin-wai.json")["buildings"]]
-    for name in ("sha-tin-district-scenery.json", "sai-kung-scenery.json"):
-        shapes += [Polygon(b["rings"][0]) for cell in read(name)["cells"] for b in cell["buildings"]]
+    for name in packages:
+        shapes += [Polygon(b["rings"][0]) for cell in read(name+"-scenery.json")["cells"] for b in cell["buildings"]]
     # Hand-made landmarks of the southwest.
     for name in ("southwest-landmarks-source.geojson", "southwest-building-ground-source.geojson"):
         for f in read(name)["features"]:
@@ -169,16 +185,19 @@ def retained_footprints():
     return sh.STRtree(sh.make_valid(shapes))
 
 
-def building_extract(districts, window, cache):
+def building_extract(region, survey, districts, window, cache):
     found, receipt = layer(BUILDINGS, ["BuildingID", "BuildingNameEN", "BaseHeight", "TopHeight"], cache, window=window,
                            where="Status='Active' AND BuildingBlockType IN ('Tower','Podium') AND Shape_Area>=42", page=900)
     found = [f for f in found if (f["attributes"]["TopHeight"] or 0) - (f["attributes"]["BaseHeight"] or 0) >= 2]
-    home = sh.union_all(list(districts.values()))
+    home = sh.transform(sh.union_all(list(districts.values())), game_xz)
+    if region.scenery:
+        links = set().union(*region.links.values())
+        home = home.union(sh.union_all([LineString(r[5]) for r in survey["roads"] if r[0] in links]).buffer(region.scenery))
     sh.prepare(home)
-    centres = sh.centroid(sh.make_valid([Polygon(f["geometry"]["rings"][0]) for f in found]))
-    kept, rows = retained_footprints(), []
-    for index in np.flatnonzero(sh.contains(home, centres)):
-        a, outlines = found[index]["attributes"], [game_xz(r) for r in found[index]["geometry"]["rings"]]
+    shapes = [[game_xz(r) for r in f["geometry"]["rings"]] for f in found]
+    kept, rows = retained_footprints(region.packages), []
+    for index in np.flatnonzero(sh.contains(home, sh.centroid(sh.make_valid([Polygon(rings[0]) for rings in shapes])))):
+        a, outlines = found[index]["attributes"], shapes[index]
         footprint = sh.make_valid(Polygon(outlines[0]))
         overlap = kept.geometries.take(kept.query(footprint, predicate="intersects"))
         if sh.union_all(sh.intersection(overlap, footprint)).area > .2 * footprint.area:
@@ -187,7 +206,8 @@ def building_extract(districts, window, cache):
         rows.append([a["BuildingID"], a["BuildingNameEN"] or "", a["BaseHeight"], a["TopHeight"], rings])
     return dict(
         metadata=dict(version=1, provider="Lands Department, HKSAR Government", **TERMS, source=receipt,
-                      method="Active Tower and Podium parts of at least 42 m² and 2 m in height in the three districts, less "
+                      method=f"Active Tower and Podium parts of at least 42 m² and 2 m in height in {region.title}"
+                      + (f" and within {region.scenery} m of the linking roads" if region.scenery else "") + ", less "
                       "those that the game already has. Local XZ metres, simplified at 0.43 m before rounding."),
         fields=["building_id", "name", "base_mpd", "top_mpd", "rings_xz"], buildings=sorted(rows))
 
@@ -241,10 +261,10 @@ def main():
     parser.add_argument("--td-dir", type=Path, required=True, help="Folder with the six TD KMZ route archives")
     parser.add_argument("--cache", type=Path, help="Existing folder for raw responses")
     args = parser.parse_args()
-    survey, districts, window = road_extract(args.td_dir, args.cache)
+    survey, districts, window = road_extract(KOWLOON, args.td_dir, args.cache)
     print(f"{len(survey['roads'])} new sections")
     write("kowloon-districts-source", survey)
-    buildings = building_extract(districts, window, args.cache)
+    buildings = building_extract(KOWLOON, survey, districts, window, args.cache)
     print(f"{len(buildings['buildings'])} new building parts")
     write("kowloon-districts-building-source", buildings)
     landscape = landscape_extract(districts, window, args.cache)
