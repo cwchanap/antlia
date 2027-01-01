@@ -127,7 +127,9 @@ public partial class Main
         if(!_throughCells.TryGetValue(ShaTinTerrainBin(at),out var spans))return p;
         bool first=along<strip.Station[^1]/2;
         bool nearEnd=(first?along:strip.Station[^1]-along)<9;
-        var end=HarbourRoads[strip.Index].Points[first?0:^1];
+        var points=HarbourRoads[strip.Index].Points;
+        var end=points[first?0:^1];
+        var ahead=(points[first?1:^2]-end).Normalized();
         float best=float.PositiveInfinity,height=p.Y,half=0;
         foreach(int index in spans)
         {
@@ -136,10 +138,12 @@ public partial class Main
             if(gap>=best || gap>width/2+1)continue;
             // Distinct adjacent carriageways already have separate profiles. The street
             // under the branch's end may slope well away across the branch's width.
-            // In the older city, only such an end follows the street.
+            // In the older city, only the end of a new side street follows the street.
             var start=new Vector2(a.X,a.Z);var axis=new Vector2(b.X,b.Z)-start;
             bool under=nearEnd && Mathf.Abs((new Vector2(end.X,end.Z)-start).Cross(axis))<axis.Length();
-            if(Mathf.Abs(level-p.Y)>(under?.45f:index<_shaTinSurfaceSpans.Count?.135f:-1))continue;
+            bool city=index>=_shaTinSurfaceSpans.Count;
+            if(city && (!under || strip.Index<RetainedHarbourRoadCount || Mathf.Abs(ahead.Dot((b-a).Normalized()))>.5f))continue;
+            if(Mathf.Abs(level-p.Y)>(under?.45f:.135f))continue;
             best=gap;half=width/2;height=level;
         }
         if(float.IsFinite(best))
