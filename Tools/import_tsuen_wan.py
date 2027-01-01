@@ -49,6 +49,7 @@ UPLAND = {
 MOTORWAYS = frozenset({"LANTAU LINK", "MA WAN ROAD", "NORTH LANTAU HIGHWAY", "NORTH WEST TSING YI INTERCHANGE", "PENNY'S BAY HIGHWAY",
                        "TSING LONG HIGHWAY", "TSING YI NORTH COASTAL ROAD", "TSUEN WAN ROAD", "TUEN MUN ROAD"})
 EVEN = 300  # metres over which they even out the ground
+KNOWN = 300  # metres along them from a surveyed spot, beyond which they follow the ground
 # The Tsing Ma, Kap Shui Mun and Ting Kau bridges hang from towers, which the game draws. No piers stand below them,
 SPANS = sh.union_all([LineString(ends).buffer(30, cap_style="flat") for ends in (
     ((-11119, -5946), (-9462, -6446)), ((-12212, -5343), (-11860, -5591)), ((-9266, -7140), (-9751, -8133)))])
@@ -135,10 +136,10 @@ def even_out(net):
     xy, floor = net.xy[nodes], net.ground[nodes]
     lowered = np.maximum(0, .8*np.maximum(0, ground.height_at(xy, ground.survey())-8) - floor)
     goal = np.maximum(net.desired[nodes], floor)
-    goal += ground.feather((300-away)/150)*(np.maximum(surveyed-lowered, floor-7) - goal)
+    goal += ground.feather((KNOWN-away)/150)*(np.maximum(surveyed-lowered, floor-7) - goal)
     low, high = goal-7, goal+25
     # The bridges keep the survey over the water, and each end its height where another street begins.
-    bridged = np.isfinite(net.water[nodes]) & (away < 300)
+    bridged = np.isfinite(net.water[nodes]) & (away < KNOWN)
     goal[bridged] = surveyed[bridged]
     for k, n in enumerate(nodes):
         goal[k] = net.anchors.get(n, goal[k])

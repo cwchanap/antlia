@@ -274,9 +274,9 @@ public partial class Main
             .ThenBy(n=>n.Distance).First().Part;
     }
 
-    private static bool WestOfCity(Vector2 at)=>at.X< -2944;
+    // The lots west of this border between building cells go with the checks of Tsuen Wan District.
+    private static bool WestOfCity(Vector2 at)=>at.X< -23*128;
 
-    // The lots west of the city go with the checks of Tsuen Wan District.
     private async Task CheckShaTinBuildingSeats(bool west=false)
     {
         var seats=_shaTinBuildingSeatsByCenter.Values.Where(s=>WestOfCity(s.Center)==west).ToArray();
