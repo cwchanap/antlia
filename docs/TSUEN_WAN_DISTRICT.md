@@ -130,7 +130,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 
 | User argument | What it checks |
 | --- | --- |
-| `--tsuen-wan-district-check` | The counts and joins, grades, 284,928 lane and body samples with no missing pavement, obstruction or wall in a lane, 227 crossings (4.6 m of headroom required), the former map edge, the sea and the reservoirs, the bridges clear of every lane, the lining of the tunnel, cab names and speed postings, the 3,967 older buildings on the slope, and then every drive |
+| `--tsuen-wan-district-check` | The counts and joins, grades, 284,928 lane and body samples with no missing pavement, obstruction or wall in a lane (the older buildings included), 227 crossings (4.6 m of headroom required), the former map edge, the sea and the reservoirs, the bridges clear of every lane, the lining of the tunnel, cab names and speed postings, the 3,967 older buildings on the slope, and then every drive |
 | `--tsuen-wan-district-drives --circuit=route_twisk` | One drive: `route_twisk`, `tai_lam`, `tsing_lung_tau` or `sunny_bay`. Scripted drives over the other roads: `tsing-yi`, `cheung-pei-shan`, `tsuen-wan-road`, `town`, `wo-yi-hop`, `hillside`, `ma-wan`, `sunny-bay` or `tuen-mun-road` |
 | `--sha-tin-check` | The shared terrain, coast and water bodies |
 | `--map-guides-check` | All 32 starts, 57 guided drives and six services, map switching, restart and resume |

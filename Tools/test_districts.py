@@ -1030,11 +1030,11 @@ class UnitTest(unittest.TestCase):
         self.assertNotEqual(access_record(row | {"EFF_ALL_DAYS": "N"}), selected)
 
     def test_access_limits_close_circuits(self):
-        def drive(**access):
+        def drive(any_length=(), **access):
             roads = [[i, "", "", 1, 0, line] for i, line in
                      ((1, [[0, 0], [100, 0]]), (2, [[100, 0], [100, 100]]), (3, [[100, 100], [0, 0]]))]
             survey = dict(roads=roads, prohibited_turns=[], access=dict(PROHIBITION=[], VEHICLE_RESTRICTION=[]) | access)
-            return network.Traffic(network.Area(survey, {}, start=1, drives=(((1, 2), (3,)),))).circuits()
+            return network.Traffic(network.Area(survey, {}, start=1, drives=(((1, 2), (3,)),), any_length=frozenset(any_length))).circuits()
 
         section = dict(ROAD_ROUTE_ID="2", BOUND="0")
         ban = section | dict(INC_VEH_TYPE="ALL", EXC_VEH_TYPE="")
@@ -1046,11 +1046,18 @@ class UnitTest(unittest.TestCase):
                        dict(VEHICLE_RESTRICTION=[section | dict(MAX_LENGTH="10")])):
             with self.assertRaisesRegex(ValueError, "cannot follow"):
                 drive(**access)
+        # Where buses are free of the length limit, every other limit still holds, also one in the same record.
+        long = section | dict(MAX_LENGTH="10")
+        self.assertEqual(drive(any_length=[2], VEHICLE_RESTRICTION=[long]), [[[1, 2], [3]]])
+        for access in (dict(PROHIBITION=[ban]), dict(VEHICLE_RESTRICTION=[long | dict(MAX_HEIGHT="4.2m")]),
+                       dict(VEHICLE_RESTRICTION=[long, section | dict(MAX_WEIGHT="16")])):
+            with self.assertRaisesRegex(ValueError, "cannot follow"):
+                drive(any_length=[2], **access)
 
     def test_access_limits_on_retained_roads(self):
         # Circuits through Tai Wai, Sau Mau Ping, Ma On Shan, Choi Hung and Tsuen Wan use streets that the game already had.
         for build, sections in ((import_sha_tin_district.area, (58101, 164488)), (import_sai_kung.area, (100164, 61642, 102855)),
-                                (import_tsuen_wan.town, (92963, 110711))):
+                                (import_tsuen_wan.town, (92963, 110711, 57708))):
             area = build()
             records = {int(row["ROAD_ROUTE_ID"]) for rows in area.survey["access"].values() for row in rows}
             self.assertGreater(len(records & area.kept.keys()), 200, "access records of the retained roads")
