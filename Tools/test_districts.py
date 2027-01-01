@@ -31,6 +31,7 @@ import import_hong_kong_island
 import import_sai_kung
 import import_sha_tin_district
 import import_tai_po
+import import_tsuen_wan
 from measure_road_widths import SQUARE, carriageways
 
 # Everything the district importers read from Data. They must not need a previous bake.
@@ -44,13 +45,15 @@ INPUTS = ("cross-harbour-runtime.json", "cross-harbour-source.geojson",
           "tai-po-building-source.json", "tai-po-source.json",
           "nathan-road.json", "kowloon-districts-source.json",
           "kowloon-districts-building-source.json", "kowloon-districts-landscape-source.json",
+          "tsuen-wan-district-source.json", "tsuen-wan-district-building-source.json",
+          "tsuen-wan-district-elevation-source.json", "tsuen-wan-district-landscape-source.json",
           *(path.name for path in sorted(ground.DATA.glob("*-layout.json"))))
 IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_tai_po.py", "import_hong_kong_island.py",
-             "import_district_terrain.py", "import_sun_tin_wai.py",
-             "import_kowloon_districts.py")  # in this order
+             "import_kowloon_districts.py", "import_tsuen_wan.py", "import_district_terrain.py", "import_sun_tin_wai.py")  # in this order
 OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "tai-po", "tai-po-scenery",
            "hong-kong-island", "hong-kong-island-scenery", "district-terrain",
-           "district-landscape", "sun-tin-wai", "kowloon-districts", "kowloon-districts-scenery")
+           "district-landscape", "sun-tin-wai", "kowloon-districts", "kowloon-districts-scenery",
+           "tsuen-wan-district", "tsuen-wan-district-scenery", "tsuen-wan-town", "tsuen-wan-town-scenery")
 UNDRAWN = -.16  # a cell with four such corners is left out
 
 # What differs between the packages. The game asserts the counts of distinct joins as well.
@@ -72,12 +75,24 @@ DISTRICTS = {
         buried=.05, uncovered=80, bores={"ABERDEEN TUNNEL", "SMITHFIELD", "CENTRAL-WAN CHAI BYPASS TUNNEL",
                                         "EASTERN HARBOUR CROSSING", "WESTERN HARBOUR CROSSING",
                                         "CONNAUGHT ROAD CENTRAL", "ACCESS ROAD"}),
+    "tsuen-wan-district": dict(
+        drives=0, joins={"tai-po": 1}, lanes=ground.STEEP, crossings=100, walled=300, buried=.05, uncovered=80,
+        bores={"TSING LONG HIGHWAY"}, crest=.12),
+    # A flat city, whose fit gives way at bends and where two roads cross on one surface.
+    "tsuen-wan-town": dict(
+        drives=4, joins={"kowloon": 175, "sha-tin-district": 8, "tsuen-wan-district": 24}, lanes=(), crossings=100, walled=100,
+        buried=.05, uncovered=0, bores=set(), crest=.125, step=.18),
 }
 
 
 @cache
 def table(name):
     return ground.read(name)
+
+
+def survey(name):
+    """What the government publishes about the roads of a package. The two of Tsuen Wan share one extract."""
+    return table("tsuen-wan-district-source" if name == "tsuen-wan-town" else name+"-source")
 
 
 def district_roads(*names):
@@ -123,9 +138,16 @@ def flat_city():
     return area
 
 
+def city_cuts(kind):
+    """The openings, lids or walls in the flat city, those of the Kowloon streets included."""
+    return [shape for name in (*DISTRICTS, "kowloon-districts") for shape in table(name).get(kind, ())]
+
+
 @cache
 def openings():
-    return sh.union_all([Polygon(outline, islands) for name in (*DISTRICTS, "kowloon-districts") for outline, *islands in table(name)["openings"]]).buffer(.05)
+    """Where the flat city's ground is cut open, or stays whole as a lid over a road far enough below it."""
+    lids = [Polygon(ring) for ring in city_cuts("lids")]
+    return sh.union_all([Polygon(outline, islands) for outline, *islands in city_cuts("openings")] + lids).buffer(.05)
 
 
 @cache
@@ -368,11 +390,11 @@ class RoadTest(unittest.TestCase):
         ways = {int(ident[3:]): way for ident, way in ways.items() if ident.startswith("TD_")}
         sections |= {r["id"]: r["points"] for r in district_roads()}
         for name in DISTRICTS:  # TD travel direction
-            ways |= {r[0]: {1: 0, 3: 1}[r[3]] for r in table(name+"-source")["roads"]}
+            ways |= {r[0]: {1: 0, 3: 1}[r[3]] for r in survey(name)["roads"]}
 
         for name, facts in DISTRICTS.items():
             drives = table(name)["drives"]
-            banned = [row[1:] for row in table(name+"-source")["prohibited_turns"]]
+            banned = [row[1:] for row in survey(name)["prohibited_turns"]]
             with self.subTest(name):
                 self.assertEqual(len(drives), facts["drives"])
             for number, (outward, homeward) in enumerate(drives):
@@ -436,7 +458,7 @@ class RoadTest(unittest.TestCase):
             for line in (r["points"], r["points"][::-1]):
                 arms[tuple(line[0])].append(line)
         sharp = []
-        for r in district_roads():
+        for r, limit in ((r, facts.get("crest", .11)) for name, facts in DISTRICTS.items() for r in district_roads(name)):
             line = r["points"]
             for _ in range(2):  # go on past the joint at either end, where only one other section meets it
                 line = line[::-1]
@@ -448,7 +470,7 @@ class RoadTest(unittest.TestCase):
             at = np.arange(0, station[-1]-7.3, .5)[:, None] + 7.3*share
             height = np.interp(at, station, p[:, 1])
             gap = np.abs(height - height[:, :1]*(1-share) - height[:, -1:]*share).max(initial=0)
-            if gap > .11:
+            if gap > limit:
                 sharp.append((r["id"], round(float(gap), 3)))
         self.assertEqual(sharp, [], "(section, metres between a tyre and the road)")
 
@@ -479,7 +501,8 @@ class RoadTest(unittest.TestCase):
         for a, b, d in zip(own[at[same]], other[same], step[same]):
             pair = tuple(sorted((roads[a]["id"], roads[b]["id"])))
             # Districts are fitted one after the other, so the lanes of two of them can part a little where a fork leaves a slope.
-            if d > (network.SHOULDER if pair in shoulders or home[a] != home[b] else network.LEVEL)+.02:
+            crossing = max(DISTRICTS[home[k]].get("step", 0) for k in (a, b))
+            if d > max(crossing, (network.SHOULDER if pair in shoulders or home[a] != home[b] else network.LEVEL)+.02):
                 stepped[pair] = max(stepped[pair], round(float(d), 3))
         self.assertEqual(dict(stepped), {}, "metres between the surfaces of two sections")
 
@@ -566,9 +589,10 @@ class RoadTest(unittest.TestCase):
                 self.assertTrue(450 < covered < 550, f"{covered:.0f} m of tunnel")
 
     def test_cuts_in_the_city_have_walls(self):
-        """Beside a road below the flat city stands a wall that reaches down to it, or another cut."""
-        inner = sh.buffer(openings(), -.45)
-        walls = [LineString(wall) for name in (*DISTRICTS, "kowloon-districts") for wall in table(name)["walls"]]
+        """Beside a road below the flat city stands a wall that reaches down to it, or another cut. The game walls the lids."""
+        lids = sh.union_all([Polygon(ring) for ring in city_cuts("lids")]).buffer(.5)
+        inner = sh.buffer(openings(), -.45).union(lids)
+        walls = [LineString(wall) for wall in city_cuts("walls")]
         index = sh.STRtree([sh.force_2d(wall) for wall in walls])
         checked, missing = dict.fromkeys(DISTRICTS, 0), []
         for name, r in ((name, r) for name in DISTRICTS for r in district_roads(name)):
@@ -671,13 +695,11 @@ class TerrainTest(unittest.TestCase):
         undrawn = low[:-1, :-1] & low[:-1, 1:] & low[1:, :-1] & low[1:, 1:]
         row, column = np.nonzero(undrawn & binary_dilation(~undrawn, np.ones((3, 3))))
         x0, z0 = table("district-terrain")["origin"]
-        x, z = x0+32*column, z0+32*row
-        west, north = ground.NOTCH
-        north = (z < -3000) & ((x >= west) | (z < north))  # the notch lies outside the map
-        cells = sh.box(x[north], z[north], x[north]+32, z[north]+32)
+        cells = sh.box(x0+32*column, z0+32*row, x0+32*column+32, z0+32*row+32)
+        cells = cells[(z0+32*row < -3000) & sh.covers(ground.survey_frame().buffer(1), cells)]
         self.assertGreater(len(cells), 500)
         holes = ~sh.covers(flat_city(), cells)
-        self.assertEqual(np.column_stack((x[north], z[north]))[holes].tolist(), [], "holes between the hills and the city")
+        self.assertEqual([p.bounds[:2] for p in cells[holes]], [], "holes between the hills and the city")
 
     def test_open_water_at_harbour_edges(self):
         """A single active corner would draw a strip across the harbour at the edge of the island survey."""
@@ -1033,13 +1055,19 @@ class UnitTest(unittest.TestCase):
             self.assertGreater(len(records & area.kept.keys()), 200, "access records of the retained roads")
             turns = {tuple(row[1:]) for row in area.survey["prohibited_turns"]}
             self.assertGreater(sum(area.kept.keys() >= set(turn) for turn in turns), 2000, "turns between retained roads")
+            driven = {a for drive in network.Traffic(area).circuits() for arm in drive for a in arm}
             for i in sections:
                 for bound in ("0", "1", "-1"):
                     limit = dict(ROAD_ROUTE_ID=str(i), BOUND=bound, MAX_HEIGHT="4.2m")
                     access = area.survey["access"] | dict(VEHICLE_RESTRICTION=[limit])
-                    closed = dataclasses.replace(area, survey=area.survey | dict(access=access))
-                    with self.subTest(section=i, bound=bound), self.assertRaisesRegex(ValueError, "cannot follow"):
-                        network.Traffic(closed).circuits()
+                    traffic = network.Traffic(dataclasses.replace(area, survey=area.survey | dict(access=access)))
+                    with self.subTest(section=i, bound=bound):
+                        # District roads follow TD's point order, so a limit on the other bound leaves the circuit open.
+                        if area.kept[i].district and bound != "0" and int(bound)*i not in driven:
+                            traffic.circuits()
+                            continue
+                        with self.assertRaisesRegex(ValueError, "cannot follow"):
+                            traffic.circuits()
 
     def test_long_turn_bans(self):
         area = import_sha_tin_district.area()

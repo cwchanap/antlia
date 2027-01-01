@@ -2,7 +2,12 @@
 
 Bake Tai Po and Kowloon first, whose roads they join. The hills and bridges come before the flat town between them.
 """
+from collections import defaultdict
+
 import numpy as np
+from scipy.sparse import csr_matrix, diags
+from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
 from shapely.geometry import LineString, Polygon
@@ -26,11 +31,28 @@ SOURCES = {
 OMITTED = {
     280865, 280883,  # the bus lane of Tuen Mun Road, which TD draws as a road of its own on the same carriageway
     110624, 110627,  # 37 m of the roundabout at Ting Kau, whose west side already stands 4 m above its east side in the game
+    117677,  # a dead end inside that roundabout, too short to get under it
 }
 # Streets at the foot of the hills that belong with the flat town.
 LOWLAND = {
     59915,  # Shek Wai Kok Road below Cheung Pei Shan Road
 }
+# Roads on the flat ground of the town that cross or join the hill roads beside them, and need their heights together.
+UPLAND = {
+    56879, 56880, 57293, 58653, 58654, 60055, 111749, 111750, 111752,  # Tsuen Kam Interchange, over Cheung Pei Shan Road
+    111745, 111746, 111747,  # the slip roads of Cheung Pei Shan Road to its west
+    96583,  # Tuen Mun Road below the decks of Tsuen Wan Road
+    109129,  # the ramp onto Ting Kau Bridge, 45 m above the flat ground
+}
+# Motorways climb evenly. The hills below them sink towards the flat town and the shore, and there they stand on viaducts.
+MOTORWAYS = frozenset({"LANTAU LINK", "MA WAN ROAD", "NORTH LANTAU HIGHWAY", "NORTH WEST TSING YI INTERCHANGE", "PENNY'S BAY HIGHWAY",
+                       "TSING LONG HIGHWAY", "TSING YI NORTH COASTAL ROAD", "TSUEN WAN ROAD", "TUEN MUN ROAD"})
+EVEN = 300  # metres over which they even out the ground
+# The Tsing Ma, Kap Shui Mun and Ting Kau bridges hang from towers, which the game draws. No piers stand below them.
+SPANS = sh.union_all([LineString(ends).buffer(30, cap_style="flat") for ends in (
+    ((-11119, -5946), (-9462, -6446)), ((-12212, -5343), (-11860, -5591)), ((-9266, -7140), (-9751, -8133)))])
+# The Sha Tsui Road flyovers over Castle Peak Road and Tuen Mun Road. 6 m of the older street stay free beside their ramps.
+UPRIGHT = frozenset({96570, 96573})
 # The sections that each guided drive passes, out and back.
 DRIVES = (
     ((57708, -92914, 92913, 93179), (93180, -57708, 59983)),  # Route Twisk over Tai Mo Shan to Lam Kam Road
@@ -54,8 +76,67 @@ def split():
     upper, lower = [], []
     for row in ground.pinned("tsuen-wan-district-source", SOURCES)["roads"]:
         if row[0] not in OMITTED:
-            (lower if row[0] in LOWLAND or on_flat(LineString(row[5])) else upper).append(row)
+            (lower if row[0] in LOWLAND or row[0] not in UPLAND and on_flat(LineString(row[5])) else upper).append(row)
     return upper, lower
+
+
+def spot_heights(net, ids):
+    """Surveyed heights on these roads by vertex, in metres of the game. A spot where another road passes may belong to that one."""
+    lines = net.lines | {i: sh.force_2d(road.line) for group in (net.area.kept, net.area.beyond) for i, road in group.items()}
+    names, index, found = list(lines), sh.STRtree(list(lines.values())), defaultdict(list)
+    for key, raised in (("controls", False), ("decks", True)):
+        spots, height, _ = ground.controls_for("tsuen-wan-district-elevation-source", ground.WEST_SOURCES, key)
+        around = defaultdict(list)
+        for k, line in index.query(sh.points(spots), predicate="dwithin", distance=9).T:
+            around[k].append(names[line])
+        for k, near in around.items():
+            own = min((i for i in near if i in ids and (raised or net.level[i] == 0)), default=None,
+                      key=lambda i: net.lines[i].distance(sh.Point(spots[k])))
+            if own is None or net.lines[own].distance(sh.Point(spots[k])) > 4.5:
+                continue
+            ends = set(net.paths[own][[0, -1]])
+            if all(i == own or i in net.paths and ends & set(net.paths[i][[0, -1]]) for i in near):
+                found[net.at(own, *spots[k])].append(.8*(height[k]-8))
+    return {v: np.median(heights) for v, heights in found.items()}
+
+
+def even_out(net):
+    """Let the motorways climb as evenly as the survey has them, no more than 7 m below the lowered hills and 25 m above."""
+    ids = [i for i in net.paths if net.names[i] in MOTORWAYS and net.level[i] >= 0]
+    u, v, run = np.hstack([(net.paths[i][:-1], net.paths[i][1:], np.diff(net.station[i])) for i in ids])
+    nodes, edge = np.unique(np.r_[u, v].astype(int), return_inverse=True)
+    (u, v), count = np.split(edge, 2), len(nodes)
+    spots = spot_heights(net, set(ids))
+    known = np.searchsorted(nodes, list(spots))
+    stiff = csr_matrix((np.r_[1/run, 1/run], (np.r_[u, v], np.r_[v, u])), shape=(count, count))
+    bends = diags(np.ravel(stiff.sum(axis=0))) - stiff
+    # Between the spots the survey runs straight. Far from any, the road follows the ground.
+    fixed = np.zeros(count)
+    fixed[known] = 1e4
+    surveyed = np.zeros(count)
+    surveyed[known] = list(spots.values())
+    surveyed = splu((bends + diags(fixed+1e-9)).tocsc()).solve(fixed*surveyed)
+    away = dijkstra(csr_matrix((np.r_[run, run], (np.r_[u, v], np.r_[v, u])), shape=(count, count)), indices=known, min_only=True)
+    xy, floor = net.xy[nodes], net.ground[nodes]
+    lowered = np.maximum(0, .8*np.maximum(0, ground.height_at(xy, ground.survey())-8) - floor)
+    goal = np.maximum(net.desired[nodes], floor)
+    goal += ground.feather((300-away)/150)*(np.maximum(surveyed-lowered, floor-7) - goal)
+    low, high = goal-7, goal+25
+    # The bridges keep the survey over the water, and each end its height where another street begins.
+    bridged = np.isfinite(net.water[nodes]) & (away < 300)
+    goal[bridged] = surveyed[bridged]
+    for k, n in enumerate(nodes):
+        goal[k] = net.anchors.get(n, goal[k])
+    joined = [n in net.anchors or any(net.names[i] not in MOTORWAYS for i in net.junctions.get(n, ())) for n in nodes]
+    firm = bridged | joined & (np.bincount(np.r_[u, v], minlength=count) == 1)
+    low[firm] = high[firm] = goal[firm]
+    pull = np.bincount(np.r_[u, v], np.r_[run, run]/2, count)/EVEN**2
+    solve, excess, h = splu((bends + diags(pull+.02)).tocsc()).solve, 0, goal
+    for _ in range(600):
+        kept = np.clip(h+excess, low, high)
+        excess = excess + h - kept
+        h = solve(pull*goal + .02*(kept-excess))
+    net.desired[nodes] = np.clip(h, low, high)
 
 
 def adjust(net):
@@ -73,6 +154,11 @@ def adjust(net):
             along = sh.line_locate_point(net.lines[i], sh.points(spots[near]))
             order = np.argsort(along)
             net.desired[path] = np.maximum(net.desired[path], net.ground[path] + np.interp(net.station[i], along[order], above[near][order]))
+    if not net.area.flat:
+        even_out(net)
+    # Pak Tin Par Street is too close to the start of the Sha Tsui Road flyovers to pass below them, so they climb behind it.
+    start = [v for i in UPRIGHT & net.paths.keys() for v in net.paths[i] if net.xy[v, 0] > -6590]
+    net.high[start] = np.minimum(net.high[start], CITY_LEVEL)
     return ()
 
 
@@ -87,12 +173,14 @@ def area(rows, around, **options):
 
 def hills():
     rows, town = split()
-    return area(rows, NEIGHBOURS, beyond=network.surveyed_roads(dict(roads=town)), loose=23, lanes=ground.STEEP, limits=LIMITS)
+    return area(rows, NEIGHBOURS, beyond=network.surveyed_roads(dict(roads=town)), loose=23, lanes=ground.STEEP, limits=LIMITS,
+                viaducts=MOTORWAYS)
 
 
 def town():
     _, rows = split()
-    return area(rows, (*NEIGHBOURS, HILLS), loose=12, flat=True, keep_clear=bus_route_roads(), drives=DRIVES, exempt=ROUTE_TWISK)
+    return area(rows, (*NEIGHBOURS, HILLS), loose=12, flat=True, keep_clear=bus_route_roads(), drives=DRIVES, exempt=ROUTE_TWISK,
+                upright=UPRIGHT)
 
 
 def quays():
@@ -108,9 +196,10 @@ def main():
     check = ground.checking(__doc__)
     buildings = ground.pinned("tsuen-wan-district-building-source", SOURCES)["buildings"]
     others = [ground.pinned(f"{name}-building-source", SOURCES)["buildings"] for name in NEIGHBOURS]
+    land = ground.west() | dict(reservoirs=ground.landscape()["reservoirs"])
     # The town reads the finished roads of the hills.
-    for prefix, area, low in ((HILLS, hills, False), (TOWN, town, True)):
-        district = area()
+    for prefix, build, low in ((HILLS, hills, False), (TOWN, town, True)):
+        district = build()
         table = network.compile_network(district)
         if not low:
             opening, walls = quays()
@@ -119,7 +208,8 @@ def main():
         scenery = compile_scenery(
             table["roads"], district, [row for row in buildings if on_flat(Polygon(row[4][0])) == low],
             within=lambda at: on_flat(at) == low, promenades=(), hillside=() if low else hillside_trees(table["roads"], 8466),
-            land=ground.west(), occupied=standing(buildings, *others))
+            land=land, occupied=standing(buildings, *others))
+        scenery["piers"] = [p for p in scenery["piers"] if not SPANS.contains(sh.Point(p[0], p[2]))]
         network.publish(prefix, SOURCES | ground.SOURCES | ground.WEST_SOURCES, table, scenery, check)
 
 

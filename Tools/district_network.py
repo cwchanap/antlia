@@ -77,6 +77,7 @@ class Area:
     start: int
     drives: tuple = ()  # signed sections that each guided circuit passes, out and back
     beyond: dict = field(default_factory=dict)  # roads of the districts baked later, with flat lines
+    underpasses: tuple = ()  # those of them that dive in the open below the streets of this one
     exits: tuple = ()  # the ends of other roads left out of the game, where a drive may still come and go
     loose: int = 0  # reviewed stubs, private roads and map limits that have no legal round trip
     lanes: frozenset = frozenset()  # streets too narrow and steep for buses
@@ -96,8 +97,10 @@ class Area:
     adjust: Callable = lambda network: ()  # fixes heights and aprons, and returns extra (top, base) vertices
     flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
     keep_clear: frozenset = frozenset()  # retained streets, besides the guided ones, where no new ramp may stand
+    upright: frozenset = frozenset()  # long flyovers that stay up although they would come down on a street that stays clear
     closed: frozenset = frozenset()  # retained turns between carriageways that a flyover's ramps cut through
     limits: dict = field(default_factory=dict)  # speed limits along the sections whose TD records overlap or stray from the road
+    viaducts: frozenset = frozenset()  # names of roads that stand on piers where the ground falls away below them
 
     def around(self):
         """The roads of the game and of the neighbouring districts, without the bores under those."""
@@ -907,6 +910,7 @@ class Network:
                 if not start:
                     continue
                 low, trial, stops = lay(h, caps, start, spared | (wanted.keys()-group))
+                stops = stops and not {self.owner[v] for v in start} <= self.area.upright
                 if raised_length(h)-raised_length(low) > LONG_DECK and not (stops or self.blocked(h)[1] & start.keys()):
                     spared |= group
                 else:
@@ -1156,11 +1160,14 @@ def with_crossing(points, y):
     return out
 
 
-def bridges(roads, crossings):
-    """Mark the spans of a surface road, by their first and last points, that cross an open road below."""
+def bridges(roads, crossings, later):
+    """Mark the spans of a surface road, by their first and last points, that cross an open road below, also one of a later district."""
     index = {road["id"]: road for road in roads}
+    lanes = index | {i: dict(points=[[x, 0, z] for x, z in road.line.coords], width=road.width) for i, road in later.items()}
+    crossings = crossings + [(road["id"], i, x, z) for i, lane in later.items() for road in roads
+                             for x, z in sh.get_coordinates(points_line(road["points"]).intersection(lane.line))]
     for upper, lower, x, z in crossings:
-        top, base = index.get(upper), index.get(lower)
+        top, base = index.get(upper), lanes.get(lower)
         if not top or not base or top["deck"]:
             continue
         below = sh.union_all([sh.force_2d(points_line(part)).buffer(base["width"]/2+2, cap_style="flat")
@@ -1255,12 +1262,6 @@ def city_cuts(roads, kept, flat=False, *, waterfront=False, over_cuts=()):
               for part in sh.get_parts(sh.union_all(lids).simplify(.02)) if part.geom_type == "Polygon" and part.area > 1]
     if not cuts:
         return openings, [], covers, []
-    # Leave the streets open where they come down into a cut.
-    near = sh.union_all(cuts).buffer(20)
-    lines = [(points_line(r["points"]), r["width"]) for r in roads if r["id"] not in over_cuts]
-    lines += [(k.line, k.width) for k in kept.values()]
-    streets = [span.buffer(width/2-.05, cap_style="flat") for line, width in lines if line.intersects(near)
-               for a, b in pairwise(line.coords) if min(a[2], b[2]) < 1.5 and (span := LineString([a[:2], b[:2]])).intersects(near)]
     index, walls, reach = sh.STRtree(floors), [], max(r["width"] for r in roads)/2+1
 
     def depth(xz):
@@ -1271,12 +1272,25 @@ def city_cuts(roads, kept, flat=False, *, waterfront=False, over_cuts=()):
         np.minimum.at(low, at, level)
         return low
 
+    def bridged(a, b):
+        """Whether a road stays so high above the cut here that a bus passes below it, between walls that go on."""
+        low = depth(np.linspace(a[:2], b[:2], 5))
+        return low.min() < -SUNK and min(a[2], b[2])-low.max(where=low < -SUNK, initial=-np.inf) > UNDERPASS
+
+    # Leave the streets open where they come down into a cut.
+    near = sh.union_all(cuts).buffer(20)
+    lines = [(points_line(r["points"]), r["width"], True) for r in roads if r["id"] not in over_cuts]
+    lines += [(k.line, k.width, k.district) for k in kept.values()]
+    streets = [span.buffer(width/2-.05, cap_style="flat") for line, width, decked in lines if line.intersects(near)
+               for a, b in pairwise(line.coords) if min(a[2], b[2]) < 1.5 and (span := LineString([a[:2], b[:2]])).intersects(near)
+               and not (decked and bridged(a, b))]
+
     rim = sh.union_all(cuts).boundary
     edge = rim.difference(sh.union_all(streets).buffer(.01))
     if flat:
         # A cut that takes the edge of a ground street is walled off from it where the drop is deep enough to
         # fall into, clear of the road down in the cut.
-        own = [sh.force_2d(line).buffer(width/2-.05, cap_style="flat") for line, width in lines[:len(roads)] if line.intersects(near)]
+        own = [sh.force_2d(line).buffer(width/2-.05, cap_style="flat") for line, width, _ in lines[:len(roads)] if line.intersects(near)]
         beside = sh.union_all([spans[n] for n in ground_streets.query(rim, predicate="intersects")])
         guards = []
         for part in sh.get_parts(sh.line_merge(rim.intersection(beside).difference(sh.union_all(own)))):
@@ -1344,14 +1358,15 @@ def compile_network(area, *, waterfront=False, over_cuts=(), approaches=(), defe
             raise ValueError(f"Excessive grade at {i}")
         limits = area.limits.get(i) or speed_limits(traffic.lines[i], area.survey["postings"].get(str(i), []))
         afloat = np.isfinite(network.water[path]).mean()
+        aloft = name in area.viaducts and (vertices[path, 1]-network.ground[path] > ground.WALL).mean() > .3
         lined = i in network.bores and network.lining(i, vertices[path, 1], cut if i in area.recessed else network.ground)
         roads.append(dict(id=i, name=name or "ACCESS ROAD", one_way=way == 3, width=network.width[i],
-                          deck=bool(level > 0 or level == 0 and afloat > 0), tunnel=bool(lined), limits=limits,
+                          deck=bool(level > 0 or level == 0 and (afloat > 0 or aloft)), tunnel=bool(lined), limits=limits,
                           points=vertices[path].tolist()))
         if lined:
             roads[-1] |= dict(zh=chinese, covered=lined)
     verge_masks(roads, area.around(), area.flat)
-    bridges(roads, crossings)
+    bridges(roads, crossings, {i: area.beyond[i] for i in area.underpasses})
     # A few of the original city's flat streets now descend into the same openings.
     ramps = [dict(id=i, width=area.kept[i].width, points=[[x, y, z] for x, z, y in area.kept[i].line.coords])
              for i in approaches]
