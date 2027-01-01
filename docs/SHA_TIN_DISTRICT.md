@@ -241,7 +241,7 @@ python Tools/import_sun_tin_wai.py
 
 Add `--check` to any of them to compare with the committed files without writing. `python Tools/import_sun_tin_wai.py --td-dir /path/to/archives` also replays its TD records.
 
-`Tools/fetch_district_survey.py --td-dir /path/to/archives` downloads the extracts again, and `Tools/measure_road_widths.py` then measures the widths. Both need a network. New extracts have new hashes, so review them and update the pinned values before baking.
+`Tools/fetch_district_survey.py --td-dir /path/to/archives` downloads the extracts again, and `Tools/measure_road_widths.py` then measures the widths. Both need a network. New extracts have new hashes, so review them and update the pinned values in `Tools/district_ground.py` before baking.
 
 ## Checks
 

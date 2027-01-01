@@ -163,7 +163,7 @@ python Tools/test_districts.py
 
 The test suite starts with the saved inputs and compares all 13 rebuilt tables byte for byte. It checks the full set of TD section IDs and verifies that road ends meet in three dimensions and that the six launch points connect through signed turns. It also checks every Lane, Path and Terrace section by name and number, the space under retained buildings and the clearance between their supports and the road.
 
-Only a survey refresh needs the network. Use `python Tools/fetch_district_survey.py --island --td-dir /path/to/archives --cache /path/to/cache` with the [six TD archives](SHA_TIN_DISTRICT.md#sources). Review new source editions and update the pinned digests before baking.
+Only a survey refresh needs the network. Use `python Tools/fetch_district_survey.py --island --td-dir /path/to/archives --cache /path/to/cache` with the [six TD archives](SHA_TIN_DISTRICT.md#sources). Review new source editions and update the pinned digests in `Tools/district_ground.py` before baking.
 
 ## Checks
 

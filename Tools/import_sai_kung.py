@@ -8,14 +8,11 @@ import district_network as network
 from district_scenery import compile_scenery, hillside_trees, standing
 
 PREFIX = "sai-kung"
-SOURCES = {
-    "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
-    "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
-    "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",  # for the roads that lead on into Tai Po
+SOURCES = ground.inputs(
+    "sai-kung-source", "sai-kung-building-source",
+    "tai-po-source",  # for the roads that lead on into Tai Po
     # for the trees, which keep out of the neighbours' buildings
-    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
-    "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
-}
+    "sha-tin-district-building-source", "tai-po-building-source")
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
     ((100649, 116732), (100947, -100635, -100634)),  # Tseung Kwan O and Hang Hau

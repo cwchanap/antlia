@@ -7,16 +7,11 @@ import district_network as network
 from district_scenery import compile_scenery, hillside_trees, standing
 
 PREFIX = "tai-po"
-SOURCES = {
-    "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
-    "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
-    # for Route Twisk, which leads on into it
-    "tsuen-wan-district-source": "deebb320148d3206bf49cbf28dfbc2e9968d1f0bee5a2a55d287cafea927903d",
+SOURCES = ground.inputs(
+    "tai-po-source", "tai-po-building-source",
+    "tsuen-wan-district-source",  # for Route Twisk, which leads on into it
     # for the trees, which keep out of the neighbours' buildings
-    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
-    "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
-    "tsuen-wan-district-building-source": "99f77815a9bd46cb55fcf0c5f8554f08a3a2fd25522138e62e3204405278afcd",
-}
+    "sha-tin-district-building-source", "sai-kung-building-source", "tsuen-wan-district-building-source")
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
     ((59245, -59222, -58295), (58960, 60302, 60394)),  # Tai Po Market and Fu Heng

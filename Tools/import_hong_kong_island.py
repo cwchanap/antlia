@@ -13,10 +13,7 @@ from district_scenery import compile_scenery, hillside_trees, polygon_parts, sho
 PREFIX = "hong-kong-island"
 # The arms join inside one trench. Bake its opening and walls together with the Kowloon branches.
 JORDAN_CUT = (106921, 106925, 106932, 106933)
-SOURCES = {
-    "hong-kong-island-source": "eaa5be53f868c002b762f8db82b983af23efaee79f3900871323bb02622f38fe",
-    "hong-kong-island-building-source": "db02e4723803ce71e1ef8396b5a90f1cfa7eda201864a69cf7e48f82e72c7c21",
-}
+SOURCES = ground.inputs("hong-kong-island-source", "hong-kong-island-building-source")
 # Signed TD sections constrain each leg of a legal round trip. A negative id follows a two-way road in reverse.
 DRIVES = (
     ((2546, 4332, 525), (3498, 2707)),  # Kennedy Town to Wah Fu, returning up Pok Fu Lam Road

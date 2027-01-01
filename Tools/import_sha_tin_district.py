@@ -10,15 +10,10 @@ from district_widths import road_widths
 import import_sun_tin_wai as estate
 
 PREFIX = "sha-tin-district"
-SOURCES = {
-    "sha-tin-district-source": "60ff0562573d7098ec13a18497a8aff31fb2fdc9668718a3d25062145411b936",
-    "sha-tin-road-widths": "0ecf607467fc9e876bea7936d1084dfe0437edc14745c07ed5df313bac9d99a2",
-    "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
+SOURCES = ground.inputs(
+    "sha-tin-district-source", "sha-tin-road-widths", "sha-tin-district-building-source",
     # for the roads that lead on into the next districts
-    "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
-    "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
-    "tsuen-wan-district-source": "deebb320148d3206bf49cbf28dfbc2e9968d1f0bee5a2a55d287cafea927903d",
-}
+    "sai-kung-source", "tai-po-source", "tsuen-wan-district-source")
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
     ((61929, 59946, -59038), (58101, 61911)),

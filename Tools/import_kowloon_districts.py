@@ -13,11 +13,7 @@ from import_sha_tin_district import tai_wai_roads
 from import_hong_kong_island import JORDAN_CUT, alignment
 
 PREFIX = "kowloon-districts"
-SOURCES = {
-    "kowloon-districts-source": "11d26ea115c8b3fcaa66d86edd67009c3164460db0a52f6d8a328c2d600925c0",
-    "kowloon-districts-building-source": "a98543b91072350c9a66d1c6a3cc69c1d4c2ddbd1b194e4148242589e6adf09c",
-    "kowloon-districts-landscape-source": "754d40bb2f021884b5e64ebb0b3c42392d923adea864149fb69fa6f38cdd51fe",
-}
+SOURCES = ground.inputs("kowloon-districts-source", "kowloon-districts-building-source", "kowloon-districts-landscape-source")
 # Reviewed sections whose TD level does not match the roads around them.
 LEVELS = {
     260921: -2,  # Lin Cheung Road below another underpass at Austin
