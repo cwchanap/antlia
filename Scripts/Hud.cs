@@ -5,7 +5,7 @@ using System.Linq;
 
 public partial class Hud : Control
 {
-    private const string DataCredit="© HKSAR Govt · CSDI · HAD/TD/LandsD/HyD/CEDD/LCSD · 29 Dec 2026";
+    private const string DataCredit="© HKSAR Govt · CSDI · HAD/TD/LandsD/HyD/CEDD/LCSD · 1 Jan 2027";
     public Main Game = null!;
     public readonly UiKit Kit=new();
     private Font _font=>Kit.Font;

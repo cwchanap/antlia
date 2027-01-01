@@ -177,6 +177,24 @@ public partial class Main
             AddSign("ChaiWanEast","TD_2201",47,-7,5.1f,true,("柴灣","Chai Wan"),("小西灣","Siu Sai Wan"));
         }
 
+        if(HasTsuenWanDistrict)
+        {
+            AddSign("RouteTwiskNorth","TD_57708",175,-7,5.1f,true,("大帽山","Tai Mo Shan"),("石崗","Shek Kong"));
+            AddSign("RouteTwiskSouth","TD_92930",725,-7,5.1f,true,("荃灣","Tsuen Wan"));
+            AddSign("TaiLamNorth","TD_108996",268,-7,5.1f,true,("大欖隧道","Tai Lam Tunnel"),("八鄉","Pat Heung"));
+            AddSign("TaiLamSouth","TD_93698",310,-7,5.1f,true,("汀九","Ting Kau"),("荃灣","Tsuen Wan"));
+            AddSign("TsingLungTauWest","TD_110708",390,-7,5.1f,true,("大欖","Tai Lam"),("屯門","Tuen Mun"));
+            AddSign("TuenMunRoadEast","TD_279257",545,-7,5.1f,true,("荃灣","Tsuen Wan"),("九龍","Kowloon"));
+            AddSign("TingKauWest","TD_93208",330,-7,5.1f,true,("汀九","Ting Kau"),("深井","Sham Tseng"));
+            AddSign("ShamTsengWest","TD_110608",390,-7,5.1f,true,("青龍頭","Tsing Lung Tau"));
+            AddSign("SunnyBayEast","TD_9851",330,-7,5.1f,true,("青嶼幹線","Lantau Link"),("九龍","Kowloon"));
+            AddSign("LantauLinkEast","TD_9143",330,-7,5.1f,true,("青馬大橋","Tsing Ma Bridge"),("青衣","Tsing Yi"));
+            AddSign("LantauLinkWest","TD_92944",150,-7,5.1f,true,("青馬大橋","Tsing Ma Bridge"),("大嶼山","Lantau"));
+            AddSign("SunnyBayExit","TD_9183",110,-7,5.1f,true,("↖ 欣澳","↖ Sunny Bay"));
+            AddSign("SunnyBayWest","TD_9215",210,-7,5.1f,true,("欣澳","Sunny Bay"));
+            AddSign("MaWanNorth","TD_9476",275,-7,5.1f,true,("青嶼幹線","Lantau Link"));
+        }
+
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {

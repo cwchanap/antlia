@@ -434,6 +434,9 @@ public partial class Main
         GD.Print($"ANTILA_STREET_LAMPS: {batches.Values.Sum(b=>b.Count)} parts in {batches.Count} batches");
     }
 
+    // Lowest roads that pass clear over the older city's lamps and trees, and over its kiosks, with the depth of a deck.
+    private const float DistrictLampTop=9.5f,DistrictKioskTop=3.5f;
+
     private IEnumerable<int> BuildHarbourScenery()
     {
         // shortcut: scenery margins stay at or below 3 m; widen these broad-phase pads if a larger clearance is added.
@@ -447,7 +450,7 @@ public partial class Main
         var localRoadsByCell=new Dictionary<long,List<int>>();
         var chingCheungIndexes=ChingCheungSceneryRoadIds.Select(id=>_harbourRoadIndex[id]).ToHashSet();
         var chingDeckIndexes=_chingCheungModelDeckIds.Select(id=>_harbourRoadIndex[id]).ToHashSet();
-        var districtByCell=new Dictionary<long,List<int>>();var chingCheungByCell=new Dictionary<long,List<int>>();
+        var districtByCell=new Dictionary<long,List<int>>();var districtDecksByCell=new Dictionary<long,List<int>>();var chingCheungByCell=new Dictionary<long,List<int>>();
         var chingDecksByCell=new Dictionary<long,List<int>>();
         var chingDecks=new List<ChingDeckScenerySpan>();
         var displacedBeacon=new List<(int Index,Node3D Node,string Kind,int District)>();
@@ -461,8 +464,10 @@ public partial class Main
             AddHarbourSceneryBounds(detailsByCell,new Rect2(at,Vector2.Zero).Grow(radius+4),id);
             bool beacon=!placingBeacon && beaconIndexes.Count>0 && !ClearRoads(at,radius,beaconByCell);
             bool local=!placingLocal && localIndexes.Count>0 && !ClearRoads(at,radius,localRoadsByCell);
-            // District roads arrive after the retained layout: what stands on one, or over its cut, goes.
+            // District roads arrive after the retained layout: what stands on one, over its cut or up through its deck, goes.
+            // The arm of a lamp reaches 2.1 m from its post.
             bool onGrade=!ClearRoads(at,Mathf.Min(radius,1.5f),districtByCell) ||
+                kind is "lamp" or "street-tree" or "banyan" && !ClearRoads(at,kind=="lamp"?2.1f:1.5f,districtDecksByCell) ||
                 chingCheungIndexes.Count>0 && !ClearRoads(at,radius,chingCheungByCell);
             bool ching=onGrade || chingDecksByCell.ContainsKey(HarbourSceneryCellKey(at));
             // Only the candidates for removal or exact flyover intersection need a live model here.
@@ -538,8 +543,8 @@ public partial class Main
             var road=HarbourRoads[roadIndex];
             bool bore=_districtBores.TryGetValue(roadIndex,out var lining);
             for(int i=1;i<road.Points.Count;i++)
-                if(Mathf.Min(road.Points[i-1].Y,road.Points[i].Y)<1 && !(bore && lining.Lines(i-1)))
-                    IndexRoad(road.Points.GetRange(i-1,2),road.Width/2,districtByCell);
+                if(Mathf.Min(road.Points[i-1].Y,road.Points[i].Y) is var low && low<DistrictLampTop && !(bore && lining.Lines(i-1)))
+                    IndexRoad(road.Points.GetRange(i-1,2),road.Width/2,low<DistrictKioskTop?districtByCell:districtDecksByCell);
         }
         var kowloonCoastSegments=new List<(Vector2 A,Vector2 B)>();var kowloonCoastByCell=new Dictionary<long,List<int>>();
         var islandCoastSegments=new List<(Vector2 A,Vector2 B)>();var islandCoastByCell=new Dictionary<long,List<int>>();

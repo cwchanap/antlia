@@ -80,10 +80,15 @@ public partial class Main
         await Frame();
         Check(stats.GetNode<Button>("Place0").Visible && stats.PlaceName==FreeDrivePlaces[10],"down must run on to the next page");
         // The taxi list always has a second page; the pager buttons turn it and stop at the ends.
-        PushClick(stats.GetNode<Button>("Next"));await Frame();
-        Check(stats.PlaceName==FreeDrivePlaces[20] && !stats.GetNode<Button>($"Place{FreeDrivePlaces.Count-20}").Visible,"the last page must hide its empty rows");
-        PushClick(stats.GetNode<Button>("Next"));Check(stats.PlaceName==FreeDrivePlaces[20],"the last page must not wrap");
-        PushClick(stats.GetNode<Button>("Previous"));Check(stats.PlaceName==FreeDrivePlaces[10],"the previous button must page");
+        int last=(FreeDrivePlaces.Count-1)/10*10;
+        for(int first=20;first<=last;first+=10)
+        {
+            PushClick(stats.GetNode<Button>("Next"));await Frame();
+            Check(stats.PlaceName==FreeDrivePlaces[first],"the next button must page");
+        }
+        Check(!stats.GetNode<Button>($"Place{FreeDrivePlaces.Count-last}").Visible,"the last page must hide its empty rows");
+        PushClick(stats.GetNode<Button>("Next"));Check(stats.PlaceName==FreeDrivePlaces[last],"the last page must not wrap");
+        PushClick(stats.GetNode<Button>("Previous"));Check(stats.PlaceName==FreeDrivePlaces[last-10],"the previous button must page");
         PushKey(Key.Left);await Frame();PushClick(stats.GetNode<Button>("Taxi"));
         PushClick(stats.GetNode<Button>("Bus"));Check(!stats.Taxi && stats.Route.Number==missing,"the bus tab must keep its route");
 

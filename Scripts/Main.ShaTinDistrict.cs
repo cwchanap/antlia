@@ -47,7 +47,7 @@ public partial class Main
         ("Kennedy Town","Wah Fu via Victoria Road",4),("North Point","Chai Wan",12),
         ("Aberdeen","Happy Valley",12),("Stanley","Repulse Bay",9),
         ("Stubbs Road","Gough Hill via Peak Road",10),("Chai Wan","Shek O",10),
-        ("Route Twisk","Lam Kam Road",8),("Tai Lam Tunnel","Pat Heung",10),
+        ("Route Twisk","Shek Kong",8),("Tai Lam Tunnel","Pat Heung",10),
         ("Tsing Lung Tau","Tsuen Wan",8),("Sunny Bay","Sham Tseng",8)
     };
     private readonly List<string[]> _districtReturns=new();
@@ -121,6 +121,8 @@ public partial class Main
         LoadDistrictLandscape();
     }
 
+    private static string DistrictId(int number)=>(number<0?"-TD_":"TD_")+Math.Abs(number);
+
     private void LoadDistrictNetwork(string area,int circuits)
     {
         int firstRoad=_districtSpeeds.Count,firstCrossing=_districtCrossings.Count;
@@ -129,7 +131,6 @@ public partial class Main
         if(data.GetProperty("metadata").GetProperty("version").GetInt32()!=1 ||
             data.GetProperty("drives").GetArrayLength()!=circuits)
             throw new InvalidOperationException("Unsupported district network "+area);
-        static string Id(int number)=>(number<0?"-TD_":"TD_")+Math.Abs(number);
         if(data.TryGetProperty("profiles",out var profiles))
             foreach(var profile in profiles.EnumerateObject())
                 FitHarbourProfile(profile.Name,profile.Value.EnumerateArray().Select(v=>v.GetSingle()).ToArray());
@@ -151,7 +152,7 @@ public partial class Main
         }
         foreach(var road in data.GetProperty("roads").EnumerateArray())
         {
-            string id=Id(road.GetProperty("id").GetInt32());
+            string id=DistrictId(road.GetProperty("id").GetInt32());
             var points=road.GetProperty("points").EnumerateArray()
                 .Select(p=>new Vector3(p[0].GetSingle(),p[1].GetSingle(),p[2].GetSingle())).ToList();
             bool tunnel=road.GetProperty("tunnel").GetBoolean();
@@ -174,7 +175,7 @@ public partial class Main
         // The harbour map uses the original placemark IDs for some of the roads over the bypass.
         bool haveAliases=data.TryGetProperty("retained",out var aliases);
         int CrossingRoad(int number)=>_harbourRoadIndex[haveAliases && aliases.TryGetProperty(number.ToString(),out var key)
-            ?key.GetString()!:Id(number)];
+            ?key.GetString()!:DistrictId(number)];
         foreach(var row in data.GetProperty("crossings").EnumerateArray())
             _districtCrossings.Add((CrossingRoad(row[0].GetInt32()),CrossingRoad(row[1].GetInt32()),
                 new Vector2(row[2].GetSingle(),row[3].GetSingle())));
@@ -199,7 +200,7 @@ public partial class Main
         foreach(var drive in data.GetProperty("drives").EnumerateArray())
         {
             var (start,turn,launch)=DistrictTours[_districtReturns.Count];
-            string[] Arm(JsonElement arm)=>arm.EnumerateArray().Select(n=>Id(n.GetInt32())).ToArray();
+            string[] Arm(JsonElement arm)=>arm.EnumerateArray().Select(n=>DistrictId(n.GetInt32())).ToArray();
             var outward=Arm(drive[0]);var back=Arm(drive[1]);
             foreach(string signed in outward.Concat(back))
                 if(!WithTraffic(signed))throw new InvalidOperationException("Invalid district movement "+signed);

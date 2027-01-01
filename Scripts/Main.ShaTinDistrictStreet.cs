@@ -739,7 +739,8 @@ public partial class Main
         {
             if(!_districtBores.TryGetValue(strip.Index,out var bore))continue;
             var road=HarbourRoads[strip.Index];
-            BuildShaTinCover(district,strip.Id,road.Width,road.Points,strip.Right,strip.Station,bore.Chinese,Hud.TitleCase(road.Name),
+            var (chinese,english)=TunnelNames.GetValueOrDefault(strip.Id,(bore.Chinese,Hud.TitleCase(road.Name)));
+            BuildShaTinCover(district,strip.Id,road.Width,road.Points,strip.Right,strip.Station,chinese,english,
                 pieces.Where(p=>p.Strip==strip && p.Lined).Select(p=>(p.From,p.To)).ToArray(),
                 linedEnds[road.Points[bore.First]]==1,linedEnds[road.Points[bore.Last]]==1);
         }

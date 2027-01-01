@@ -435,8 +435,8 @@ public partial class Main
     }
 
     // True away from every road, whose ground is refined, cut or lowered.
-    private Func<Vector2,bool> DistrictRoadClearance()=>ClearOfSpans(
-        HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray(),24);
+    private Func<Vector2,bool> DistrictRoadClearance(float reach=24)=>ClearOfSpans(
+        HarbourRoads.SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width))).ToArray(),reach);
 
     // True farther than reach from the sides of all these spans.
     private static Func<Vector2,bool> ClearOfSpans((Vector3 From,Vector3 To,float Width)[] spans,float reach)

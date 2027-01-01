@@ -90,7 +90,7 @@ public partial class Main
         }
         ShowScreen(AppScreen.Routes);PreviewRoute(1);
         Hud.CheckExpandedMapFooter();
-        Check(FreeDrivePlaces.Count==28,"expected all 28 reviewed starts");
+        Check(FreeDrivePlaces.Count==32,"expected all 32 reviewed starts");
         for(int i=0;i<FreeDrivePlaces.Count;i++)
         {
             // In from the lobby's card once; every return after that lands here.

@@ -282,12 +282,6 @@ public partial class Main
                 Press(Key.Key0+i,true);
                 if(ActiveFreeDriveGuide?.Shortcut!=$"F{i}")throw new Exception($"Shift+{i} lost its district circuit");
             }
-            ShowScreen(AppScreen.FreeDrive);
-            foreach(var digit in new[]{Key.Key0,Key.Key7,Key.Key8,Key.Key9})
-            {
-                Press(IslandKeys|digit);
-                if(Screen!=AppScreen.FreeDrive)throw new Exception($"{KeyName(IslandKeys|digit)} launched an unrelated drive");
-            }
             var shortcuts=FreeDriveShortcuts.Select(s=>(s.Key,false))
                 .Concat(new[]{(Key.Z,true),(Key.Bracketleft,false),(Key.Bracketright,false),(Key.Slash,false),(Key.Backslash,false)});
             int count=0;

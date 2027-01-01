@@ -9,6 +9,12 @@ public partial class Main
     // fitted into the flat city. The town comes last: its table holds the guided drives of both. See docs/TSUEN_WAN_DISTRICT.md.
     private const string TsuenWanHills="tsuen-wan-district",TsuenWanTown="tsuen-wan-town";
 
+    // The road data names these tubes after their highway.
+    private static readonly Dictionary<string,(string Chinese,string English)> TunnelNames=new(StringComparer.Ordinal)
+    {
+        ["TD_93492"]=("大欖隧道","Tai Lam Tunnel"),["TD_108997"]=("大欖隧道","Tai Lam Tunnel")
+    };
+
     private static readonly Color BridgeConcrete=new("a4a8a3"),BridgeGirder=new("919c9f"),BridgeCable=new("bcc5c7"),BridgeHanger=new("9ba7ab");
 
     // A straight bridge between the middles of two of its towers, with the roads that it carries.
@@ -202,4 +208,108 @@ public partial class Main
             bridge.Steel.Beam(bridge.At(tower,side*2.4f,bridge.Deck(tower)+2),bridge.At(middle,side*2.4f,186),.34f,.34f,BridgeCable);
         return bridge;
     }
+
+    // Nothing of the three bridges stands in the way of the traffic on them or below them.
+    private void CheckBigBridges()
+    {
+        int samples=0;
+        // The published main spans, the two of Ting Kau together.
+        var spans=new Dictionary<string,float> {["Tsing Ma Bridge"]=1377,["Kap Shui Mun Bridge"]=430,["Ting Kau Bridge"]=923};
+        if(_bigBridges.Length!=spans.Count)throw new Exception("Missing one of the three bridges");
+        foreach(var bridge in _bigBridges)
+        {
+            if(Mathf.Abs(bridge.Span-spans[bridge.Name])>3)throw new Exception($"{bridge.Name} spans {bridge.Span:0} m instead of {spans[bridge.Name]} m");
+            var boxes=bridge.Steel.Poses.Select(pose=>pose.AffineInverse()).ToArray();
+            Vector3 first=bridge.At(-450,0,0),last=bridge.At(bridge.Span+450,0,0);
+            foreach(var road in HarbourRoads)
+            for(int i=1;i<road.Points.Count;i++)
+            {
+                var a=road.Points[i-1];var b=road.Points[i];
+                if(OnSpan(first,last,new(a.X,a.Z)).Distance>45)continue;
+                var side=(b-a).Cross(Vector3.Up).Normalized();
+                int steps=Mathf.CeilToInt(a.DistanceTo(b)/3);
+                for(int k=0;k<steps;k++)
+                foreach(float across in new[]{-.5f,-.25f,0,.25f,.5f})
+                foreach(float height in new[]{.25f,1.5f,3,4.6f})
+                {
+                    var at=a.Lerp(b,(k+.5f)/steps)+side*(across*road.Width)+Vector3.Up*height;
+                    samples++;
+                    foreach(var box in boxes)
+                    {
+                        var inside=box*at;
+                        if(Mathf.Abs(inside.X)<.5f && Mathf.Abs(inside.Y)<.5f && Mathf.Abs(inside.Z)<.5f)
+                            throw new Exception($"{bridge.Name} stands in {road.Name} at {at}");
+                    }
+                }
+            }
+        }
+        if(samples<20000)throw new Exception($"Too few places tested on the three bridges, {samples}");
+        GD.Print($"ANTILA_BIG_BRIDGES_OK: {_bigBridges.Length} bridges, {_bigBridges.Sum(bridge=>bridge.Steel.Poses.Count)} parts, {samples} places on the roads clear");
+    }
+
+    private void CheckTsuenWanDistrict()
+    {
+        CheckDistrictSize(TsuenWanHills,709,111);
+        CheckDistrictSize(TsuenWanTown,329,118);
+        // The hills run on over the former western edge of the drawn terrain.
+        CheckFormerEdge(new(32,0),new(-8000,-13184),new(-8000,-11904),new(-8000,-10624),new(-8000,-9344));
+        // Off Ma Wan, in Rambler Channel where the older flat ground is open, and the three reservoirs of the Tai Lam hills.
+        CheckWaterAt("WesternWater",new(-11300,-7000),new(-16000,-6500),new(-14500,-5500),new(-5000,-4700),new(-4750,-4600));
+        CheckWaterAt("Reservoir1104454153",new(-14800,-10200),new(-14646,-9949));
+        CheckWaterAt("Reservoir1104401630",new(-17500,700),new(-17600,600));
+        CheckWaterAt("Reservoir1105977642",new Vector2(-10000,-12350));
+        CheckBigBridges();
+        using(var survey=new RoadSurvey(this))
+        {
+            CheckDistrictRoads(TsuenWanHills,new[]{(DistrictEnds("tai-po"),1)},147261);
+            CheckDistrictRoads(TsuenWanTown,new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),175),
+                (DistrictEnds("sha-tin-district"),8),(DistrictEnds(TsuenWanHills),24)},34605,true);
+        }
+        // Route Twisk crosses the shoulder of Tai Mo Shan, and both tubes below it are lined from end to end.
+        if(HarbourRoads[_harbourRoadIndex["TD_92945"]].Points.Max(p=>p.Y)<340)throw new Exception("Route Twisk lacks its summit");
+        foreach(string id in TunnelNames.Keys)
+            if(!_districtBores.TryGetValue(_harbourRoadIndex[id],out var bore) || bore.Last-bore.First<890)
+                throw new Exception($"Incomplete lining of the Tai Lam Tunnel on {id}");
+        CheckSignedCabPostings(new (string,float,int)[]{
+            ("TD_57708",200,50),("-TD_57708",150,50),("TD_92930",2000,50),("-TD_92930",2000,50),
+            ("TD_93492",1800,80),("TD_108997",1800,80),("TD_93566",700,80),("TD_93698",60,80),("TD_93698",400,70),
+            ("TD_8466",1000,80),("TD_9475",900,80),("TD_8475",700,80),("TD_96604",500,80),("TD_96605",500,80),
+            ("TD_9259",400,110),("TD_8197",300,80),("TD_8197",900,110),("TD_9549",300,50),("TD_8564",1500,50),
+            ("TD_96880",400,70),("TD_96879",500,80),("TD_165437",500,70),("TD_165437",1000,50),
+            ("TD_110679",300,70),("TD_110679",800,50),("TD_9144",60,50),("TD_9144",300,80),
+            ("TD_110708",300,70),("TD_96577",300,70),("TD_96592",300,70),("TD_96592",700,50),
+            ("TD_111732",300,80),("TD_56773",300,50),("-TD_56773",300,50),("TD_58199",250,50)},true);
+        Hud.CheckExpandedMapFooter();
+        GD.Print("ANTILA_TSUEN_WAN_DISTRICT_OK: joins, road support, Route Twisk, Tai Lam Tunnel, three bridges, sea and reservoirs, street names and 50/70/80/110 km/h postings");
+    }
+
+    // Scripted drives over the flyovers, underpasses and hill streets that the guided drives miss.
+    private static readonly (string Circuit,string Name,int[] Roads)[] TsuenWanDrives={
+        ("tsing-yi","Tsing Tsuen Bridge and back along the north coast of Tsing Yi",new[]{97213,93472,93244,96830,93464,96602,97302,97296,
+            96600,96428,97299,93474,93024,96818,96590,96592,93469,97219,60008,57720,58631,59551,60010,59646,58714,59557,58162,296966,
+            296965,93430,96591,126634,96589,93462,93475,97297,96427,97298,96599,97295,97301,96601,93473,92943}),
+        ("cheung-pei-shan","Cheung Pei Shan Road westbound",new[]{57724,279668,279683,111746,111732,270843,96582,96583,96584,93426}),
+        ("cheung-pei-shan","Cheung Pei Shan Road eastbound",new[]{111733,279665,111748,57723,279667,279666}),
+        ("tsuen-wan-road","Tsuen Wan Road westbound",new[]{59906,58279,58278,57632,96597,96588,96576}),
+        ("tsuen-wan-road","Tsuen Wan Road eastbound",new[]{96577,96587,96596}),
+        ("town","Texaco Road",new[]{58076,60374}),
+        ("town","Texaco Road Flyover",new[]{59205,58546,58283,58545,56947}),
+        ("town","Tai Ho Road North",new[]{97746,56948,-96567,96569}),
+        ("town","Sha Tsui Road to Tsuen King Circuit",new[]{96570,96571}),
+        ("town","Tsuen King Circuit to Sha Tsui Road",new[]{96572,96573}),
+        ("town","Castle Peak Road to Kwai Chung",new[]{57631,56773,57179}),
+        ("wo-yi-hop","Wo Yi Hop Interchange to Kwai Chung Road",new[]{58733,57182,60110,58663,272263,57371,57335,-58982,-57149,60020,
+            58044,-58046,-58728,57770,59558,60112,58074}),
+        ("wo-yi-hop","Wo Yi Hop Road to the interchange",new[]{58493,56935,272264,58664,58177,59113,56878}),
+        ("wo-yi-hop","Sam Tung Uk Road to Shek Wai Kok Road",new[]{57779,-57722,64972,-57765,-271926,-57317,-58273,-56781,-59915}),
+        ("hillside","Fu Yung Shan Road",new[]{60051,57819,-164305,-164309,-58261,-58148,-58226,-57769}),
+        ("hillside","Lo Wai Road",new[]{-269163,59120,57274,164613,272306,57336,57249,58156,57790,64970}),
+        ("hillside","Lei Shu Road",new[]{59595,59600,164317,58606,58260,-64386,272268,59982,64384}),
+        ("ma-wan","Ma Wan to Lantau Link",new[]{-9779,-131438,-7457,9471,7498,9142,296252,9428,9786,7836,8462,8151,110947,65239,129837,
+            129838,9476,129840,129839,9144}),
+        ("sunny-bay","Fantasy Road to Magic Road",new[]{9150,8467,8145,8454,7780,9145,7841,9146,8140,8464,9474,9784,8460,7505,65226,8148,
+            9470,9468,7779,-9926,-8279,9293,8953,8211,7895,9214,9485,8487,9831,7900}),
+        ("tuen-mun-road","Tuen Mun Road westbound",new[]{93658,96566,93722,93638,96921,96618,96888,96622,165371,279263,279262,279261,279260,
+            97332,96627,97333,165372,96624,95299,94704,94712})
+    };
 }

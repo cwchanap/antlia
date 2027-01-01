@@ -164,8 +164,9 @@ public partial class Main
                 AlbedoTexture=GD.Load<Texture2D>("res://Assets/Textures/pavement-stone.png"),
                 Uv1Triplanar=true,Uv1Scale=new(.15f,.15f,.15f)}};
         _city.AddChild(foundations);
+        CutBuildingPassages(foundations); // like the buildings on them
         var body=new StaticBody3D {Name="FoundationSupport"};foundations.AddChild(body);
-        body.AddChild(new CollisionShape3D {Shape=mesh.CreateTrimeshShape()});
+        body.AddChild(new CollisionShape3D {Shape=foundations.Mesh.CreateTrimeshShape()});
         LightBuildingArcades();
         GD.Print($"ANTILA_SHA_TIN_BUILDINGS: {seats.Count} retained LandsD parts including {_buildingArcades.Count} arcades, in {_shaTinBuildingCells.Count} building cells");
     }
@@ -273,13 +274,17 @@ public partial class Main
             .ThenBy(n=>n.Distance).First().Part;
     }
 
-    private async Task CheckShaTinBuildingSeats()
+    private static bool WestOfCity(Vector2 at)=>at.X< -2944;
+
+    // The lots west of the city go with the checks of Tsuen Wan District.
+    private async Task CheckShaTinBuildingSeats(bool west=false)
     {
-        var seats=_shaTinBuildingSeatsByCenter.Values;
+        var seats=_shaTinBuildingSeatsByCenter.Values.Where(s=>WestOfCity(s.Center)==west).ToArray();
+        var cells=_shaTinBuildingCells.Where(c=>WestOfCity((Vector2)c.Key*128)==west).OrderBy(c=>c.Key.X).ThenBy(c=>c.Key.Y).ToArray();
         // One lot or more from each layer that reaches the district ground, with the Observatory and police post.
         int onIsland=seats.Count(s=>s.Center.Y>350 && s.Center.X is >=-2400 and <=2050);
-        if(seats.Count-onIsland!=271 || onIsland!=688 || new[]{193976,82329,245944,44768,92563}.Any(id=>!seats.Any(s=>s.Id==id)))
-            throw new Exception($"Expected 271 retained mainland lots and 688 island lots on foundations, found {seats.Count-onIsland} and {onIsland}");
+        if(west?seats.Length!=3967:seats.Length-onIsland!=271 || onIsland!=688 || new[]{193976,82329,245944,44768,92563}.Any(id=>!seats.Any(s=>s.Id==id)))
+            throw new Exception($"Expected 3967 lots on foundations west of the city, or 271 mainland and 688 island lots, found {seats.Length-onIsland} and {onIsland}");
         if(_buildingArcades.Count!=133 || _buildingArcades.Any(a=>ShaTinBuildingBase(a.Key)<a.Value.Ceiling))
             throw new Exception("A retained building blocks a local street");
         var original=Bus.Position;
@@ -291,7 +296,7 @@ public partial class Main
             var open=DistrictRoadClearance();
             var foundation=_city.GetNode<StaticBody3D>("BuildingFoundations/FoundationSupport");
             var excludeFoundation=new Godot.Collections.Array<Rid>{foundation.GetRid()};
-            foreach(var (cell,parts) in _shaTinBuildingCells.OrderBy(c=>c.Key.X).ThenBy(c=>c.Key.Y))
+            foreach(var (cell,parts) in cells)
             {
                 var middle=(new Vector2(cell.X,cell.Y)+Vector2.One/2)*128;
                 PrepareWorldAt(new(middle.X,0,middle.Y));
@@ -315,11 +320,11 @@ public partial class Main
             }
 
             // A seat applies again when its chunk streams back.
-            var observatory=seats.First(s=>s.Id==193976);
+            var observatory=west?seats.MaxBy(s=>s.Base)!:seats.First(s=>s.Id==193976);
             var home=ShaTinBuildingCell(observatory.Center);
             var chunks=ChunksIn(home);
             PrepareWorldAt(Vector3.Zero);
-            if(chunks.Any(c=>c.Instance!=null))throw new Exception("The Observatory's building cell was not released");
+            if(chunks.Any(c=>c.Instance!=null))throw new Exception($"The cell of building {observatory.Id} was not released");
             PrepareWorldAt(new(observatory.Center.X,0,observatory.Center.Y));
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             VerifyRoofs(home,_shaTinBuildingCells[home]);
@@ -341,7 +346,7 @@ public partial class Main
             try {PrepareWorldAt(original);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
             finally {_buildingStreamingCheck=priorStreamingCheck;}
         }
-        GD.Print($"ANTILA_SHA_TIN_BUILDING_SEATS_OK: {seats.Count} surveyed roofs on terrain-connected foundations and {unmoved} unmoved neighbours in {_shaTinBuildingCells.Count} building cells");
+        GD.Print($"ANTILA_SHA_TIN_BUILDING_SEATS_OK: {seats.Length} surveyed roofs on terrain-connected foundations and {unmoved} unmoved neighbours in {cells.Length} building cells");
 
         BuildingChunk[] ChunksIn(Vector2I cell)
         {

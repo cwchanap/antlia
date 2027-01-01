@@ -26,6 +26,17 @@ public partial class Main
             throw new InvalidOperationException($"District ground must continue at {at}, {height:0.00} m");
     }
 
+    // The ground goes on across an edge where the drawn terrain once stopped.
+    private void CheckFormerEdge(Vector2 across,params Vector2[] spots)
+    {
+        foreach(var at in spots)
+        {
+            if(Mathf.Abs(ShaTinGroundHeight(at-across)-ShaTinGroundHeight(at))>30)
+                throw new InvalidOperationException($"Cliff in the ground at the former terrain edge {at}");
+            CheckDistrictGroundContinues(at);
+        }
+    }
+
     // Looks down from just above the wall top, so that ground over it does not hide a wall.
     private bool BoundaryWallAt(Vector2 at)
     {
@@ -462,15 +473,18 @@ public partial class Main
         var rings=_districtOpenings.SelectMany(opening=>opening).ToArray();
         float Rim(Vector2 p)=>rings.Min(o=>Enumerable.Range(0,o.Length)
             .Min(i=>Geometry2D.GetClosestPointToSegment(p,o[i],o[(i+1)%o.Length]).DistanceTo(p)));
-        bool Open(Vector2 p)=>rings.Count(ring=>InsideRing(ring,p))%2==1;
+        // Openings of two packages overlap where a sunk road runs from one into the other.
+        bool Open(Vector2 p)=>_districtOpenings.Any(opening=>opening.Count(ring=>InsideRing(ring,p))%2==1);
         var samples=new List<Vector2>();
         var zones=new List<Rect2>();
         foreach(var opening in _districtOpenings)
         {
             var bounds=opening[0].Aggregate(new Rect2(opening[0][0],Vector2.Zero),(box,p)=>box.Expand(p));
             zones.Add(bounds.Grow(4));
-            for(float x=bounds.Position.X-3;x<bounds.End.X+3;x+=3.1f)
-                for(float z=bounds.Position.Y-3;z<bounds.End.Y+3;z+=3.1f)samples.Add(new(x,z));
+            // Rambler Channel opens 2 by 4 km at once.
+            float step=Mathf.Max(3.1f,bounds.Size.Length()/300);
+            for(float x=bounds.Position.X-3;x<bounds.End.X+3;x+=step)
+                for(float z=bounds.Position.Y-3;z<bounds.End.Y+3;z+=step)samples.Add(new(x,z));
             foreach(var ring in opening)
                 for(int i=0;i<ring.Length;i++)
                 {
