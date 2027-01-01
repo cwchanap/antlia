@@ -174,7 +174,7 @@ public partial class Main
             foreach(int side in new[]{-1,1})
             {
                 var own=lanes.Where(lane=>lane.Across*side>0).OrderBy(lane=>lane.Across*side).ToArray();
-                if(own.Length==0)continue;
+                if(own.Length==0)throw new InvalidOperationException($"{bridge.Name} carries no road on side {side} at {station:0} m");
                 yield return (own[0].Across-side*5.5f,own[0].Height);
                 yield return (own[^1].Across+side*5.5f,own[^1].Height);
             }

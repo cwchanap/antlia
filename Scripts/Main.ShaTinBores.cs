@@ -479,21 +479,15 @@ public partial class Main
         return true;
     }
 
-    private List<(Vector3 From,Vector3 To,float Width)> SunkSpansNear(Vector2[] ring)
-    {
-        var bounds=new Rect2(ring[0],Vector2.Zero);
-        foreach(var corner in ring)bounds=bounds.Expand(corner);
-        bounds=bounds.Grow(20);
-        return Enumerable.Range(RetainedHarbourRoadCount,HarbourRoads.Count-RetainedHarbourRoadCount).Select(i=>HarbourRoads[i])
-            .SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(a,b)=>(a,b,road.Width)))
-            .Where(span=>Mathf.Min(span.a.Y,span.b.Y)<-4 && bounds.HasPoint(new(span.a.X,span.a.Z))).ToList();
-    }
-
     // The flat city's ground is a one-sided sheet. Where it stays whole over a road, this is its underside.
     private void BuildDistrictLids(Node3D parent,Material concrete)
     {
         var color=new Color("8a8b85");
         const float Soffit=-.06f;
+        // The new roads, where they are deep enough to pass below a street.
+        var deep=HarbourRoads.Skip(RetainedHarbourRoadCount)
+            .SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width)))
+            .Where(span=>Mathf.Min(span.From.Y,span.To.Y)<-4).ToArray();
         for(int k=0;k<_districtLids.Count;k++)
         {
             var ring=_districtLids[k];
@@ -511,7 +505,9 @@ public partial class Main
                 foreach(var corner in new[]{a,b,c}){surface.SetUV(Vector2.Zero);surface.AddVertex(corner);}
             }
             // Its edges, seen from the open cuts beside it. Along the road below, the retaining wall goes on under the street.
-            var sunk=SunkSpansNear(ring);
+            var bounds=ring.Aggregate(new Rect2(ring[0],Vector2.Zero),(box,p)=>box.Expand(p));
+            var sunk=deep.Where(span=>new Rect2(new(span.From.X,span.From.Z),Vector2.Zero).Expand(new(span.To.X,span.To.Z))
+                .Grow(span.Width/2+1).Intersects(bounds)).ToArray();
             for(int i=0;i<ring.Length;i++)
             {
                 Vector2 from=ring[i],to=ring[(i+1)%ring.Length];

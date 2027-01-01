@@ -484,7 +484,7 @@ public partial class Main
         }
         // Where a branch ends on a retained road, it takes that road's slope across its own width.
         // On the older city's streets only those of Tsuen Wan do, as in `SeatOnStreet`.
-        int through=area==TsuenWanTown?_throughSpans.Length:_shaTinSurfaceSpans.Count;
+        int through=_harbourRoadIndex[sections[0]]<_tsuenWanRoadStart?_shaTinSurfaceSpans.Count:_throughSpans.Length;
         bool OnRetained(Vector2 at,float y)=>joins.Any(join=>at.DistanceTo(new(join.X,join.Z))<6.6f) &&
             _throughCells.TryGetValue(ShaTinTerrainBin(at),out var near) && near.Any(k=>
             {
