@@ -54,8 +54,7 @@ public partial class Hud
             float scale=RouteScale*pixels.X;
             canvas.DrawSetTransform(-_routeBounds.Position*scale,0,Vector2.One*scale);
             var batches=BuildRouteMapGeometry(_routeBounds,_routeMap.Size);
-            for(int i=0;i<batches.Length;i++)if(batches[i].Points.Length>1)
-                canvas.DrawMultiline(batches[i].Points,MapInks[i],RouteRoadWidths[i]*pixels.X/scale,true);
+            for(int i=0;i<batches.Length;i++)DrawMapStrokes(canvas,batches[i].Points,MapInks[i],RouteRoadWidths[i]*pixels.X/scale);
         });
 
     private static Rect2 RouteMapBounds(ServiceRoute route,Rect2? frame=null)

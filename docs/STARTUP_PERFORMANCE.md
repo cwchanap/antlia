@@ -734,3 +734,14 @@ The game keeps the finished textures after first use. In an experiment we shrank
 The final Debug and ExportRelease builds had zero warnings and errors. The full headless self-test completed with 381 success markers. The GL 4.1 checks passed with 124.6 MiB of render buffers initially and 200.5 MiB after the 2× resize. The GPS, loading, 30 guided shortcuts, three services, streaming, collision and terrain checks passed. All 19 GPS captures matched the earlier images. DVC status was clean before and after the measurements.
 
 See `evidence/ram10/` in the measurement workspace for the offline report, commands, recorded counters, images and verification scripts.
+
+## Map lines as one polygon — 1 January 2027
+
+`DrawMultiline` builds each soft line from nine quads, which take 18 canvas instances of 128 bytes. The Compatibility renderer keeps the instances in three buffers that take turns, each as large as the largest canvas it ever held. With every district on the regional overview, the maps alone held more than 180 MiB. The HUD now draws all lines of one road class as a single polygon with the same soft edges (`DrawMapStrokes` in `Hud.MapGeometry.cs`). Its buffers go with the canvas after the frame.
+
+| Render buffers (MiB), limit 512 | World loaded | Maps open, 1440 × 900 | After the resize to 2880 × 1800 |
+| --- | ---: | ---: | ---: |
+| With Tsuen Wan District, `DrawMultiline` | 360.3 | 541.0 | 605.0 |
+| With Tsuen Wan District, polygons | 359.3 | 371.0 | 371.0 |
+
+Before Tsuen Wan District the same machine read 316.8 MiB at the start and 547.5 MiB after the resize. The figures come from `--map-buffer-check` on Mesa llvmpipe; another driver gives others. In eight pairs of map images, at most 2.1% of the pixels differ, each by one level of 255.
