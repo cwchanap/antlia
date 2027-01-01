@@ -359,6 +359,12 @@ public partial class Main
             case "TD_261761":
                 flare[^6].X=.6f;flare[^5].X=1.4f;flare[^4].X=1;
                 break;
+            // Keep the rear wheels on the outside of the Stubbs Road return bend
+            // as the running lanes narrow towards Peak Road.
+            case "TD_283571":
+                flare[2].X=flare[5].X=.55f;
+                flare[3].X=flare[4].X=1.15f;
+                break;
             // Carry the Garden Road access turn through to the first straight.
             case "TD_998":
                 flare[0].Y=flare[1].Y=.55f;flare[2].Y=.25f;
