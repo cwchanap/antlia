@@ -163,7 +163,7 @@ public partial class Main
         foreach(var p in piers.EnumerateArray())
         {
             var at=new Vector2(p[0].GetSingle(),p[2].GetSingle());
-            float bottom=ShaTinRiverAt(at)?ShaTinRiverBedHeight:ShaTinGroundHeight(at)-.3f;
+            float bottom=_shaTinWaterCells.TryGetValue(_builtGround!.Cell(at),out var cell) && cell.Contains(at)?cell.Body.Bed:ShaTinGroundHeight(at)-.3f;
             float top=p[1].GetSingle()-.42f;
             if(top-bottom<.7f)continue;
             columns.Add(new(Basis.FromScale(new(1.65f,top-bottom,1.65f)),new(at.X,(top+bottom)/2,at.Y)));

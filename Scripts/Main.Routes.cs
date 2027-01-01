@@ -94,7 +94,9 @@ public partial class Main
         ("tai_wo",Alt|Key.Key7,TaiWoIndex),("pak_shek_kok",Alt|Key.Key8,PakShekKokIndex),
         ("kennedy_town",IslandKeys|Key.Key1,KennedyTownIndex),("north_point",IslandKeys|Key.Key2,NorthPointIndex),
         ("aberdeen",IslandKeys|Key.Key3,AberdeenIndex),("stanley",IslandKeys|Key.Key4,StanleyIndex),
-        ("peak_road",IslandKeys|Key.Key5,PeakRoadIndex),("shek_o",IslandKeys|Key.Key6,ShekOIndex)};
+        ("peak_road",IslandKeys|Key.Key5,PeakRoadIndex),("shek_o",IslandKeys|Key.Key6,ShekOIndex),
+        ("route_twisk",IslandKeys|Key.Key7,RouteTwiskIndex),("tai_lam",IslandKeys|Key.Key8,TaiLamIndex),
+        ("tsing_lung_tau",IslandKeys|Key.Key9,TsingLungTauIndex),("sunny_bay",IslandKeys|Key.Key0,SunnyBayIndex)};
     // The plain digits belong to other drives, so these shortcuts carry the modifier.
     private const Key Alt=(Key)KeyModifierMask.MaskAlt;
     private const Key IslandKeys=Alt|(Key)KeyModifierMask.MaskShift;
@@ -340,14 +342,14 @@ public partial class Main
             if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
-        // Match Alt+Shift+1–6, Shift+1–9 and Alt+1–8 before Godot ignores extra modifiers.
+        // Match Alt+Shift+0–9, Shift+1–9 and Alt+1–8 before Godot ignores extra modifiers.
         Key circuit=Key.None;
         if(e is InputEventKey {Pressed:true,Echo:false,CtrlPressed:false,MetaPressed:false} chord && (chord.ShiftPressed || chord.AltPressed))
         {
             var digit=chord.PhysicalKeycode==Key.None?chord.Keycode:chord.PhysicalKeycode;
             if(chord.AltPressed && chord.ShiftPressed)
             {
-                if(digit is <Key.Key1 or >Key.Key6)return false;
+                if(digit is <Key.Key0 or >Key.Key9)return false;
                 circuit=IslandKeys|digit;
             }
             else if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key8)circuit=Alt|digit;

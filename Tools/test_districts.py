@@ -790,7 +790,7 @@ class WaterTest(unittest.TestCase):
         adrift = points[~sh.dwithin(edge, sh.points(points), 2.5)]
         self.assertEqual(adrift[::20].tolist(), [], f"{len(adrift)} coast points away from the water's edge")
 
-        survey = ground.survey_frame().boundary
+        survey = ground.map_frame().boundary
         along = [line.intersection(survey.buffer(1)).length for line in coast]
         self.assertEqual([(k, round(d)) for k, d in enumerate(along) if d > 20], [], "coast along the edge of the survey")
 

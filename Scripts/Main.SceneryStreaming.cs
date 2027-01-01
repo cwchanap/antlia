@@ -68,6 +68,26 @@ public partial class Main
         }
     }
 
+    // The boxes of one bridge, drawn as one batch.
+    private sealed class Steelwork
+    {
+        private readonly List<Transform3D> _poses=new();
+        private readonly List<Color> _colors=new();
+        public IReadOnlyList<Transform3D> Poses=>_poses;
+
+        // A box between two points. `up` points along its height; an upright one needs its own.
+        public void Beam(Vector3 from,Vector3 to,float width,float height,Color color,Vector3? up=null)
+        {
+            var axis=to-from;
+            up??=Mathf.Abs(axis.Normalized().Y)>.99f?Vector3.Right:Vector3.Up;
+            _poses.Add(new(Basis.LookingAt(axis,up)*Basis.FromScale(new(width,height,axis.Length()+.06f)),(from+to)/2));
+            _colors.Add(color);
+        }
+
+        public SceneryBatch Batch(Mesh box,int range)=>new(box,_poses.ToArray(),range,80,
+            Material:new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.62f,Metallic=.16f},Colors:_colors.ToArray(),Shadows:true);
+    }
+
     private void RegisterBatch(SceneryBatch batch)
     {
         if(!batch.Poses.All(pose=>pose.IsFinite()))throw new Exception("Scenery batch without a finite position");

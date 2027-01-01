@@ -46,7 +46,8 @@ public partial class Main
 
     private bool DryDistrictGroundAt(Vector2 at)=>DistrictGroundAt(at) && !ShaTinWaterAt(at);
 
-    // The wall stays where the far side of the retained city is water or void.
+    // The wall stays where the far side of the retained city is water or void. It goes where the western sea or an
+    // opening has taken the ground beside it.
     private void TrimKowloonBoundary()
     {
         var kept=new List<Vector2[]>();
@@ -68,12 +69,13 @@ public partial class Main
                 var middle=(a+b)/2;
                 bool left=RetainedLandAt(middle+outward),right=RetainedLandAt(middle-outward);
                 var far=left==right?new[]{outward,-outward}:new[]{left?-outward:outward};
+                var near=left==right?far:new[]{-far[0]};
                 int pieces=Mathf.CeilToInt(length/4);
                 for(int piece=0;piece<pieces;piece++)
                 {
                     var from=a.Lerp(b,piece/(float)pieces);
                     var at=a.Lerp(b,(piece+.5f)/pieces);
-                    bool open=far.All(side=>DryDistrictGroundAt(at+side));
+                    bool open=near.All(side=>OpenCutAt(at+side) || WesternWaterAt(at+side)) || far.All(side=>DryDistrictGroundAt(at+side));
                     if(run.Count>0 && open!=opened)
                     {
                         if(piece>0)run.Add(from);

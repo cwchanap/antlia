@@ -180,9 +180,24 @@ def west_extension():
 
 
 @cache
+def west_tide():
+    """The cells that draw the sea of the west. Along its quays the channel reaches into cells of the retained ground."""
+    x0, z0, x1, z1 = map(int, west_frame().bounds)
+    z, x = np.mgrid[z0:z1:STEP, x0:x1:STEP]
+    cells = sh.box(x, z, x+STEP, z+STEP)
+    return sh.union_all([west_extension(), *cells[sh.area(sh.intersection(channel(), cells)) > .5]])
+
+
+@cache
 def survey_frame():
     north = surveyed(mainland()["metadata"]["bounds_m"])
     return sh.union_all([north, island_extension(), west_extension()])
+
+
+@cache
+def map_frame():
+    """The survey and the quays that its sea reaches. A bank along the edge of this is only where the data ends."""
+    return survey_frame().union(west_tide())
 
 
 @cache
@@ -196,7 +211,7 @@ def tides():
     """The open water of the districts by name, with its level."""
     south = polygons(island()["water"]).intersection(island_extension())
     return dict(TidalWater=(polygons(mainland()["water"]).union(south), WATERLINE),
-                WesternWater=(polygons(west()["water"]).intersection(west_extension()), HARBOUR))
+                WesternWater=(polygons(west()["water"]).intersection(west_tide()), HARBOUR))
 
 
 @cache

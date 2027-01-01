@@ -203,6 +203,10 @@ public partial class Main
     private bool ShaTinRiverAt(Vector2 at)=>
         _builtGround!=null && _shaTinWaterCells.TryGetValue(_builtGround.Cell(at),out var cell) && !cell.Body.IsReservoir && cell.Contains(at);
 
+    // The sea off Tsuen Wan, which lies at the height of the old harbour instead of the districts' own.
+    private bool WesternWaterAt(Vector2 at)=>
+        _builtGround!=null && _shaTinWaterCells.TryGetValue(_builtGround.Cell(at),out var cell) && cell.Body.Name=="WesternWater" && cell.Contains(at);
+
     private bool NearShaTinReservoir(Vector2 at,float distance)
     {
         var grid=_builtGround!;

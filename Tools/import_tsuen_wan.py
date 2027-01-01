@@ -48,9 +48,11 @@ UPLAND = {
 MOTORWAYS = frozenset({"LANTAU LINK", "MA WAN ROAD", "NORTH LANTAU HIGHWAY", "NORTH WEST TSING YI INTERCHANGE", "PENNY'S BAY HIGHWAY",
                        "TSING LONG HIGHWAY", "TSING YI NORTH COASTAL ROAD", "TSUEN WAN ROAD", "TUEN MUN ROAD"})
 EVEN = 300  # metres over which they even out the ground
-# The Tsing Ma, Kap Shui Mun and Ting Kau bridges hang from towers, which the game draws. No piers stand below them.
+# The Tsing Ma, Kap Shui Mun and Ting Kau bridges hang from towers, which the game draws. No piers stand below them,
 SPANS = sh.union_all([LineString(ends).buffer(30, cap_style="flat") for ends in (
     ((-11119, -5946), (-9462, -6446)), ((-12212, -5343), (-11860, -5591)), ((-9266, -7140), (-9751, -8133)))])
+# and the surveyed legs of the first two are no buildings.
+TOWERS = {1100012384, 1100012476, 1100011218, 1100011312, 1103043395, 1103043396, 1100013358, 1100013462}
 # The Sha Tsui Road flyovers over Castle Peak Road and Tuen Mun Road. 6 m of the older street stay free beside their ramps.
 UPRIGHT = frozenset({96570, 96573})
 # The sections that each guided drive passes, out and back.
@@ -206,7 +208,7 @@ def main():
             table["openings"].append(opening)
             table["walls"] += walls
         scenery = compile_scenery(
-            table["roads"], district, [row for row in buildings if on_flat(Polygon(row[4][0])) == low],
+            table["roads"], district, [row for row in buildings if row[0] not in TOWERS and on_flat(Polygon(row[4][0])) == low],
             within=lambda at: on_flat(at) == low, promenades=(), hillside=() if low else hillside_trees(table["roads"], 8466),
             land=land, occupied=standing(buildings, *others))
         scenery["piers"] = [p for p in scenery["piers"] if not SPANS.contains(sh.Point(p[0], p[2]))]

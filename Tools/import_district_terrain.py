@@ -86,7 +86,7 @@ def water_pieces(area):
 
 def coast_lines():
     """Shorelines for the map, without the edges where the survey stops."""
-    frame = ground.survey_frame().boundary
+    frame = ground.map_frame().boundary
     # Close the hairline slits in the survey, which would draw as coast across open water.
     sea = ground.sea().buffer(.1, join_style="mitre").buffer(-.1, join_style="mitre")
     lines = sh.get_parts(sh.line_merge(sea.boundary.difference(frame.buffer(.2))))

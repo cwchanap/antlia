@@ -66,17 +66,9 @@ public partial class Main
     {
         var east=HarbourRoads[_harbourRoadIndex["TD_278115"]].Points;
         var west=HarbourRoads[_harbourRoadIndex["TD_278128"]].Points.AsEnumerable().Reverse().ToList();
-        var poses=new List<Transform3D>();
-        var colors=new List<Color>();
+        var bridge=new Steelwork();
         var steel=new Color("e3ecec");var ties=new Color("9ab5c1");
         var concrete=new Color("b4bbb6");var girder=new Color("567984");
-        void Beam(Vector3 from,Vector3 to,float width,float height,Color color)
-        {
-            var axis=to-from;
-            var up=Mathf.Abs(axis.Normalized().Y)>.99f?Vector3.Right:Vector3.Up;
-            var basis=Basis.LookingAt(axis,up)*Basis.FromScale(new(width,height,axis.Length()+.06f));
-            poses.Add(new(basis,(from+to)/2));colors.Add(color);
-        }
         var previous=new Vector3[2];
         var bases=new Vector3[2];
         for(int i=0;i<=40;i++)
@@ -93,25 +85,23 @@ public partial class Main
                 var rib=foot+Vector3.Up*(.55f+31*bow)-side*(5*bow);
                 if(i>0)
                 {
-                    Beam(previous[j],rib,1.15f,1.7f,steel);
-                    Beam(bases[j],foot,.95f,1.25f,steel);
-                    Beam(bases[j]-Vector3.Up,foot-Vector3.Up,1.1f,.9f,girder);
+                    bridge.Beam(previous[j],rib,1.15f,1.7f,steel);
+                    bridge.Beam(bases[j],foot,.95f,1.25f,steel);
+                    bridge.Beam(bases[j]-Vector3.Up,foot-Vector3.Up,1.1f,.9f,girder);
                 }
-                if(i%2==0 && i is >0 and <40)Beam(foot,rib,.14f,.14f,ties);
+                if(i%2==0 && i is >0 and <40)bridge.Beam(foot,rib,.14f,.14f,ties);
                 previous[j]=rib;bases[j]=foot;
             }
-            if(i is 10 or 15 or 20 or 25 or 30)Beam(previous[0],previous[1],.74f,.84f,steel);
-            if(i%2==0)Beam(bases[0]-Vector3.Up,bases[1]-Vector3.Up,.85f,.85f,girder);
+            if(i is 10 or 15 or 20 or 25 or 30)bridge.Beam(previous[0],previous[1],.74f,.84f,steel);
+            if(i%2==0)bridge.Beam(bases[0]-Vector3.Up,bases[1]-Vector3.Up,.85f,.85f,girder);
             if(i is not (0 or 40))continue;
-            Beam(bases[0]-Vector3.Up*1.85f,bases[1]-Vector3.Up*1.85f,5.5f,2,concrete);
+            bridge.Beam(bases[0]-Vector3.Up*1.85f,bases[1]-Vector3.Up*1.85f,5.5f,2,concrete);
             foreach(var point in new[]{a,b})
             {
                 var bed=new Vector3(point.X,ShaTinRiverBedHeight,point.Z);
-                Beam(bed,point-Vector3.Up*2.2f,3.8f,4.6f,concrete);
+                bridge.Beam(bed,point-Vector3.Up*2.2f,3.8f,4.6f,concrete);
             }
         }
-        var paint=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.62f,Metallic=.16f};
-        RegisterBatch(new SceneryBatch(SharedBox(Vector3.One),poses.ToArray(),3000,80,
-            Material:paint,Colors:colors.ToArray(),Shadows:true));
+        RegisterBatch(bridge.Batch(SharedBox(Vector3.One),3000));
     }
 }
