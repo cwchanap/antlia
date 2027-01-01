@@ -1048,9 +1048,10 @@ class UnitTest(unittest.TestCase):
                 drive(**access)
 
     def test_access_limits_on_retained_roads(self):
-        # Circuits through Tai Wai, Sau Mau Ping, Ma On Shan and Choi Hung use streets that the game already had.
-        for importer, sections in (import_sha_tin_district, (58101, 164488)), (import_sai_kung, (100164, 61642, 102855)):
-            area = importer.area()
+        # Circuits through Tai Wai, Sau Mau Ping, Ma On Shan, Choi Hung and Tsuen Wan use streets that the game already had.
+        for build, sections in ((import_sha_tin_district.area, (58101, 164488)), (import_sai_kung.area, (100164, 61642, 102855)),
+                                (import_tsuen_wan.town, (92963, 110711))):
+            area = build()
             records = {int(row["ROAD_ROUTE_ID"]) for rows in area.survey["access"].values() for row in rows}
             self.assertGreater(len(records & area.kept.keys()), 200, "access records of the retained roads")
             turns = {tuple(row[1:]) for row in area.survey["prohibited_turns"]}

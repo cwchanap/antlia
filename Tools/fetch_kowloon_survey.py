@@ -139,7 +139,7 @@ def road_extract(region, td, cache):
     known = picked | held
     movements = [[int(a["TURN_ID"]), *(int(a[f"Edge{i}FID"]) for i in range(1, 9) if a[f"Edge{i}FID"].isdigit())]
                  for a, _ in archive_rows(td, "TURN") if a["NO_TURN"] == "-1"]
-    access = {table: [access_record(a) for a, _ in archive_rows(td, table) if int(a["ROAD_ROUTE_ID"]) in picked]
+    access = {table: [access_record(a) for a, _ in archive_rows(td, table) if int(a["ROAD_ROUTE_ID"]) in known]
               for table in ("PERMIT", "PROHIBITION", "VEHICLE_RESTRICTION")}
     postings = defaultdict(list)
     for a, row in archive_rows(td, "SPEED_LIMIT"):
