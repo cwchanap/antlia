@@ -492,15 +492,22 @@ public partial class Main
         if(bad+obstacles+walls+gaps>0)throw new Exception($"Found {bad} unsupported district lanes, {obstacles} obstacles, {walls} walls in a lane and {gaps} gaps beside a cut road");
     }
 
+    // A piece of a road with three or four corners, clockwise from the start on the left, and its left, end, right and start side.
+    private sealed record PavingPiece(Plan[] Ring,Sides X,Sides Y,Sides Offset,float Level,bool LeftWall,bool RightWall);
+
     // How far a point lies outside the paving of every road near its level, kerb flares included, and whether a wall or a
-    // parapet of a district road stands there. Negative inside, and no more than the reach or less than the margin.
+    // parapet of a district road stands at that edge. Negative inside, and no more than the reach either way.
     private Func<Plan,float,(float Outside,bool Wall)> PavingDistance()
     {
-        const float bin=8,reach=1.5f,margin=.25f;
-        // The left, end, right and start side of each piece: where they lie, and whether the left or right one is a wall.
-        var cells=new Dictionary<(int,int),List<(Sides X,Sides Y,Sides Offset,float Level,bool Left,bool Right)>>();
-        var none=new List<(Sides X,Sides Y,Sides Offset,float Level,bool Left,bool Right)>();
-        // The corners run clockwise from the start on the left.
+        // Rounding leaves hairlines between the pieces.
+        const float bin=8,reach=1.5f,hairline=.01f;
+        static (int,int) Bin(Plan at)=>((int)MathF.Floor(at.X/bin),(int)MathF.Floor(at.Y/bin));
+        static IEnumerable<(int,int)> Bins(IEnumerable<Plan> points,float margin)
+        {
+            var (left,top)=Bin(points.Aggregate(Plan.Min)-new Plan(margin));var (right,bottom)=Bin(points.Aggregate(Plan.Max)+new Plan(margin));
+            for(int i=left;i<=right;i++)for(int j=top;j<=bottom;j++)yield return (i,j);
+        }
+        var pieces=new List<PavingPiece>();
         void Add(float level,bool left,bool right,params Vector3[] corners)
         {
             var ring=corners.Select(corner=>new Plan(corner.X,corner.Z)).ToArray();
@@ -513,12 +520,7 @@ public partial class Main
                 outward=Plan.Normalize(outward);
                 (x[k],y[k],offset[k])=(outward.X,outward.Y,Plan.Dot(outward,ring[k]));
             }
-            Plan low=(ring.Aggregate(Plan.Min)-new Plan(reach))/bin,high=(ring.Aggregate(Plan.Max)+new Plan(reach))/bin;
-            for(int i=(int)MathF.Floor(low.X);i<=high.X;i++)for(int j=(int)MathF.Floor(low.Y);j<=high.Y;j++)
-            {
-                if(!cells.TryGetValue((i,j),out var list))cells[(i,j)]=list=new();
-                list.Add((x,y,offset,level,left,right));
-            }
+            pieces.Add(new(ring,x,y,offset,level,left,right));
         }
         var strips=_districtStrips.ToDictionary(strip=>strip.Index);
         for(int index=0;index<HarbourRoads.Count;index++)
@@ -565,36 +567,73 @@ public partial class Main
                 if(Mathf.Abs((corner-node).Cross(far-node).Y)>.01f)Add(node.Y,false,false,corner,far,node,node);
             }
         }
+        var paved=new Dictionary<(int,int),List<PavingPiece>>();
+        var edges=new Dictionary<(int,int),List<(Plan From,Plan To,float Level,bool Wall)>>();
+        foreach(var piece in pieces)foreach(var cell in Bins(piece.Ring,hairline*2))
+        {
+            if(!paved.TryGetValue(cell,out var list))paved[cell]=list=new();
+            list.Add(piece);
+        }
+        // A side is an edge of the paving where no other piece goes on beyond it. A wall also stands between two roads that
+        // touch, but not where another road runs across it.
+        var covered=new List<(float Start,float End)>();
+        foreach(var piece in pieces)for(int k=0;k<4;k++)
+        {
+            var outward=new Plan(piece.X[k],piece.Y[k]);
+            if(outward==Plan.Zero)continue;
+            bool wall=k==0?piece.LeftWall:k==2 && piece.RightWall;
+            Plan from=piece.Ring[k],side=piece.Ring[(k+1)%4]-from,probe=from+outward*(wall?-2:2)*hairline;
+            covered.Clear();
+            foreach(var cell in Bins(new[]{from,from+side},0))
+            {
+                if(!paved.TryGetValue(cell,out var near))continue;
+                foreach(var other in near)
+                {
+                    if(other==piece || MathF.Abs(other.Level-piece.Level)>1.5f)continue;
+                    var beyond=other.X*probe.X+other.Y*probe.Y-other.Offset;var along=other.X*side.X+other.Y*side.Y;
+                    float start=0,end=1;
+                    for(int m=0;m<4;m++)
+                        if(MathF.Abs(along[m])<1e-6f)end=beyond[m]>0?-1:end;
+                        else if(along[m]>0)end=MathF.Min(end,-beyond[m]/along[m]);
+                        else start=MathF.Max(start,-beyond[m]/along[m]);
+                    if(start<end)covered.Add((start,end));
+                }
+            }
+            covered.Sort();
+            covered.Add((1,1));
+            float open=0;
+            foreach(var (start,end) in covered)
+            {
+                if((start-open)*side.Length()>hairline*5)
+                {
+                    var edge=(From:from+side*open,To:from+side*start,piece.Level,wall);
+                    foreach(var cell in Bins(new[]{edge.From,edge.To},reach))
+                    {
+                        if(!edges.TryGetValue(cell,out var list))edges[cell]=list=new();
+                        list.Add(edge);
+                    }
+                }
+                open=MathF.Max(open,end);
+            }
+        }
         return (at,level)=>
         {
-            var best=(Outside:reach,Wall:false);
-            foreach(var piece in Near(at))
+            var best=(Distance:reach,Wall:false);
+            if(edges.TryGetValue(Bin(at),out var near))foreach(var (from,to,height,wall) in near)
             {
-                if(MathF.Abs(piece.Level-level)>1.5f)continue;
+                if(MathF.Abs(height-level)>1.5f)continue;
+                var side=to-from;
+                float distance=Plan.Distance(at,from+side*Math.Clamp(Plan.Dot(at-from,side)/side.LengthSquared(),0,1));
+                if(distance<best.Distance)best=(distance,wall);
+            }
+            if(paved.TryGetValue(Bin(at),out var under))foreach(var piece in under)
+            {
                 var beyond=piece.X*at.X+piece.Y*at.Y-piece.Offset;
-                float outside=-margin;int nearest=-1;
-                bool inside=beyond.X<=0 && beyond.Y<=0 && beyond.Z<=0 && beyond.W<=0;
-                bool Wall(int side)=>side==0?piece.Left:side==2 && piece.Right;
-                for(int k=0;k<4;k++)
-                    // From inside, a side counts only where it has a wall or no other piece goes on beyond it.
-                    if(beyond[k]>outside && (!inside || Wall(k) || !Paved(at+new Plan(piece.X[k],piece.Y[k])*margin,level)))(outside,nearest)=(beyond[k],k);
-                if(outside<best.Outside)best=(outside,Wall(nearest));
-                if(outside<=-margin)break;
+                if(MathF.Abs(piece.Level-level)<=1.5f && MathF.Max(MathF.Max(beyond.X,beyond.Y),MathF.Max(beyond.Z,beyond.W))<=hairline)
+                    return (-best.Distance,best.Wall);
             }
             return best;
         };
-        List<(Sides X,Sides Y,Sides Offset,float Level,bool Left,bool Right)> Near(Plan at)=>
-            cells.TryGetValue(((int)MathF.Floor(at.X/bin),(int)MathF.Floor(at.Y/bin)),out var near)?near:none;
-        bool Paved(Plan at,float level)
-        {
-            foreach(var piece in Near(at))
-            {
-                if(MathF.Abs(piece.Level-level)>1.5f)continue;
-                var beyond=piece.X*at.X+piece.Y*at.Y-piece.Offset;
-                if(beyond.X<=0 && beyond.Y<=0 && beyond.Z<=0 && beyond.W<=0)return true;
-            }
-            return false;
-        }
     }
 
     // The test drives keep to the paving that PavingDistance knows. Where it misses a piece of the road, they swerve for nothing.
@@ -621,6 +660,10 @@ public partial class Main
             }
         }
         if(triangles==0 || missing>0)throw new Exception($"The test drives' map lacks {missing} of {triangles} triangles of the district roads, by {worst.Outside:0.00} m at {worst.At}");
+        // On Sai Sha Road a corner flare starts narrower than the distance that the driver keeps. The clearance there is up to
+        // the kerb, so 4 cm closer to it there must be less.
+        float clear=-paving(new(9223.502f,-14655.314f),9.51795f).Outside,closer=-paving(new(9223.466f,-14655.296f),9.51795f).Outside;
+        if(clear<.22f || clear>.26f || closer>clear-.02f)throw new Exception($"The test drives' map has {clear:0.000} m to the kerb on Sai Sha Road, and {closer:0.000} m when 4 cm closer");
         GD.Print($"ANTILA_DISTRICT_PAVING_MAP_OK: {triangles} triangles");
     }
 
