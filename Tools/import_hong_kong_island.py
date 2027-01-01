@@ -11,6 +11,8 @@ import district_network as network
 from district_scenery import compile_scenery, hillside_trees, polygon_parts, shore_tiles, standing
 
 PREFIX = "hong-kong-island"
+# The arms join inside one trench. Bake its opening and walls together with the Kowloon branches.
+JORDAN_CUT = (106921, 106925, 106932, 106933)
 SOURCES = {
     "hong-kong-island-source": "eaa5be53f868c002b762f8db82b983af23efaee79f3900871323bb02622f38fe",
     "hong-kong-island-building-source": "db02e4723803ce71e1ef8396b5a90f1cfa7eda201864a69cf7e48f82e72c7c21",
@@ -404,6 +406,11 @@ def fit_crossing_heights(net):
     retained = net.area.kept[106935].line
     for v, drop in zip(net.paths[106934][1:4], (.025, .065, .075)):
         net.anchors[v] = round(retained.interpolate(retained.project(sh.Point(net.xy[v]))).z, 4) - drop
+    # Jordan Road is baked later with Kowloon. Reserve its two decks over the
+    # West Kowloon Highway cut, including the rising branch at Yau Ma Tei.
+    for i, start, end, ceiling in ((106932, 142, 170, -4.9), (106933, 287, 316, -6.35)):
+        station = net.station[i]
+        net.high[net.paths[i][(station >= start) & (station <= end)]] = ceiling
     # Follow the Sai Kung deck through the merge west of Lam Tin Interchange.
     retained = net.area.kept[277145].line
     net.apron[277106][-5:] = np.inf
@@ -800,6 +807,22 @@ def footway_ends(roads, obstacles):
     return ends
 
 
+def ease_peak_road(roads):
+    """Round the foot of the descent into Craigmin Road across the overlapping lanes."""
+    paths = {r["id"]: r["points"] for r in roads}
+    bend = paths[10337][-8:]
+    line = sh.force_2d(network.points_line(bend))
+    station = np.array([line.project(sh.Point(x, z), normalized=True) for x, _, z in bend])
+    # A parabola tangent to the level junction, preserving both end heights.
+    height = np.array(bend)[:, 1]
+    change = height[-1] + (height[0] - height[-1])*(1 - station)**2 - height
+    for points in (bend, paths[841], paths[2377]):
+        for point in points:
+            at = sh.Point(point[0], point[2])
+            if line.distance(at) < 8:
+                point[1] = round(point[1] + np.interp(line.project(at, normalized=True), station, change), 4)
+
+
 def fit_hairpins(roads):
     """Keep both sides of each switchback clear, with 5 m for the inside lane to turn."""
     # Retain the fitted heights and the approach to each bend. Changing the climb
@@ -825,7 +848,9 @@ def fit_hairpins(roads):
 def main():
     check = ground.checking(__doc__)
     district = area()
-    table = network.compile_network(district, waterfront=True, over_cuts=(5393, 5396), approaches=APPROACHES)
+    table = network.compile_network(district, waterfront=True, over_cuts=(5393, 5396), approaches=APPROACHES,
+                                    defer_cuts=JORDAN_CUT)
+    ease_peak_road(table["roads"])
     fit_hairpins(table["roads"])
     # Crossings refer to TD numbers. Some retained roads are keyed by their KML placemarks in Godot.
     crossed = {i for span in table["crossings"] for i in span[:2] if i in district.kept}
@@ -840,6 +865,10 @@ def main():
     rail = next(r["verges"] for r in table["roads"] if r["id"] == 5012)
     for i in (0, 1, -2, -1):
         rail[i] &= 1
+    # Leave room for the front overhang where the Wong Nai Chung Gap parapet starts.
+    verge = next(r["verges"] for r in table["roads"] if r["id"] == 3612)
+    for i in range(13, 16):
+        verge[i] |= 1
     city = ground.city_ground()
     # Keep piers and trees clear of the full painted street, including its shoulders.
     for road in ground.read("cross-harbour-runtime")["roads"]:

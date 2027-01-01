@@ -349,6 +349,21 @@ public partial class Main
 
         switch(strip.Id)
         {
+            // Keep the rails on the lane edge where a full shoulder projects into
+            // the headroom of Lai Cheung Road and the West Kowloon Highway.
+            case "TD_106817":
+                for(int i=18;i<=21;i++)_districtVerges[strip.Index][i]=6;
+                break;
+            case "TD_106822":_districtVerges[strip.Index][18]=4;break;
+            // The inside of the sharp bend on the Connaught Road approach.
+            case "TD_261761":
+                flare[^6].X=.6f;flare[^5].X=1.4f;flare[^4].X=1;
+                break;
+            // Carry the Garden Road access turn through to the first straight.
+            case "TD_998":
+                flare[0].Y=flare[1].Y=.55f;flare[2].Y=.25f;
+                _districtVerges[strip.Index][1]&=1;
+                break;
             // 296M from Hong Sing Garden via Lam Shing Road to Po Lam Road North.
             case "TD_100704":for(int i=5;i<=15;i++)flare[i].X=.5f;break;
             case "TD_100718":flare[8].X=.5f;flare[9].X=2.5f;break;
@@ -582,6 +597,15 @@ public partial class Main
                         // Ease the crossfall over the last metre so the kerb cannot pull down the whole fork.
                         float overlap=Mathf.Clamp(branch.Width/2-gap,0,1);
                         if(level<middle.Y-.005f)p.Y=Mathf.Min(p.Y,Mathf.Lerp(middle.Y,level,overlap));
+                    }
+                    // Carry the uphill grade through all three arms of the West Kowloon
+                    // Highway merge. A flat cap puts a step across the climbing lane.
+                    if(strip.Id=="TD_106921" && along==0 || strip.Id is "TD_106933" or "TD_285419" && along>0)
+                    {
+                        var through=HarbourRoads[_harbourRoadIndex["TD_106921"]].Points;
+                        var rise=through[1]-through[0];
+                        var run=rise.Slide(Vector3.Up);
+                        p.Y=middle.Y+(p-middle).Dot(run)*rise.Y/run.LengthSquared();
                     }
                 }
                 p=SeatOnStreet(strip,along,p);

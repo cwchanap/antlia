@@ -125,7 +125,7 @@ def flat_city():
 
 @cache
 def openings():
-    return sh.union_all([Polygon(outline, islands) for name in DISTRICTS for outline, *islands in table(name)["openings"]]).buffer(.05)
+    return sh.union_all([Polygon(outline, islands) for name in (*DISTRICTS, "kowloon-districts") for outline, *islands in table(name)["openings"]]).buffer(.05)
 
 
 @cache
@@ -185,6 +185,28 @@ class RoadTest(unittest.TestCase):
         self.assertEqual((len(set(small.values())), len(small)), (90, 191))
         streets = {r["id"]: r["name"] for r in table("hong-kong-island")["roads"]}
         self.assertEqual([(i, name) for i, name in small.items() if streets.get(i) != name], [])
+
+    def test_fitted_corner_locations(self):
+        """Flag resampling that moves a fitted shoulder or flare away from its bend."""
+        roads = {r["id"]: r["points"] for r in district_roads()}
+        roads.update({r["id"]: r["points"] for r in table("kowloon-districts")["roads"]})
+        roads[261761] = table("hong-kong-island")["approaches"]["TD_261761"]["points"]
+        for road, index, x, z in ((164228, 89, 1586.8, -9652.6), (3612, 14, 1515.1, 3605.7),
+                                  (261761, -5, -1617.2, 1137.7), (998, 1, -1179.7, 1766.2),
+                                  (106817, 20, -728.2, -1905.7), (106822, 19, -1091.4, -1757.2),
+                                  (267664, 10, -1238.5, -1195.1)):
+            with self.subTest(road=road):
+                self.assertLess(math.dist(roads[road][index][::2], (x, z)), 1)
+
+    def test_west_kowloon_crossings(self):
+        """Both Jordan Road decks clear every branch of the highway, including the island landings."""
+        kowloon = table("kowloon-districts")
+        crossings = {(upper, lower) for upper, lower, *_ in kowloon["crossings"]}
+        for deck in (106802, 106804):
+            for highway in (106932, 106933, 285409, 285419):
+                self.assertIn((deck, highway), crossings)
+        access = next(r for r in kowloon["roads"] if r["id"] == 105611)
+        self.assertEqual(len(access["bridges"]), 2)
 
     def test_island_links(self):
         """Account for every TD section, including unnamed ramps and retained waterfront streets."""
@@ -536,7 +558,7 @@ class RoadTest(unittest.TestCase):
     def test_cuts_in_the_city_have_walls(self):
         """Beside a road below the flat city stands a wall that reaches down to it, or another cut."""
         inner = sh.buffer(openings(), -.45)
-        walls = [LineString(wall) for name in DISTRICTS for wall in table(name)["walls"]]
+        walls = [LineString(wall) for name in (*DISTRICTS, "kowloon-districts") for wall in table(name)["walls"]]
         index = sh.STRtree([sh.force_2d(wall) for wall in walls])
         checked, missing = dict.fromkeys(DISTRICTS, 0), []
         for name, r in ((name, r) for name in DISTRICTS for r in district_roads(name)):
@@ -546,7 +568,8 @@ class RoadTest(unittest.TestCase):
                 deep = beside & (y < -.5) & sh.contains_xy(flat_city(), *xz.T) & ~sh.contains_xy(inner, *xz.T)
                 for point, level in zip(sh.points(xz[deep]), y[deep]):
                     checked[name] += 1
-                    near = index.query(point, predicate="dwithin", distance=.4)
+                    # The wall and rim are rounded independently to centimetres during import.
+                    near = index.query(point, predicate="dwithin", distance=.4 + .01)
                     if not any(walls[k].interpolate(index.geometries[k].project(point)).z < level for k in near):
                         missing.append((r["id"], round(point.x), round(point.y)))
         for name, facts in DISTRICTS.items():

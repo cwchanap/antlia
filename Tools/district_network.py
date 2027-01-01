@@ -1319,7 +1319,7 @@ def speed_limits(road, events):
     return ranges
 
 
-def compile_network(area, *, waterfront=False, over_cuts=(), approaches=()):
+def compile_network(area, *, waterfront=False, over_cuts=(), approaches=(), defer_cuts=()):
     """The road, crossing, circuit and tunnel tables of one district, as the game reads them."""
     traffic = Traffic(area)
     stubs = traffic.without_round_trip()
@@ -1352,7 +1352,8 @@ def compile_network(area, *, waterfront=False, over_cuts=(), approaches=()):
     # A few of the original city's flat streets now descend into the same openings.
     ramps = [dict(id=i, width=area.kept[i].width, points=[[x, y, z] for x, z, y in area.kept[i].line.coords])
              for i in approaches]
-    openings, walls, lids, flush = city_cuts(roads + ramps, area.kept, area.flat, waterfront=waterfront, over_cuts=over_cuts)
+    local = [r for r in roads if r["id"] not in defer_cuts]
+    openings, walls, lids, flush = city_cuts(local + ramps, area.kept, area.flat, waterfront=waterfront, over_cuts=over_cuts)
     table = dict(roads=roads, crossings=crossings, drives=traffic.circuits(), openings=openings, walls=walls)
     if area.flat:
         table["lids"] = lids

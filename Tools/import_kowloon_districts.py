@@ -4,12 +4,13 @@ Bake Sha Tin, Sai Kung and Hong Kong Island first: these districts join their ro
 """
 import json
 
-from shapely.geometry import MultiLineString, Polygon
+from shapely.geometry import MultiLineString, Point, Polygon
 
 import district_ground as ground
 import district_network as network
 from district_scenery import compile_scenery
 from import_sha_tin_district import tai_wai_roads
+from import_hong_kong_island import JORDAN_CUT, alignment
 
 PREFIX = "kowloon-districts"
 SOURCES = {
@@ -79,6 +80,10 @@ def adjust(net):
     """The districts are flat reclaimed and built-up ground, unlike the hills of the other two."""
     flat = [v for i, path in net.paths.items() if net.level[i] == 0 for v in path if net.ground[v] < .05]
     net.desired[flat] = CITY_LEVEL
+    # Keep the access loop near street level above the highway and Nga Cheung Road.
+    net.high[net.paths[267664][5:14]] = .32
+    # Carry the Lin Cheung Road ramp high enough to clear the outer lane below.
+    net.low[net.paths[106822][19:21]] = 1.5
     return ()
 
 
@@ -91,17 +96,40 @@ def area():
     source["roads"] = [row for row in source["roads"] if row[0] not in OMITTED and row[0] not in landing]
     for row in source["roads"]:
         row[4] = LEVELS.get(row[0], row[4])
-    return network.Area(source, kept() | landing, start=0, exits=tuple(p for ends in source["beyond"] for p in ends), loose=90, widths=NARROWED, flush=FLUSH,
+    # Take Lai Cheung Road under the high deck, clear of the ramp coming down beside it.
+    lai_cheung = next(row[5] for row in source["roads"] if row[0] == 105509)
+    shifted = {105509: alignment(lai_cheung, 0, -5, 16, 64, 108)}
+    return network.Area(source, kept() | landing, alignments=shifted, start=0, exits=tuple(p for ends in source["beyond"] for p in ends), loose=90, widths=NARROWED, flush=FLUSH,
                         adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()), closed=CLOSED)
+
+
+def ease_jordan_dip(roads):
+    # Spread the change from downhill to uphill across the bus wheelbase.
+    points = next(r["points"] for r in roads if r["id"] == 285409)
+    height = [p[1] for p in points]
+    bottom = height.index(min(height))
+    for i in range(bottom-3, bottom+6):
+        points[i][1] = round(sum(height[i-2:i+3])/5, 4)
+    # Both arms of the fork occupy the same lane on the descent.
+    lane = network.points_line(points)
+    branch = next(r["points"] for r in roads if r["id"] == 285419)
+    for p in branch[1:bottom+4]:
+        p[1] = round(lane.interpolate(lane.project(Point(p[0], p[2]))).z, 4)
 
 
 def main():
     check = ground.checking(__doc__)
     district = area()
-    table = network.compile_network(district)
+    table = network.compile_network(district, approaches=JORDAN_CUT, over_cuts=(106802, 106804))
+    ease_jordan_dip(table["roads"])
     # The game holds the authored harbour and Nathan Road sections under other ids, so a crossing cannot name them.
     unnamed = set(authored_city_roads()) | set(nathan_roads())
     table["crossings"] = [row for row in table["crossings"] if not unnamed & set(row[:2])]
+    # The access road crosses the open ends of both Western Harbour tubes.
+    # Their portal spans are in the island table, outside this bake.
+    portals = {106784, 106785}
+    tubes = [r for r in ground.read("hong-kong-island")["roads"] if r["id"] in portals]
+    network.bridges(table["roads"] + tubes, [c for c in table["crossings"] if c[1] in portals])
     # The legal turns and speed records that only the importer needs stay out of the tables.
     outlines = [Polygon(ring) for ring in district.survey["districts"].values()]
     landscape = ground.pinned("kowloon-districts-landscape-source", SOURCES)
