@@ -30,7 +30,7 @@ It was audited against the Transport Department (TD) street centrelines inside t
 | Bus lane of Tuen Mun Road | 280865, 280883 | TD draws it as a road of its own on the same carriageway |
 | Two links of the roundabout at Ting Kau (37 m) and a dead end inside it | 110624, 110627, 117677 | Its west side already stands 4 m above its east side in the game, which leaves no room for them |
 
-The tables also hold 155 connecting sections beyond the boundary and, at Sham Tseng, an 11 m corner that TD folds into the end of the neighbouring section. The connecting sections join the two bridges by North West Tsing Yi Interchange and the north coast of Tsing Yi, close Tsuen Tsing Interchange, carry Route Twisk on to Lam Kam Road, and reach the first places where a bus may turn round: Siu Lam, Pat Heung and Siu Ho Wan. The towns of Tsing Yi and Kwai Chung, Tung Chung and Tuen Mun are not part of this district.
+The tables also hold 156 connecting sections beyond the boundary and, at Sham Tseng, an 11 m corner that TD folds into the end of the neighbouring section. The connecting sections join the two bridges by North West Tsing Yi Interchange and the north coast of Tsing Yi, close Tsuen Tsing Interchange, carry Route Twisk on to Lam Kam Road, and reach the first places where a bus may turn round: Siu Lam, Pat Heung and Siu Ho Wan. The towns of Tsing Yi and Kwai Chung, Tung Chung and Tuen Mun are not part of this district.
 
 Two tables hold the district. Roads on hills, islands and bridges are fitted to the terrain. Streets that lie on the flat ground of the [older town](TSUEN_WAN_EXPANSION.md) from end to end are fitted into it, as in [Kowloon](KOWLOON_DISTRICTS.md#fitting-a-flat-city).
 
