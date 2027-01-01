@@ -497,14 +497,16 @@ public partial class Main
         double length=0;
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         var strips=_districtStrips.ToDictionary(strip=>strip.Id);
-        // Baked buildings only collide near where they are wanted, so bring them in along the way.
+        // From Kowloon on, roads cut passages through older buildings. Those only collide near where they are wanted, so
+        // bring them in along the way.
+        bool passages=_harbourRoadIndex[sections[0]]>=_kowloonDistrictRoadStart;
         var loaded=new Vector3(float.PositiveInfinity,0,0);
         (int,int) Block(string id)
         {
             var start=HarbourRoads[_harbourRoadIndex[id]].Points[0];
             return (Mathf.FloorToInt(start.X/400),Mathf.FloorToInt(start.Z/400));
         }
-        if(flatCity)sections=sections.OrderBy(Block).ToArray();
+        if(passages)sections=sections.OrderBy(Block).ToArray();
         // The paving must lie between the height at the probe and `also`, which differ only at sharp corners.
         bool Paves(Vector3 at,float also,out Node? body,out float y)
         {
@@ -547,7 +549,7 @@ public partial class Main
                 if(run<.01f || Mathf.Abs(delta.Y)>run*grade+.001f)
                     throw new Exception($"Invalid profile {id}, span {i} {delta}");
                 length+=run;
-                if(flatCity && loaded.DistanceTo(p[i])>300)EnsureBuildingsAt(loaded=p[i]);
+                if(passages && loaded.DistanceTo(p[i])>300)EnsureBuildingsAt(loaded=p[i]);
                 Vector3 Middle(int n)=>(Lane(i-1,n)+Lane(i,n))/2;
                 for(int n=0;n<=across;n++)
                 {
@@ -620,7 +622,7 @@ public partial class Main
             minimum=Mathf.Min(minimum,clearance);
         }
         GD.Print($"ANTILA_DISTRICT_DECKS_OK: {crossings.Length} crossings, minimum {minimum:0.00} m measured headroom");
-        if(flatCity)PrepareWorldAt(Bus.Position);
+        if(passages)PrepareWorldAt(Bus.Position);
         if(bad+obstacles+walls+gaps>0)throw new Exception($"Found {bad} unsupported district lanes, {obstacles} obstacles, {walls} walls in a lane and {gaps} gaps beside a cut road");
     }
 

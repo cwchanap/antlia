@@ -82,7 +82,7 @@ class Area:
     exits: tuple = ()  # the ends of other roads left out of the game, where a drive may still come and go
     loose: int = 0  # reviewed stubs, private roads and map limits that have no legal round trip
     lanes: frozenset = frozenset()  # streets too narrow and steep for buses
-    exempt: frozenset = frozenset()  # sections whose vehicle limits do not hold for franchised buses
+    any_length: frozenset = frozenset()  # sections whose length limit does not hold for franchised buses
     widths: dict = field(default_factory=dict)  # of the sections that are not as wide as their kind
     inverted: frozenset = frozenset()  # crossings with the TD levels the wrong way round
     flush: frozenset = frozenset()  # crossings on one surface, too close to a join to bridge: a new road, then the other
@@ -235,11 +235,12 @@ class Traffic:
                   if {"ALL", "FB"} & set(row["INC_VEH_TYPE"].split(",")) and "FB" not in row["EXC_VEH_TYPE"].split(",")]
         # The stock bus fits a 4.6 m clearance and an 11 m length limit.
         banned += [row for row in survey["access"]["VEHICLE_RESTRICTION"]
-                   if any(float(row.get(k, "99").rstrip("m ")) < v for k, v in (("MAX_HEIGHT", 4.6), ("MAX_LENGTH", 11), ("MAX_WEIGHT", 24)))]
+                   if any(float(row.get(k, "99").rstrip("m ")) < v for k, v in (("MAX_HEIGHT", 4.6), ("MAX_LENGTH", 11), ("MAX_WEIGHT", 24))
+                          if k != "MAX_LENGTH" or int(row["ROAD_ROUTE_ID"]) not in self.area.any_length)]
         # Most city streets run against TD's point order, so a limit on one bound closes them both ways.
         city = {i for i, road in self.area.kept.items() if not road.district}
         closed = {way*i for i, bound in ((int(row["ROAD_ROUTE_ID"]), row["BOUND"]) for row in banned) for way in (1, -1)
-                  if i not in self.area.exempt and (i in city or bound in ("0", str(way)))}
+                  if i in city or bound in ("0", str(way))}
         longer = [row[1:] for row in survey["prohibited_turns"] if len(row) > 3]
         for stops in self.area.drives:
             outward, homeward = (self.trace(list(arm)) for arm in stops)

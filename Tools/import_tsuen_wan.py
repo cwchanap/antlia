@@ -194,7 +194,7 @@ def hills():
 
 def town():
     _, rows = split()
-    return area(rows, (*NEIGHBOURS, HILLS), loose=12, flat=True, keep_clear=bus_route_roads(), drives=DRIVES, exempt=ROUTE_TWISK,
+    return area(rows, (*NEIGHBOURS, HILLS), loose=12, flat=True, keep_clear=bus_route_roads(), drives=DRIVES, any_length=ROUTE_TWISK,
                 upright=UPRIGHT)
 
 
