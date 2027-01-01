@@ -32,9 +32,12 @@ public partial class Main
         cell.Props.Add(create);
     }
 
-    private void PlaceScenery(string name,Vector3 at,float heading,Vector3 scale,int range=350)
+    private bool PlaceScenery(string name,Vector3 at,float heading,Vector3 scale,int range=350)
     {
-        if(!ClearOfKowloonCarriageways(at))return; // the callers have made their random draws by now
+        if(!ClearOfKowloonCarriageways(at))return false; // the callers have made their random draws by now
+        // Upper bounds of the two tree meshes before scaling.
+        float crown=name switch {"banyan"=>8.43f,"street-tree"=>5.7f,_=>0};
+        if(crown>0 && TreeReachesKowloonDeck(at,crown*scale.Y))return false;
         RegisterFootpathObstacle(name,at,scale.X);
         RegisterScenery(new Rect2(at.X,at.Z,0,0),range,()=>
         {
@@ -44,6 +47,7 @@ public partial class Main
                 mesh.VisibilityRangeEnd=range;
             return model;
         });
+        return true;
     }
 
     private sealed record SceneryBatch(Mesh Mesh,Transform3D[] Poses,int Range,int Margin=0,

@@ -198,6 +198,16 @@ class RoadTest(unittest.TestCase):
             with self.subTest(road=road):
                 self.assertLess(math.dist(roads[road][index][::2], (x, z)), 1)
 
+    def test_hoi_po_road_merge(self):
+        """The Hoi Po Road ramp shares the Yau Ma Tei deck across the package boundary."""
+        ramp = next(r for r in table("kowloon-districts")["roads"] if r["id"] == 106820)
+        deck = next(r for r in table("hong-kong-island")["roads"] if r["id"] == 106821)
+        line = network.points_line(deck["points"])
+        for x, y, z in ramp["points"]:
+            at = Point(x, z)
+            if line.distance(at) < (ramp["width"] + deck["width"])/2:
+                self.assertAlmostEqual(y, line.interpolate(line.project(at)).z, delta=network.SHOULDER)
+
     def test_west_kowloon_crossings(self):
         """Both Jordan Road decks clear every branch of the highway, including the island landings."""
         kowloon = table("kowloon-districts")
