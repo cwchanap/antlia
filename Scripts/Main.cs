@@ -57,8 +57,9 @@ public partial class Main : Node3D
         Settings.Load(args.Length==0);
         TripLog.Load(args.Length==0?TripLog.PlayerFile:null);
         var shards=args.Where(a=>a.StartsWith("--shard")).ToArray();
-        if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || shards[0] is not ("--shard=core" or "--shard=harbour" or "--shard=shatin" or "--shard=tko" or "--shard=saikung" or "--shard=taipo" or "--shard=island")))
-            throw new Exception("Use --self-test with one --shard=core|harbour|shatin|tko|saikung|taipo|island, not "+string.Join(" ",shards));
+        string[] parts={"core","harbour","shatin","tko","saikung","taipo","island","tsuenwan"};
+        if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || !parts.Contains(shards[0].Replace("--shard=",""))))
+            throw new Exception($"Use --self-test with one --shard={string.Join("|",parts)}, not {string.Join(" ",shards)}");
         bool driveMemory=args.Contains("--drive-memory");
         _profileStartup=args.Contains("--startup-memory") || driveMemory;
         StartupMemory("initial");
