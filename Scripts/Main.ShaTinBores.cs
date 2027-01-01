@@ -354,7 +354,11 @@ public partial class Main
             // A road ends square: beyond its last point there is no paving.
             if(t<0 && span==0 || t>1 && span==HarbourRoads[other].Points.Count-2)continue;
             t=Mathf.Clamp(t,0,1);
-            if(Mathf.Abs(at.Y-Mathf.Lerp(from.Y,to.Y,t))>LaidDeck)continue;
+            // At a rising merge (Hoi Po Road), a lower ramp's wall can protrude
+            // through the higher deck. Keep the guard on the high side of a drop.
+            float rise=Mathf.Lerp(from.Y,to.Y,t)-at.Y;
+            float reach=HarbourRoads[strip.Index].Elevated && HarbourRoads[other].Elevated?DeckLevel:LaidDeck;
+            if(rise < -LaidDeck || rise>reach)continue;
             int side=axis.Cross(plan-start)<0?-1:1;
             float edge=_districtStripOf.TryGetValue(other,out var paved)
                 ?Mathf.Lerp(DistrictEdge(paved,span,side,false),DistrictEdge(paved,span+1,side,false),t)*side:width/2;

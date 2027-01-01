@@ -250,6 +250,15 @@ public partial class Main
                 }
             }
         }
+        // Two banks on the edge of the flat city share lattice points with the
+        // Tseung Lam Highway cutting and the harbour. Keep the dry side above the tide.
+        foreach(var bank in new[]{new Vector2(8320,-160),new Vector2(5792,960)})
+        {
+            var cell=grid.Cell(bank);
+            int i=cell.Y*columns+cell.X;
+            heights[i]=Mathf.Max(heights[i],.07f);
+            heights[i+1]=Mathf.Max(heights[i+1],.07f);
+        }
         var vertices=new Vector3[heights.Length];
         for(int i=0;i<vertices.Length;i++)
             vertices[i]=new(grid.Origin.X+i%columns*step,heights[i],grid.Origin.Y+i/columns*step);

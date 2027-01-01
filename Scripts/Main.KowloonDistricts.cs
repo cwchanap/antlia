@@ -183,21 +183,21 @@ public partial class Main
 
     private void CheckKowloonDistricts()
     {
-        CheckDistrictSize(KowloonDistricts,1437,707);
+        CheckDistrictSize(KowloonDistricts,1437,718);
         CheckDistrictRoads(KowloonDistricts,
             new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),594),
-                (DistrictEnds("hong-kong-island"),17)},171693,flatCity:true);
+                (DistrictEnds("hong-kong-island"),17)},171694,flatCity:true);
         GD.Print("ANTILA_KOWLOON_DISTRICTS_STREETS_OK: joins, support, grade, headroom at crossings and passages through buildings");
         CheckBareDeckEdges();
         CheckStreetsOverOpenings();
     }
 
     // A deck edge without a parapet gets no cap: Jordan Road's flyover is laid down on the city here, and a road
-    // merges across the edge of Tsing Sha Highway.
+    // merges across the edge of Tsing Sha Highway and another at Hoi Po Road.
     private void CheckBareDeckEdges()
     {
         using var material=new StandardMaterial3D();
-        foreach(var (id,span,side) in new[]{("TD_106811",8,-1),("TD_106811",8,1),("TD_260699",5,1)})
+        foreach(var (id,span,side) in new[]{("TD_106811",8,-1),("TD_106811",8,1),("TD_260699",5,1),("TD_106820",21,1)})
         {
             var strip=_districtStrips.Single(s=>s.Id==id);
             var points=HarbourRoads[strip.Index].Points;
