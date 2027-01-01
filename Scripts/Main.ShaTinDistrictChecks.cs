@@ -983,6 +983,7 @@ public partial class Main
             Run("eastern","Quarry Bay to Lam Tin","TD_4647","TD_5066","TD_491","TD_101734","TD_261327",
                 "TD_100446","TD_100525","TD_277112","TD_277106","TD_277105");
             Run("eastern","Lam Tin to Quarry Bay","TD_100439","TD_261326","TD_101735","TD_1912","TD_732","TD_5043","TD_4595");
+            Run("western","Lin Cheung Road ramp","TD_106822");
             Run("western","Hoi Po Road to Yau Ma Tei","TD_106820","TD_265785");
             Run("western","West Kowloon Highway under Jordan Road","TD_105600","TD_285409");
             Run("western","Sai Ying Pun to Yau Ma Tei","TD_2932","TD_3345","TD_106784","TD_285423","TD_105994","TD_105595",

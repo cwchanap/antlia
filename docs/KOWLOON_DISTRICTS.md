@@ -9,7 +9,7 @@ This package fills the gaps between the game's Kowloon and the government map in
 | One-way / two-way sections | 1,153 / 284 |
 | Bridge deck sections | 373 (74.85 km) |
 | Tunnel sections | 19 (14.33 km) |
-| Grade-separated crossings | 707 |
+| Grade-separated crossings | 718 |
 | Building parts | 261 |
 | Park outlines | 145 |
 | Planted trees | 2,358 |
@@ -40,6 +40,7 @@ The older Kowloon streets lie on flat ground at height 0, so these roads are fit
 - Where a road goes down through the ground, the table lists the opening to cut out of it and the retaining walls. A wall also guards the edge of a street that a cut takes away.
 - Where a road runs through an existing building, the game cuts a passage through it, 9 m high so that the bus's chase camera stays under the ceiling. Below ground, and through older retaining walls, the passage takes only 5.2 m.
 - A new ramp that would stand in the lanes of an older street is laid down on it, as far as grades allow, and the two meet at street level. Where that would put more than 100 m of flyover on the ground, the flyover stays up and its ramp stands in one lane of the older street instead, unless a bus route or a guided drive uses that lane or less than 2.6 m would be left to pass it. Where ramps beside or across one another would together leave less than 3.2 m, they are laid down at that spot. The Argyle Street flyovers instead stay up: their ramps come down between the two carriageways, over a 28 m turn from one to the other (TD_108032), which is therefore closed, left off the maps and without a lane arrow. Both carriageways keep at least 7 m. A road still keeps a bus's headroom over anything dug more than 25 cm below ground.
+- The Lin Cheung Road ramp (TD_106822) meets West Kowloon Highway at deck level before climbing to a rounded crest. The [western drives](HONG_KONG_ISLAND.md#checks) take the double-decker over the ramp and measure the gap under each tyre against the 16 cm limit.
 - A raised ramp has a barrier along every edge that no road joins, and its side reaches the ground until a bus fits under it.
 - Two slip roads are drawn 4.6 m wide rather than 6.8 m, so that they keep clear of an older street's lane: a ramp onto Lin Cheung Road, and a fork from the sunk carriageway beside it. The Fat Kwong Street Flyover is drawn 6.4 m wide, so that a bus can pass it in Man Yue Street.
 
