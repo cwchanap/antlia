@@ -63,13 +63,13 @@ The game raises Jolt's body limit to 32,768 (`project.godot`) for the added road
 
 ## Rebuild
 
-Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). Bake Sha Tin, Sai Kung and Hong Kong Island first, because these districts join their roads. The importer works offline and takes about three minutes.
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). Bake Sha Tin, Sai Kung and Hong Kong Island first, because these districts join their roads, and [Tsuen Wan](TSUEN_WAN_DISTRICT.md#rebuild) and the terrain after them. The importer works offline and takes about three minutes.
 
 ```sh
 python Tools/import_kowloon_districts.py
 ```
 
-Add `--check` to compare with the committed files without writing. `Tools/fetch_kowloon_survey.py --td-dir /path/to/archives` downloads the extracts again and needs a network. New extracts have new hashes, so review them and update the pinned values before baking. `python Tools/test_districts.py` rebakes these tables from a clean copy, after the other districts', and compares them.
+Add `--check` to compare with the committed files without writing. `Tools/fetch_kowloon_survey.py --td-dir /path/to/archives` downloads the extracts again and needs a network. New extracts have new hashes, so review them and update the pinned values before baking. `python Tools/test_districts.py` rebakes these tables from a clean copy, in the [full order](SHA_TIN_DISTRICT.md#rebuild), and compares them.
 
 ## Checks
 

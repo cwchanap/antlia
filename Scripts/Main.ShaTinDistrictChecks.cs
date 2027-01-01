@@ -484,9 +484,9 @@ public partial class Main
         }
         // Where a branch ends on a retained road, it takes that road's slope across its own width.
         bool OnRetained(Vector2 at,float y)=>joins.Any(join=>at.DistanceTo(new(join.X,join.Z))<6.6f) &&
-            _shaTinSurfaceCells.TryGetValue(ShaTinTerrainBin(at),out var near) && near.Any(k=>
+            _throughCells.TryGetValue(ShaTinTerrainBin(at),out var near) && near.Any(k=>
             {
-                var (from,to,width)=_shaTinSurfaceSpans[k];
+                var (from,to,width)=_throughSpans[k];
                 var (height,distance)=OnSpan(from,to,at);
                 return distance<width/2+1 && Mathf.Abs(y-height)<=.16f;
             });

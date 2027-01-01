@@ -102,7 +102,9 @@ public partial class Main
     // At shared junctions the new branches overlap the existing through
     // road. Follow its transverse section, including on the 8.5% climb at
     // Hung Mui Kuk. A small inset keeps the two asphalt faces distinct.
-    private Dictionary<Vector2I,List<int>> _shaTinSurfaceCells=null!;
+    // The through roads are the streets of older Sha Tin, then the sloping ones of the older city.
+    private (Vector3 From,Vector3 To,float Width)[] _throughSpans=null!;
+    private Dictionary<Vector2I,List<int>> _throughCells=null!;
     private Vector3 SeatOnStreet(DistrictStrip strip,float along,Vector3 p)
     {
         // Carry the 8.5% crossfall to the shoulder of Hung Mui Kuk Road, then
@@ -122,21 +124,22 @@ public partial class Main
             return p;
         }
         var at=new Vector2(p.X,p.Z);
-        if(!_shaTinSurfaceCells.TryGetValue(ShaTinTerrainBin(at),out var spans))return p;
+        if(!_throughCells.TryGetValue(ShaTinTerrainBin(at),out var spans))return p;
         bool first=along<strip.Station[^1]/2;
         bool nearEnd=(first?along:strip.Station[^1]-along)<9;
         var end=HarbourRoads[strip.Index].Points[first?0:^1];
         float best=float.PositiveInfinity,height=p.Y,half=0;
         foreach(int index in spans)
         {
-            var (a,b,width)=_shaTinSurfaceSpans[index];
+            var (a,b,width)=_throughSpans[index];
             var (level,gap)=OnSpan(a,b,at);
             if(gap>=best || gap>width/2+1)continue;
             // Distinct adjacent carriageways already have separate profiles. The street
             // under the branch's end may slope well away across the branch's width.
+            // In the older city, only such an end follows the street.
             var start=new Vector2(a.X,a.Z);var axis=new Vector2(b.X,b.Z)-start;
             bool under=nearEnd && Mathf.Abs((new Vector2(end.X,end.Z)-start).Cross(axis))<axis.Length();
-            if(Mathf.Abs(level-p.Y)>(under?.45f:.135f))continue;
+            if(Mathf.Abs(level-p.Y)>(under?.45f:index<_shaTinSurfaceSpans.Count?.135f:-1))continue;
             best=gap;half=width/2;height=level;
         }
         if(float.IsFinite(best))
@@ -569,7 +572,10 @@ public partial class Main
             return new(Mathf.FloorToInt(at.X/320),Mathf.FloorToInt(at.Z/320));
         }
 
-        _shaTinSurfaceCells=ShaTinTerrainIndex(_shaTinSurfaceSpans,1);
+        _throughSpans=_shaTinSurfaceSpans.Concat(HarbourRoads.Take(RetainedHarbourRoadCount).Where(road=>!road.Tunnel)
+            .SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(from,to)=>(From:from,To:to,road.Width)))
+            .Where(span=>Mathf.Abs(span.From.Y-span.To.Y)>.01f*span.From.DistanceTo(span.To))).ToArray();
+        _throughCells=ShaTinTerrainIndex(_throughSpans,1);
         void Pave(SurfaceTool floor,DistrictPiece piece,Vector3 origin)
         {
             var strip=piece.Strip;

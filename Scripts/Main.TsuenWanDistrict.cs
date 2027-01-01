@@ -249,7 +249,7 @@ public partial class Main
 
     private void CheckTsuenWanDistrict()
     {
-        CheckDistrictSize(TsuenWanHills,709,111);
+        CheckDistrictSize(TsuenWanHills,715,109);
         CheckDistrictSize(TsuenWanTown,329,118);
         // The hills run on over the former western edge of the drawn terrain.
         CheckFormerEdge(new(32,0),new(-8000,-13184),new(-8000,-11904),new(-8000,-10624),new(-8000,-9344));
@@ -261,7 +261,7 @@ public partial class Main
         CheckBigBridges();
         using(var survey=new RoadSurvey(this))
         {
-            CheckDistrictRoads(TsuenWanHills,new[]{(DistrictEnds("tai-po"),1)},147261);
+            CheckDistrictRoads(TsuenWanHills,new[]{(DistrictEnds("tai-po"),1)},147495);
             CheckDistrictRoads(TsuenWanTown,new[]{(Ends(HarbourRoads.Take(RetainedHarbourRoadCount).Select(road=>road.Points)),175),
                 (DistrictEnds("sha-tin-district"),8),(DistrictEnds(TsuenWanHills),24)},34605,true);
         }
@@ -302,14 +302,14 @@ public partial class Main
             58044,-58046,-58728,57770,59558,60112,58074}),
         ("wo-yi-hop","Wo Yi Hop Road to the interchange",new[]{58493,56935,272264,58664,58177,59113,56878}),
         ("wo-yi-hop","Sam Tung Uk Road to Shek Wai Kok Road",new[]{57779,-57722,64972,-57765,-271926,-57317,-58273,-56781,-59915}),
-        ("hillside","Fu Yung Shan Road",new[]{60051,57819,-164305,-164309,-58261,-58148,-58226,-57769}),
-        ("hillside","Lo Wai Road",new[]{-269163,59120,57274,164613,272306,57336,57249,58156,57790,64970}),
-        ("hillside","Lei Shu Road",new[]{59595,59600,164317,58606,58260,-64386,272268,59982,64384}),
-        ("ma-wan","Ma Wan to Lantau Link",new[]{-9779,-131438,-7457,9471,7498,9142,296252,9428,9786,7836,8462,8151,110947,65239,129837,
+        ("hillside","Fu Yung Shan Road",new[]{57708,57769,58226,58148,58261,164309,164305,58262,-60051}),
+        ("hillside","Lo Wai Road",new[]{64971,-57790,-58156,-57249,-57336,-272306,-164613,-57274,-59120,269163}),
+        ("hillside","Lei Shu Road",new[]{-64384,64385,272269,64386,56936,57373,-58606,-164317,-59600,-59595}),
+        ("ma-wan","Ma Wan to Lantau Link",new[]{-131438,-7457,9471,7498,9142,296252,9428,9786,7836,8462,8151,110947,65239,129837,
             129838,9476,129840,129839,9144}),
         ("sunny-bay","Fantasy Road to Magic Road",new[]{9150,8467,8145,8454,7780,9145,7841,9146,8140,8464,9474,9784,8460,7505,65226,8148,
             9470,9468,7779,-9926,-8279,9293,8953,8211,7895,9214,9485,8487,9831,7900}),
-        ("tuen-mun-road","Tuen Mun Road westbound",new[]{93658,96566,93722,93638,96921,96618,96888,96622,165371,279263,279262,279261,279260,
+        ("tuen-mun-road","Tuen Mun Road westbound",new[]{93722,93638,96921,96618,96888,96622,165371,279263,279262,279261,279260,
             97332,96627,97333,165372,96624,95299,94704,94712})
     };
 }

@@ -118,10 +118,9 @@ public partial class Main
                     for(to=from+1;to<p.Count-1 && Room(to)==room && Straight(p,from,to+1);to++){}
                     Vector3 a=p[from],b=p[to];
                     if(new Vector2(b.X-a.X,b.Z-a.Z).Length()<.01f)continue;
-                    // Run on past a bend, which would otherwise keep a wedge of wall on its outside.
-                    float back=from>0?half/2:0,front=to<p.Count-1?half/2:0;
-                    cut.Add(Passage.Over(a,b,room.Height,half,back,front));
-                    faces.Add(Passage.Over(a,b,room.Height,half,back,front,.05f));
+                    // Run on past a bend, also the one into the next road, which would otherwise keep a wedge of wall on its outside.
+                    cut.Add(Passage.Over(a,b,room.Height,half,half/2,half/2));
+                    faces.Add(Passage.Over(a,b,room.Height,half,half/2,half/2,.05f));
                     // An older retaining wall gives up only what the road itself needs.
                     float edge=road.Width/2;
                     snug.Add(Passage.Over(a,b,room.Own,edge,from>0?edge/2:0,to<p.Count-1?edge/2:0));
