@@ -73,6 +73,8 @@ public partial class Main
         var line=HarbourRoads[_harbourRoadIndex[id]].Points;
         if(heights.Length!=line.Count)throw new InvalidOperationException("Stale Harbour Road profile "+id);
         var plan=line.Select(p=>new Vector2(p.X,p.Z)).ToArray();
+        for(int i=1;i<plan.Length;i++)
+            if(plan[i]==plan[i-1])throw new InvalidOperationException($"Zero-length plan segment in Harbour Road profile {id} at point {i}");
         var change=line.Select((p,i)=>heights[i]-p.Y).ToArray();
         FitHarbourRamp(id,p=>
         {

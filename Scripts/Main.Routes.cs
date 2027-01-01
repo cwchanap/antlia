@@ -280,6 +280,12 @@ public partial class Main
                 Press(Key.Key0+i,true);
                 if(ActiveFreeDriveGuide?.Shortcut!=$"F{i}")throw new Exception($"Shift+{i} lost its district circuit");
             }
+            ShowScreen(AppScreen.FreeDrive);
+            foreach(var digit in new[]{Key.Key0,Key.Key7,Key.Key8,Key.Key9})
+            {
+                Press(IslandKeys|digit);
+                if(Screen!=AppScreen.FreeDrive)throw new Exception($"{KeyName(IslandKeys|digit)} launched an unrelated drive");
+            }
             var shortcuts=FreeDriveShortcuts.Select(s=>(s.Key,false))
                 .Concat(new[]{(Key.Z,true),(Key.Bracketleft,false),(Key.Bracketright,false),(Key.Slash,false),(Key.Backslash,false)});
             int count=0;
@@ -334,12 +340,16 @@ public partial class Main
             if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
-        // Match Shift+1–9 and Alt+1–8 before Godot matches the same digits without modifiers.
+        // Match Alt+Shift+1–6, Shift+1–9 and Alt+1–8 before Godot ignores extra modifiers.
         Key circuit=Key.None;
         if(e is InputEventKey {Pressed:true,Echo:false,CtrlPressed:false,MetaPressed:false} chord && (chord.ShiftPressed || chord.AltPressed))
         {
             var digit=chord.PhysicalKeycode==Key.None?chord.Keycode:chord.PhysicalKeycode;
-            if(chord.AltPressed && chord.ShiftPressed && digit is >=Key.Key1 and <=Key.Key6)circuit=IslandKeys|digit;
+            if(chord.AltPressed && chord.ShiftPressed)
+            {
+                if(digit is <Key.Key1 or >Key.Key6)return false;
+                circuit=IslandKeys|digit;
+            }
             else if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key8)circuit=Alt|digit;
             else if(chord.ShiftPressed && digit is >=Key.Key1 and <=Key.Key9)circuit=Key.F1+(digit-Key.Key1);
         }

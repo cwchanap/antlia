@@ -88,10 +88,12 @@ public sealed class RoutePath
                 for (int j = start + 1; j < i; j++) centres[j] = averaged[j];
             else
             {
-                // Scale the whole bend together so its ends still meet smoothly.
-                foreach (var (at, limit) in kerbTurns)
+                // Scale the bend once to the tightest kerb so its ends still meet smoothly.
+                float limit = shift;
+                foreach (var (at, turnLimit) in kerbTurns)
+                    if (at >= start * SmoothStep && at < i * SmoothStep) limit = Mathf.Min(limit, turnLimit);
+                if (shift > limit)
                 {
-                    if (at < start * SmoothStep || at >= i * SmoothStep || shift <= limit) continue;
                     float blend = 1 - limit / shift;
                     for (int j = start + 1; j < i; j++) centres[j] = centres[j].Lerp(averaged[j], blend);
                 }
