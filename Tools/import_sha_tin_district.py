@@ -81,6 +81,7 @@ def area():
         survey, kept, start=58101, drives=DRIVES,
         beyond={i: road for name in ("sai-kung", "tai-po", "tsuen-wan-district")
                 for i, road in network.surveyed_roads(ground.pinned(name+"-source", SOURCES)).items()},
+        underpasses=(57183,),  # Wo Yi Hop Lane below Cheung Pei Shan Road
         loose=97, adjust=adjust, tunnels=TUNNELS,
         # Lion Rock Tunnel Road runs between two older streets here that differ by 4 m in height, 17 m apart. The ramp up
         # to Tai Po Road climbs over the edge of the Tai Wai Tunnel.

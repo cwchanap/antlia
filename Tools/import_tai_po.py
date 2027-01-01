@@ -15,6 +15,7 @@ SOURCES = {
     # for the trees, which keep out of the neighbours' buildings
     "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
     "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
+    "tsuen-wan-district-building-source": "87276680aae1364cef482223e4fbec28adfa7bd4cbab7b57ba5de6e15178282d",
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
@@ -49,7 +50,7 @@ def main():
     scenery = compile_scenery(
         table["roads"], district, ground.pinned("tai-po-building-source", SOURCES)["buildings"],
         within=outline.contains, promenades=PROMENADES, hillside=hillside_trees(table["roads"], 57538),
-        occupied=standing(*(ground.pinned(f"{name}-building-source", SOURCES)["buildings"] for name in ("sha-tin-district", "sai-kung"))))
+        occupied=standing(*(ground.pinned(f"{name}-building-source", SOURCES)["buildings"] for name in ("sha-tin-district", "sai-kung", "tsuen-wan-district"))))
     network.publish(PREFIX, SOURCES | ground.SOURCES, table, scenery, check)
 
 

@@ -479,6 +479,16 @@ public partial class Main
         return true;
     }
 
+    private List<(Vector3 From,Vector3 To,float Width)> SunkSpansNear(Vector2[] ring)
+    {
+        var bounds=new Rect2(ring[0],Vector2.Zero);
+        foreach(var corner in ring)bounds=bounds.Expand(corner);
+        bounds=bounds.Grow(20);
+        return Enumerable.Range(RetainedHarbourRoadCount,HarbourRoads.Count-RetainedHarbourRoadCount).Select(i=>HarbourRoads[i])
+            .SelectMany(road=>road.Points.Zip(road.Points.Skip(1),(a,b)=>(a,b,road.Width)))
+            .Where(span=>Mathf.Min(span.a.Y,span.b.Y)<-4 && bounds.HasPoint(new(span.a.X,span.a.Z))).ToList();
+    }
+
     // The flat city's ground is a one-sided sheet. Where it stays whole over a road, this is its underside.
     private void BuildDistrictLids(Node3D parent,Material concrete)
     {
@@ -500,12 +510,26 @@ public partial class Main
                 // The edges below carry texture positions, so these must too.
                 foreach(var corner in new[]{a,b,c}){surface.SetUV(Vector2.Zero);surface.AddVertex(corner);}
             }
-            // Its edges, seen from the open cuts beside it.
+            // Its edges, seen from the open cuts beside it. Along the road below, the retaining wall goes on under the street.
+            var sunk=SunkSpansNear(ring);
             for(int i=0;i<ring.Length;i++)
             {
                 Vector2 from=ring[i],to=ring[(i+1)%ring.Length];
-                StreetQuad(surface,At(from,Soffit),At(to,Soffit),At(from,0),At(to,0),color);
-                StreetQuad(surface,At(to,Soffit),At(from,Soffit),At(to,0),At(from,0),color);
+                float foot=Beside(from) is float a && Beside(to) is float b && Beside((from+to)/2)!=null?Mathf.Min(a,b)-.5f:Soffit;
+                StreetQuad(surface,At(from,foot),At(to,foot),At(from,0),At(to,0),color);
+                StreetQuad(surface,At(to,foot),At(from,foot),At(to,0),At(from,0),color);
+            }
+            // The level of the sunk road whose edge this point lies at, unless it lies over a carriageway.
+            float? Beside(Vector2 at)
+            {
+                float? level=null;
+                foreach(var (start,end,width) in sunk)
+                {
+                    var (height,distance)=OnSpan(start,end,at);
+                    if(distance<width/2)return null;
+                    if(distance<width/2+1)level=Mathf.Min(height,level??height);
+                }
+                return level;
             }
             surface.Index();
             var lid=new MeshInstance3D {Name="DistrictLid_"+k,Mesh=surface.Commit(),MaterialOverride=concrete};
