@@ -937,6 +937,7 @@ public partial class Main
                 _harbourRoutes[route].Points.Count>1 && _harbourRouteSources[route].Length>0,
             >=ShaTinCentreIndex and <=DistrictLoopIndex=>HasShaTinDistrict,
             >=TseungKwanOIndex and <=PakShaWanIndex=>HasSaiKung,
+            >=RouteTwiskIndex and <=LastDistrictIndex=>HasTsuenWanDistrict,
             >=KennedyTownIndex and <=ShekOIndex=>HasHongKongIsland,
             >=TaiPoMarketIndex and <=PakShekKokIndex=>HasTaiPo,
             SunTinWaiIndex=>_harbourRoutes[route].Name==SunTinWaiName,

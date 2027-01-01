@@ -18,7 +18,9 @@ public partial class Main
         ("Tai Po Market",TaiPoMarketIndex),("Tai Mei Tuk",TaiMeiTukIndex),
         ("Tai Wo",TaiWoIndex),("Pak Shek Kok",PakShekKokIndex),
         ("Kennedy Town",KennedyTownIndex),("North Point",NorthPointIndex),
-        ("Aberdeen",AberdeenIndex),("Stanley",StanleyIndex)
+        ("Aberdeen",AberdeenIndex),("Stanley",StanleyIndex),
+        ("Route Twisk",RouteTwiskIndex),("Tai Lam Tunnel",TaiLamIndex),
+        ("Tsing Lung Tau",TsingLungTauIndex),("Sunny Bay",SunnyBayIndex)
     };
     internal readonly List<string> FreeDrivePlaces=new();
     private readonly List<(Vector3 Position,float Heading)> _roamPoses=new();

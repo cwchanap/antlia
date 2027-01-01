@@ -71,7 +71,7 @@ public partial class Main
     private float[] _shaTinGround=>_builtGround!.Heights;
     public bool HasShaTinDrive=>HasHarbourDrive(ShaTinDriveIndex);
     private int RetainedHarbourRoadCount=>HarbourRoads.Count-_shaTinRoads.Count-_districtSpeeds.Count;
-    // Every road but the Kowloon district streets, which are added last.
+    // Every road but those of the Kowloon and Tsuen Wan districts, which are added last.
     private int RoadsBeforeKowloonCount=>_kowloonDistrictRoadStart<0?HarbourRoads.Count:_kowloonDistrictRoadStart;
 
     // The city joins need the district ground and water while the harbour is built.
@@ -120,6 +120,8 @@ public partial class Main
         using var north=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/tai-po-scenery.json"));
         using var kowloon=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{KowloonDistricts}-scenery.json"));
         using var island=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/hong-kong-island-scenery.json"));
+        using var tsuenWan=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{TsuenWanHills}-scenery.json"));
+        using var tsuenWanTown=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{TsuenWanTown}-scenery.json"));
         LoadIslandStreetDetails(island.RootElement);
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
@@ -138,8 +140,11 @@ public partial class Main
         BuildDistrictScenery(island.RootElement,"Hong Kong Island",cuts);
         BuildDistrictScenery(north.RootElement,"Tai Po",cuts);
         BuildDistrictScenery(kowloon.RootElement,"Kowloon",cuts,flatCity:true);
+        BuildDistrictScenery(tsuenWan.RootElement,"Tsuen Wan hills",cuts);
+        BuildDistrictScenery(tsuenWanTown.RootElement,"Tsuen Wan town",cuts,flatCity:true);
         BuildTownFootbridges();
         BuildCrossBayLink();
+        BuildBigBridges();
     }
 
     private FreeDriveGuide BuildShaTinGuide()=>new("=",ShaTinDriveName,_harbourRoutes[ShaTinDriveIndex].Points.ToArray(),
