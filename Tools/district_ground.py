@@ -9,9 +9,10 @@ import math
 import numpy as np
 from pyproj import Transformer
 from scipy.interpolate import LinearNDInterpolator
-from scipy.ndimage import label
+from scipy.ndimage import binary_opening, label
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
-from scipy.spatial.distance import cdist
 import shapely as sh
 from shapely.geometry import LineString, Polygon, shape
 
@@ -21,8 +22,10 @@ DATA = ROOT / "Data"
 STEP = 32
 UNDER_CITY = -.16
 WATERLINE = .025
-NOTCH = (-3904, -11808)  # the map ends west and south of here: only Tai Po District reaches further west
+NOTCH = (-3904, -11808)  # the first survey ends west and south of here
+CORNER = (-8000, -14592)  # the map ends west and north of here: only Tsuen Wan District reaches further west
 RIM = 900  # the hills run out over this distance from the edge of the map
+HARBOUR = -2  # the water of the retained harbour, which the sea of the west runs into
 SEA_BED = .07  # under open water, where the game leaves the ground out
 VERGE = 5  # metres beside a road that the game keeps below its surface
 BEDDING = .14
@@ -37,9 +40,20 @@ ISLAND_SOURCES = {
     "hong-kong-island-landscape-source": "206768e9e07c6f353f6f1ce1340a53283b6d797a3d4222a4ca998798798112cf",
     "hong-kong-island-elevation-source": "116cd30bcdd341bb902d76d146ba2ed3aa6422e25f6cbc992ba0840f8b1b7f44",
 }
+WEST_SOURCES = {
+    "tsuen-wan-district-landscape-source": "c410a3b48c709089b4e608384b29dacec6971832e0b8ad6eadc925c2d9a25422",
+    "tsuen-wan-district-elevation-source": "3abdf0440daca40bfdeb262d13fd661f07ae48918d8f71b7886064f52cc0ee1f",
+}
 # Roads that climb out of the flat city, with the share of the surveyed relief they can reach by each point.
 # The hills beside them rise at the same rate, so that they need no canyons or viaducts.
 CLIMB_REACH = 750  # metres from a climb where the hills are back to their usual share
+CLIMB, STEEP_CLIMB = .06, .12  # metres that a road of the west gains on each metre, a little less than the steepest grade
+BESIDE = .3  # slope of the hill between two roads side by side
+STEEP = frozenset({  # its village lanes on the hillside, too narrow and steep for buses
+    "FU YUNG SHAN ROAD", "HILLTOP ROAD", "LO WAI LANE", "LO WAI ROAD", "SHEUNG KOK SHAN ROAD", "SHING MUN ROAD", "TAI MO SHAN ROAD",
+    "TUNG LAM TERRACE", "TUNG WO STREET",
+})
+SHING_MUN = 1100143493  # the reservoir
 CLIMBS = [
     # Tai Po Road over Piper's Hill
     [(-2130, -5860, 0), (-1972, -6019, .14), (-1846, -6224, .28), (-1688, -6416, .43), (-1510, -6577, .58), (-1397, -6800, .73),
@@ -69,6 +83,12 @@ def island_frame():
     """Follow open water between the existing terrain, Victoria Harbour and Hong Kong Island, on grid lines."""
     return sh.union_all([sh.box(-6976, 320, 5760, 12032), sh.box(1952, -128, 5760, 640),
                          sh.box(5760, 1120, 9312, 12032), sh.box(9312, 4096, 10112, 12032)])
+
+
+@cache
+def west_frame():
+    """Tsuen Wan District, Tsing Yi and the hills around them, on grid lines, where the first terrain has its notch."""
+    return sh.union_all([sh.box(-20288, -14592, -8000, 1024), sh.box(-8000, NOTCH[1], NOTCH[0], -3200)])
 
 
 def read(name):
@@ -138,29 +158,70 @@ def island_extension():
 
 
 @cache
+def west():
+    return pinned("tsuen-wan-district-landscape-source", WEST_SOURCES)
+
+
+@cache
+def west_extension():
+    """The cells of the west that hold new land, or sea that is nearer to it than to the retained city."""
+    x0, z0, x1, z1 = map(int, west_frame().bounds)
+    z, x = np.mgrid[z0:z1:STEP, x0:x1:STEP] + STEP/2
+    # Leave out the slivers along the coast of the city, and Stonecutters Island.
+    dry = west_frame().difference(sh.union_all([polygons(west()["water"]), city_ground().buffer(1)]))
+    land = sh.union_all([p for p in sh.get_parts(dry) if p.area > 1e6 or p.distance(city_ground()) > 800])
+    new = np.zeros(x.shape, dtype=bool)
+    inside = sh.contains_xy(west_frame(), x, z) & ~sh.contains_xy(city_ground(), x, z)
+    points = np.column_stack((x[inside], z[inside]))
+    shores = (cKDTree(sh.get_coordinates(g.boundary.segmentize(STEP/2))).query(points)[0] for g in (land, city_ground()))
+    new[inside] = np.less(*shores) | sh.contains_xy(land, *points.T)
+    new[inside] |= sh.dwithin(channel(), sh.points(points), STEP/2)
+    return sh.coverage_union_all(sh.box(x-STEP/2, z-STEP/2, x+STEP/2, z+STEP/2)[binary_opening(new, np.ones((2, 2)))])
+
+
+@cache
 def survey_frame():
     north = surveyed(mainland()["metadata"]["bounds_m"])
-    return north.union(island_extension())
+    return sh.union_all([north, island_extension(), west_extension()])
 
 
 @cache
 def landscape():
     return dict(metadata=dict(bounds_m=list(map(int, survey_frame().bounds))),
-                **{k: mainland()[k]+island()[k] for k in ("reservoirs", "parks", "footbridges")})
+                **{k: mainland()[k]+island()[k]+west()[k] for k in ("reservoirs", "parks", "footbridges")})
+
+
+@cache
+def tides():
+    """The open water of the districts by name, with its level."""
+    south = polygons(island()["water"]).intersection(island_extension())
+    return dict(TidalWater=(polygons(mainland()["water"]).union(south), WATERLINE),
+                WesternWater=(polygons(west()["water"]).intersection(west_extension()), HARBOUR))
 
 
 @cache
 def sea():
     """Open sea, bays and the Shing Mun River Channel."""
-    return polygons(mainland()["water"]).union(polygons(island()["water"]).intersection(island_extension()))
+    return sh.union_all([area for area, _ in tides().values()])
+
+
+@cache
+def retained_ground():
+    harbour = read("cross-harbour-runtime")
+    parts = [harbour[k] for k in ("island_land", "kowloon_east_land", "kowloon_west_land", "kwun_tong_town_land")]
+    return sh.union_all([sh.make_valid(shape(p)) for p in (*parts, read("kowloon-area-terrain")["land"])])
+
+
+@cache
+def channel():
+    """The Rambler Channel with the container basin. The retained ground runs across it, so the game cuts it open there."""
+    return max(sh.get_parts(polygons(west()["water"]).intersection(retained_ground())), key=sh.area)
 
 
 @cache
 def city_ground():
     """The retained flat ground, which the game draws at height zero."""
-    harbour = read("cross-harbour-runtime")
-    parts = [harbour[k] for k in ("island_land", "kowloon_east_land", "kowloon_west_land", "kwun_tong_town_land")]
-    land = sh.union_all([sh.make_valid(shape(p)) for p in (*parts, read("kowloon-area-terrain")["land"])])
+    land = retained_ground().difference(channel())
     sh.prepare(land)
     return land
 
@@ -179,6 +240,11 @@ def lattice():
     return x.astype(float), z.astype(float)
 
 
+def lattice_origin():
+    """A corner of the grid that stays when the map grows: lattice points lie a whole number of steps from it."""
+    return mainland()["metadata"]["bounds_m"][:2]
+
+
 def height_at(points, heights):
     """Interpolate along the same diagonals as the game."""
     x0, z0, *_ = landscape()["metadata"]["bounds_m"]
@@ -191,8 +257,8 @@ def height_at(points, heights):
     return np.where(u+v <= 1, a+(b-a)*u+(c-a)*v, d+(c-d)*(1-u)+(b-d)*(1-v))
 
 
-def controls_for(name, sources):
-    e, n, height = np.asarray(pinned(name, sources)["controls"]).T/10
+def controls_for(name, sources, key="controls"):
+    e, n, height = np.asarray(pinned(name, sources)[key]).T/10
     controls = np.column_stack(local(Transformer.from_crs(2326, 4326, always_xy=True).transform(e+830000, n+810000)))
     # A handful of spot heights are misprints, tens of metres away from every contour around them.
     distance, around = cKDTree(controls).query(controls, k=9)
@@ -221,27 +287,70 @@ def survey():
     # The first grid was drawn with those misprints.
     spoiled = sh.dwithin(sh.multipoints(misprints), sh.points(x[inside], z[inside]), 2*STEP)
     result[inside] = np.where(spoiled, result[inside], retained)
-    south = sh.intersects_xy(island_extension(), x, z)
-    controls, height, _ = controls_for("hong-kong-island-elevation-source", ISLAND_SOURCES)
-    result[south] = LinearNDInterpolator(controls, height, fill_value=0)(x[south], z[south])
+    first = sh.intersects_xy(surveyed(mainland()["metadata"]["bounds_m"]), x, z)
+    for name, sources, inside in (
+            ("hong-kong-island-elevation-source", ISLAND_SOURCES, sh.intersects_xy(island_extension(), x, z)),
+            ("tsuen-wan-district-elevation-source", WEST_SOURCES, sh.intersects_xy(west_frame(), x, z) & ~first)):
+        controls, height, _ = controls_for(name, sources)
+        result[inside] = LinearNDInterpolator(controls, height, fill_value=0)(x[inside], z[inside])
     if result.min() < -40 or result.max() > 1000:
         raise ValueError("Unexpected elevation in the district survey")
     return result
 
 
 @cache
-def streets():
-    """Retained streets, larger buildings and parks from Shek Kip Mei to Sau Mau Ping, which stay on the flat."""
-    area = sh.box(-2500, -7300, 6200, -1300)
-    axes = [LineString([(x, z) for x, _, z in r["points"]]) for name in ("cross-harbour-runtime", "kowloon-area-roads")
+def retained_streets():
+    return [LineString([(x, z, y) for x, y, z in r["points"]]) for name in ("cross-harbour-runtime", "kowloon-area-roads")
             for r in read(name)["roads"]]
+
+
+def settled(area, extra=(), reach=math.inf):
+    """Retained streets, and the larger buildings and parks within reach of them, which stay on the flat."""
+    axes = [*map(sh.force_2d, retained_streets()), *extra]
     parks = [Polygon(p["rings"][0]) for p in read("kowloon-area-public-spaces")["parks"]]
     parks += [Polygon(part[0]) for garden in read("east-kowloon-open-spaces")["gardens"] for part in garden["rings"]]
     axes, lots = (np.array([g for g in group if g.intersects(area)]) for group in (axes, [*buildings().geometries, *parks]))
     # Scattered huts and shrines on the hill are seated on it by the game.
-    beside = sh.STRtree(axes).query(lots, predicate="dwithin", distance=40)[0]
-    settled = np.union1d(beside, np.flatnonzero(sh.area(lots) > 400))
-    return sh.STRtree(np.concatenate((axes, lots[settled])))
+    _, away = sh.STRtree(axes).query_nearest(lots, return_distance=True, all_matches=False)
+    return sh.STRtree(np.concatenate((axes, lots[(away <= 40) | (sh.area(lots) > 400) & (away <= reach)])))
+
+
+@cache
+def streets():
+    """From Shek Kip Mei to Sau Mau Ping."""
+    return settled(sh.box(-2500, -7300, 6200, -1300))
+
+
+@cache
+def west_streets():
+    """From Kwai Chung to Tsing Lung Tau, with the flyovers that the town of Tsuen Wan lacked."""
+    town = sh.box(-7000, -9700, -3800, -6900)
+    decks = [LineString(r[5]) for r in read("tsuen-wan-district-source")["roads"] if r[4] > 0]
+    return settled(sh.box(-14300, -11300, -3000, -6500), [line for line in decks if town.contains(line)], reach=150)
+
+
+def away_from(area, x, z, reach):
+    """The distance from each point to an area, as far as the reach."""
+    near = np.isfinite(cKDTree(sh.get_coordinates(area.boundary.segmentize(8))).query(np.column_stack((x, z)), distance_upper_bound=reach+8)[0])
+    result = np.where(sh.contains_xy(area, x, z), 0., reach)
+    result[near] = np.minimum(reach, sh.distance(sh.points(x[near], z[near]), area))
+    return result
+
+
+def pull(points, weight, stops):
+    """Beside a climb every stretch of it pulls the hills towards its own share, the nearest ones the most."""
+    away, which = cKDTree(stops[:, :2]).query(points, k=min(len(stops), 256), distance_upper_bound=CLIMB_REACH)
+    force = np.maximum(1/np.maximum(away, 1) - 1/CLIMB_REACH, 0)**4
+    total = force.sum(axis=1)
+    beside = total > 0
+    share = (force*np.append(stops[:, 2], 0)[which]).sum(axis=1)[beside]/total[beside]
+    weight[beside] += (share - weight[beside])*feather((CLIMB_REACH-away[beside, 0])/500)
+
+
+def rise(area, points):
+    """How far the land may rise above this water: a low strip along the shore, then a steep slope."""
+    away, _ = cKDTree(sh.get_coordinates(area.boundary.segmentize(8))).query(points, distance_upper_bound=SHORE[0][-1])
+    return np.where(np.isfinite(away), np.interp(away, *SHORE), np.inf)
 
 
 def relief_weight(x, z):
@@ -254,17 +363,12 @@ def relief_weight(x, z):
     weight[near] = np.maximum(weight[near], feather((street-25)/420)*feather((-4650-z[near])/500))
     # West of Shek Kip Mei it rises from the edge of the flat ground, clear of the roads to Kwai Chung.
     west = x < -1300
-    edge = sh.distance(points[west], city_ground())
+    edge = away_from(city_ground(), x[west], z[west], 260)
     flat_edge = feather((-1300-x[west])/600)
     weight[west] += (feather(edge/260) - weight[west])*flat_edge
 
-    # Beside a climb every stretch of it pulls the hills towards its own share, the nearest ones the most.
-    climbs = [LineString(c) for c in CLIMBS]
-    stops = np.vstack([sh.get_coordinates(sh.line_interpolate_point(line, np.arange(0, line.length+20, 20)), include_z=True) for line in climbs])
-    beside = np.flatnonzero(sh.dwithin(points, sh.union_all(climbs), CLIMB_REACH-1))
-    away = np.maximum(cdist(np.column_stack((x, z))[beside], stops[:, :2]), 1)
-    pull = np.maximum(1/away - 1/CLIMB_REACH, 0)**4
-    weight[beside] += ((pull@stops[:, 2])/pull.sum(axis=1) - weight[beside])*feather((CLIMB_REACH-away.min(axis=1))/500)
+    pull(np.column_stack((x, z)), weight, np.vstack([
+        sh.get_coordinates(sh.line_interpolate_point(line, np.arange(0, line.length+20, 20)), include_z=True) for line in map(LineString, CLIMBS)]))
 
     weight[near] *= feather((street-15)/90)
     weight[west] *= 1 - flat_edge*(1-feather(edge/120))
@@ -274,6 +378,80 @@ def relief_weight(x, z):
     weight[flat] = np.maximum(weight[flat], 1e-6)
     weight[(x < NOTCH[0]) & (z > NOTCH[1])] = 0
     return weight
+
+
+def west_ceiling(x, z, street):
+    """The share of the surveyed relief that the flat ground nearby leaves to the land, whatever climbs past it."""
+    share = feather((street-15)/90)
+    # The retained harbour keeps its low shore, and Kwai Chung its flat ground.
+    harbour = polygons(west()["water"]).difference(west_extension())
+    kwai_chung = city_ground().intersection(sh.box(-7000, -10000, *NOTCH[:1], -3200)).difference(
+        Polygon(read("tsuen-wan-district-source")["districts"]["TW"]))
+    for area, start, run in ((harbour, 48, 150), (kwai_chung, 0, 150)):
+        share *= feather((away_from(area, x, z, start+run)-start)/run)
+    return share
+
+
+def west_climbs(present):
+    """Stops along the new roads of the west, each with the share of the surveyed relief that a road can have climbed by then.
+
+    Every road starts as low as the flat streets, the shore and the finished hills beside it, given by their present share.
+    """
+    lines = [(LineString(r[5]), r[4], STEEP_CLIMB if r[1] in STEEP else CLIMB) for r in read("tsuen-wan-district-source")["roads"]]
+    steps = [np.linspace(0, line.length, max(2, math.ceil(line.length/40)+1)) for line, *_ in lines]
+    points = np.vstack([sh.get_coordinates(sh.line_interpolate_point(line, step)) for (line, *_), step in zip(lines, steps)])
+    level, rate = (np.concatenate([np.full(len(step), row[k]) for row, step in zip(lines, steps)]) for k in (1, 2))
+    after = np.delete(np.arange(len(points)), np.cumsum([len(step) for step in steps])-1)
+    # Sections meet where their ends coincide.
+    _, node = np.unique(np.round(points, 1), axis=0, return_inverse=True)
+    target = np.maximum((height_at(points, survey())-8)*.8, 1)
+    _, street = west_streets().query_nearest(sh.points(points), return_distance=True, all_matches=False)
+    fresh = height_at(points, reshaped())
+    limit = target*(height_at(points, present)*(1-fresh) + west_ceiling(*points.T, street)*fresh)
+    limit = np.minimum(limit, rise(sea(), points))
+    lowest = np.full(node.max()+1, np.inf)
+    np.minimum.at(lowest, node[level == 0], limit[level == 0])
+    near, street = sh.STRtree(retained_streets()).query(sh.points(points), predicate="dwithin", distance=3)
+    lowest[node[near]] = [line.interpolate(line.project(sh.Point(points[i]))).z for i, line in zip(near, np.array(retained_streets())[street])]
+    ground = np.flatnonzero(np.isfinite(lowest))
+    # Roads side by side climb together.
+    open_air = np.flatnonzero(level >= 0)
+    beside = open_air[cKDTree(points[open_air]).query_pairs(40, output_type="ndarray")]
+    links = np.vstack((np.column_stack((after, after+1)), beside))
+    slope = np.concatenate((rate[after], np.full(len(beside), BESIDE)))
+    pairs, which = np.unique(np.sort(node[links], axis=1), axis=0, return_inverse=True)
+    cost = np.full(len(pairs), np.inf)
+    np.minimum.at(cost, which, np.hypot(*(points[links[:, 1]]-points[links[:, 0]]).T)*slope)
+    graph = coo_matrix((np.maximum(np.concatenate((cost, lowest[ground])), 1e-3),
+                        np.hstack((pairs.T, (ground, np.full(len(ground), len(lowest)))))), (len(lowest)+1,)*2)
+    climbed = dijkstra(graph.tocsr(), directed=False, indices=len(lowest))[node]
+    used = (level >= 0) & (target > 1)
+    return np.column_stack((points, np.clip(climbed/target, 0, 1)))[used]
+
+
+def west_weight(x, z, present):
+    """The same for Tsuen Wan District, where the hills rise behind the streets on the flat ground."""
+    _, street = west_streets().query_nearest(sh.points(x, z), return_distance=True, all_matches=False)
+    weight = np.maximum.reduce((height_at(np.column_stack((x, z)), present), feather((street-25)/420),
+                                feather(away_from(city_ground(), x, z, 260)/260)))
+    pull(np.column_stack((x, z)), weight, west_climbs(present))
+    return np.minimum(weight, west_ceiling(x, z, street))
+
+
+@cache
+def reshaped():
+    """Where the first terrain ran out towards its notch, the west lets the hills rise. The roads and the reservoir there stay."""
+    x, z = lattice()
+    share = np.zeros_like(x)
+    near = np.flatnonzero((x.ravel() < -2850) & (z.ravel() > -17000) & ((z.ravel() < -3200) | sh.intersects_xy(west_frame(), x, z).ravel()))
+    points = np.column_stack((x.ravel(), z.ravel()))[near]
+    corner = sh.box(-9000, -17000, -2000, -3200)
+    roads = [line for name in ("sha-tin-district-source", "tai-po-source") for line in (LineString(r[5]) for r in read(name)["roads"]) if line.intersects(corner)]
+    lake = next(Polygon(rings[0], rings[1:]) for ident, rings in mainland()["reservoirs"] if ident == SHING_MUN)
+    kept = [*roads, lake, sh.box(NOTCH[0], -9300, -2400, -3200)]
+    _, away = sh.STRtree(kept).query_nearest(sh.points(points), return_distance=True, all_matches=False)
+    share.ravel()[near] = feather((np.minimum(away, -2700-points[:, 0])-150)/450)
+    return share
 
 
 @cache
@@ -292,6 +470,10 @@ def weights():
                         if max(p[2] for p in r["points"]) > 350])
     _, distance = roads.query_nearest(sh.points(x[south], z[south]), return_distance=True, all_matches=False)
     weight[south] = np.maximum(1e-6, feather((distance-56)/530))
+    fresh = reshaped() > 0
+    weight[fresh] += (west_weight(x[fresh], z[fresh], weight) - weight[fresh])*reshaped()[fresh]
+    new = sh.contains_xy(west_extension(), x, z)
+    weight[new] = np.maximum(1e-6, weight[new])
     # Leave out the knolls that the streets cut off from the hills.
     parts, _ = label(weight > 0, np.ones((3, 3)))
     weight[np.isin(parts, np.flatnonzero(np.bincount(parts.ravel()) < 400))] = 0
@@ -304,12 +486,15 @@ def relief():
     x, z = lattice()
     west, north, east, south = mainland()["metadata"]["bounds_m"]
     notch = np.hypot(np.maximum(0, x-NOTCH[0]), np.maximum(0, NOTCH[1]-z))
-    rim = np.minimum.reduce((x-west, east-x, z-north, south-z, notch))
-    rim[sh.intersects_xy(island_extension(), x, z)] = RIM
+    share = feather(np.minimum.reduce((x-west, east-x, z-north, south-z, notch))/RIM)
+    share[sh.intersects_xy(island_extension(), x, z)] = 1
+    corner = np.hypot(np.maximum(0, x-CORNER[0]), np.maximum(0, z-CORNER[1]))
+    west, _, _, south = west_frame().bounds
+    share += (feather(np.minimum.reduce((x-west, east-x, z-north, south-z, corner))/RIM) - share)*reshaped()
     # The hills start just below the city, and elsewhere at the level of the coast.
     city = sh.dwithin(city_ground(), sh.points(x, z), 2*STEP)
     base = np.where(city | (weights() == 0), UNDER_CITY, .04)
-    return base + (np.maximum(.04, (survey()-8)*.8*feather(rim/RIM)) - base)*weights()
+    return base + (np.maximum(.04, (survey()-8)*.8*share) - base)*weights()
 
 
 @cache
@@ -326,11 +511,8 @@ def reservoirs():
 
 
 def bank(area, surface):
-    """The highest land beside this water: a low strip along the shore, then a steep slope."""
-    points = np.column_stack([v.ravel() for v in lattice()])
-    away, _ = cKDTree(sh.get_coordinates(area.boundary.segmentize(8))).query(points, distance_upper_bound=SHORE[0][-1])
-    rise = np.where(np.isfinite(away), np.interp(away, *SHORE), np.inf)
-    return (surface + .04 + rise).reshape(relief().shape)
+    """The highest land beside this water."""
+    return (surface + .04 + rise(area, np.column_stack([v.ravel() for v in lattice()]))).reshape(relief().shape)
 
 
 @cache
@@ -345,6 +527,9 @@ def natural():
         height[rim] = np.maximum(height[rim], surface+.04)
         height[sh.contains_xy(area, x, z)] = surface+.04
     height[sh.contains_xy(sea(), x, z)] = SEA_BED
+    # Beside the quays of Kwai Chung it stays hidden below the ground of the city.
+    quay = np.flatnonzero(sh.contains_xy(channel(), x, z))
+    height.ravel()[quay[sh.dwithin(city_ground(), sh.points(x.ravel()[quay], z.ravel()[quay]), 2*STEP)]] = UNDER_CITY
     return height
 
 

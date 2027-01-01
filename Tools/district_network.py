@@ -96,6 +96,7 @@ class Area:
     flat: bool = False  # a flat city, where roads that the grades cannot part meet on one surface
     keep_clear: frozenset = frozenset()  # retained streets, besides the guided ones, where no new ramp may stand
     closed: frozenset = frozenset()  # retained turns between carriageways that a flyover's ramps cut through
+    limits: dict = field(default_factory=dict)  # speed limits along the sections whose TD records overlap or stray from the road
 
     def around(self):
         """The roads of the game and of the neighbouring districts, without the bores under those."""
@@ -111,9 +112,9 @@ def surveyed_roads(survey):
     return {r[0]: Kept(LineString(r[5]), carriageway(r[3]), r[4], district=True) for r in survey["roads"]}
 
 
-def baked_roads(name):
+def baked_roads(name, source=None):
     """The baked roads of a district at their heights, with TD's levels: an unlined end of a bore is not marked in the table."""
-    levels = {r[0]: r[4] for r in ground.read(name+"-source")["roads"]}
+    levels = {r[0]: r[4] for r in ground.read((source or name)+"-source")["roads"]}
     return {r["id"]: Kept(points_line(r["points"]), r["width"], levels[r["id"]], r["deck"], int(r["one_way"]), True)
             for r in ground.read(name)["roads"]}
 
@@ -1339,7 +1340,7 @@ def compile_network(area, *, waterfront=False, over_cuts=(), approaches=(), defe
         dx, dy, dz = np.diff(vertices[path], axis=0).T
         if (np.abs(dy) > np.hypot(dx, dz)*network.grade[i]*1.105).any():
             raise ValueError(f"Excessive grade at {i}")
-        limits = speed_limits(traffic.lines[i], area.survey["postings"].get(str(i), []))
+        limits = area.limits.get(i) or speed_limits(traffic.lines[i], area.survey["postings"].get(str(i), []))
         afloat = np.isfinite(network.water[path]).mean()
         lined = i in network.bores and network.lining(i, vertices[path, 1], cut if i in area.recessed else network.ground)
         roads.append(dict(id=i, name=name or "ACCESS ROAD", one_way=way == 3, width=network.width[i],
