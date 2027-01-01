@@ -138,11 +138,12 @@ public partial class Main
             if(gap>=best || gap>width/2+1)continue;
             // Distinct adjacent carriageways already have separate profiles. The street
             // under the branch's end may slope well away across the branch's width.
-            // In the older city, only the end of a new side street follows the street.
+            // In the older city, only the end of a new side street in Kowloon or Tsuen Wan follows the street. Ramps on the
+            // island bend and drop so sharply that a twist at their foot lifts a tyre of the bus over the limit.
             var start=new Vector2(a.X,a.Z);var axis=new Vector2(b.X,b.Z)-start;
             bool under=nearEnd && Mathf.Abs((new Vector2(end.X,end.Z)-start).Cross(axis))<axis.Length();
             bool city=index>=_shaTinSurfaceSpans.Count;
-            if(city && (!under || strip.Index<RetainedHarbourRoadCount || Mathf.Abs(ahead.Dot((b-a).Normalized()))>.5f))continue;
+            if(city && (!under || strip.Index<_kowloonDistrictRoadStart || Mathf.Abs(ahead.Dot((b-a).Normalized()))>.5f))continue;
             if(Mathf.Abs(level-p.Y)>(under?.45f:.135f))continue;
             best=gap;half=width/2;height=level;
         }

@@ -1045,6 +1045,7 @@ public partial class Main
         var contacts=wheels.Select(w=>Bus.ToLocal(w.GlobalPosition)).Select(p=>new Vector3(p.X,0,p.Z)).ToArray();
         int ticks=0,misses=0;
         bool previousFloor=true;
+        const float limit=.16f;
         float maxGap=0;
         Vector3 worst=default,shown=default;
         var paving=checkWheels?PavingDistance():null;
@@ -1090,13 +1091,14 @@ public partial class Main
                 float gap=Mathf.Abs(at.Y-height);
                 if(!floor && gap>.03f)throw new Exception($"Airborne at {at}, point {index}, tyre gap {gap:F3} m");
                 if(gap>maxGap){maxGap=gap;worst=at;}
+                if(gap>limit && at.DistanceTo(shown)>5)GD.Print($"ANTILA_WHEEL_GAP: {gap:F3} m at {shown=at}, point {index}, tick {ticks}");
             }
         }
         // Start far along the odometer so the return check still catches a float accumulator, whatever ran before.
         if(checkWheels)Bus.DistanceDriven+=1_000_000;
         await CheckHarbourDrives(signedDrives:paths,checkRide:checkWheels?CheckWheels:null,driverFor:paving==null?null:
             (path,lane)=>new(path,contacts,VehicleProfile.Bus,paving,lane));
-        if(misses>0 || maxGap>.16f)throw new Exception($"Found {misses} unsupported wheels, maximum gap {maxGap:F3} m at {worst}");
+        if(misses>0 || maxGap>limit)throw new Exception($"Found {misses} unsupported wheels, maximum gap {maxGap:F3} m at {worst}");
         if(checkWheels)GD.Print($"ANTILA_DISTRICT_RIDE_OK: {ticks} physics ticks, {ticks*contacts.Length} wheel probes, maximum gap {maxGap:F3} m at {worst}");
         GD.Print($"ANTILA_DISTRICT_DRIVES_OK: complete circuits={circuits}, one-way runs={paths.Count-circuits}");
     }
