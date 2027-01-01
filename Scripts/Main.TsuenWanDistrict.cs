@@ -8,6 +8,8 @@ public partial class Main
     // Tsuen Wan District with Ma Wan, north-east Lantau and the hills of Tsing Yi, and the town's roads, which are
     // fitted into the flat city. The town comes last: its table holds the guided drives of both. See docs/TSUEN_WAN_DISTRICT.md.
     private const string TsuenWanHills="tsuen-wan-district",TsuenWanTown="tsuen-wan-town";
+    // Where their roads start among the harbour roads. They come last.
+    private int _tsuenWanRoadStart;
 
     // The road data names these tubes after their highway.
     private static readonly Dictionary<string,(string Chinese,string English)> TunnelNames=new(StringComparer.Ordinal)
