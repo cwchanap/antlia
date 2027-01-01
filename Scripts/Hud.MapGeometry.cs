@@ -224,6 +224,40 @@ public partial class Hud
         return new(rendered.ToArray(),sourceSegments,visibleSegments,renderedSegments,maxErrorPixels);
     }
 
+    // The nine cells of a stroke as triangles: its ink and a soft edge on every side. The corners fade from the ink outwards.
+    private static readonly int[] StrokeTriangles=Enumerable.Range(0,9).SelectMany(cell=>
+    {
+        int row=cell/3,side=cell%3,at=row*4+side;
+        return row+side==2?new[]{at,at+1,at+4,at+1,at+5,at+4}:new[]{at,at+1,at+5,at,at+5,at+4};
+    }).ToArray();
+
+    // All strokes of one color as one polygon, which goes with the canvas. DrawMultiline looks the same, but takes
+    // 18 canvas instances for each stroke, and the renderer keeps room for them in its three buffers for good.
+    private static void DrawMapStrokes(CanvasItem canvas,Vector2[] ends,Color ink,float width)
+    {
+        if(ends.Length<2)return;
+        float soft=1.25f*Mathf.Min(1,width); // the edge of Godot's own soft lines
+        var clear=new Color(ink,0);
+        var points=new Vector2[ends.Length*8];var colors=new Color[points.Length];var triangles=new int[ends.Length/2*StrokeTriangles.Length];
+        Span<Vector2> rows=stackalloc Vector2[4],sides=stackalloc Vector2[4];
+        int point=0,corner=0;
+        for(int i=0;i<ends.Length;i+=2)
+        {
+            var along=(ends[i+1]-ends[i]).Normalized();var across=along.Orthogonal();
+            (rows[0],rows[1],rows[2],rows[3])=(ends[i]-along*soft,ends[i],ends[i+1],ends[i+1]+along*soft);
+            (sides[2],sides[3])=(across*(width/2),across*(width/2+soft));
+            (sides[0],sides[1])=(-sides[3],-sides[2]);
+            foreach(int index in StrokeTriangles)triangles[corner++]=point+index;
+            for(int k=0;k<16;k++,point++)
+            {
+                int row=k/4,side=k%4;
+                points[point]=rows[row]+sides[side];
+                colors[point]=row is 1 or 2 && side is 1 or 2?ink:clear;
+            }
+        }
+        RenderingServer.CanvasItemAddTriangleArray(canvas.GetCanvasItem(),triangles,points,colors);
+    }
+
     private static int[] SimplifyMapLine(Vector2[] points,float tolerance)
     {
         if(points.Length<=2)return Enumerable.Range(0,points.Length).ToArray();

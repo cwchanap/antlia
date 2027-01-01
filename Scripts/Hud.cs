@@ -256,8 +256,7 @@ public partial class Hud : Control
             var pixels=(Vector2)viewport.Size/area.Size;
             canvas.DrawSetTransform(-area.Position*pixels,0,pixels);
             var batches=BuildMapViewGeometry(expanded,viewport.Size);
-            for(int i=0;i<batches.Length;i++)if(batches[i].Points.Length>1)
-                canvas.DrawMultiline(batches[i].Points,colors[i],widths[i],true);
+            for(int i=0;i<batches.Length;i++)DrawMapStrokes(canvas,batches[i].Points,colors[i],widths[i]);
             var (origin,scale)=MapTransform(expanded);
             DrawMapBridgeMarks(canvas,(origin-area.Position)*pixels,scale*pixels,viewport.Size,
                 Mathf.Min(pixels.X,pixels.Y),colors[2]);
