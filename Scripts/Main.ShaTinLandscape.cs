@@ -294,20 +294,26 @@ public partial class Main
         return false;
     }
 
+    // Every surveyed bank of the districts, without the edges where the survey stops.
+    private const int DistrictShoreEdges=38675;
+
     private async Task CheckDistrictWater(PhysicsDirectSpaceState3D space)
     {
-        if(DistrictMapCoast().Sum(line=>line.Length-1)!=34227)
-            throw new InvalidOperationException("The map coast needs all 34227 shoreline edges");
+        if(DistrictMapCoast().Sum(line=>line.Length-1)!=DistrictShoreEdges)
+            throw new InvalidOperationException($"The map coast needs all {DistrictShoreEdges} shoreline edges");
         var levels=new Dictionary<string,float> {["TidalWater"]=.025f,["Reservoir1100143493"]=147.32f,["Reservoir1101480801"]=43.2f,
             ["Reservoir1103515611"]=67.2f,["Reservoir1103515610"]=45.34f,["Reservoir1103515607"]=153.19f,
             ["Reservoir1106587836"]=73.78f,["Reservoir1106587835"]=6.4f,["Reservoir1105977639"]=1.17f,["Reservoir1108150963"]=75.42f,
             ["Reservoir1104519715"]=131.03f,["Reservoir1104519716"]=83.2f,["Reservoir1104519720"]=59.2f,
             ["Reservoir1104519707"]=116.8f,["Reservoir1104519712"]=24.11f,["Reservoir1104519709"]=117.06f,
-            ["Reservoir1104519711"]=43.45f};
+            ["Reservoir1104519711"]=43.45f,
+            ["WesternWater"]=-2,["Reservoir1104454153"]=43.2f,["Reservoir1104401630"]=26.58f,["Reservoir1105977642"]=124.89f};
         if(_shaTinWater.Length!=levels.Count || _shaTinWater.Any(body=>!levels.TryGetValue(body.Name,out float level) ||
-            Mathf.Abs(body.Surface-level)>.001f || body.IsReservoir!=(body.Name!="TidalWater")))
+            Mathf.Abs(body.Surface-level)>.001f || body.IsReservoir!=body.Name.StartsWith("Reservoir",StringComparison.Ordinal)))
             throw new InvalidOperationException("Unexpected water bodies or levels");
         var roads=DistrictRoadClearance();
+        // A road lowers whole cells of the ground beside it, which can end at a shore some way off.
+        var natural=DistrictRoadClearance(72);
         using var ray=new PhysicsRayQueryParameters3D {CollisionMask=1};
         (Vector3 At,string Name) Cast(Vector3 from,Vector3 to)
         {
@@ -343,9 +349,13 @@ public partial class Main
                 // Slivers, necks, and the ground that roads cut and fill, have no bank of their own to probe.
                 bool OnShore(Vector2 at)=>_shaTinWaterCells.TryGetValue(_builtGround.Cell(at),out var near) && near.Shores.Any(e=>
                     at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,e.From,e.To))<.2f);
-                if(!ShaTinWaterAt(wet) || ShaTinWaterAt(dry) || OnShore(wet) || OnShore(dry) || !roads(middle))continue;
+                // The quays of the older flat ground are its own.
+                if(!ShaTinWaterAt(wet) || ShaTinWaterAt(dry) || OnShore(wet) || OnShore(dry) || !roads(middle) ||
+                    !DistrictGroundAt(dry))continue;
                 float ground=ShaTinGroundHeight(dry);
-                if(ground<body.Surface)throw new InvalidOperationException($"{body.Name} stands above the ground beside it at {At(dry,ground)}");
+                if(ground<body.Surface && !natural(middle))continue;
+                // At the rim of the map and below the flat city's own ground it lies a little lower.
+                if(ground<body.Surface+DistrictUnderCity-.05f)throw new InvalidOperationException($"{body.Name} stands above the ground beside it at {At(dry,ground)}");
                 var bed=Cast(At(wet,body.Surface+.3f),At(wet,body.Bed-1));
                 var shore=Cast(At(dry,ground+.1f),At(dry,ground-.1f));
                 var wall=Cast(At(wet,body.Surface-.3f),At(dry,body.Surface-.3f));
@@ -371,8 +381,9 @@ public partial class Main
                 cuts++;
             }
         }
-        // The bed holds a vehicle, in the river channel and in a reservoir.
-        foreach(var (at,name) in new[]{(new Vector2(513,-9360),"TidalWater"),(new Vector2(-2691,-9918),"Reservoir1100143493")})
+        // The bed holds a vehicle, in the river channel, in a reservoir and off Ma Wan.
+        foreach(var (at,name) in new[]{(new Vector2(513,-9360),"TidalWater"),(new Vector2(-2691,-9918),"Reservoir1100143493"),
+            (new Vector2(-11300,-7000),"WesternWater")})
         {
             float bed=_shaTinWater.Single(body=>body.Name==name).Bed;
             Bus.ResetAt(At(at,bed+.2f),Mathf.Pi/2);
@@ -382,7 +393,7 @@ public partial class Main
                 throw new InvalidOperationException($"The bed of {name} does not hold the bus at {Bus.Position}");
         }
         Bus.AutomaticTest=false;Bus.TestBrake=0;Bus.SetPaused(true);
-        GD.Print($"ANTILA_DISTRICT_WATER_OK: 34227 shoreline edges, {levels.Count} levels, {banks} banks, {cuts} open-water cuts, two beds hold the bus");
+        GD.Print($"ANTILA_DISTRICT_WATER_OK: {DistrictShoreEdges} shoreline edges, {levels.Count} levels, {banks} banks, {cuts} open-water cuts, three beds hold the bus");
     }
 
     private void BuildShaTinLandscape()

@@ -16,6 +16,7 @@ from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
 from shapely.geometry import LineString
+from shapely.ops import substring
 
 import district_ground as ground
 from import_map import local
@@ -77,7 +78,7 @@ class Area:
     start: int
     drives: tuple = ()  # signed sections that each guided circuit passes, out and back
     beyond: dict = field(default_factory=dict)  # roads of the districts baked later, with flat lines
-    underpasses: tuple = ()  # those of them that dive in the open below the streets of this one
+    underpasses: tuple = ()  # roads of the other districts that dive in the open below the streets of this one
     exits: tuple = ()  # the ends of other roads left out of the game, where a drive may still come and go
     loose: int = 0  # reviewed stubs, private roads and map limits that have no legal round trip
     lanes: frozenset = frozenset()  # streets too narrow and steep for buses
@@ -1160,11 +1161,12 @@ def with_crossing(points, y):
     return out
 
 
-def bridges(roads, crossings, later):
-    """Mark the spans of a surface road, by their first and last points, that cross an open road below, also one of a later district."""
+def bridges(roads, crossings, others):
+    """Mark the spans of a surface road, by their first and last points, that cross an open road below, also one of another district."""
     index = {road["id"]: road for road in roads}
-    lanes = index | {i: dict(points=[[x, 0, z] for x, z in road.line.coords], width=road.width) for i, road in later.items()}
-    crossings = crossings + [(road["id"], i, x, z) for i, lane in later.items() for road in roads
+    lanes = index | {i: dict(points=[[x, 0, z] for x, z, *_ in road.line.coords], width=road.width) for i, road in others.items()}
+    named = {tuple(row[:2]) for row in crossings}
+    crossings = crossings + [(road["id"], i, x, z) for i, lane in others.items() for road in roads if (road["id"], i) not in named
                              for x, z in sh.get_coordinates(points_line(road["points"]).intersection(lane.line))]
     for upper, lower, x, z in crossings:
         top, base = index.get(upper), lanes.get(lower)
@@ -1193,7 +1195,7 @@ def below_lids(line):
         yield LineString([(a[0], a[2]), (b[0], b[2])])
 
 
-def city_cuts(roads, kept, flat=False, *, waterfront=False, over_cuts=()):
+def city_cuts(roads, kept, flat=False, *, waterfront=False, over_cuts=(), onward=()):
     """Openings to cut from the flat city ground, where a road or the lining of a bore passes through it.
 
     Each is an outline, then the islands of ground in it. Returns them with the retaining walls along
@@ -1281,9 +1283,10 @@ def city_cuts(roads, kept, flat=False, *, waterfront=False, over_cuts=()):
     near = sh.union_all(cuts).buffer(20)
     lines = [(points_line(r["points"]), r["width"], True) for r in roads if r["id"] not in over_cuts]
     lines += [(k.line, k.width, k.district) for k in kept.values()]
-    streets = [span.buffer(width/2-.05, cap_style="flat") for line, width, decked in lines if line.intersects(near)
-               for a, b in pairwise(line.coords) if min(a[2], b[2]) < 1.5 and (span := LineString([a[:2], b[:2]])).intersects(near)
-               and not (decked and bridged(a, b))]
+    low = [(span, width/2, decked and bridged(a, b)) for line, width, decked in lines if line.intersects(near)
+           for a, b in pairwise(line.coords) if min(a[2], b[2]) < 1.5 and (span := LineString([a[:2], b[:2]])).intersects(near)]
+    streets = [span.buffer(half-.05, cap_style="flat") for span, half, over in low if not over]
+    streets += onward
 
     rim = sh.union_all(cuts).boundary
     edge = rim.difference(sh.union_all(streets).buffer(.01))
@@ -1304,17 +1307,18 @@ def city_cuts(roads, kept, flat=False, *, waterfront=False, over_cuts=()):
         edge = sh.union_all([edge, *guards]).intersection(opened)
     edge = sh.line_merge(edge)
     parts, flush = sh.get_parts(edge), []
-    if over_cuts:
-        # Low decks cross the opening without joining the street in the cut.
-        # Keep the retaining wall underneath, but stop the parapet before it reaches the deck.
-        decks = sh.union_all([points_line(r["points"]).buffer(r["width"]/2+2)
-                              for r in roads if r["id"] in over_cuts])
+    # Low decks cross the opening without joining the street in the cut.
+    # Keep the retaining wall underneath, but stop the parapet before it reaches the deck.
+    decks = [points_line(r["points"]).buffer(r["width"]/2+2) for r in roads if r["id"] in over_cuts]
+    decks += [span.buffer(half+.2, cap_style="flat") for span, half, over in low if over]
+    if decks:
+        decks = sh.union_all(decks)
         above = sh.get_parts(sh.line_merge(edge.difference(decks)))
         under = sh.get_parts(sh.line_merge(edge.intersection(decks)))
         parts = np.concatenate((above, under))
     for k, wall in enumerate(parts):
         if wall.length > .5:
-            if over_cuts and k >= len(above):
+            if decks and k >= len(above):
                 flush.append(len(walls))
             xz = sh.get_coordinates(sh.segmentize(wall, 8))
             walls.append(np.round(np.column_stack((xz, depth(xz)-(1 if waterfront else .5))), 2).tolist())
@@ -1366,12 +1370,18 @@ def compile_network(area, *, waterfront=False, over_cuts=(), approaches=(), defe
         if lined:
             roads[-1] |= dict(zh=chinese, covered=lined)
     verge_masks(roads, area.around(), area.flat)
-    bridges(roads, crossings, {i: area.beyond[i] for i in area.underpasses})
+    others = area.kept | area.beyond
+    bridges(roads, crossings, {i: others[i] for i in area.underpasses})
     # A few of the original city's flat streets now descend into the same openings.
     ramps = [dict(id=i, width=area.kept[i].width, points=[[x, y, z] for x, z, y in area.kept[i].line.coords])
              for i in approaches]
+    # Where a road goes on in a district baked later, so does its cut: no wall closes its end.
+    ends = sh.MultiPoint([road["points"][k][::2] for road in roads for k in (0, -1)])
+    onward = [sh.force_2d(substring(line, 0, 20)).buffer(road.width/2-.05, cap_style="flat")
+              for road in area.beyond.values() for line in (road.line, road.line.reverse())
+              if ends.distance(sh.Point(line.coords[0][:2])) < JOIN_TOLERANCE]
     local = [r for r in roads if r["id"] not in defer_cuts]
-    openings, walls, lids, flush = city_cuts(local + ramps, area.kept, area.flat, waterfront=waterfront, over_cuts=over_cuts)
+    openings, walls, lids, flush = city_cuts(local + ramps, area.kept, area.flat, waterfront=waterfront, over_cuts=over_cuts, onward=onward)
     table = dict(roads=roads, crossings=crossings, drives=traffic.circuits(), openings=openings, walls=walls)
     if area.flat:
         table["lids"] = lids

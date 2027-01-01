@@ -88,6 +88,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--hong-kong-island-check") || args.Contains("--hong-kong-island-drives");
         SelfTest |= args.Contains("--sai-kung-check") || args.Contains("--sai-kung-drives");
         SelfTest |= args.Contains("--tai-po-check") || args.Contains("--tai-po-drives");
+        SelfTest |= args.Contains("--tsuen-wan-district-check") || args.Contains("--tsuen-wan-district-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
         SelfTest |= args.Contains("--kowloon-districts-check");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
@@ -1079,7 +1080,7 @@ public partial class Main : Node3D
             void Check(bool ok,string message) { if(!ok)throw new Exception(message); }
             if(OS.GetCmdlineUserArgs().Contains("--map-buffer-check")){Hud.CheckMapGeometry();await CheckMapBufferBudget();QuitGame();return;}
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            // CI runs --self-test as six shards. The full run calls the same blocks; core is the rest of the cascade.
+            // CI runs --self-test as eight shards. The full run calls the same blocks; core is the rest of the cascade.
             string? shard=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--shard="))?[8..];
             async System.Threading.Tasks.Task CheckShaTinSuite()
             {
@@ -1107,6 +1108,12 @@ public partial class Main : Node3D
                 CheckTaiPo();
                 await CheckDistrictDrives(DistrictDrives.TaiPo);
             }
+            async System.Threading.Tasks.Task CheckTsuenWanSuite()
+            {
+                CheckTsuenWanDistrict();
+                await CheckShaTinBuildingSeats(west:true);
+                await CheckDistrictDrives(DistrictDrives.TsuenWan);
+            }
             if(shard is not (null or "core"))
             {
                 await (shard switch
@@ -1116,6 +1123,7 @@ public partial class Main : Node3D
                     "tko"=>CheckSaiKungSuite(DistrictDrives.TseungKwanO),
                     "saikung"=>CheckSaiKungSuite(DistrictDrives.SaiKungCountry),
                     "island"=>CheckIslandSuite(),
+                    "tsuenwan"=>CheckTsuenWanSuite(),
                     _=>CheckTaiPoSuite()
                 });
                 GD.Print("ANTILA_SELF_TEST_SHARD_OK: "+shard);
@@ -1131,6 +1139,8 @@ public partial class Main : Node3D
             }
             if(OS.GetCmdlineUserArgs().Contains("--hong-kong-island-check")){await CheckIslandSuite();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--hong-kong-island-drives")){await CheckDistrictDrives(DistrictDrives.Island);QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--tsuen-wan-district-check")){await CheckTsuenWanSuite();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--tsuen-wan-district-drives")){await CheckDistrictDrives(DistrictDrives.TsuenWan);QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check") || OS.GetCmdlineUserArgs().Contains("--sai-kung-drives"))
             {
                 if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check"))CheckSaiKung();
@@ -1279,6 +1289,7 @@ public partial class Main : Node3D
                     await CheckSaiKungSuite(DistrictDrives.SaiKung);
                     await CheckTaiPoSuite();
                     await CheckIslandSuite();
+                    await CheckTsuenWanSuite();
                 }
             }
             await CheckRoutes();

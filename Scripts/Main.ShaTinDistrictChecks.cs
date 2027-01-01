@@ -26,7 +26,7 @@ public partial class Main
         CheckDistrictSize("sha-tin-district",2999,296);
         if(!_estateRoofs.TryGetValue(305948,out float roof) || roof!=42)
             throw new Exception("The Wai must retain its upper podium roof at 42 m");
-        if(DistrictMapCoast().Sum(line=>line.Length-1)!=34227)
+        if(DistrictMapCoast().Sum(line=>line.Length-1)!=DistrictShoreEdges)
             throw new Exception("The GPS shoreline must follow every surveyed bank and omit the clipping edges");
         // The district meets the Lion Rock and Sun Tin Wai roads, and the Kowloon roads kept from before.
         CheckDistrictBores();
@@ -41,6 +41,20 @@ public partial class Main
         GD.Print("ANTILA_DISTRICT_NETWORK_OK: retained joins, support, grade, street names and 30/50/70/80/100 km/h postings");
     }
 
+    // Each of these places has this water, with nothing between its surface and its bed.
+    private void CheckWaterAt(string name,params Vector2[] spots)
+    {
+        var water=GetNode<MeshInstance3D>(name).Mesh.GetFaces();
+        float level=_shaTinWater.Single(body=>body.Name==name).Surface;
+        foreach(var at in spots)
+        {
+            using var ray=PhysicsRayQueryParameters3D.Create(new(at.X,level+2,at.Y),new(at.X,level-ShaTinWaterDepth-1,at.Y),1);
+            using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            if(!ShaTinWaterCovers(water,at) || hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.Name!=name+"Bed")
+                throw new Exception($"Missing {name} water or bed at {at}");
+        }
+    }
+
     private void CheckSaiKung()
     {
         CheckDistrictSize("sai-kung",2130,89);
@@ -49,13 +63,8 @@ public partial class Main
             new[]{6048f,6400,7168}.Any(x=>Mathf.Abs(ShaTinGroundHeight(new(x,-7200))-ShaTinGroundHeight(new(x,-7168)))>30))
             throw new Exception("Cliff in the ground east of Tate's Cairn");
         // The district's ground runs on over the former northern and eastern edges of the drawn terrain.
-        foreach(var at in new[]{new Vector2(10750,-7168),new(14500,-7168),new(18000,-7168),new(12288,-12500),new(12288,-8500),new(12288,-500)})
-        {
-            var across=at.X==12288?new Vector2(32,0):new Vector2(0,32);
-            if(Mathf.Abs(ShaTinGroundHeight(at-across)-ShaTinGroundHeight(at))>30)
-                throw new Exception($"Cliff in the ground at the former terrain edge {at}");
-            CheckDistrictGroundContinues(at);
-        }
+        CheckFormerEdge(new(0,32),new(10750,-7168),new(14500,-7168),new(18000,-7168));
+        CheckFormerEdge(new(32,0),new(12288,-12500),new(12288,-8500),new(12288,-500));
         var space=GetWorld3D().DirectSpaceState;
         using(var survey=new RoadSurvey(this))
         {
@@ -133,20 +142,8 @@ public partial class Main
             }
         }
         // Junk Bay, Port Shelter off Sai Kung Town, and High Island Reservoir behind its dams.
-        foreach(var (name,spots) in new[]{
-            ("TidalWater",new[]{new Vector2(9300,195),new(9080,455),new(9420,35),new(11000,-9600),new(11500,-9300)}),
-            ("Reservoir1101480801",new[]{new Vector2(17500,-9300),new(18000,-9000),new(19000,-8500)})})
-        {
-            var water=GetNode<MeshInstance3D>(name).Mesh.GetFaces();
-            float level=_shaTinWater.Single(body=>body.Name==name).Surface;
-            foreach(var at in spots)
-            {
-                using var ray=PhysicsRayQueryParameters3D.Create(new(at.X,level+2,at.Y),new(at.X,level-ShaTinWaterDepth-1,at.Y),1);
-                using var hit=space.IntersectRay(ray);
-                if(!ShaTinWaterCovers(water,at) || hit.Count==0 || (hit["collider"].AsGodotObject() as Node)?.Name!=name+"Bed")
-                    throw new Exception($"Missing {name} water or bed at {at}");
-            }
-        }
+        CheckWaterAt("TidalWater",new(9300,195),new(9080,455),new(9420,35),new(11000,-9600),new(11500,-9300));
+        CheckWaterAt("Reservoir1101480801",new(17500,-9300),new(18000,-9000),new(19000,-8500));
         // 80 km/h is the highest posting in the district. -TD_ rows read a two-way road against its stored direction.
         CheckSignedCabPostings(new (string,float,int)[]{
             ("TD_100649",64,50),("TD_100300",45,50),("TD_101759",40,70),
@@ -169,13 +166,8 @@ public partial class Main
     {
         CheckDistrictSize("tai-po",1711,73);
         // The hills run on over the former northern and western edges of the drawn terrain.
-        foreach(var at in new[]{new Vector2(2496,-17664),new(5696,-17664),new(13696,-17664),new(20096,-17664),new(-3904,-17152),new(-3904,-14080)})
-        {
-            var across=at.X==-3904?new Vector2(32,0):new Vector2(0,32);
-            if(Mathf.Abs(ShaTinGroundHeight(at-across)-ShaTinGroundHeight(at))>30)
-                throw new Exception($"Cliff in the ground at the former terrain edge {at}");
-            CheckDistrictGroundContinues(at);
-        }
+        CheckFormerEdge(new(0,32),new(2496,-17664),new(5696,-17664),new(13696,-17664),new(20096,-17664));
+        CheckFormerEdge(new(32,0),new(-3904,-17152),new(-3904,-14080));
         CheckDistrictRoads("tai-po",new[]{(DistrictEnds("sha-tin-district"),14),(DistrictEnds("sai-kung"),26)},186835);
         CheckSignedCabPostings(new (string,float,int)[]{
             ("TD_58490",500,100),("TD_59714",400,100),("TD_58919",300,70),("TD_58780",200,70),
@@ -450,8 +442,9 @@ public partial class Main
                 {
                     var from=new Vector3(middle.X,y,middle.Z);
                     var (name,at)=Hit(from+side,from-side);
-                    // The edge of a sunk road, or the shore wall, can stand just behind a retaining wall.
-                    if(name.StartsWith("DistrictStructure_",StringComparison.Ordinal) || name.StartsWith("KowloonSeawall/",StringComparison.Ordinal))
+                    // The edge of a sunk road, the shore wall or the corner of a street over the cut can stand just beside a retaining wall.
+                    if(name.StartsWith("DistrictStructure_",StringComparison.Ordinal) || name.StartsWith("KowloonSeawall/",StringComparison.Ordinal) ||
+                       name.StartsWith("DistrictLid_",StringComparison.Ordinal))
                         (name,at)=Hit(at-side.Normalized()*.01f,from-side);
                     // An older underpass wall may stand in front of a new one.
                     if(!name.StartsWith("DistrictWall_",StringComparison.Ordinal) && !name.StartsWith("TrenchWall",StringComparison.Ordinal))
@@ -520,7 +513,8 @@ public partial class Main
             // on its way into a cut lies up to 3.5 cm below the ground there, and the bus rides on the ground.
             if(hit.Count>0 && hit["collider"].AsGodotObject() is CollisionObject3D ground &&
                 (ground.CollisionLayer&BusController.GroundSurface)!=0 &&
-                hit["position"].AsVector3().Y-at.Y is var lift && lift>-.005f && lift<(flatCity?.04f:.005f))
+                hit["position"].AsVector3().Y-at.Y is var lift && lift>-.005f &&
+                lift<(flatCity || !DistrictGroundAt(new(at.X,at.Z))?.04f:.005f))
             {
                 hit.Dispose();
                 ray.Exclude=new Godot.Collections.Array<Rid>{ground.GetRid()};
@@ -588,8 +582,8 @@ public partial class Main
                     }
                 }
                 // Nothing may stand between the edge lines: look along all of these, and once from one side to the other.
-                // In the flat city the boundary walls and ramps of the older roads still do.
-                if(flatCity)continue;
+                // In Kowloon the boundary walls and ramps of the older roads still do.
+                if(area==KowloonDistricts)continue;
                 foreach(var (from,to) in Enumerable.Range(0,across+1).Select(n=>(Lane(i-1,n),Lane(i,n))).Append((Middle(0),Middle(across))))
                 {
                     ray.From=from+Vector3.Up*.5f;ray.To=to+Vector3.Up*.5f;
@@ -803,7 +797,7 @@ public partial class Main
         GD.Print($"ANTILA_DISTRICT_PAVING_MAP_OK: {triangles} triangles");
     }
 
-    [Flags] private enum DistrictDrives {ShaTin=1,TseungKwanO=2,SaiKungCountry=4,TaiPo=8,Island=16,SaiKung=TseungKwanO|SaiKungCountry}
+    [Flags] private enum DistrictDrives {ShaTin=1,TseungKwanO=2,SaiKungCountry=4,TaiPo=8,Island=16,TsuenWan=32,SaiKung=TseungKwanO|SaiKungCountry}
 
     private static DistrictDrives DrivesOf(int route)=>route switch
     {
@@ -811,7 +805,8 @@ public partial class Main
         <SaiKungTownIndex=>DistrictDrives.TseungKwanO,
         <TaiPoMarketIndex=>DistrictDrives.SaiKungCountry,
         <KennedyTownIndex=>DistrictDrives.TaiPo,
-        _=>DistrictDrives.Island
+        <RouteTwiskIndex=>DistrictDrives.Island,
+        _=>DistrictDrives.TsuenWan
     };
 
     private async Task CheckDistrictDrives(DistrictDrives districts)
@@ -858,6 +853,8 @@ public partial class Main
         {
             if(filter==null || filter=="--circuit="+circuit)paths.Add(name,(sources,-1,null));
         }
+        if(districts.HasFlag(DistrictDrives.TsuenWan))
+            foreach(var (circuit,name,roads) in TsuenWanDrives)Run(circuit,name,roads.Select(DistrictId).ToArray());
         if(districts.HasFlag(DistrictDrives.Island))
         {
             // Cross the former map edge in both directions, on the west and east and up Garden Road.

@@ -108,7 +108,8 @@ def area():
     lai_cheung = next(row[5] for row in source["roads"] if row[0] == 105509)
     shifted = {105509: alignment(lai_cheung, 0, -5, 16, 64, 108)}
     return network.Area(source, kept() | landing, alignments=shifted, start=0, exits=tuple(p for ends in source["beyond"] for p in ends), loose=90, widths=NARROWED, flush=FLUSH,
-                        adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()), closed=CLOSED)
+                        adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()), closed=CLOSED,
+                        underpasses=(106784, 106785))  # the open mouth of the Western Harbour Crossing
 
 
 def ease_lin_cheung_ramp(roads):
@@ -144,11 +145,6 @@ def main():
     # The game holds the authored harbour and Nathan Road sections under other ids, so a crossing cannot name them.
     unnamed = set(authored_city_roads()) | set(nathan_roads())
     table["crossings"] = [row for row in table["crossings"] if not unnamed & set(row[:2])]
-    # The access road crosses the open ends of both Western Harbour tubes.
-    # Their portal spans are in the island table, outside this bake.
-    portals = {106784, 106785}
-    tubes = [r for r in ground.read("hong-kong-island")["roads"] if r["id"] in portals]
-    network.bridges(table["roads"] + tubes, [c for c in table["crossings"] if c[1] in portals])
     # The legal turns and speed records that only the importer needs stay out of the tables.
     outlines = [Polygon(ring) for ring in district.survey["districts"].values()]
     landscape = ground.pinned("kowloon-districts-landscape-source", SOURCES)
