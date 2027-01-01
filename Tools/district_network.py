@@ -120,7 +120,7 @@ def surveyed_roads(survey):
 def baked_roads(name, source=None):
     """The baked roads of a district at their heights, with TD's levels: an unlined end of a bore is not marked in the table."""
     levels = {r[0]: r[4] for r in ground.read((source or name)+"-source")["roads"]}
-    return {r["id"]: Kept(points_line(r["points"]), r["width"], levels[r["id"]], r["deck"], int(r["one_way"]), True)
+    return {r["id"]: Kept(points_line(r["points"]), r["width"], levels.get(r["id"], 0), r["deck"], int(r["one_way"]), True)
             for r in ground.read(name)["roads"]}
 
 

@@ -1,6 +1,6 @@
 # Hong Kong Island
 
-Open **Start → Free drive** and choose **Kennedy Town**, **North Point**, **Aberdeen** or **Stanley** on the bottom row. Choose any of the four vehicles and press **Enter**. For a first run, try **Alt+Shift+1** along the western shoreline. On a Mac, use Option in place of Alt.
+Open **Start → Free drive** and choose **Kennedy Town**, **North Point**, **Aberdeen** or **Stanley** in the second row from the bottom. Choose any of the four vehicles and press **Enter**. For a first run, try **Alt+Shift+1** along the western shoreline. On a Mac, use Option in place of Alt.
 
 Three crossings connect Kowloon to Hong Kong Island. Take the Western Harbour Crossing between Yau Ma Tei and Sai Ying Pun, the Cross-Harbour Tunnel between Hung Hom and Causeway Bay, or the Eastern Harbour Crossing between Lam Tin and Quarry Bay. The Central–Wan Chai Bypass connects Central to North Point, with ramps to Wan Chai and Tin Hau. The six scheduled bus services keep their existing routes and stops.
 
@@ -12,6 +12,8 @@ Use a shortcut from the Free drive screen or while stopped. **M** opens the loca
 | --- | --- | --- |
 | Free drive at Kennedy Town | [Selector](hong-kong-island-picker/picker.html) | [1440 × 900](hong-kong-island-picker/picker.png) |
 | Regional overview with Alt+Shift+1 active | [Overview](hong-kong-island-picker/overview.html) | [1440 × 900](hong-kong-island-picker/overview.png) |
+
+Both screens have since gained [Tsuen Wan District](TSUEN_WAN_DISTRICT.md), which keeps the mockups of the current layout.
 
 | Key | Start | Turnaround | Along the way | Round trip |
 | --- | --- | --- | --- | ---: |
@@ -150,7 +152,7 @@ On 33 nearly level turning circles, the game joins the one-way sections into a r
 
 ## Rebuild
 
-Use a Python environment with the [geodata dependencies](../Tools/requirements-geodata.txt). For a full offline rebuild, follow the [district order](SHA_TIN_DISTRICT.md#rebuild). The island importer writes [roads and guides](../Data/hong-kong-island.json) and [scenery](../Data/hong-kong-island-scenery.json). The terrain importer reads all three district road packages.
+Use a Python environment with the [geodata dependencies](../Tools/requirements-geodata.txt). For a full offline rebuild, follow the [district order](SHA_TIN_DISTRICT.md#rebuild). The island importer writes [roads and guides](../Data/hong-kong-island.json) and [scenery](../Data/hong-kong-island-scenery.json). The terrain importer reads every district road package.
 
 ```sh
 python Tools/import_hong_kong_island.py --check
@@ -177,11 +179,11 @@ Pass these user arguments to Godot 4.6.2 .NET. For example, run `./run.command -
 | `--hong-kong-island-check --circuit=kennedy-lower` | Drive the lower approaches. The network check measures the step across 10 cm of pavement at eight points. It allows 2 cm at the lower Kennedy Road turn, 2.5 cm at the Robinson Road access and 1 cm at the other six points. Use `garden` for the Garden Road flyover or `aberdeen` for Wong Chuk Hang Road. |
 | `--hong-kong-island-drives --circuit=central` | Drive both westbound exits on Connaught Road Central. Use `admiralty` for the upper and lower approaches to the fork or `fleming` for both directions over the flyover. |
 | `--hong-kong-island-drives --circuit=western` | Drive the Lin Cheung Road ramp, the Hoi Po Road merge and the Jordan Road underpass. Cross the harbour in both directions. Use `eastern` for the other new crossing, `bypass` for the Central–Wan Chai Bypass and `ramps` for its branches. [All driving groups](../Scripts/Main.ShaTinDistrictChecks.cs) are listed under `KennedyTownIndex`. |
-| `--loading-check` and `--map-guides-check` | The cold selector previews Stanley without loading the world. All 28 starts, 53 guided shortcuts and six services launch, show the corresponding maps and resume correctly. |
-| `--self-test` | The full CI run splits the self-test across seven shards. The `island` shard checks Hong Kong Island roads and drives. The other six cover shared terrain, streaming, city connections, vehicles, the default service and drives elsewhere. Pull requests run only `core`. |
+| `--loading-check` and `--map-guides-check` | The cold selector previews Sunny Bay without loading the world. All 32 starts, 57 guided shortcuts and six services launch, show the corresponding maps and resume correctly. |
+| `--self-test` | The full CI run splits the self-test across eight shards. The `island` shard checks Hong Kong Island roads and drives. The other seven cover shared terrain, streaming, city connections, vehicles, the default service and drives elsewhere. Pull requests run only `core`. |
 | `--route-check --route=all` | CI also drives all six scheduled services from terminus to terminus with live road loading. It checks every stop, passenger totals, collisions and red lights. |
 | `--map-buffer-check` and `--gps-check` | The native renderer refreshes the map at 2× resolution within the 512 MiB buffer budget. The GPS shows stop approaches, decks, route legends and service status. |
-| `--hong-kong-island-review` | Render at 1440 × 900. Compare the selector and regional overview with both [UI references](#guided-drives). Check that the 28 starts appear in seven rows of four. Verify the selected vehicle, active marker, street preview, shortcut and Drive button. All 82 regional labels and their lines must stay clear in Cabin and the fallback font. Inspect the local GPS, six guides, road signs, side streets, building clearances, turning loop, tunnel, beach and skyline views. |
+| `--hong-kong-island-review` | Render at 1440 × 900. Compare the selector and regional overview with the [current mockups](TSUEN_WAN_DISTRICT.md). Check that the 32 starts appear in eight rows of four. Verify the selected vehicle, active marker, street preview, shortcut and Drive button. All 90 regional labels and their lines must stay clear in Cabin and the fallback font. Inspect the local GPS, six guides, road signs, side streets, building clearances, turning loop, tunnel, beach and skyline views. |
 
 The rendered review writes PNGs to `evidence/hong-kong-island/`. The same local folder holds the MCP logs and offline test output.
 

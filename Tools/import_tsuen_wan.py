@@ -20,8 +20,8 @@ from district_scenery import compile_scenery, hillside_trees, standing
 HILLS, TOWN = "tsuen-wan-district", "tsuen-wan-town"
 NEIGHBOURS = "sha-tin-district", "tai-po", "kowloon-districts"
 SOURCES = {
-    "tsuen-wan-district-source": "3d5d34d30019cf0a956be47214d5749d183b27ca241b7695a31317fda71f5587",
-    "tsuen-wan-district-building-source": "87276680aae1364cef482223e4fbec28adfa7bd4cbab7b57ba5de6e15178282d",
+    "tsuen-wan-district-source": "0f81c1e521f91c2053229aacdc4d18fc25a05b2dee327af1e88a2891273d31f2",
+    "tsuen-wan-district-building-source": "99f77815a9bd46cb55fcf0c5f8554f08a3a2fd25522138e62e3204405278afcd",
     # for the trees, which keep out of the neighbours' buildings
     "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
     "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
@@ -33,6 +33,7 @@ OMITTED = {
     110624, 110627,  # 37 m of the roundabout at Ting Kau, whose west side already stands 4 m above its east side in the game
     117677,  # a dead end inside that roundabout, too short to get under it
 }
+CORNER = 1  # a section that TD does not have
 # Streets at the foot of the hills that belong with the flat town.
 LOWLAND = {
     59915,  # Shek Wai Kok Road below Cheung Pei Shan Road
@@ -55,6 +56,12 @@ SPANS = sh.union_all([LineString(ends).buffer(30, cap_style="flat") for ends in 
 TOWERS = {1100012384, 1100012476, 1100011218, 1100011312, 1103043395, 1103043396, 1100013358, 1100013462}
 # The Sha Tsui Road flyovers over Castle Peak Road and Tuen Mun Road. 6 m of the older street stay free beside their ramps.
 UPRIGHT = frozenset({96570, 96573})
+# Roads that lie on the ground east of this x.
+GROUNDED = {
+    96570: -6590, 96573: -6590,  # flyovers that end too close to Pak Tin Par Street to pass it
+    96596: -5598, 59557: -5640,  # a flyover that comes down across a street of Tsuen Tsing Interchange
+    57729: -6000, 59168: -6000, 60008: -6000, 97219: -5780,  # streets that would dive 20 cm below the decks there, which rise instead
+}
 # The sections that each guided drive passes, out and back.
 DRIVES = (
     ((57708, -92914, 92913, 93179), (93180, -57708, 59983)),  # Route Twisk over Tai Mo Shan to Lam Kam Road
@@ -75,10 +82,16 @@ def on_flat(place):
 
 def split():
     """The sections of the hills and the bridges, and those that lie on the flat ground of the town from end to end."""
+    rows = {row[0]: row for row in ground.pinned("tsuen-wan-district-source", SOURCES)["roads"] if row[0] not in OMITTED}
+    # TD leads one slip road at Sham Tseng past the corner where the other turns off, to a node that no bus can turn round.
+    # On the 1:1000 map they meet at the corner. The stretch from there to the node becomes a street of its own.
+    into, away = rows[93659][5], rows[97338][5]
+    rows[CORNER] = [CORNER, "", "", 1, 0, away[:2]]
+    into[-1] = away[1]
+    del away[0]
     upper, lower = [], []
-    for row in ground.pinned("tsuen-wan-district-source", SOURCES)["roads"]:
-        if row[0] not in OMITTED:
-            (lower if row[0] in LOWLAND or row[0] not in UPLAND and on_flat(LineString(row[5])) else upper).append(row)
+    for row in rows.values():
+        (lower if row[0] in LOWLAND or row[0] not in UPLAND and on_flat(LineString(row[5])) else upper).append(row)
     return upper, lower
 
 
@@ -158,9 +171,8 @@ def adjust(net):
             net.desired[path] = np.maximum(net.desired[path], net.ground[path] + np.interp(net.station[i], along[order], above[near][order]))
     if not net.area.flat:
         even_out(net)
-    # Pak Tin Par Street is too close to the start of the Sha Tsui Road flyovers to pass below them, so they climb behind it.
-    start = [v for i in UPRIGHT & net.paths.keys() for v in net.paths[i] if net.xy[v, 0] > -6590]
-    net.high[start] = np.minimum(net.high[start], CITY_LEVEL)
+    grounded = [v for i, x in GROUNDED.items() for v in net.paths.get(i, ()) if net.xy[v, 0] > x]
+    net.low[grounded], net.high[grounded] = 0, CITY_LEVEL
     return ()
 
 

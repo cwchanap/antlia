@@ -1,6 +1,6 @@
 # Taxi shifts
 
-A shift is five fares. Passengers wait at one of the 24 free drive starting points and ask to be driven to another. There is no route to follow and no time limit.
+A shift is five fares. Passengers wait at one of the 32 free drive starting points and ask to be driven to another. There is no route to follow and no time limit.
 
 ## Playing a shift
 

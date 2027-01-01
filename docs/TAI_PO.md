@@ -33,7 +33,7 @@ It was audited against the Transport Department (TD) street centrelines inside t
 | Grade-separated crossings | 73 |
 | Building parts | 14,924 |
 | Park outlines | 99 |
-| Planted trees | 23,821 |
+| Planted trees | 23,800 |
 | Bridge piers | 304 |
 
 The crossovers of Sai Sha Road inside Tai Po District are in the [Sai Kung](SAI_KUNG.md) table, and the ramps at Tai Po Kau and Cheung Tai Road in the [Sha Tin](SHA_TIN_DISTRICT.md) table. They join two carriageways of those tables, so they are fitted with them.
@@ -68,7 +68,7 @@ Building footprints and base and top heights are surveyed. Trimming them around 
 ## Known limits
 
 - Road heights are fitted to the terrain and eased. They are not surveyed.
-- Fanling Highway stops at Wo Hop Shek and Lam Kam Road at the district boundary, where the map ends. The hills run out at the edge.
+- Fanling Highway stops at Wo Hop Shek, where the map ends. The hills run out at the edge. Lam Kam Road leads on to Route Twisk in [Tsuen Wan District](TSUEN_WAN_DISTRICT.md).
 - The railway, footbridges and the paths on the Plover Cove dams are not drawn.
 - Road widths, lanes, signs, glazing, bridge structure and planting are authored.
 
@@ -89,10 +89,10 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 | --- | --- |
 | `--tai-po-check` | The counts and joins, grades, 303,878 lane and body samples with no missing pavement, obstruction or wall in a lane, 73 crossings (4.6 m of headroom required), former map edges, cab names and speed postings, and then every drive |
 | `--tai-po-drives --circuit=tai_wo` | One circuit: `tai_po_market`, `tai_mei_tuk`, `tai_wo` or `pak_shek_kok` |
-| `--sha-tin-check` | The shared terrain, coast and all ten water bodies, Plover Cove included |
-| `--map-guides-check` | All 24 starts, 47 guided drives and six services, map switching, restart and resume |
+| `--sha-tin-check` | The shared terrain, coast and water bodies, Plover Cove included |
+| `--map-guides-check` | All 32 starts, 57 guided drives and six services, map switching, restart and resume |
 | `--tai-po-review` | Captures in `evidence/tai-po/` |
 
 The drives use the same test driver and pass marks as [Sai Kung](SAI_KUNG.md#checks).
 
-Run `./run.command --windowed --resolution 1440x900 -- --tai-po-review` on a display that fits the window. Compare the 24-place picker with the [picker mockup](tai-po-picker/picker.html) and its [screenshot](tai-po-picker/picker.png).
+Run `./run.command --windowed --resolution 1440x900 -- --tai-po-review` on a display that fits the window. Compare the picker with the [32-place mockup](tsuen-wan-district-picker/picker.html). The [24-place mockup](tai-po-picker/picker.html) and [screenshot](tai-po-picker/picker.png) show the earlier layout.

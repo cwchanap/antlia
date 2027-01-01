@@ -28,12 +28,12 @@ The network covers all of Sha Tin District: both banks of the Shing Mun River, T
 | Grade-separated crossings | 296 |
 | Building parts | 8,250 |
 | Park outlines | 97 |
-| Planted trees | 24,573 |
+| Planted trees | 24,565 |
 | Bridge piers | 738 |
 
 The importer counts 97 sections with no legal way out and back to the older streets: dead ends, private roads and limits of the map. All are built, but no circuit uses them. A few one-way roads end at the district edge, where their continuation is not in the game.
 
-The [Sai Kung District](SAI_KUNG.md) table carries on from this one. It holds Shatin Pass Road above the city (TD sections 163844 and 163851, 1.19 km of their 3.03 km inside Sha Tin District), whose only ways out are on the Sai Kung side, and the roads that lead on from Ma On Shan along Sai Sha Road. The [Tai Po District](TAI_PO.md) table carries on to the north.
+The [Sai Kung District](SAI_KUNG.md) table carries on from this one. It holds Shatin Pass Road above the city (TD sections 163844 and 163851, 1.19 km of their 3.03 km inside Sha Tin District), whose only ways out are on the Sai Kung side, and the roads that lead on from Ma On Shan along Sai Sha Road. The [Tai Po District](TAI_PO.md) table carries on to the north, and the [Tsuen Wan District](TSUEN_WAN_DISTRICT.md) tables to the west, from Cheung Pei Shan Road.
 
 ## Sources
 
@@ -43,7 +43,7 @@ Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/
 | --- | --- | --- |
 | [sha-tin-district-source.json](../Data/sha-tin-district-source.json) | [HAD district boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0), [TD centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) (2,999 sections), speed postings on 332 sections. For these and the retained roads: 4,121 prohibited turns, 628 prohibitions, 153 vehicle restrictions | `60ff0562573d7098ec13a18497a8aff31fb2fdc9668718a3d25062145411b936` |
 | [sha-tin-district-building-source.json](../Data/sha-tin-district-building-source.json) | 8,239 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0) | `07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d` |
-| [sai-kung-source.json](../Data/sai-kung-source.json), [tai-po-source.json](../Data/tai-po-source.json) | TD centrelines of the next districts. This bake keeps verges, buildings and trees off the roads that lead on | See [Sai Kung](SAI_KUNG.md#sources) and [Tai Po](TAI_PO.md#sources) |
+| [sai-kung-source.json](../Data/sai-kung-source.json), [tai-po-source.json](../Data/tai-po-source.json), [tsuen-wan-district-source.json](../Data/tsuen-wan-district-source.json) | TD centrelines of the next districts. This bake keeps verges, buildings and trees off the roads that lead on | See [Sai Kung](SAI_KUNG.md#sources), [Tai Po](TAI_PO.md#sources) and [Tsuen Wan](TSUEN_WAN_DISTRICT.md#sources) |
 | [district-elevation-source.json](../Data/district-elevation-source.json) | 457,229 height controls from CEDD basemap layers 393 (contours) and 382 (spot heights) | `1ac8e5d3e51124c52d00cc60158fc80dfc1839a653fde7bf55ad1217cad6c2e0` |
 | [district-landscape-source.json](../Data/district-landscape-source.json) | CEDD basemap layers 408 and 411 (water), 517 (country parks), 409 (sites), 397 (sports), 402 (footbridges) | `bb0817269c64deb02a25a300d57810b6fb25f290e21bf176409374c43554206b` |
 | [sha-tin-road-widths.json](../Data/sha-tin-road-widths.json) | Width of the paved road, 9,798 values on 2,006 sections, measured on CEDD basemap layers 403 and 405 (roads and flyovers of the Lands Department's 1:1000 map) | `0ecf607467fc9e876bea7936d1084dfe0437edc14745c07ed5df313bac9d99a2` |
@@ -158,20 +158,20 @@ Where one road runs close above another on a slope, the ground follows the lower
 
 ## Terrain
 
-One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Tin, Sai Kung, Tai Po and Hong Kong Island. It is a 32 m grid of 923 × 1,169 points from x -8,000 to 21,504 and z -25,344 to 12,032, with heights up to 758.5 m. The island survey extends the grid south of Victoria Harbour.
+One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Tin, Sai Kung, Tai Po, Hong Kong Island and Tsuen Wan. It is a 32 m grid of 1,307 × 1,169 points from x -20,288 to 21,504 and z -25,344 to 12,032, with heights up to 758.5 m. The island survey extends the grid south of Victoria Harbour, and the [Tsuen Wan survey](TSUEN_WAN_DISTRICT.md#terrain-water-and-buildings) 12 km to the west.
 
 - Heights are interpolated from the contour and spot-height controls. A few spot heights that disagree sharply with their neighbours are dropped. The original Lion Rock grid is used as surveyed where it lies.
 - The retained city is flat. The hills near Kowloon are eased down to street level. Along six climbing roads they rise with the road: Tai Po Road, Cheung Pei Shan Road, and four Sai Kung table roads above the city (Clear Water Bay Road beyond Choi Hung, Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline).
 - Small knolls cut off from the hills are removed. Retained streets cap the hills beside them.
 - The hills run out over the last 900 m before the edge of the survey.
-- Cells with no relief are left out and the flat city ground shows there. Road points west of the grid are on that ground.
+- Cells with no relief are left out and the flat city ground shows there.
 - Where the district ground carries on past the flat city, the game leaves out the wall that closed the old map. 271 of the retained buildings now stand on the slope; five beside Lung Kui Road stand at street level, where that road cuts the foot of the hill.
 
 ## Water and coast
 
-[district-landscape.json](../Data/district-landscape.json) holds the water, coast, 75 country park parts and 9 footbridges (the footbridges are in the Tseung Kwan O area).
+[district-landscape.json](../Data/district-landscape.json) holds the water, coast, 84 country park parts and 9 footbridges (the footbridges are in the Tseung Kwan O area).
 
-There are 17 water bodies in 1,216 simple pieces. The sea, bays and Shing Mun River Channel are one body at 0.025 m. The table lists the 16 reservoirs and their levels in the game.
+There are 21 water bodies in 1,546 simple pieces. The sea, bays and Shing Mun River Channel are one body at 0.025 m. The sea west of the older city is another at -2 m, the level of Victoria Harbour in the game. The table lists the 19 reservoirs and their levels in the game.
 
 | CEDD polygon | Level in the game |
 | --- | ---: |
@@ -191,10 +191,13 @@ There are 17 water bodies in 1,216 simple pieces. The sea, bays and Shing Mun Ri
 | 1104519712 | 24.11 m |
 | 1104519709 | 117.06 m |
 | 1104519711 | 43.45 m |
+| 1104454153 (Tai Lam Chung) | 43.2 m |
+| 1105977642 (Ho Pui) | 124.89 m |
+| 1104401630 (above Discovery Bay) | 26.58 m |
 
 Levels are taken from the game terrain, not from water records. Because the hills near Kowloon are eased, 1103515610 sits about 60 m lower than its surveyed ground would put it, and two other small reservoirs in the extract (1103515608 and 1103515609) are left out. Where a road passes below a reservoir's level, or the sea shares a terrain cell with it, the reservoir ends in a dam along the terrain cells. Islands under 400 m² are omitted.
 
-The coast has 179 lines with 34,227 edges, 625 km in all, simplified to about 2 m. Lines along the edge of the survey are removed.
+The coast has 223 lines with 38,675 edges, 738 km in all, simplified to about 2 m. Lines along the edge of the survey are removed.
 
 ## Buildings, parks and trees
 
@@ -223,16 +226,17 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 
 ## Rebuild
 
-Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The seven importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, Tai Po joins both, the island connects to Sai Kung, and Kowloon uses the island crossing profiles. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The eight importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, Tai Po joins both, the island connects to Sai Kung, Kowloon uses the island crossing profiles, Tsuen Wan joins Sha Tin, Tai Po and Kowloon, and the terrain is graded to all of these roads. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
 
 ```sh
 python Tools/import_sha_tin_district.py
 python Tools/import_sai_kung.py
 python Tools/import_tai_po.py
 python Tools/import_hong_kong_island.py
+python Tools/import_kowloon_districts.py
+python Tools/import_tsuen_wan.py
 python Tools/import_district_terrain.py
 python Tools/import_sun_tin_wai.py
-python Tools/import_kowloon_districts.py
 ```
 
 Add `--check` to any of them to compare with the committed files without writing. `python Tools/import_sun_tin_wai.py --td-dir /path/to/archives` also replays its TD records.
@@ -245,7 +249,7 @@ Add `--check` to any of them to compare with the committed files without writing
 python Tools/test_districts.py
 ```
 
-This takes a few minutes and needs no network or game. It rebuilds all 13 tables, in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, widths against the map, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
+This takes a few minutes and needs no network or game. It rebuilds all 17 tables in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, widths against the map, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
 
 The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
@@ -254,11 +258,11 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 | `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 675,434 lane and body samples, no gap beside the paving of a cut road, no wall between the edge lines, direction signs clear of every road, outer lanes that run on across every joint, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and 16 one-way runs |
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` (with the Tai Wai Tunnel), `shing-mun`, `tolo` (the outermost lanes of Tolo Highway) or `forks` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
-| `--route-data-check` | The speed limit in every lane, also 80 cm to either side of its middle (1,369,059 places), lane lines that change only between two dashes, lane arrows, road directions and the bus routes, without the binary assets |
-| `--map-guides-check` | All 28 starts, 53 guided drives and six services, map switching, restart and resume |
+| `--route-data-check` | The speed limit in every lane, also 80 cm to either side of its middle (2,378,277 places), lane lines that change only between two dashes, lane arrows, road directions and the bus routes, without the binary assets |
+| `--map-guides-check` | All 32 starts, 57 guided drives and six services, map switching, restart and resume |
 | `--route-check` | Switch from a running service to F9 after a missed stop, verify a fresh trip and drive KMB 281 to its terminus; `--route=all` drives every service |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |
 | `--map-buffer-check` and `--gps-check` | Native map cache, rendering budget, resizing and labels |
 | `--sha-tin-district-review` | Captures in `evidence/sha-tin-district/` |
 
-Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. Compare the 24-place layout with the [picker mockup](tai-po-picker/picker.html). The [original 12-place mockup](sha-tin-picker/picker.html) and [screenshot](sha-tin-picker/picker.png) show the earlier layout.
+Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. Compare the 32-place layout with the [picker mockup](tsuen-wan-district-picker/picker.html). The [original 12-place mockup](sha-tin-picker/picker.html) and [screenshot](sha-tin-picker/picker.png) show the earlier layout.
