@@ -111,6 +111,16 @@ def area():
                         adjust=adjust, flat=True, keep_clear=bus_route_roads() | frozenset(nathan_roads()), closed=CLOSED)
 
 
+def ease_lin_cheung_ramp(roads):
+    # Match the West Kowloon Highway deck (TD_106934) before starting the climb.
+    points = next(r["points"] for r in roads if r["id"] == 106822)
+    height = [p[1] for p in points]
+    height[15:18] = [.35]*3
+    # Ease the approach and crest, keeping the straight climb over the outer lane below.
+    for i in range(14, 24):
+        points[i][1] = round(sum(height[i-1:i+2])/3, 4)
+
+
 def ease_jordan_dip(roads):
     # Spread the change from downhill to uphill across the bus wheelbase.
     points = next(r["points"] for r in roads if r["id"] == 285409)
@@ -129,6 +139,7 @@ def main():
     check = ground.checking(__doc__)
     district = area()
     table = network.compile_network(district, approaches=JORDAN_CUT, over_cuts=(106802, 106804))
+    ease_lin_cheung_ramp(table["roads"])
     ease_jordan_dip(table["roads"])
     # The game holds the authored harbour and Nathan Road sections under other ids, so a crossing cannot name them.
     unnamed = set(authored_city_roads()) | set(nathan_roads())
