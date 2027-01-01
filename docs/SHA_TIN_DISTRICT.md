@@ -169,9 +169,9 @@ One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Ti
 
 ## Water and coast
 
-[district-landscape.json](../Data/district-landscape.json) holds the water, coast, 65 country park parts and 9 footbridges (the footbridges are in the Tseung Kwan O area).
+[district-landscape.json](../Data/district-landscape.json) holds the water, coast, 75 country park parts and 9 footbridges (the footbridges are in the Tseung Kwan O area).
 
-There are 17 water bodies in 1,216 simple pieces. The sea, bays and Shing Mun River Channel are one body at 0.025 m. The nine reservoirs are:
+There are 17 water bodies in 1,216 simple pieces. The sea, bays and Shing Mun River Channel are one body at 0.025 m. The table lists the 16 reservoirs and their levels in the game.
 
 | CEDD polygon | Level in the game |
 | --- | ---: |

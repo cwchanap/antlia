@@ -130,7 +130,9 @@ public partial class Main
         {
             int index=_harbourRoadIndex[entry.Name];
             var road=HarbourRoads[index];
-            var path=entry.Value.GetProperty("points").EnumerateArray()
+            var points=entry.Value.GetProperty("points");
+            if(points.GetArrayLength()!=road.Points.Count)throw new InvalidOperationException("Stale district approach "+entry.Name);
+            var path=points.EnumerateArray()
                 .Select(p=>new Vector3(p[0].GetSingle(),p[1].GetSingle(),p[2].GetSingle()));
             FitHarbourPath(entry.Name,road.Points.Zip(path).ToDictionary(p=>p.First,p=>p.Second));
             road.Width=entry.Value.GetProperty("width").GetSingle();
