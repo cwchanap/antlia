@@ -20,7 +20,7 @@ from district_scenery import compile_scenery, hillside_trees, standing
 HILLS, TOWN = "tsuen-wan-district", "tsuen-wan-town"
 NEIGHBOURS = "sha-tin-district", "tai-po", "kowloon-districts"
 SOURCES = {
-    "tsuen-wan-district-source": "0f81c1e521f91c2053229aacdc4d18fc25a05b2dee327af1e88a2891273d31f2",
+    "tsuen-wan-district-source": "deebb320148d3206bf49cbf28dfbc2e9968d1f0bee5a2a55d287cafea927903d",
     "tsuen-wan-district-building-source": "99f77815a9bd46cb55fcf0c5f8554f08a3a2fd25522138e62e3204405278afcd",
     # for the trees, which keep out of the neighbours' buildings
     "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",

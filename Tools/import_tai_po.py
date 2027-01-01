@@ -11,7 +11,7 @@ SOURCES = {
     "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
     "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
     # for Route Twisk, which leads on into it
-    "tsuen-wan-district-source": "0f81c1e521f91c2053229aacdc4d18fc25a05b2dee327af1e88a2891273d31f2",
+    "tsuen-wan-district-source": "deebb320148d3206bf49cbf28dfbc2e9968d1f0bee5a2a55d287cafea927903d",
     # for the trees, which keep out of the neighbours' buildings
     "sha-tin-district-building-source": "07993cc5418a9743f887629a9342e08fe11681852b2507de8d819b5e325f582d",
     "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",

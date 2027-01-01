@@ -17,7 +17,7 @@ SOURCES = {
     # for the roads that lead on into the next districts
     "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
     "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
-    "tsuen-wan-district-source": "0f81c1e521f91c2053229aacdc4d18fc25a05b2dee327af1e88a2891273d31f2",
+    "tsuen-wan-district-source": "deebb320148d3206bf49cbf28dfbc2e9968d1f0bee5a2a55d287cafea927903d",
 }
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (

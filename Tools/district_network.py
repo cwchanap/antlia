@@ -432,7 +432,7 @@ class Network:
         depth = np.array([max(0, self.ground[v]) for v in index]) - COVER
         steepest = (mouth - .07*reach).max(axis=0)
         # Nor does it dive into the open sea: a mouth offshore stays above the water until the shore.
-        afloat = np.array([self.water[v] == ground.WATERLINE for v in index])
+        afloat = np.array([self.water[v] <= ground.WATERLINE for v in index])
         if afloat.any():
             self.low[np.array(list(index))[afloat]] = .35
             steepest = np.maximum(steepest, .35 - .07*dijkstra(graph, indices=np.flatnonzero(afloat), min_only=True))

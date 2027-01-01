@@ -579,7 +579,7 @@ def road_limits(roads):
 def water_level(points):
     """The water surface at each point, or NaN on land."""
     x, z = np.asarray(points, dtype=float).T
-    level = np.where(sh.contains_xy(sea(), x, z), WATERLINE, np.nan)
-    for area, surface in reservoirs().values():
+    level = np.full(len(x), np.nan)
+    for area, surface in (*tides().values(), *reservoirs().values()):
         level[sh.contains_xy(area, x, z)] = surface
     return level
