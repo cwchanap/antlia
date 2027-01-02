@@ -90,10 +90,10 @@ def adjust(net):
     """Lay the streets of the flat town on its ground, and raise the flyovers to the surveyed height of their decks."""
     flat = [v for i, path in net.paths.items() if net.level[i] == 0 for v in path if net.ground[v] < .05]
     net.desired[flat] = CITY_LEVEL
-    heights = "tsuen-wan-district-elevation-source", ground.WEST_SOURCES
-    raise_flyovers(net, *heights)
+    surveys = [("tsuen-wan-district-elevation-source", ground.WEST_SOURCES)]
+    raise_flyovers(net, surveys)
     if not net.area.flat:
-        even_out(net, MOTORWAYS, *heights)
+        even_out(net, MOTORWAYS, surveys)
         # A street that runs down to the flat town stays on its ground. Only Cheung Pei Shan Road dives below it.
         down = np.concatenate([path for i, path in net.paths.items() if net.level[i] == 0 and net.names[i] != "CHEUNG PEI SHAN ROAD"])
         down = down[sh.contains_xy(ground.city_ground(), *net.xy[down].T)]

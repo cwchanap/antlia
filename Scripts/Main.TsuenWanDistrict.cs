@@ -11,13 +11,6 @@ public partial class Main
     // Where their roads start among the harbour roads. They come last.
     private int _tsuenWanRoadStart;
 
-    // The road data names these tubes after their highway.
-    private static readonly Dictionary<string,(string Chinese,string English)> TunnelNames=new(StringComparer.Ordinal)
-    {
-        ["TD_93492"]=("大欖隧道","Tai Lam Tunnel"),["TD_108997"]=("大欖隧道","Tai Lam Tunnel"),
-        ["TD_267200"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel"),["TD_267008"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel")
-    };
-
     private static readonly Color BridgeConcrete=new("a4a8a3"),BridgeGirder=new("5c676a"),BridgeBox=new("2e3436"),BridgeCable=new("bcc5c7"),BridgeHanger=new("9ba7ab");
 
     // A straight bridge between the middles of two of its towers, with the roads that it carries.

@@ -58,9 +58,10 @@ def surveyed():
 
 def adjust(net):
     """Raise the flyovers and the motorways to their surveyed heights."""
-    heights = "tuen-mun-elevation-source", ground.NORTH_WEST_SOURCES
-    raise_flyovers(net, *heights)
-    even_out(net, MOTORWAYS, *heights)
+    # The older western survey holds the eastern half of the district.
+    surveys = [("tuen-mun-elevation-source", ground.NORTH_WEST_SOURCES), ("tsuen-wan-district-elevation-source", ground.WEST_SOURCES)]
+    raise_flyovers(net, surveys)
+    even_out(net, MOTORWAYS, surveys)
     for i in SLOPED:
         net.apron[i][:] = np.inf
     # Two streets of the short climb in Siu Lam rise evenly. They would bend too sharply there for a bus.

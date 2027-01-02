@@ -14,9 +14,15 @@ EVEN = 300  # metres over which the motorways even out the ground
 KNOWN = 300  # metres along them from a surveyed spot, beyond which they follow the ground
 
 
-def raise_flyovers(net, extract, sources):
+def surveyed_spots(surveys, key):
+    """The spots of every survey that a district lies in, each an extract and the hashes it is pinned with."""
+    spots, height = zip(*(ground.controls_for(*survey, key)[:2] for survey in surveys))
+    return np.vstack(spots), np.hstack(height)
+
+
+def raise_flyovers(net, surveys):
     """Raise the flyovers to the surveyed height of their decks."""
-    spots, height, _ = ground.controls_for(extract, sources, "decks")
+    spots, height = surveyed_spots(surveys, "decks")
     above = .8*(height - np.maximum(8, ground.height_at(spots, ground.survey())))
     tree = cKDTree(spots)
     for i, path in net.paths.items():
@@ -29,12 +35,12 @@ def raise_flyovers(net, extract, sources):
             net.desired[path] = np.maximum(net.desired[path], net.ground[path] + np.interp(net.station[i], along[order], above[near][order]))
 
 
-def spot_heights(net, ids, extract, sources):
+def spot_heights(net, ids, surveys):
     """Surveyed heights on these roads by vertex, in metres of the game. A spot where another road passes may belong to that one."""
     lines = net.lines | {i: sh.force_2d(road.line) for group in (net.area.kept, net.area.beyond) for i, road in group.items()}
     names, index, found = list(lines), sh.STRtree(list(lines.values())), defaultdict(list)
     for key, raised in (("controls", False), ("decks", True)):
-        spots, height, _ = ground.controls_for(extract, sources, key)
+        spots, height = surveyed_spots(surveys, key)
         around = defaultdict(list)
         for k, line in index.query(sh.points(spots), predicate="dwithin", distance=9).T:
             around[k].append(names[line])
@@ -49,13 +55,13 @@ def spot_heights(net, ids, extract, sources):
     return {v: np.median(heights) for v, heights in found.items()}
 
 
-def even_out(net, motorways, extract, sources):
+def even_out(net, motorways, surveys):
     """Let the motorways climb as evenly as the survey has them, no more than 7 m below the lowered hills and 25 m above."""
     ids = [i for i in net.paths if net.names[i] in motorways and net.level[i] >= 0]
     u, v, run = np.hstack([(net.paths[i][:-1], net.paths[i][1:], np.diff(net.station[i])) for i in ids])
     nodes, edge = np.unique(np.r_[u, v].astype(int), return_inverse=True)
     (u, v), count = np.split(edge, 2), len(nodes)
-    spots = spot_heights(net, set(ids), extract, sources)
+    spots = spot_heights(net, set(ids), surveys)
     known = np.searchsorted(nodes, list(spots))
     stiff = csr_matrix((np.r_[1/run, 1/run], (np.r_[u, v], np.r_[v, u])), shape=(count, count))
     bends = diags(np.ravel(stiff.sum(axis=0))) - stiff
