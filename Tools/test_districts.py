@@ -920,9 +920,17 @@ class SceneryTest(unittest.TestCase):
         sand = next(s for s in table("hong-kong-island-scenery")["surfaces"] if s["kind"] == "sand")
         triangles = np.array(sand["vertices"])[sand["triangles"]].reshape(-1, 3, 2)
         centres = triangles.mean(axis=1)
-        self.assertFalse(sh.contains_xy(water(), *centres.T).any(), "sand out in the water")
         for beach in beaches:
             self.assertTrue(sh.contains_xy(beach, *centres.T).any(), f"missing beach at {beach.bounds}")
+
+    def test_sand_ends_at_the_water(self):
+        for name in DISTRICTS:
+            for surface in table(name+"-scenery")["surfaces"]:
+                if surface["kind"] == "sand":
+                    triangles = np.array(surface["vertices"])[surface["triangles"]].reshape(-1, 3, 2)
+                    wet = triangles[sh.contains_xy(water(), *triangles.mean(axis=1).T)]
+                    with self.subTest(name):
+                        self.assertLess(sh.area(sh.polygons(wet)).sum(), 1, "sand out in the water")  # m², for rounded corners
 
     def test_shau_kei_wan_buildings_appear_once(self):
         """The old view across Lei Yue Mun overlaps the new island survey."""

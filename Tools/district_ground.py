@@ -558,8 +558,8 @@ def relief():
     inside = reshaped() > 0
     edge[inside] = sh.distance(sh.points(x[inside], z[inside]), whole.boundary)*sh.intersects_xy(whole, x[inside], z[inside])
     share += (feather(edge/RIM) - share)*reshaped()
-    share[sh.intersects_xy(north_west_frame(), x, z)] = feather(sh.distance(
-        sh.points(x, z)[sh.intersects_xy(north_west_frame(), x, z)], whole.boundary)/RIM)
+    beyond = sh.intersects_xy(north_west_frame(), x, z)
+    share[beyond] = feather(sh.distance(sh.points(x[beyond], z[beyond]), whole.boundary)/RIM)
     # The hills start just below the city, and elsewhere at the level of the coast.
     city = sh.dwithin(city_ground(), sh.points(x, z), 2*STEP)
     base = np.where(city | (weights() == 0), UNDER_CITY, .04)

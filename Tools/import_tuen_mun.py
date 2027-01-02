@@ -89,10 +89,11 @@ def main():
     outline = Polygon(district.survey["districts"]["TM"])
     sh.prepare(outline)
     buildings = ground.pinned("tuen-mun-building-source", SOURCES)["buildings"]
+    # Castle Peak Bay lies in the western survey, the coast beyond it in the north-western one.
+    land = ground.north_west() | dict(water=ground.west()["water"]+ground.north_west()["water"], reservoirs=ground.landscape()["reservoirs"])
     scenery = compile_scenery(
         table["roads"], district, buildings, within=outline.contains, promenades=(), hillside=hillside_trees(table["roads"], 96021),
-        land=ground.north_west() | dict(reservoirs=ground.landscape()["reservoirs"]),
-        occupied=standing(buildings, ground.pinned(f"{NEIGHBOUR}-building-source", SOURCES)["buildings"]))
+        land=land, occupied=standing(buildings, ground.pinned(f"{NEIGHBOUR}-building-source", SOURCES)["buildings"]))
     network.publish(PREFIX, SOURCES | ground.SOURCES | ground.WEST_SOURCES | ground.NORTH_WEST_SOURCES, table, scenery, check)
 
 

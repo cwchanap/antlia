@@ -70,7 +70,7 @@ Both tubes of the Tuen Mun–Chek Lap Kok Tunnel are lined over their 5.2 km. Th
 
 ## Terrain, water and buildings
 
-The shared [terrain grid](SHA_TIN_DISTRICT.md#terrain) grows 9.6 km to the west and holds Castle Peak, the hills by Lung Kwu Tan and Nim Wan, the plain of Lam Tei and the islands off north Lantau. Ground heights of the finished districts do not change east of Siu Lam.
+The shared [terrain grid](SHA_TIN_DISTRICT.md#terrain) grows 9.6 km to the west and holds Castle Peak, the hills by Lung Kwu Tan and Nim Wan, the plain of Lam Tei and the islands off north Lantau. The hills no longer fade to zero at the former edge of the map, so the ground around Siu Lam and at the western end of north Lantau now keeps its surveyed height. That moves 62 older road sections (13.7 km) by up to 3.3 m. East of Siu Lam the ground of the finished districts stays as it was.
 
 The Tuen Mun River and its nullah run from San Hui to Castle Peak Bay at the level of the western waters (-2 m). Where the land meets the sea, a wall about 2 m high follows the surveyed shoreline, also along beaches.
 

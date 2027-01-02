@@ -290,7 +290,7 @@ class Slopes:
             if not short.any():
                 return h
             np.maximum.at(h, top[short], target[short])
-        raise ValueError("Unsatisfiable clearance cycle at " + str(np.unique(top[short])[:40].tolist()))
+        raise ValueError("Unsatisfiable clearance cycle at " + str(np.unique(top[short])[:12]))
 
     def fit(self, desired, low, high, shallow, cut):
         """Share the cut and fill within the grades, then part the crossing roads. The highest, the lowest and the
