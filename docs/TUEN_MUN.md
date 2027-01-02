@@ -60,7 +60,7 @@ The TD route archives are the [1 January 2027 edition](TSUEN_WAN_DISTRICT.md#sou
 
 ## Roads
 
-Paths use TD's travel order, in local metres. Widths are authored: one-way sections are 6.8 m and two-way sections 7.4 m. Four short ramps and access roads are 5.5 to 5.8 m wide, because they part in height closer together than that. Three streets beside the Siu Hong flyover and the neck of the hairpin on So Kwun Wat Road move sideways by up to 1.7 m for the same reason. The last bend of Wu King Road at Wu Chui Road is eased, because a bus cannot follow TD's line there. Speed limits come from TD postings (30 km/h 0.3 km, 70 km/h 33.2 km, 80 km/h 42.6 km) and default to 50 km/h (174.2 km).
+Paths use TD's travel order, in local metres. Widths are authored: one-way sections are 6.8 m and two-way sections 7.4 m. Four short ramps and access roads are 5.5 to 5.8 m wide, because they part in height closer together than that. Three streets beside the Siu Hong flyover and the neck of the hairpin on So Kwun Wat Road move sideways by up to 1.7 m for the same reason. The last bend of Wu King Road at Wu Chui Road is eased, because a bus cannot follow TD's line there. Speed limits come from TD postings (30 km/h 0.2 km, 70 km/h 33.3 km, 80 km/h 42.6 km) and default to 50 km/h (174.2 km). The 30 km/h of the way off Tuen Mun Road near Tsing Hoi Circuit starts where it leaves the main road, not 100 m before.
 
 Heights start from the terrain, as in [Sha Tin](SHA_TIN_DISTRICT.md#how-heights-are-fitted), and run from -34.2 m in the undersea tunnel to 57.8 m. As in [Tsuen Wan](TSUEN_WAN_DISTRICT.md#roads), motorways climb evenly on viaducts and flyovers stand at the surveyed height of their decks. No road is steeper than 8.5%. The lowest of the 190 crossings has 5.60 m of measured headroom.
 
@@ -80,7 +80,7 @@ Building footprints and base and top heights are surveyed, and the building fron
 
 - Road heights are fitted and eased, not surveyed. Hills at the edge of the map are lower than in reality.
 - The roads end at Ha Tsuen, Hung Tin Road, Nim Wan and the boundary crossing island, where the map stops.
-- A 12 m bus cannot follow the tightest turning circles and private access roads, such as Hang Kwai Street and the end of Lung Hong Street, without a wheel leaving the paving. No guided drive uses them.
+- A 12 m bus cannot follow the tightest turning circles and private access roads, such as Hang Kwai Street and the top of Yeung Tsing Road, without a wheel leaving the paving. No guided drive uses them.
 - There are no traffic lights, light rail tracks, footbridges, new bus routes or traffic on the new roads.
 - Road widths, lanes, signs, glazing, bridge structure and planting are authored.
 
@@ -101,7 +101,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 
 | User argument | What it checks |
 | --- | --- |
-| `--tuen-mun-check` | The counts and joins, grades, 399,494 lane and body samples with no missing pavement, obstruction or wall in a lane, 190 crossings (4.6 m of headroom required), the former map edge, the river and the sea, the lining of both undersea tubes, cab names and speed postings, and then every drive |
+| `--tuen-mun-check` | The counts and joins, grades, 399,702 lane and body samples with no missing pavement, obstruction or wall in a lane, 190 crossings (4.6 m of headroom required), the former map edge, the river and the sea, the lining of both undersea tubes, cab names and speed postings, and then every drive |
 | `--tuen-mun-drives --circuit=tuen_mun` | One drive: `tuen_mun`, `lam_tei`, `ferry_pier` or `chek_lap_kok`. Scripted drives over the other roads: `tuen-mun-road`, `kong-sham`, `lung-fu-road`, `town`, `so-kwun-wat`, `nim-wan` or `villages` |
 | `--sha-tin-check` | The shared terrain, coast and water bodies |
 | `--map-guides-check` | All 36 starts, 61 guided drives and six services, map switching, restart and resume |
