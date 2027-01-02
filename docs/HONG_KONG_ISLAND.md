@@ -13,7 +13,7 @@ Use a shortcut from the Free drive screen or while stopped. **M** opens the loca
 | Free drive at Kennedy Town | [Selector](hong-kong-island-picker/picker.html) | [1440 × 900](hong-kong-island-picker/picker.png) |
 | Regional overview with Alt+Shift+1 active | [Overview](hong-kong-island-picker/overview.html) | [1440 × 900](hong-kong-island-picker/overview.png) |
 
-Both screens have since gained [Tsuen Wan District](TSUEN_WAN_DISTRICT.md), which keeps the mockups of the current layout.
+Both screens have since gained [Tsuen Wan](TSUEN_WAN_DISTRICT.md) and [Tuen Mun](TUEN_MUN.md) districts. The latter keeps the mockups of the current layout.
 
 | Key | Start | Turnaround | Along the way | Round trip |
 | --- | --- | --- | --- | ---: |
@@ -179,11 +179,11 @@ Pass these user arguments to Godot 4.6.2 .NET. For example, run `./run.command -
 | `--hong-kong-island-check --circuit=kennedy-lower` | Drive the lower approaches. The network check measures the step across 10 cm of pavement at eight points. It allows 2 cm at the lower Kennedy Road turn, 2.5 cm at the Robinson Road access and 1 cm at the other six points. Use `garden` for the Garden Road flyover or `aberdeen` for Wong Chuk Hang Road. |
 | `--hong-kong-island-drives --circuit=central` | Drive both westbound exits on Connaught Road Central. Use `admiralty` for the upper and lower approaches to the fork or `fleming` for both directions over the flyover. |
 | `--hong-kong-island-drives --circuit=western` | Drive the Lin Cheung Road ramp, the Hoi Po Road merge and the Jordan Road underpass. Cross the harbour in both directions. Use `eastern` for the other new crossing, `bypass` for the Central–Wan Chai Bypass and `ramps` for its branches. [All driving groups](../Scripts/Main.ShaTinDistrictChecks.cs) are listed under `KennedyTownIndex`. |
-| `--loading-check` and `--map-guides-check` | The cold selector previews Sunny Bay without loading the world. All 32 starts, 57 guided shortcuts and six services launch, show the corresponding maps and resume correctly. |
-| `--self-test` | The full CI run splits the self-test across eight shards. The `island` shard checks Hong Kong Island roads and drives. The other seven cover shared terrain, streaming, city connections, vehicles, the default service and drives elsewhere. Pull requests run only `core`. |
+| `--loading-check` and `--map-guides-check` | The cold selector previews Chek Lap Kok Link without loading the world. All 36 starts, 61 guided shortcuts and six services launch, show the corresponding maps and resume correctly. |
+| `--self-test` | The full CI run splits the self-test across nine shards. The `island` shard checks Hong Kong Island roads and drives. The other eight cover shared terrain, streaming, city connections, vehicles, the default service and drives elsewhere. Pull requests run only `core`. |
 | `--route-check --route=all` | CI also drives all six scheduled services from terminus to terminus with live road loading. It checks every stop, passenger totals, collisions and red lights. |
 | `--map-buffer-check` and `--gps-check` | The native renderer refreshes the map at 2× resolution within the 512 MiB buffer budget. The GPS shows stop approaches, decks, route legends and service status. |
-| `--hong-kong-island-review` | Render at 1440 × 900. Compare the selector and regional overview with the [current mockups](TSUEN_WAN_DISTRICT.md). Check that the 32 starts appear in eight rows of four. Verify the selected vehicle, active marker, street preview, shortcut and Drive button. All 90 regional labels and their lines must stay clear in Cabin and the fallback font. Inspect the local GPS, six guides, road signs, side streets, building clearances, turning loop, tunnel, beach and skyline views. |
+| `--hong-kong-island-review` | Render at 1440 × 900. Compare the selector and regional overview with the [current mockups](TUEN_MUN.md). Check that the 36 starts appear in nine rows of four. Verify the selected vehicle, active marker, street preview, shortcut and Drive button. All 97 regional labels and their lines must stay clear in Cabin and the fallback font. Inspect the local GPS, six guides, road signs, side streets, building clearances, turning loop, tunnel, beach and skyline views. |
 
 The rendered review writes PNGs to `evidence/hong-kong-island/`. The same local folder holds the MCP logs and offline test output.
 

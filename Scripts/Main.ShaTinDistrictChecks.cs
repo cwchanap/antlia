@@ -801,7 +801,7 @@ public partial class Main
         GD.Print($"ANTILA_DISTRICT_PAVING_MAP_OK: {triangles} triangles");
     }
 
-    [Flags] private enum DistrictDrives {ShaTin=1,TseungKwanO=2,SaiKungCountry=4,TaiPo=8,Island=16,TsuenWan=32,SaiKung=TseungKwanO|SaiKungCountry}
+    [Flags] private enum DistrictDrives {ShaTin=1,TseungKwanO=2,SaiKungCountry=4,TaiPo=8,Island=16,TsuenWan=32,TuenMun=64,SaiKung=TseungKwanO|SaiKungCountry}
 
     private static DistrictDrives DrivesOf(int route)=>route switch
     {
@@ -810,7 +810,8 @@ public partial class Main
         <TaiPoMarketIndex=>DistrictDrives.SaiKungCountry,
         <KennedyTownIndex=>DistrictDrives.TaiPo,
         <RouteTwiskIndex=>DistrictDrives.Island,
-        _=>DistrictDrives.TsuenWan
+        <TuenMunIndex=>DistrictDrives.TsuenWan,
+        _=>DistrictDrives.TuenMun
     };
 
     private async Task CheckDistrictDrives(DistrictDrives districts)
@@ -859,6 +860,8 @@ public partial class Main
         }
         if(districts.HasFlag(DistrictDrives.TsuenWan))
             foreach(var (circuit,name,roads) in TsuenWanDrives)Run(circuit,name,roads.Select(DistrictId).ToArray());
+        if(districts.HasFlag(DistrictDrives.TuenMun))
+            foreach(var (circuit,name,roads) in TuenMunDrives)Run(circuit,name,roads.Select(DistrictId).ToArray());
         if(districts.HasFlag(DistrictDrives.Island))
         {
             // Cross the former map edge in both directions, on the west and east and up Garden Road.

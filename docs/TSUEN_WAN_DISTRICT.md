@@ -11,7 +11,7 @@ On the Free drive screen, press **Alt+Shift+7** to **Alt+Shift+0** for a guided 
 
 Distances follow the horizontal road centrelines. Lane offset and steering affect the odometer.
 
-To explore without a guide, choose a place on the last line of the Free drive screen and press **Enter**. The free drive menu follows the [picker mockup](tsuen-wan-district-picker/picker.html) ([screenshot](tsuen-wan-district-picker/picker.png)) and the regional map the [overview mockup](tsuen-wan-district-picker/overview.html) ([screenshot](tsuen-wan-district-picker/overview.png)).
+To explore without a guide, choose a place on the last line of the Free drive screen and press **Enter**. The free drive menu follows the [picker mockup](tsuen-wan-district-picker/picker.html) ([screenshot](tsuen-wan-district-picker/picker.png)) and the regional map the [overview mockup](tsuen-wan-district-picker/overview.html) ([screenshot](tsuen-wan-district-picker/overview.png)). Both screens have since gained [Tuen Mun District](TUEN_MUN.md), which keeps the mockups of the current layout.
 
 ## Driving in
 
@@ -30,7 +30,7 @@ It was audited against the Transport Department (TD) street centrelines inside t
 | Bus lane of Tuen Mun Road | 280865, 280883 | TD draws it as a road of its own on the same carriageway |
 | Two links of the roundabout at Ting Kau (37 m) and a dead end inside it | 110624, 110627, 117677 | Its west side already stands 4 m above its east side in the game, which leaves no room for them |
 
-The tables also hold 156 connecting sections beyond the boundary and, at Sham Tseng, an 11 m corner that TD folds into the end of the neighbouring section. The connecting sections join the two bridges by North West Tsing Yi Interchange and the north coast of Tsing Yi, close Tsuen Tsing Interchange, carry Route Twisk on to Lam Kam Road, and reach the first places where a bus may turn round: Siu Lam, Pat Heung and Siu Ho Wan. The towns of Tsing Yi and Kwai Chung, Tung Chung and Tuen Mun are not part of this district.
+The tables also hold 156 connecting sections beyond the boundary and, at Sham Tseng, an 11 m corner that TD folds into the end of the neighbouring section. The connecting sections join the two bridges by North West Tsing Yi Interchange and the north coast of Tsing Yi, close Tsuen Tsing Interchange, carry Route Twisk on to Lam Kam Road, and reach the first places where a bus may turn round: Siu Lam, Pat Heung and Siu Ho Wan. The towns of Tsing Yi and Kwai Chung, and Tung Chung are not part of this district. [Tuen Mun District](TUEN_MUN.md) goes on from Siu Lam.
 
 Two tables hold the district. Roads on hills, islands and bridges are fitted to the terrain. Streets that lie on the flat ground of the [older town](TSUEN_WAN_EXPANSION.md) from end to end are fitted into it, as in [Kowloon](KOWLOON_DISTRICTS.md#fitting-a-flat-city).
 
@@ -107,7 +107,7 @@ Building footprints and base and top heights are surveyed, and the building fron
 
 - Road heights are fitted and eased, not surveyed. Hills near the old town and at the edge of the map are lower than in reality.
 - Tsing Yi has its hills and the roads to the bridges, but no town. The older streets of Kwai Chung are as they were.
-- The roads end at Siu Lam, Pat Heung and Siu Ho Wan, where the map stops.
+- The roads end at Pat Heung and Siu Ho Wan, where the map stops.
 - 21 of the 248 places where TD puts a flyover over another road are level in the game, because the older street beside them leaves no room for the ramp: on the Sha Tsui Road flyovers at Pak Tin Par Street (2), Tsuen Tsing Interchange (3), Tsuen Wan Road at Kwai Hei Street (2), Texaco Road at Yeung Uk Road (4), Texaco Road North at Shek Wai Kok Road (4), Texaco Road Flyover at Castle Peak Road (4) and Wo Yi Hop Interchange (2).
 - The theme park on Penny's Bay is not drawn. Its public roads are.
 - There are no traffic lights, railway tracks, footbridges, new bus routes or traffic on the new roads.
@@ -133,7 +133,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 | `--tsuen-wan-district-check` | The counts and joins, grades, 284,928 lane and body samples with no missing pavement, obstruction or wall in a lane (the older buildings included), 227 crossings (4.6 m of headroom required), the former map edge, the sea and the reservoirs, the bridges clear of every lane, the lining of the tunnel, cab names and speed postings, the 3,967 older buildings on the slope, and then every drive |
 | `--tsuen-wan-district-drives --circuit=route_twisk` | One drive: `route_twisk`, `tai_lam`, `tsing_lung_tau` or `sunny_bay`. Scripted drives over the other roads: `tsing-yi`, `cheung-pei-shan`, `tsuen-wan-road`, `town`, `wo-yi-hop`, `hillside`, `ma-wan`, `sunny-bay` or `tuen-mun-road` |
 | `--sha-tin-check` | The shared terrain, coast and water bodies |
-| `--map-guides-check` | All 32 starts, 57 guided drives and six services, map switching, restart and resume |
+| `--map-guides-check` | All 36 starts, 61 guided drives and six services, map switching, restart and resume |
 | `--tsuen-wan-district-review` | Captures in `evidence/tsuen-wan-district/` |
 
 The full `--self-test` runs the first row in its `tsuenwan` shard. The drives use the same test driver and pass marks as [Sai Kung](SAI_KUNG.md#checks).

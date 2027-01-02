@@ -47,13 +47,16 @@ INPUTS = ("cross-harbour-runtime.json", "cross-harbour-source.geojson",
           "kowloon-districts-building-source.json", "kowloon-districts-landscape-source.json",
           "tsuen-wan-district-source.json", "tsuen-wan-district-building-source.json",
           "tsuen-wan-district-elevation-source.json", "tsuen-wan-district-landscape-source.json",
+          "tuen-mun-source.json", "tuen-mun-building-source.json", "tuen-mun-elevation-source.json", "tuen-mun-landscape-source.json",
           *(path.name for path in sorted(ground.DATA.glob("*-layout.json"))))
 IMPORTERS = ("import_sha_tin_district.py", "import_sai_kung.py", "import_tai_po.py", "import_hong_kong_island.py",
-             "import_kowloon_districts.py", "import_tsuen_wan.py", "import_district_terrain.py", "import_sun_tin_wai.py")  # in this order
+             "import_kowloon_districts.py", "import_tsuen_wan.py", "import_tuen_mun.py", "import_district_terrain.py",
+             "import_sun_tin_wai.py")  # in this order
 OUTPUTS = ("sha-tin-district", "sha-tin-district-scenery", "sai-kung", "sai-kung-scenery", "tai-po", "tai-po-scenery",
            "hong-kong-island", "hong-kong-island-scenery", "district-terrain",
            "district-landscape", "sun-tin-wai", "kowloon-districts", "kowloon-districts-scenery",
-           "tsuen-wan-district", "tsuen-wan-district-scenery", "tsuen-wan-town", "tsuen-wan-town-scenery")
+           "tsuen-wan-district", "tsuen-wan-district-scenery", "tsuen-wan-town", "tsuen-wan-town-scenery",
+           "tuen-mun", "tuen-mun-scenery")
 UNDRAWN = -.16  # a cell with four such corners is left out
 
 # What differs between the packages. The game asserts the counts of distinct joins as well.
@@ -82,6 +85,9 @@ DISTRICTS = {
     "tsuen-wan-town": dict(
         drives=4, joins={"kowloon": 175, "sha-tin-district": 8, "tsuen-wan-district": 24}, lanes=(), crossings=100, walled=100,
         buried=.05, uncovered=0, bores=set(), crest=.125, step=.18),
+    "tuen-mun": dict(
+        drives=4, joins={"tsuen-wan-district": 30}, lanes=(), crossings=189, walled=0, buried=.05, uncovered=80,
+        bores={"TUEN MUN CHEK LAP KOK TUNNEL ROAD"}),
 }
 
 

@@ -90,9 +90,9 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 | `--tai-po-check` | The counts and joins, grades, 303,878 lane and body samples with no missing pavement, obstruction or wall in a lane, 73 crossings (4.6 m of headroom required), former map edges, cab names and speed postings, and then every drive |
 | `--tai-po-drives --circuit=tai_wo` | One circuit: `tai_po_market`, `tai_mei_tuk`, `tai_wo` or `pak_shek_kok` |
 | `--sha-tin-check` | The shared terrain, coast and water bodies, Plover Cove included |
-| `--map-guides-check` | All 32 starts, 57 guided drives and six services, map switching, restart and resume |
+| `--map-guides-check` | All 36 starts, 61 guided drives and six services, map switching, restart and resume |
 | `--tai-po-review` | Captures in `evidence/tai-po/` |
 
 The drives use the same test driver and pass marks as [Sai Kung](SAI_KUNG.md#checks).
 
-Run `./run.command --windowed --resolution 1440x900 -- --tai-po-review` on a display that fits the window. Compare the picker with the [32-place mockup](tsuen-wan-district-picker/picker.html). The [24-place mockup](tai-po-picker/picker.html) and [screenshot](tai-po-picker/picker.png) show the earlier layout.
+Run `./run.command --windowed --resolution 1440x900 -- --tai-po-review` on a display that fits the window. Compare the picker with the [36-place mockup](tuen-mun-picker/picker.html). The [24-place mockup](tai-po-picker/picker.html) and [screenshot](tai-po-picker/picker.png) show the earlier layout.

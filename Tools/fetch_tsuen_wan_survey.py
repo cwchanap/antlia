@@ -52,8 +52,9 @@ def metres(box, margin):
     return tuple(int(v) for v in (835807+x0-margin, 817280-z1-margin, 835807+x1+margin, 817280-z0+margin))
 
 
-def elevation_extract(window, cache):
+def elevation_extract(frame, cache):
     """The contour vertex nearest to each 32 m grid point, then every spot height on the ground and on the roads above it."""
+    window = metres(frame.bounds, 200)
     contours, contour_receipt = layer(BASEMAP.format(393), ["CONTOURHEIGHT"], cache, window=window,
                                       where="FEATURETYPE IN ('CNS','CIS')", page=700, maxAllowableOffset=2.5)
     spots, spot_receipt = layer(BASEMAP.format(382), ["HEIGHTVALUE", "FEATURETYPE"], cache, window=window, where="SPOTHEIGHTSTATUS='E'")
@@ -68,7 +69,7 @@ def elevation_extract(window, cache):
                          if f["attributes"]["FEATURETYPE"] == kind and f["attributes"]["HEIGHTVALUE"]])
 
     def decimetres(points):
-        points = points[sh.contains_xy(west_frame().buffer(3*STEP), *game_xz(points).T)]
+        points = points[sh.contains_xy(frame.buffer(3*STEP), *game_xz(points).T)]
         return np.unique(np.round((points - (830000, 810000, 0))*10).astype(int), axis=0).tolist()
 
     return dict(metadata=dict(version=1, provider="Lands Department via CEDD Basemap, HKSAR Government", **TERMS,
@@ -79,7 +80,9 @@ def elevation_extract(window, cache):
                 controls=decimetres(np.vstack((vertices[order[first]], heights("SHG")))), decks=decimetres(heights("SHE")))
 
 
-def landscape_extract(districts, window, cache):
+def landscape_extract(title, frame, districts, cache, rivers=()):
+    """The water and parks of a frame. These tidal rivers belong to its sea, also where they leave the frame."""
+    window = metres(frame.bounds, 200)
     receipts = {}
 
     def features(number, fields, where, offset, page=500):
@@ -87,11 +90,13 @@ def landscape_extract(districts, window, cache):
                                              maxAllowableOffset=offset)
         return [(f["attributes"], sh.transform(sh.make_valid(polygon(f["geometry"])), game_xz)) for f in found]
 
-    frame = west_frame()
     sea = sh.union_all([area for _, area in features(411, ["SHAPE_Area"], "1=1", .25)]).intersection(frame)
+    hydro = features(408, ["HYDROPOLYGONID", "HYDROPOLYGONTYPE"], "SHAPE_Area>10000", .25)
+    if rivers:
+        # Only as far up as they are wide enough to show on the 32 m grid.
+        sea = sea.union(sh.union_all([area.buffer(-9).buffer(9) for a, area in hydro if a["HYDROPOLYGONID"] in rivers]))
     sea = [[shell, *(hole for hole in holes if Polygon(hole).area >= 400)] for shell, *holes in polygon_rings(sea)
            if Polygon(shell).area >= 10000]
-    hydro = features(408, ["HYDROPOLYGONID", "HYDROPOLYGONTYPE"], "SHAPE_Area>10000", .25)
     # The parks layer repeats the village enclaves as one feature. Take them out of the parks around them.
     parks = [(a["CODE"], area) for a, area in features(517, ["NAME", "CODE"], "1=1", 1.5, 250)]
     enclaves = sh.union_all([area for code, area in parks if code == "EXC"])
@@ -109,8 +114,8 @@ def landscape_extract(districts, window, cache):
     return dict(
         metadata=dict(version=1, provider="Lands Department via CEDD Basemap, HKSAR Government", **TERMS, layers=receipts,
                       bounds_m=list(map(int, frame.bounds)),
-                      method="Water and country parks west of the earlier terrain grid, and the recreation sites and courts of Tsuen Wan "
-                      "District that the game does not already draw. Local XZ metres. Islets under 400 m², reservoirs under 50,000 m² and country park enclaves omitted."),
+                      method="Water and country parks west of the earlier terrain grid, and the recreation sites and courts of "
+                      f"{title} that the game does not already draw. Local XZ metres. Islets under 400 m², reservoirs under 50,000 m² and country park enclaves omitted."),
         water=sea,
         reservoirs=[[a["HYDROPOLYGONID"], rings] for a, area in hydro if a["HYDROPOLYGONTYPE"] == "RES" and area.area >= 50000
                     for rings in polygon_rings(area.intersection(frame))],
@@ -132,11 +137,10 @@ def main():
         buildings = building_extract(TSUEN_WAN, survey, districts, window, args.cache)
         print(f"{len(buildings['buildings'])} new building parts")
         write("tsuen-wan-district-building-source", buildings)
-    terrain = metres(west_frame().bounds, 200)
     if args.only in (None, "elevation"):
-        write("tsuen-wan-district-elevation-source", elevation_extract(terrain, args.cache))
+        write("tsuen-wan-district-elevation-source", elevation_extract(west_frame(), args.cache))
     if args.only in (None, "landscape"):
-        landscape = landscape_extract(districts, terrain, args.cache)
+        landscape = landscape_extract(TSUEN_WAN.title, west_frame(), districts, args.cache)
         print(f"{len(landscape['sites'])} recreation sites, {len(landscape['sports'])} courts")
         write("tsuen-wan-district-landscape-source", landscape)
 

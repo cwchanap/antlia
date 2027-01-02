@@ -116,7 +116,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`, for 
 | --- | --- |
 | `--sai-kung-check` | The counts and joins, grades, 413,085 lane and body samples with no missing pavement, obstruction or wall in a lane, 89 crossings (4.6 m of headroom required, 5.59 m measured), probes of the ramps, joins, former map edges, park over the highway bores, sea and High Island Reservoir, cab names and speed postings, and then every drive |
 | `--sai-kung-drives --circuit=F1` | One drive. Use F1 to F4, `sai_kung_town`, `hkust`, `pak_tam_chung` or `pak_sha_wan` for the circuits, `westbound` or `links` for the Cross Bay Link and the town centre turns, and `tseung-kwan-o-tunnel`, `lam-tin`, `forks` or `on-yu` for the one-way runs |
-| `--map-guides-check` | All 32 starts, 57 guided drives and six services, map switching, restart and resume |
+| `--map-guides-check` | All 36 starts, 61 guided drives and six services, map switching, restart and resume |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |
 | `--sha-tin-check`, `--route-check` and `--self-test` | The shared terrain and roads retain the older drives |
 | `--sai-kung-review` | Captures in `evidence/sai-kung/` |
@@ -125,4 +125,4 @@ The bus drives itself (`Scripts/TestDriver.cs`). It keeps 1 m left of the centre
 
 A drive passes when it touches nothing and keeps all six wheels on road surfaces (the middle of a tyre may pass the edge by 10 cm, and on the painted streets of the older city the flat ground within the road counts), with at most 16 cm between a tyre and the surface, at most 3 cm while the body is off the floor and never off it for two physics steps of 1/30 s. A circuit also has to finish within 3 m of its start.
 
-Run `./run.command --windowed --resolution 1440x900 -- --sai-kung-review` on a display that fits the window. Compare the picker with the [32-place mockup](tsuen-wan-district-picker/picker.html). The [20-place mockup](sai-kung-picker/picker.html) and [screenshot](sai-kung-picker/picker.png) show the earlier layout.
+Run `./run.command --windowed --resolution 1440x900 -- --sai-kung-review` on a display that fits the window. Compare the picker with the [36-place mockup](tuen-mun-picker/picker.html). The [20-place mockup](sai-kung-picker/picker.html) and [screenshot](sai-kung-picker/picker.png) show the earlier layout.

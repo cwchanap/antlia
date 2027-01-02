@@ -14,7 +14,8 @@ public partial class Main
     // The road data names these tubes after their highway.
     private static readonly Dictionary<string,(string Chinese,string English)> TunnelNames=new(StringComparer.Ordinal)
     {
-        ["TD_93492"]=("大欖隧道","Tai Lam Tunnel"),["TD_108997"]=("大欖隧道","Tai Lam Tunnel")
+        ["TD_93492"]=("大欖隧道","Tai Lam Tunnel"),["TD_108997"]=("大欖隧道","Tai Lam Tunnel"),
+        ["TD_267200"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel"),["TD_267008"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel")
     };
 
     private static readonly Color BridgeConcrete=new("a4a8a3"),BridgeGirder=new("5c676a"),BridgeBox=new("2e3436"),BridgeCable=new("bcc5c7"),BridgeHanger=new("9ba7ab");
@@ -269,7 +270,7 @@ public partial class Main
         }
         // Route Twisk crosses the shoulder of Tai Mo Shan, and both tubes below it are lined from end to end.
         if(HarbourRoads[_harbourRoadIndex["TD_92945"]].Points.Max(p=>p.Y)<340)throw new Exception("Route Twisk lacks its summit");
-        foreach(string id in TunnelNames.Keys)
+        foreach(string id in new[]{"TD_93492","TD_108997"})
             if(!_districtBores.TryGetValue(_harbourRoadIndex[id],out var bore) || bore.Last-bore.First<890)
                 throw new Exception($"Incomplete lining of the Tai Lam Tunnel on {id}");
         CheckSignedCabPostings(new (string,float,int)[]{

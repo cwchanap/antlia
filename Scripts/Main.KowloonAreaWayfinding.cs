@@ -195,6 +195,21 @@ public partial class Main
             AddSign("MaWanNorth","TD_9476",275,-7,5.1f,true,("青嶼幹線","Lantau Link"));
         }
 
+        if(HasTuenMun)
+        {
+            AddSign("TuenMunWest","TD_279250",260,-7,5.1f,true,("屯門","Tuen Mun"),("元朗","Yuen Long"));
+            AddSign("TuenMunEast","TD_279251",160,-7,5.1f,true,("荃灣","Tsuen Wan"),("九龍","Kowloon"));
+            AddSign("YuenLongEast","TD_97263",220,-7,5.1f,true,("元朗","Yuen Long"));
+            AddSign("YuenLongWest","TD_97262",400,-7,5.1f,true,("屯門","Tuen Mun"),("九龍","Kowloon"));
+            AddSign("HungShuiKiuNorth","TD_96324",110,-7,5.1f,true,("洪水橋","Hung Shui Kiu"),("元朗","Yuen Long"));
+            AddSign("LamTeiSouth","TD_94948",160,-7,5.1f,true,("藍地","Lam Tei"),("屯門","Tuen Mun"));
+            AddSign("CastlePeakBayEast","TD_94669",140,-7,5.1f,true,("掃管笏","So Kwun Wat"),("大欖","Tai Lam"));
+            AddSign("CastlePeakBayWest","TD_275524",140,-7,5.1f,true,("屯門","Tuen Mun"));
+            AddSign("TunnelSouth","TD_276986",250,-7,5.1f,true,("赤鱲角","Chek Lap Kok"),("機場","Airport"));
+            AddSign("LungKwuTanNorth","-TD_94775",500,-7,5.1f,true,("龍鼓灘","Lung Kwu Tan"));
+            AddSign("LungKwuTanSouth","TD_94775",500,-7,5.1f,true,("屯門","Tuen Mun"));
+        }
+
         void AddSign(string name,string sourceId,float station,float offset,float width,bool district,
             params (string Chinese,string English)[] destinations)
         {

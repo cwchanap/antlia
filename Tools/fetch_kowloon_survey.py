@@ -68,9 +68,11 @@ def game_roads(packages):
     for r in read("sha-tin-road-profiles.json")["roads"]:
         yield r["id"], r["level"], r["width"], r["points"]
     for name in packages:
-        levels = {r[0]: r[4] for r in read(name+"-source.json")["roads"]}
+        extract = "tsuen-wan-district" if name == "tsuen-wan-town" else name  # two packages from one extract
+        levels = {r[0]: r[4] for r in read(extract+"-source.json")["roads"]}
         for r in read(name+".json")["roads"]:
-            yield r["id"], levels[r["id"]], r["width"], r["points"]
+            if r["id"] in levels:  # not a corner that TD does not have
+                yield r["id"], levels[r["id"]], r["width"], r["points"]
     nathan = read("nathan-road.json")
     yield None, 0, 20, [[x, 0, z] for x, z in nathan["road_points"]]
     for road in nathan["side_roads"]:
