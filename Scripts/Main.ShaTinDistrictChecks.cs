@@ -168,13 +168,16 @@ public partial class Main
         // The hills run on over the former northern and western edges of the drawn terrain.
         CheckFormerEdge(new(0,32),new(2496,-17664),new(5696,-17664),new(13696,-17664),new(20096,-17664));
         CheckFormerEdge(new(32,0),new(-3904,-17152),new(-3904,-14080));
+        // The Lam Tsuen River through the new town, and the Tai Po River that joins it.
+        CheckWaterAt("TidalWater",new(-960,-17223),new(-720,-17302),new(-360,-17323),new(120,-17309),new(360,-17210),
+            new(12,-17040),new(14,-16860),new(-9,-16620));
         CheckDistrictRoads("tai-po",new[]{(DistrictEnds("sha-tin-district"),14),(DistrictEnds("sai-kung"),26)},186835);
         CheckSignedCabPostings(new (string,float,int)[]{
             ("TD_58490",500,100),("TD_59714",400,100),("TD_58919",300,70),("TD_58780",200,70),
             ("TD_62641",700,50),("-TD_62641",700,50),("TD_62981",1300,50),("TD_62046",1700,50),("TD_58477",600,50),
             ("TD_263012",150,80),("TD_296240",200,80)},true);
         Hud.CheckExpandedMapFooter();
-        GD.Print("ANTILA_TAI_PO_NETWORK_OK: Sha Tin and Sai Kung joins, former edges, road support, street names and 50/70/80/100 km/h postings");
+        GD.Print("ANTILA_TAI_PO_NETWORK_OK: Sha Tin and Sai Kung joins, former edges, both rivers, road support, street names and 50/70/80/100 km/h postings");
     }
 
     private void CheckHongKongIsland()

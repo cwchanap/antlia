@@ -222,7 +222,7 @@ public partial class Main
             wide++;
             if(most<lanes)missing.Add($"{id} {HarbourRoads[road].Name} {most}/{lanes}");
         }
-        Check(missing.Count<=8,$"{missing.Count} streets have lanes without an arrow: "+string.Join(", ",missing.Take(20)));
+        Check(missing.Count<=10,$"{missing.Count} streets have lanes without an arrow: "+string.Join(", ",missing.Take(20)));
         GD.Print($"ANTILA_ONE_WAY_ARROWS_OK: {arrows.Count} lane arrows on {marked.Count} street sections, all with the traffic, in every lane of {wide-missing.Count} of {wide} wide ones");
     }
 }

@@ -115,9 +115,9 @@ def points_line(points):
     return LineString([(x, z, y) for x, y, z in points])
 
 
-def surveyed_roads(survey):
+def surveyed_roads(survey, widths={}):
     """The roads of a district before their heights are known. They still open the verges and clear the scenery beside them."""
-    return {r[0]: Kept(LineString(r[5]), carriageway(r[3]), r[4], district=True) for r in survey["roads"]}
+    return {r[0]: Kept(LineString(r[5]), widths.get(r[0], carriageway(r[3])), r[4], district=True) for r in survey["roads"]}
 
 
 def baked_roads(name, source=None):

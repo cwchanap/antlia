@@ -115,11 +115,11 @@ The game works out the edges from the widths (`Scripts/Main.DistrictLanes.cs`):
 - Where the width changes, the wider road narrows towards the joint by 1 m for every 10 m. A slip road starts at the edge of the wider road that it leaves, and runs straight on until it reaches its own lanes.
 - Where a road becomes wider or narrower, a lane line begins or ends in the gap between two dashes. An extra lane shorter than 18 m gets no line.
 - An outer lane is missing beside a ramp that climbs or drops away, and inside a bend too tight for it. The road table keeps at least 3.4 m clear on both sides of every centreline.
-- On one-way streets at ground level a set of arrows covers every lane. On 11 streets a lane or two go without, because a joint, a bend or a crossing road leaves no room there. Flyovers and tunnels have no arrows.
+- On one-way streets at ground level a set of arrows covers every lane. On 10 streets here and in Tai Po a lane or two go without, because a joint, a bend or a crossing road leaves no room there. Flyovers and tunnels have no arrows.
 - Asphalt, lane lines, kerbs, walls, bus stops, direction signs, maps and guided drives follow the same edges. A guided drive starts in the left lane, and the test drives keep to the middle of it. Where that lane moves over, a test drive follows by 1 m in every 10 m.
 - The speed badge goes by the lanes as painted: the road whose lane the vehicle is in sets the limit. Where the lanes of two roads overlap, as where Tsing Sha Highway runs into Tai Po Road, a vehicle stays on the road that it came in on until it leaves the lanes of that road, turns away or reaches its end.
 
-Sha Tin's roads keep these widths up to the district boundary. In Sai Kung and Tai Po District the roads have authored widths, so Tolo Highway narrows from 18.9 m to 6.8 m where it enters Tai Po.
+Sha Tin's roads keep these widths up to the district boundary. [Tai Po](TAI_PO.md#widths-and-lanes) takes its widths from the same map, so Tolo Highway runs on with four lanes each way. Sai Kung's roads have authored widths.
 
 ## Tunnels
 
@@ -171,7 +171,7 @@ One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Ti
 
 [district-landscape.json](../Data/district-landscape.json) holds the water, coast, 84 country park parts and 9 footbridges (the footbridges are in the Tseung Kwan O area).
 
-There are 21 water bodies in 1,546 simple pieces. The sea, bays and Shing Mun River Channel are one body at 0.025 m. The sea west of the older city is another at -2 m, the level of Victoria Harbour in the game. The table lists the 19 reservoirs and their levels in the game.
+There are 21 water bodies in 1,736 simple pieces. The sea, bays, Shing Mun River Channel and the rivers of Tai Po New Town are one body at 0.025 m. The sea west of the older city is another at -2 m, the level of Victoria Harbour in the game. The table lists the 19 reservoirs and their levels in the game.
 
 | CEDD polygon | Level in the game |
 | --- | ---: |
@@ -242,7 +242,7 @@ python Tools/import_sun_tin_wai.py
 
 Add `--check` to any of them to compare with the committed files without writing. `python Tools/import_sun_tin_wai.py --td-dir /path/to/archives` also replays its TD records.
 
-`Tools/fetch_district_survey.py --td-dir /path/to/archives` downloads the extracts again, and `Tools/measure_road_widths.py` then measures the widths. Both need a network. New extracts have new hashes, so review them and update the pinned values in `Tools/district_ground.py` before baking.
+`Tools/fetch_district_survey.py --td-dir /path/to/archives` downloads the extracts again, `Tools/fetch_tai_po_survey.py` the deck heights and rivers of Tai Po, and `Tools/measure_road_widths.py` then measures the widths of both districts. All three need a network. New extracts have new hashes, so review them and update the pinned values in `Tools/district_ground.py` before baking.
 
 ## Checks
 
@@ -259,7 +259,7 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 | `--sha-tin-district-check` | The Wai's 42 m upper podium, the counts above, all 49 retained joins, grades, 675,434 lane and body samples, no gap beside the paving of a cut road, no wall between the edge lines, direction signs clear of every road, outer lanes that run on across every joint, 296 crossings (4.6 m of headroom required, 5.57 m measured), cab names and speed postings, the lined tunnel spans of both districts, retaining walls, wheels at each launch, five circuits and 16 one-way runs |
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` (with the Tai Wai Tunnel), `shing-mun`, `tolo` (the outermost lanes of Tolo Highway) or `forks` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
-| `--route-data-check` | The speed limit in every lane, also 80 cm to either side of its middle (2,378,277 places), lane lines that change only between two dashes, lane arrows, road directions and the bus routes, without the binary assets |
+| `--route-data-check` | The speed limit in every lane, also 80 cm to either side of its middle (2,754,624 places), lane lines that change only between two dashes, lane arrows, road directions and the bus routes, without the binary assets |
 | `--map-guides-check` | All 36 starts, 61 guided drives and six services, map switching, restart and resume |
 | `--route-check` | Switch from a running service to F9 after a missed stop, verify a fresh trip and drive KMB 281 to its terminus; `--route=all` drives every service |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |

@@ -1,6 +1,6 @@
-"""Measure how wide the Lands Department's 1:1000 map draws the roads of Sha Tin District.
+"""Measure how wide the Lands Department's 1:1000 map draws the roads of Sha Tin and Tai Po District.
 
-Needs the network, like fetch_district_survey.py, and runs after it. The importer then reads
+Needs the network, like fetch_district_survey.py, and runs after it. Name one district to measure only that one. The importer then reads
 the measurements offline. Pass a cache folder to keep the raw responses.
 """
 import argparse
@@ -15,7 +15,11 @@ import district_network as network
 from fetch_district_survey import BASEMAP, TERMS, game_xz, layer, polygon, write
 from import_sha_tin_district import tai_wai_roads
 
-WINDOW = (831700, 821800, 845200, 834200)  # HK1980 grid, around the roads of the district
+# The roads of each district, a window around them on the HK1980 grid, and the surveys that share its junctions and its paving.
+DISTRICTS = {
+    "sha-tin": ("sha-tin-district-source", (831700, 821800, 845200, 834200), ("sai-kung-source", "tai-po-source")),
+    "tai-po": ("tai-po-source", (828700, 829300, 852000, 840500), ("sha-tin-district-source", "sai-kung-source", "tsuen-wan-district-source")),
+}
 STEP = 25  # metres of road for each measurement. A shorter section lies in a junction
 REACH = 35  # metres to look for the edges of the road, either way
 SQUARE = 20.5  # metres for one line. A wider place is a square or a junction, not a carriageway
@@ -52,27 +56,33 @@ def carriageways(lines, roads, decks):
     return found
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--cache", type=Path, help="Existing folder for raw responses")
-    args = parser.parse_args()
+def measure(district, cache):
+    source, window, neighbours = DISTRICTS[district]
     fields, areas, receipts = ["FEATURECODE", "DATALEVEL"], {"OG": [], "AS": []}, {}
     for number in (403, 405):
-        found, receipts[str(number)] = layer(BASEMAP.format(number), fields, args.cache, window=WINDOW, where="FEATURECODE IN ('ROD','FLY')", page=200)
+        found, receipts[str(number)] = layer(BASEMAP.format(number), fields, cache, window=window, where="FEATURECODE IN ('ROD','FLY')", page=200)
         for f in found:
             if f["attributes"]["DATALEVEL"] in areas:
                 areas[f["attributes"]["DATALEVEL"]].append(sh.transform(polygon(f["geometry"]), game_xz))
-    survey = {r[0]: (r[5], r[4]) for r in ground.read("sha-tin-district-source")["roads"]}
-    # The roads around the district share its junctions and its paving.
+    survey = {r[0]: (r[5], r[4]) for r in ground.read(source)["roads"]}
     others = network.kowloon_roads() | tai_wai_roads()
-    others |= {i: road for name in ("sai-kung-source", "tai-po-source") for i, road in network.surveyed_roads(ground.read(name)).items()}
+    others |= {i: road for name in neighbours for i, road in network.surveyed_roads(ground.read(name)).items()}
     widths = carriageways(survey | {i: (sh.get_coordinates(road.line), road.level) for i, road in others.items()}, areas["OG"], areas["AS"])
-    write("sha-tin-road-widths", dict(
+    write(f"{district}-road-widths", dict(
         metadata=dict(version=1, provider="Lands Department via CEDD Basemap, HKSAR Government", **TERMS, layers=receipts,
                       method=f"Width of the paved road across each surveyed centreline, about every {STEP} m along sections of at least "
                       f"{STEP} m, shared by the lines of the same TD level that it holds. Raised roads use the raised areas where the map "
                       f"has them. null off the mapped roads, and where one line has more than {SQUARE} m."),
         fields=["route_id", "widths_m"], roads=[[i, row] for i, row in sorted(widths.items()) if i in survey]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("districts", nargs="*", help="sha-tin or tai-po. Both without a name")
+    parser.add_argument("--cache", type=Path, help="Existing folder for raw responses")
+    args = parser.parse_args()
+    for district in args.districts or DISTRICTS:
+        measure(district, args.cache)
 
 
 if __name__ == "__main__":
