@@ -11,7 +11,7 @@ On the Free drive screen, press **Alt+5** to **Alt+8** for a guided circuit. On 
 
 Distances follow the horizontal road centrelines. Lane offset and steering affect the odometer.
 
-To explore without a guide, choose a place on the last line of the Free drive screen and press **Enter**.
+To explore without a guide, choose a Tai Po District place on the Free drive screen and press **Enter**.
 
 ## Driving in
 

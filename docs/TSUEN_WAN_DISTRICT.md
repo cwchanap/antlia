@@ -11,7 +11,7 @@ On the Free drive screen, press **Alt+Shift+7** to **Alt+Shift+0** for a guided 
 
 Distances follow the horizontal road centrelines. Lane offset and steering affect the odometer.
 
-To explore without a guide, choose a place on the last line of the Free drive screen and press **Enter**. The free drive menu follows the [picker mockup](tsuen-wan-district-picker/picker.html) ([screenshot](tsuen-wan-district-picker/picker.png)) and the regional map the [overview mockup](tsuen-wan-district-picker/overview.html) ([screenshot](tsuen-wan-district-picker/overview.png)). Both screens have since gained [Tuen Mun District](TUEN_MUN.md), which keeps the mockups of the current layout.
+To explore without a guide, choose a Tsuen Wan District place on the Free drive screen and press **Enter**. The free drive menu follows the [picker mockup](tsuen-wan-district-picker/picker.html) ([screenshot](tsuen-wan-district-picker/picker.png)) and the regional map the [overview mockup](tsuen-wan-district-picker/overview.html) ([screenshot](tsuen-wan-district-picker/overview.png)). Both screens have since gained [Tuen Mun District](TUEN_MUN.md), which keeps the mockups of the current layout.
 
 ## Driving in
 

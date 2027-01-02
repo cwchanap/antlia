@@ -250,7 +250,7 @@ Add `--check` to any of them to compare with the committed files without writing
 python Tools/test_districts.py
 ```
 
-This takes a few minutes and needs no network or game. It rebuilds all 17 tables in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, widths against the map, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
+This takes a few minutes and needs no network or game. It rebuilds all 19 tables in a temporary folder and compares them byte for byte. It also checks circuits, joins, grades, crests and dips, level lanes, headroom, widths against the map, roads against the ground, tunnel cover, the terrain grid, water pieces, coast lines and scenery clearances.
 
 The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 
