@@ -26,6 +26,8 @@ public partial class Main
             if(!_districtBores.TryGetValue(index,out var bore) || bore.Last-bore.First<1280 || HarbourRoads[index].Points.Min(p=>p.Y)>-34)
                 throw new Exception($"Incomplete undersea tunnel on {id}");
         }
+        foreach(string id in TunnelNames.Keys)
+            if(FindChild($"ShaTinPortal_{id}_Entry",true,false)==null)throw new Exception($"No tunnel entrance shows the name of {id}");
         CheckSignedCabPostings(new (string,float,int)[]{
             ("TD_165373",100,80),("TD_165373",330,50),("TD_165373",600,80),("TD_279251",160,80),("TD_260219",100,70),
             ("TD_260219",450,50),("TD_260219",680,80),("TD_97262",300,80),("TD_118642",400,80),("TD_111767",100,50),("TD_111767",300,80),
@@ -39,12 +41,13 @@ public partial class Main
     // Scripted drives over the trunk roads, town streets and villages that the guided drives miss.
     private static readonly (string Circuit,string Name,int[] Roads)[] TuenMunDrives={
         ("tuen-mun-road","Siu Lam to Yuen Long on Tuen Mun Road",new[]{
-            165373,96624,95299,96943,97120,96555,279253,279254,97121,96633,97117,96635,279249,279250,95350,96658,95333,
+            279260,165373,96624,95299,96943,97120,96555,279253,279254,97121,96633,97117,96635,279249,279250,95350,96658,95333,
             96982,97002,94204,96994,97088,97089,121514,97032,96968,97026,96949,96722,96950,97263,110551,96730,279711,
             97261,96558,95310,96560,97096,96561,95308}),
         ("tuen-mun-road","Yuen Long to Siu Lam on Tuen Mun Road",new[]{
             95309,96562,97097,110531,96559,97098,96557,279710,97260,96729,97262,95293,96721,96948,97045,96967,97031,
-            96995,96965,111862,97304,96657,260221,260220,95349,279248,279247,96634,97116,96632,279252,97118,279251}),
+            96995,96965,111862,97304,96657,260221,260220,95349,279248,279247,96634,97116,96632,279252,97118,279251,
+            96957,97119,94706,96626,95356}),
         ("kong-sham","Tuen Mun Road to Ha Tsuen",new[]{
             96950,97263,110549,118642,111684,279808,279807,279806,279805,111768}),
         ("kong-sham","Ha Tsuen to Tuen Mun Road",new[]{
