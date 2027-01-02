@@ -8,7 +8,7 @@ public partial class Hud
     private const float GuidedHintY=846;
     private const string GuidedHint="Guided drive keys: Shift + M while driving";
     // Four places to a line; a station sits 24 below the button's top, its name under it.
-    internal Rect2 PlaceButton(int i)=>new(12+i%4*196,278+i/4*68,196,68);
+    internal Rect2 PlaceButton(int i)=>new(12+i%4*196,278+i/4*60,196,60);
 
     private void DrawFreeDrive()
     {
@@ -34,7 +34,7 @@ public partial class Hud
     // The starting points as stations on lines, the chosen one larger with a pin.
     private void DrawPlaces(int chosen)
     {
-        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange,UiKit.Red,UiKit.Teal,new Color("4658a9"),new Color("d6408f")};
+        var lines=new[]{UiKit.Blue,UiKit.Green,UiKit.Purple,UiKit.Orange,UiKit.Red,UiKit.Teal,new Color("4658a9"),new Color("d6408f"),new Color("8a5a2b")};
         int count=Game.FreeDrivePlaces.Count;
         for(int row=0;row*4<count;row++)
         {
@@ -46,9 +46,9 @@ public partial class Hud
             var r=PlaceButton(i);
             bool selected=i==chosen;
             var at=new Vector2(r.GetCenter().X,r.Position.Y+24);
-            this.StationButton(at,selected?20:13,UiKit.Ink,selected?8:6,Hot(r));
+            this.StationButton(at,selected?18:13,UiKit.Ink,selected?7:6,Hot(r));
             if(selected)this.Symbol(Kit,"map-pin",at,24,UiKit.Ink);
-            BoldCentered(Game.FreeDrivePlaces[i],at.X,at.Y+(selected?39:36),19,selected?UiKit.Ink:UiKit.Muted);
+            BoldCentered(Game.FreeDrivePlaces[i],at.X,at.Y+(selected?36:33),19,selected?UiKit.Ink:UiKit.Muted);
         }
     }
 

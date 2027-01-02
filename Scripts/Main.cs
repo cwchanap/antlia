@@ -57,7 +57,7 @@ public partial class Main : Node3D
         Settings.Load(args.Length==0);
         TripLog.Load(args.Length==0?TripLog.PlayerFile:null);
         var shards=args.Where(a=>a.StartsWith("--shard")).ToArray();
-        string[] parts={"core","harbour","shatin","tko","saikung","taipo","island","tsuenwan"};
+        string[] parts={"core","harbour","shatin","tko","saikung","taipo","island","tsuenwan","tuenmun"};
         if(shards.Length>0 && (shards.Length>1 || !args.Contains("--self-test") || !parts.Contains(shards[0].Replace("--shard=",""))))
             throw new Exception($"Use --self-test with one --shard={string.Join("|",parts)}, not {string.Join(" ",shards)}");
         bool driveMemory=args.Contains("--drive-memory");
@@ -90,6 +90,7 @@ public partial class Main : Node3D
         SelfTest |= args.Contains("--sai-kung-check") || args.Contains("--sai-kung-drives");
         SelfTest |= args.Contains("--tai-po-check") || args.Contains("--tai-po-drives");
         SelfTest |= args.Contains("--tsuen-wan-district-check") || args.Contains("--tsuen-wan-district-drives");
+        SelfTest |= args.Contains("--tuen-mun-check") || args.Contains("--tuen-mun-drives");
         SelfTest |= args.Contains("--sha-tin-district-check") || args.Contains("--sha-tin-district-drives");
         SelfTest |= args.Contains("--kowloon-districts-check");
         SelfTest |= args.Contains("--sha-tin-check") || args.Contains("--sun-tin-wai-check") || args.Contains("--detail-check");
@@ -1115,6 +1116,11 @@ public partial class Main : Node3D
                 await CheckShaTinBuildingSeats(west:true);
                 await CheckDistrictDrives(DistrictDrives.TsuenWan);
             }
+            async System.Threading.Tasks.Task CheckTuenMunSuite()
+            {
+                CheckTuenMun();
+                await CheckDistrictDrives(DistrictDrives.TuenMun);
+            }
             if(shard is not (null or "core"))
             {
                 await (shard switch
@@ -1125,6 +1131,7 @@ public partial class Main : Node3D
                     "saikung"=>CheckSaiKungSuite(DistrictDrives.SaiKungCountry),
                     "island"=>CheckIslandSuite(),
                     "tsuenwan"=>CheckTsuenWanSuite(),
+                    "tuenmun"=>CheckTuenMunSuite(),
                     _=>CheckTaiPoSuite()
                 });
                 GD.Print("ANTILA_SELF_TEST_SHARD_OK: "+shard);
@@ -1142,6 +1149,8 @@ public partial class Main : Node3D
             if(OS.GetCmdlineUserArgs().Contains("--hong-kong-island-drives")){await CheckDistrictDrives(DistrictDrives.Island);QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--tsuen-wan-district-check")){await CheckTsuenWanSuite();QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--tsuen-wan-district-drives")){await CheckDistrictDrives(DistrictDrives.TsuenWan);QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--tuen-mun-check")){await CheckTuenMunSuite();QuitGame();return;}
+            if(OS.GetCmdlineUserArgs().Contains("--tuen-mun-drives")){await CheckDistrictDrives(DistrictDrives.TuenMun);QuitGame();return;}
             if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check") || OS.GetCmdlineUserArgs().Contains("--sai-kung-drives"))
             {
                 if(OS.GetCmdlineUserArgs().Contains("--sai-kung-check"))CheckSaiKung();

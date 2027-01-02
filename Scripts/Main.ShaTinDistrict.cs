@@ -33,7 +33,11 @@ public partial class Main
     private const int TaiLamIndex=RouteTwiskIndex+1;
     private const int TsingLungTauIndex=TaiLamIndex+1;
     private const int SunnyBayIndex=TsingLungTauIndex+1;
-    private const int LastDistrictIndex=SunnyBayIndex;
+    private const int TuenMunIndex=SunnyBayIndex+1;
+    private const int LamTeiIndex=TuenMunIndex+1;
+    private const int FerryPierIndex=LamTeiIndex+1;
+    private const int ChekLapKokIndex=FerryPierIndex+1;
+    private const int LastDistrictIndex=ChekLapKokIndex;
     private static readonly (string Start,string Turn,int Launch)[] DistrictTours={
         ("Sha Tin Centre","Tai Wai",8),("Fo Tan","Sha Tin Wai",5),
         ("University Station","Science Park",4),("Ma On Shan","Shek Mun via Wu Kai Sha",9),
@@ -48,7 +52,9 @@ public partial class Main
         ("Aberdeen","Happy Valley",12),("Stanley","Repulse Bay",9),
         ("Stubbs Road","Gough Hill via Peak Road",10),("Chai Wan","Shek O",10),
         ("Route Twisk","Shek Kong",8),("Tai Lam Tunnel","Pat Heung",10),
-        ("Tsing Lung Tau","Tsuen Wan",8),("Sunny Bay","Sham Tseng",8)
+        ("Tsing Lung Tau","Tsuen Wan",8),("Sunny Bay","Sham Tseng",8),
+        ("Tuen Mun","Siu Lam",8),("Lam Tei","Hung Shui Kiu",8),
+        ("Tuen Mun Ferry Pier","Lung Kwu Tan",8),("Chek Lap Kok Link","Hong Kong Port",8)
     };
     private readonly List<string[]> _districtReturns=new();
     private readonly Dictionary<string,RoadSpeedRange[]> _districtSpeeds=new(StringComparer.Ordinal);
@@ -76,7 +82,8 @@ public partial class Main
     internal bool HasSaiKung=>_districtReturns.Count>=TaiPoMarketIndex-ShaTinCentreIndex;
     internal bool HasTaiPo=>_districtReturns.Count>=KennedyTownIndex-ShaTinCentreIndex;
     internal bool HasHongKongIsland=>_districtReturns.Count>=RouteTwiskIndex-ShaTinCentreIndex;
-    internal bool HasTsuenWanDistrict=>_districtReturns.Count==DistrictTours.Length;
+    internal bool HasTsuenWanDistrict=>_districtReturns.Count>=TuenMunIndex-ShaTinCentreIndex;
+    internal bool HasTuenMun=>_districtReturns.Count==DistrictTours.Length;
     // The original mask is georeferenced. Only the map camera grows with the district.
     internal Rect2 NavigationBounds=>HasShaTinDistrict?HarbourBounds.Merge(_districtExtent.Grow(60)):HarbourBounds;
 
@@ -118,7 +125,8 @@ public partial class Main
         LoadDistrictNetwork(KowloonDistricts,0);
         _tsuenWanRoadStart=HarbourRoads.Count;
         LoadDistrictNetwork(TsuenWanHills,0);
-        LoadDistrictNetwork(TsuenWanTown,LastDistrictIndex-RouteTwiskIndex+1);
+        LoadDistrictNetwork(TsuenWanTown,TuenMunIndex-RouteTwiskIndex);
+        LoadDistrictNetwork(TuenMun,LastDistrictIndex-TuenMunIndex+1);
         LoadDistrictLandscape();
     }
 

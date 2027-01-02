@@ -56,6 +56,7 @@ LINING = 5.6  # from the road up to the ceiling of a bore, as in the game (ShaTi
 BORE = 5.8  # from the ground down to the road where the lining begins
 RIM = .3  # opening in the flat city beside the edge of a road below it
 SHORTEST = 40  # metres of lining that make a tunnel. A shorter one stays an open cut
+OFFSHORE = (0, 700), (0, 25)  # depth of the sea over a bore that dives below it, by the distance from the shore
 
 
 @dataclass
@@ -89,6 +90,7 @@ class Area:
     shoulders: frozenset = frozenset()  # carriageways that share a shoulder
     twins: frozenset = frozenset()  # hillside streets whose two carriageways share one surface
     merged: frozenset = frozenset()  # forks whose arms share a surface although their first fits differ
+    frontage: frozenset = frozenset()  # narrow streets and the ramps beside them, which keep their own heights where the asphalt parts
     apart: frozenset = frozenset()  # viaducts over the edge of a road that their first fits do not clear
     recessed: frozenset = frozenset()  # bores whose mouths a lower road cuts out of the hill
     tunnels: dict = field(default_factory=dict)  # the underground stretch, in metres along it, of a section that TD's level puts above ground
@@ -102,6 +104,7 @@ class Area:
     closed: frozenset = frozenset()  # retained turns between carriageways that a flyover's ramps cut through
     limits: dict = field(default_factory=dict)  # speed limits along the sections whose TD records overlap or stray from the road
     viaducts: frozenset = frozenset()  # names of roads that stand on piers where the ground falls away below them
+    undersea: frozenset = frozenset()  # bores that dive below the sea instead of staying above the water
 
     def around(self):
         """The roads of the game and of the neighbouring districts, without the bores under those."""
@@ -287,7 +290,7 @@ class Slopes:
             if not short.any():
                 return h
             np.maximum.at(h, top[short], target[short])
-        raise ValueError("Unsatisfiable clearance cycle at " + str(np.unique(top[short])[:12]))
+        raise ValueError("Unsatisfiable clearance cycle at " + str(np.unique(top[short])[:40].tolist()))
 
     def fit(self, desired, low, high, shallow, cut):
         """Share the cut and fill within the grades, then part the crossing roads. The highest, the lowest and the
@@ -370,6 +373,12 @@ class Network:
         self.outer = dict(zip(nodes, cKDTree(np.asarray(ends).reshape(-1, 2)).query_ball_point(self.xy[nodes], JOIN_TOLERANCE, return_length=True)))
         self.ground = ground.height_at(self.xy, ground.natural())
         self.water = ground.water_level(self.xy)
+        # The sea bed over these bores falls away from the shore.
+        self.seabed = np.full(len(self.xy), np.nan)
+        for i in area.undersea:
+            below = self.paths[i][np.isfinite(self.water[self.paths[i]])]
+            offshore = sh.distance(sh.points(self.xy[below]), ground.sea().boundary)
+            self.seabed[below] = self.water[below] - np.interp(offshore, *OFFSHORE)
         self.desired = np.maximum(.35, self.ground)
         bridged = np.isfinite(self.water) & (self.tier >= 0)
         self.low[bridged] = self.water[bridged] + 2.4
@@ -430,10 +439,10 @@ class Network:
         mouth = np.array([self.anchors.get(v, max(self.desired[v], floor[v])) for v in portals])[:, None]
         weight = 1/np.maximum(reach, 1e-3)
         straight = (weight*mouth).sum(axis=0)/weight.sum(axis=0)
-        depth = np.array([max(0, self.ground[v]) for v in index]) - COVER
+        depth = np.array([max(0, self.ground[v]) if np.isnan(self.seabed[v]) else self.seabed[v] for v in index]) - COVER
         steepest = (mouth - .07*reach).max(axis=0)
         # Nor does it dive into the open sea: a mouth offshore stays above the water until the shore.
-        afloat = np.array([self.water[v] <= ground.WATERLINE for v in index])
+        afloat = np.array([self.water[v] <= ground.WATERLINE and np.isnan(self.seabed[v]) for v in index])
         if afloat.any():
             self.low[np.array(list(index))[afloat]] = .35
             steepest = np.maximum(steepest, .35 - .07*dijkstra(graph, indices=np.flatnonzero(afloat), min_only=True))
@@ -552,7 +561,8 @@ class Network:
         near = (self.owner[u] != self.owner[v]) & (along <= 4.2) & (gap <= 8.3+extra)
         # Separate single-lane flyovers once the asphalt parts (Canal Road).
         widths = np.array([self.width[i] for i in self.owner])
-        narrow = np.maximum(widths[u], widths[v]) <= 4
+        frontage = np.isin(self.owner, list(self.area.frontage))
+        narrow = (np.maximum(widths[u], widths[v]) <= 4) | frontage[u] & frontage[v]
         near &= ~narrow | (gap**2-along**2 <= ((widths[u]+widths[v])/2)**2)
         beside = {(a, b): row for a, b, *row in zip(*(column[near].tolist() for column in (u, v, gap, along, extra)))}
         steps = both_ways(links)

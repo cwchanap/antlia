@@ -122,6 +122,7 @@ public partial class Main
         using var island=JsonDocument.Parse(FileAccess.GetFileAsBytes("res://Data/hong-kong-island-scenery.json"));
         using var tsuenWan=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{TsuenWanHills}-scenery.json"));
         using var tsuenWanTown=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{TsuenWanTown}-scenery.json"));
+        using var tuenMun=JsonDocument.Parse(FileAccess.GetFileAsBytes($"res://Data/{TuenMun}-scenery.json"));
         LoadIslandStreetDetails(island.RootElement);
         LoadShaTinLandscape();
         if(HasShaTinRoads)BuildShaTinRoadMeshes();
@@ -142,6 +143,7 @@ public partial class Main
         BuildDistrictScenery(kowloon.RootElement,"Kowloon",cuts,flatCity:true);
         BuildDistrictScenery(tsuenWan.RootElement,"Tsuen Wan hills",cuts);
         BuildDistrictScenery(tsuenWanTown.RootElement,"Tsuen Wan town",cuts,flatCity:true);
+        BuildDistrictScenery(tuenMun.RootElement,"Tuen Mun",cuts);
         BuildTownFootbridges();
         BuildCrossBayLink();
         BuildBigBridges();

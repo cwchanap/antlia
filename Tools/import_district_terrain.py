@@ -4,7 +4,7 @@ import shapely as sh
 
 import district_ground as ground
 
-NETWORKS = ("sha-tin-district", "sai-kung", "tai-po", "hong-kong-island", "tsuen-wan-district")
+NETWORKS = ("sha-tin-district", "sai-kung", "tai-po", "hong-kong-island", "tsuen-wan-district", "tuen-mun")
 BLOCK = 40*ground.STEP  # largest piece of water, in whole cells
 
 
@@ -100,7 +100,7 @@ def main():
     height, reservoirs = shape_ground()
     # Just outside the city the hills are still level with it. Keep that ground a step above the cells left out.
     grid = np.maximum(np.round(height*100).astype(int), np.where(ground.weights() > 0, -15, -16))
-    metadata = dict(version=1, inputs_sha256=ground.SOURCES | ground.ISLAND_SOURCES | ground.WEST_SOURCES)
+    metadata = dict(version=1, inputs_sha256=ground.SOURCES | ground.ISLAND_SOURCES | ground.WEST_SOURCES | ground.NORTH_WEST_SOURCES)
     water = [dict(name=name, reservoir=False, surface=surface, pieces=water_pieces(area))
              for name, (area, surface) in ground.tides().items()]
     water += [dict(name=f"Reservoir{ident}", reservoir=True, surface=surface, pieces=water_pieces(area))

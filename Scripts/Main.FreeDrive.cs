@@ -20,7 +20,9 @@ public partial class Main
         ("Kennedy Town",KennedyTownIndex),("North Point",NorthPointIndex),
         ("Aberdeen",AberdeenIndex),("Stanley",StanleyIndex),
         ("Route Twisk",RouteTwiskIndex),("Tai Lam Tunnel",TaiLamIndex),
-        ("Tsing Lung Tau",TsingLungTauIndex),("Sunny Bay",SunnyBayIndex)
+        ("Tsing Lung Tau",TsingLungTauIndex),("Sunny Bay",SunnyBayIndex),
+        ("Tuen Mun",TuenMunIndex),("Lam Tei",LamTeiIndex),
+        ("Tuen Mun Ferry Pier",FerryPierIndex),("Chek Lap Kok Link",ChekLapKokIndex)
     };
     internal readonly List<string> FreeDrivePlaces=new();
     private readonly List<(Vector3 Position,float Heading)> _roamPoses=new();

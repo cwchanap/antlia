@@ -158,7 +158,7 @@ Where one road runs close above another on a slope, the ground follows the lower
 
 ## Terrain
 
-One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Tin, Sai Kung, Tai Po, Hong Kong Island and Tsuen Wan. It is a 32 m grid of 1,307 × 1,169 points from x -20,288 to 21,504 and z -25,344 to 12,032, with heights up to 758.5 m. The island survey extends the grid south of Victoria Harbour, and the [Tsuen Wan survey](TSUEN_WAN_DISTRICT.md#terrain-water-and-buildings) 12 km to the west.
+One table, [district-terrain.json](../Data/district-terrain.json), covers Sha Tin, Sai Kung, Tai Po, Hong Kong Island, Tsuen Wan and Tuen Mun. It is a 32 m grid of 1,607 × 1,169 points from x -29,888 to 21,504 and z -25,344 to 12,032, with heights up to 758.5 m. The island survey extends the grid south of Victoria Harbour, and the [Tsuen Wan survey](TSUEN_WAN_DISTRICT.md#terrain-water-and-buildings) and the [Tuen Mun survey](TUEN_MUN.md#terrain-water-and-buildings) 12 km and 9.6 km to the west.
 
 - Heights are interpolated from the contour and spot-height controls. A few spot heights that disagree sharply with their neighbours are dropped. The original Lion Rock grid is used as surveyed where it lies.
 - The retained city is flat. The hills near Kowloon are eased down to street level. Along six climbing roads they rise with the road: Tai Po Road, Cheung Pei Shan Road, and four Sai Kung table roads above the city (Clear Water Bay Road beyond Choi Hung, Fei Ngo Shan Road, Shatin Pass Road and Jat's Incline).
@@ -226,7 +226,7 @@ The [façade shader](../Assets/Materials/sha_tin_facade.gdshader) draws windows,
 
 ## Rebuild
 
-Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The eight importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, Tai Po joins both, the island connects to Sai Kung, Kowloon uses the island crossing profiles, Tsuen Wan joins Sha Tin, Tai Po and Kowloon, and the terrain is graded to all of these roads. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
+Use the Python environment from [the geodata requirements](../Tools/requirements-geodata.txt). The nine importers work offline. Run them in this order, because Sai Kung joins the finished Sha Tin roads, Tai Po joins both, the island connects to Sai Kung, Kowloon uses the island crossing profiles, Tsuen Wan joins Sha Tin, Tai Po and Kowloon, Tuen Mun joins Tsuen Wan, and the terrain is graded to all of these roads. If the Lion Rock or Sun Tin Wai roads changed, first run the game with `--headless -- --sha-tin-profiles-bake`; `--sha-tin-check` fails while that table is stale.
 
 ```sh
 python Tools/import_sha_tin_district.py
@@ -235,6 +235,7 @@ python Tools/import_tai_po.py
 python Tools/import_hong_kong_island.py
 python Tools/import_kowloon_districts.py
 python Tools/import_tsuen_wan.py
+python Tools/import_tuen_mun.py
 python Tools/import_district_terrain.py
 python Tools/import_sun_tin_wai.py
 ```
@@ -259,10 +260,10 @@ The in-engine checks use Godot 4.6.2 .NET. Pass these arguments after `--`.
 | `--sha-tin-district-drives --circuit=F9` | One circuit with its return. Use F5 to F9 for the circuits, or `bypass`, `tates-cairn`, `tsing-sha` (with the Tai Wai Tunnel), `shing-mun`, `tolo` (the outermost lanes of Tolo Highway) or `forks` for the one-way runs |
 | `--sha-tin-check` | Terrain, water levels and beds, retained buildings on the slopes, the opened city edge, both Lion Rock directions, station headroom and the Sun Tin Wai loop |
 | `--route-data-check` | The speed limit in every lane, also 80 cm to either side of its middle (2,378,277 places), lane lines that change only between two dashes, lane arrows, road directions and the bus routes, without the binary assets |
-| `--map-guides-check` | All 32 starts, 57 guided drives and six services, map switching, restart and resume |
+| `--map-guides-check` | All 36 starts, 61 guided drives and six services, map switching, restart and resume |
 | `--route-check` | Switch from a running service to F9 after a missed stop, verify a fresh trip and drive KMB 281 to its terminus; `--route=all` drives every service |
 | `--loading-check` | Cold launch, repeated input and a warm service switch |
 | `--map-buffer-check` and `--gps-check` | Native map cache, rendering budget, resizing and labels |
 | `--sha-tin-district-review` | Captures in `evidence/sha-tin-district/` |
 
-Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. Compare the 32-place layout with the [picker mockup](tsuen-wan-district-picker/picker.html). The [original 12-place mockup](sha-tin-picker/picker.html) and [screenshot](sha-tin-picker/picker.png) show the earlier layout.
+Run `./run.command --windowed --resolution 1440x900 -- --sha-tin-district-review` on a display that fits the window. Compare the 36-place layout with the [picker mockup](tuen-mun-picker/picker.html). The [original 12-place mockup](sha-tin-picker/picker.html) and [screenshot](sha-tin-picker/picker.png) show the earlier layout.

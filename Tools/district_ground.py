@@ -23,7 +23,6 @@ STEP = 32
 UNDER_CITY = -.16
 WATERLINE = .025
 NOTCH = (-3904, -11808)  # the first survey ends west and south of here
-CORNER = (-8000, -14592)  # the map ends west and north of here: only Tsuen Wan District reaches further west
 RIM = 900  # the hills run out over this distance from the edge of the map
 HARBOUR = -2  # the water of the retained harbour, which the sea of the west runs into
 SEA_BED = .07  # under open water, where the game leaves the ground out
@@ -54,6 +53,10 @@ DIGESTS = {
     "tsuen-wan-district-building-source": "99f77815a9bd46cb55fcf0c5f8554f08a3a2fd25522138e62e3204405278afcd",
     "tsuen-wan-district-elevation-source": "3abdf0440daca40bfdeb262d13fd661f07ae48918d8f71b7886064f52cc0ee1f",
     "tsuen-wan-district-landscape-source": "c410a3b48c709089b4e608384b29dacec6971832e0b8ad6eadc925c2d9a25422",
+    "tuen-mun-source": "9effe4baa0dc677c39b8a77fd3d7fe4bf01d33a4882dcf09fc5db910b9f8395a",
+    "tuen-mun-building-source": "0f108bf82d58132d47161525dac247b816cefb0291f1fa0c83411e85c51b19cf",
+    "tuen-mun-elevation-source": "709756f237f262a075a756c9f521f6025c69445b1d3d43eb12c522c5d91580c0",
+    "tuen-mun-landscape-source": "dee70430e9f1162bda92bcfdf257658e360aa5d773d0088c67be07d557392f84",
 }
 
 
@@ -64,6 +67,7 @@ def inputs(*names):
 
 SOURCES = inputs("district-elevation-source", "district-landscape-source")
 ISLAND_SOURCES = inputs("hong-kong-island-landscape-source", "hong-kong-island-elevation-source")
+NORTH_WEST_SOURCES = inputs("tuen-mun-landscape-source", "tuen-mun-elevation-source")
 # The roads shape the land of the west too: the hills rise beside the new ones, and stay as they are beside the finished ones.
 WEST_SOURCES = inputs("tsuen-wan-district-landscape-source", "tsuen-wan-district-elevation-source", "tsuen-wan-district-source",
                       "sha-tin-district-source", "tai-po-source")
@@ -112,6 +116,12 @@ def island_frame():
 def west_frame():
     """Tsuen Wan District, Tsing Yi and the hills around them, on grid lines, where the first terrain has its notch."""
     return sh.union_all([sh.box(-20288, -14592, -8000, 1024), sh.box(-8000, NOTCH[1], NOTCH[0], -3200)])
+
+
+@cache
+def north_west_frame():
+    """Tuen Mun District with the sea and the islands before it, on grid lines, west and north of the first western survey."""
+    return sh.union_all([sh.box(-29888, -18400, -15296, -14592), sh.box(-29888, -14592, west_frame().bounds[0], 1024)])
 
 
 def read(name):
@@ -186,6 +196,11 @@ def west():
 
 
 @cache
+def north_west():
+    return pinned("tuen-mun-landscape-source", NORTH_WEST_SOURCES)
+
+
+@cache
 def west_extension():
     """The cells of the west that hold new land, or sea that is nearer to it than to the retained city."""
     x0, z0, x1, z1 = map(int, west_frame().bounds)
@@ -214,7 +229,7 @@ def west_tide():
 @cache
 def survey_frame():
     north = surveyed(mainland()["metadata"]["bounds_m"])
-    return sh.union_all([north, island_extension(), west_extension()])
+    return sh.union_all([north, island_extension(), west_extension(), north_west_frame()])
 
 
 @cache
@@ -226,15 +241,15 @@ def map_frame():
 @cache
 def landscape():
     return dict(metadata=dict(bounds_m=list(map(int, survey_frame().bounds))),
-                **{k: mainland()[k]+island()[k]+west()[k] for k in ("reservoirs", "parks", "footbridges")})
+                **{k: [row for part in (mainland(), island(), west(), north_west()) for row in part[k]] for k in ("reservoirs", "parks", "footbridges")})
 
 
 @cache
 def tides():
     """The open water of the districts by name, with its level."""
     south = polygons(island()["water"]).intersection(island_extension())
-    return dict(TidalWater=(polygons(mainland()["water"]).union(south), WATERLINE),
-                WesternWater=(polygons(west()["water"]).intersection(west_tide()), HARBOUR))
+    western = polygons(west()["water"]).intersection(west_tide()).union(polygons(north_west()["water"]))
+    return dict(TidalWater=(polygons(mainland()["water"]).union(south), WATERLINE), WesternWater=(western, HARBOUR))
 
 
 @cache
@@ -329,6 +344,7 @@ def survey():
     first = sh.intersects_xy(surveyed(mainland()["metadata"]["bounds_m"]), x, z)
     for name, sources, inside in (
             ("hong-kong-island-elevation-source", ISLAND_SOURCES, sh.intersects_xy(island_extension(), x, z)),
+            ("tuen-mun-elevation-source", NORTH_WEST_SOURCES, sh.intersects_xy(north_west_frame(), x, z)),
             ("tsuen-wan-district-elevation-source", WEST_SOURCES, sh.intersects_xy(west_frame(), x, z) & ~first)):
         controls, height, _ = controls_for(name, sources)
         result[inside] = LinearNDInterpolator(controls, height, fill_value=0)(x[inside], z[inside])
@@ -519,6 +535,8 @@ def weights():
     weight[fresh] += (west_weight(x[fresh], z[fresh], weight) - weight[fresh])*reshaped()[fresh]
     new = sh.contains_xy(west_extension(), x, z)
     weight[new] = np.maximum(1e-6, weight[new])
+    # No street of the flat city reaches the north-west, which keeps its hills as surveyed.
+    weight[sh.contains_xy(sh.union(west_frame(), north_west_frame()), x, z) & sh.intersects_xy(north_west_frame(), x, z)] = 1
     # Leave out the knolls that the streets cut off from the hills.
     parts, _ = label(weight > 0, np.ones((3, 3)))
     weight[np.isin(parts, np.flatnonzero(np.bincount(parts.ravel()) < 400))] = 0
@@ -533,9 +551,15 @@ def relief():
     notch = np.hypot(np.maximum(0, x-NOTCH[0]), np.maximum(0, NOTCH[1]-z))
     share = feather(np.minimum.reduce((x-west, east-x, z-north, south-z, notch))/RIM)
     share[sh.intersects_xy(island_extension(), x, z)] = 1
-    corner = np.hypot(np.maximum(0, x-CORNER[0]), np.maximum(0, z-CORNER[1]))
-    west, _, _, south = west_frame().bounds
-    share += (feather(np.minimum.reduce((x-west, east-x, z-north, south-z, corner))/RIM) - share)*reshaped()
+    # In the west and the north-west they run out at the edge of both surveys, as if the city there were part of them.
+    left, top, _, bottom = west_frame().bounds
+    whole = sh.union_all([sh.box(west, north, east, bottom), sh.box(left, top, east, bottom), north_west_frame()])
+    edge = np.zeros_like(x)
+    inside = reshaped() > 0
+    edge[inside] = sh.distance(sh.points(x[inside], z[inside]), whole.boundary)*sh.intersects_xy(whole, x[inside], z[inside])
+    share += (feather(edge/RIM) - share)*reshaped()
+    share[sh.intersects_xy(north_west_frame(), x, z)] = feather(sh.distance(
+        sh.points(x, z)[sh.intersects_xy(north_west_frame(), x, z)], whole.boundary)/RIM)
     # The hills start just below the city, and elsewhere at the level of the coast.
     city = sh.dwithin(city_ground(), sh.points(x, z), 2*STEP)
     base = np.where(city | (weights() == 0), UNDER_CITY, .04)

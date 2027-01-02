@@ -96,7 +96,9 @@ public partial class Main
         ("aberdeen",IslandKeys|Key.Key3,AberdeenIndex),("stanley",IslandKeys|Key.Key4,StanleyIndex),
         ("peak_road",IslandKeys|Key.Key5,PeakRoadIndex),("shek_o",IslandKeys|Key.Key6,ShekOIndex),
         ("route_twisk",IslandKeys|Key.Key7,RouteTwiskIndex),("tai_lam",IslandKeys|Key.Key8,TaiLamIndex),
-        ("tsing_lung_tau",IslandKeys|Key.Key9,TsingLungTauIndex),("sunny_bay",IslandKeys|Key.Key0,SunnyBayIndex)};
+        ("tsing_lung_tau",IslandKeys|Key.Key9,TsingLungTauIndex),("sunny_bay",IslandKeys|Key.Key0,SunnyBayIndex),
+        ("tuen_mun",Alt|Key.Key9,TuenMunIndex),("lam_tei",Alt|Key.Key0,LamTeiIndex),
+        ("ferry_pier",Alt|Key.Minus,FerryPierIndex),("chek_lap_kok",Alt|Key.Equal,ChekLapKokIndex)};
     // The plain digits belong to other drives, so these shortcuts carry the modifier.
     private const Key Alt=(Key)KeyModifierMask.MaskAlt;
     private const Key IslandKeys=Alt|(Key)KeyModifierMask.MaskShift;
@@ -336,7 +338,7 @@ public partial class Main
             if(HasBeaconHillDrives)LaunchDrive(east?"Beacon Hill East":"Beacon Hill West",()=>StartBeaconHillDrive(east));
             return true;
         }
-        // Match Alt+Shift+0–9, Shift+1–9 and Alt+1–8 before Godot ignores extra modifiers.
+        // Match Alt+Shift+0–9, Shift+1–9 and Alt with the whole number row before Godot ignores extra modifiers.
         Key circuit=Key.None;
         if(e is InputEventKey {Pressed:true,Echo:false,CtrlPressed:false,MetaPressed:false} chord && (chord.ShiftPressed || chord.AltPressed))
         {
@@ -346,7 +348,7 @@ public partial class Main
                 if(digit is <Key.Key0 or >Key.Key9)return false;
                 circuit=IslandKeys|digit;
             }
-            else if(chord.AltPressed && digit is >=Key.Key1 and <=Key.Key8)circuit=Alt|digit;
+            else if(chord.AltPressed && digit is >=Key.Key0 and <=Key.Key9 or Key.Minus or Key.Equal)circuit=Alt|digit;
             else if(chord.ShiftPressed && digit is >=Key.Key1 and <=Key.Key9)circuit=Key.F1+(digit-Key.Key1);
         }
         foreach(var (action,key,drive) in FreeDriveShortcuts)
