@@ -1300,6 +1300,7 @@ public partial class Main : Node3D
                     await CheckTaiPoSuite();
                     await CheckIslandSuite();
                     await CheckTsuenWanSuite();
+                    await CheckTuenMunSuite();
                 }
             }
             await CheckRoutes();
