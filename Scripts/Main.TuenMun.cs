@@ -11,8 +11,9 @@ public partial class Main
     private void CheckTuenMun()
     {
         CheckDistrictSize(TuenMun,2287,190);
-        // The land runs on over the former western edge of the drawn terrain.
-        CheckFormerEdge(new(32,0),new(-20288,-12864),new(-20288,-14464),new(-20288,-15744),new(-20288,-17024));
+        // The land runs on over the former western and northern edges of the drawn terrain.
+        CheckFormerEdge(new(32,0),new(-20288,-12864),new(-20288,-14464),new(-20288,-256));
+        CheckFormerEdge(new(0,32),new(-19968,-14592),new(-18304,-14592),new(-17408,-14592),new(-16128,-14592));
         // The Tuen Mun River from Castle Peak Bay up to San Hui, the strait over the tunnel, and off Lung Kwu Tan and Siu Lam.
         CheckWaterAt("WesternWater",new(-20426,-8800),new(-20699,-10407),new(-20610,-10800),new(-20525,-11173),new(-20400,-11602),
             new(-20188,-11990),new(-22609,-7500),new(-21664,-5502),new(-26800,-10000),new(-17000,-7000));

@@ -24,6 +24,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 import district_ground as ground
 import district_network as network
+from district_motorways import surveyed_spots
 from district_widths import road_widths
 from fetch_district_survey import access_record
 from import_map import ORIGIN
@@ -616,6 +617,22 @@ class RoadTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertGreaterEqual(checked[name], facts["walled"])
         self.assertEqual(missing, [])
+
+    def test_flyovers_stand_at_their_surveyed_height(self):
+        """The decks of Tuen Mun lie in two surveys. The lowered hills under the others explain the rest."""
+        surveys = ("tsuen-wan-district-elevation-source", ground.WEST_SOURCES), ("tuen-mun-elevation-source", ground.NORTH_WEST_SOURCES)
+        spots, height = surveyed_spots(surveys, "decks")
+        for name in ("tsuen-wan-district", "tuen-mun"):
+            decks = [r for r in district_roads(name) if r["deck"]]
+            lines = [LineString([(x, z) for x, _, z in r["points"]]) for r in decks]
+            off = []
+            for k, i in sh.STRtree(lines).query_nearest(sh.points(spots), max_distance=4, all_matches=False).T:
+                xz, y = np.array(decks[i]["points"])[:, [0, 2]], np.array(decks[i]["points"])[:, 1]
+                station = np.r_[0, np.cumsum(np.hypot(*np.diff(xz, axis=0).T))]
+                off.append(abs(np.interp(lines[i].project(Point(spots[k])), station, y) - .8*(height[k]-8)))
+            with self.subTest(name):
+                self.assertGreater(len(off), 200)
+                self.assertGreater(np.mean(np.array(off) < 3), .65)
 
     def test_surface_roads_bridge_the_open_roads_below(self):
         rows = {r["id"]: r for r in district_roads()}

@@ -40,8 +40,8 @@ The table also holds 107 connecting sections (16.8 km) beyond the boundary. They
 | Grade-separated crossings | 190 |
 | Building parts | 10,262 |
 | Park, court and beach outlines | 109 |
-| Planted trees | 16,891 |
-| Bridge piers | 732 |
+| Planted trees | 16,864 |
+| Bridge piers | 760 |
 
 The four drives follow one-way directions, prohibited turns and bus access records, also on the older roads that they use. Free drive does not enforce turn or access restrictions. 63 sections have no legal way out and back: dead ends, private roads and limits of the map. All are built, but no drive uses them.
 
@@ -54,7 +54,7 @@ Map data © HKSAR Government, under the [CSDI terms](https://portal.csdi.gov.hk/
 | [tuen-mun-source.json](../Data/tuen-mun-source.json) | [HAD district boundary](https://portal.csdi.gov.hk/server/rest/services/common/had_rcd_1634523272907_75218/MapServer/0), [TD centrelines](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/FeatureServer/10) (2,287 sections), speed postings on 319 sections. For these and the older roads: 8,399 prohibited turns, 1,707 prohibitions, 556 vehicle restrictions | `9effe4baa0dc677c39b8a77fd3d7fe4bf01d33a4882dcf09fc5db910b9f8395a` |
 | [tuen-mun-building-source.json](../Data/tuen-mun-building-source.json) | 10,245 active tower and podium records from the [Lands Department](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0) | `0f108bf82d58132d47161525dac247b816cefb0291f1fa0c83411e85c51b19cf` |
 | [tuen-mun-elevation-source.json](../Data/tuen-mun-elevation-source.json) | 74,742 heights of the ground from CEDD basemap layers 393 (contours) and 382 (spot heights), and 1,473 spot heights on bridges and flyovers | `709756f237f262a075a756c9f521f6025c69445b1d3d43eb12c522c5d91580c0` |
-| [tuen-mun-landscape-source.json](../Data/tuen-mun-landscape-source.json) | CEDD basemap layers 411 (the sea and the Tuen Mun River), 517 (country parks), 409 (101 sites and beaches) and 397 (423 sports courts) | `dee70430e9f1162bda92bcfdf257658e360aa5d773d0088c67be07d557392f84` |
+| [tuen-mun-landscape-source.json](../Data/tuen-mun-landscape-source.json) | CEDD basemap layers 411 (the sea), 408 (the Tuen Mun River), 517 (country parks), 409 (101 sites and beaches) and 397 (423 sports courts) | `dee70430e9f1162bda92bcfdf257658e360aa5d773d0088c67be07d557392f84` |
 
 The TD route archives are the [1 January 2027 edition](TSUEN_WAN_DISTRICT.md#sources) that Tsuen Wan District uses.
 
