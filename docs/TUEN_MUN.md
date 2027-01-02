@@ -60,7 +60,7 @@ The TD route archives are the [1 January 2027 edition](TSUEN_WAN_DISTRICT.md#sou
 
 ## Roads
 
-Paths use TD's travel order, in local metres. Widths are authored: one-way sections are 6.8 m and two-way sections 7.4 m. Four short ramps and access roads are 5.5 to 5.8 m wide, because they part in height closer together than that. Three streets beside the Siu Hong flyover and the neck of the hairpin on So Kwun Wat Road move sideways by up to 1.7 m for the same reason. Speed limits come from TD postings (30 km/h 0.3 km, 70 km/h 33.2 km, 80 km/h 42.6 km) and default to 50 km/h (174.2 km).
+Paths use TD's travel order, in local metres. Widths are authored: one-way sections are 6.8 m and two-way sections 7.4 m. Four short ramps and access roads are 5.5 to 5.8 m wide, because they part in height closer together than that. Three streets beside the Siu Hong flyover and the neck of the hairpin on So Kwun Wat Road move sideways by up to 1.7 m for the same reason. The last bend of Wu King Road at Wu Chui Road is eased, because a bus cannot follow TD's line there. Speed limits come from TD postings (30 km/h 0.3 km, 70 km/h 33.2 km, 80 km/h 42.6 km) and default to 50 km/h (174.2 km).
 
 Heights start from the terrain, as in [Sha Tin](SHA_TIN_DISTRICT.md#how-heights-are-fitted), and run from -34.2 m in the undersea tunnel to 57.8 m. As in [Tsuen Wan](TSUEN_WAN_DISTRICT.md#roads), motorways climb evenly on viaducts and flyovers stand at the surveyed height of their decks. No road is steeper than 8.5%. The lowest of the 190 crossings has 5.60 m of measured headroom.
 
