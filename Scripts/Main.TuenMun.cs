@@ -17,7 +17,7 @@ public partial class Main
         CheckWaterAt("WesternWater",new(-20426,-8800),new(-20699,-10407),new(-20610,-10800),new(-20525,-11173),new(-20400,-11602),
             new(-20188,-11990),new(-22609,-7500),new(-21664,-5502),new(-26800,-10000),new(-17000,-7000));
         using(var survey=new RoadSurvey(this))
-            CheckDistrictRoads(TuenMun,new[]{(DistrictEnds(TsuenWanHills),30)},250341);
+            CheckDistrictRoads(TuenMun,new[]{(DistrictEnds(TsuenWanHills),30)},250339);
         // Both tubes dive below the strait, lined from shore to shore, with the sea closed over them.
         foreach(string id in new[]{"TD_267200","TD_267008"})
         {
@@ -61,7 +61,9 @@ public partial class Main
         ("town","Town streets from Tsing Tin Road",new[]{
             97030,94573,-94396,94798,97051,-95218,94788,94789,94790,94791,94792,-93941,268788,268789,-268775,-268773,
             268770,-268765,-268764,-268763,-268761,-268757,-268754,-268753,-263831,-268803,-263829,263827,263838,
-            -263837,263833,93963,94418,94417,94562,94563,94402,94406,94388,95313,96727,97101,94148,94147,94149,96971,
+            263844}),
+        ("town","Tsing Lun Road to Tsing Tin Interchange",new[]{
+            263833,93963,94418,94417,94562,94563,94402,94406,94388,95313,96727,97101,94148,94147,94149,96971,
             94636,97045,95295,96709}),
         ("town","Town streets to Tsing Tin Road",new[]{
             96711,97102,97031,96952,96674,96666,96672,96662,-96670,-96669,96678,95325,93887,-94916,94952,95182,97083,
@@ -78,11 +80,11 @@ public partial class Main
         ("so-kwun-wat","So Kwun Wat Road southbound",new[]{94921}),
         ("nim-wan","Nim Wan Road to Lung Kwu Tan",new[]{96128,96127,260496,94590,94338}),
         ("nim-wan","Lung Kwu Tan to Nim Wan",new[]{
-            94338,272624,94339,-96126,96126,-94339,-272624,-94338,-94590,-260496,-96127,-96128}),
+            -94340,-94339,-272624,-94338,-94590,-260496,-96127,-96128}),
         ("villages","Shun Tat Street",new[]{96308}),
-        ("villages","Fuk Hang Tsuen Road",new[]{164954}),
+        ("villages","Fuk Hang Tsuen Road",new[]{-164954}),
         ("villages","Tsing Chung Koon Road",new[]{97264}),
-        ("villages","Yeung Tsing Road",new[]{93916,260577,93932,94048,-97000,94195,94196,97000}),
+        ("villages","Yeung Tsing Road",new[]{93916,260577,93932,94048,-97000}),
         ("villages","Ng Lau Road",new[]{93882,-96323,-94415,-94079,94511,94667,93996}),
         ("villages","Tsing Lun Road",new[]{
             93991,94972,94974,94975,94260,94187,94186,-94188,94190,269765,94609,-94264,269768,269769,269770,-269768,

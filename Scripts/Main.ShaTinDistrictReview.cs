@@ -118,7 +118,7 @@ public partial class Main
                 (Alt|Key.Minus,"ferry-pier","Tuen Mun Ferry Pier"),(Alt|Key.Equal,"chek-lap-kok","Chek Lap Kok Link")},
             new[]{("tuen-mun-road","TD_279250",250f),("castle-peak-road","TD_94669",140),("tsing-wun-road","TD_96991",150),
                 ("kong-sham-highway","TD_118642",300),("lung-fu-road","TD_96644",400),("lung-kwu-tan-road","TD_94340",700),
-                ("nim-wan-road","-TD_96128",900),("undersea-tunnel","TD_267200",2600),("crossing-island","TD_267286",60)},
+                ("nim-wan-road","TD_96128",900),("undersea-tunnel","TD_267200",2600),("crossing-island","TD_267286",60)},
             new[]{("tuen-mun-sign","TuenMunWest"),("tunnel-sign","TunnelSouth"),("lam-tei-sign","LamTeiSouth"),
                 ("lung-kwu-tan-sign","LungKwuTanNorth")},
             ("undersea-tunnel","TD_267170",new[]{"TD_267200","TD_267284"}),

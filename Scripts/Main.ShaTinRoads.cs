@@ -628,7 +628,8 @@ public partial class Main
                 Box(facade,new(0,6.4f,.62f),new(Mathf.Min(9.5f,width+1.4f),1.55f,.16f),"f4f1dc");
                 Box(facade,new(0,6.4f,.71f),new(Mathf.Min(9.35f,width+1.25f),1.41f,.04f),"174687");
                 Label(facade,chinese,new(0,6.73f,.75f),.011f,48);
-                Label(facade,english,new(0,6.08f,.75f),.011f,48);
+                // A long name keeps between the arrows.
+                Label(facade,english,new(0,6.08f,.75f),Mathf.Min(.011f,6.2f/_font.GetStringSize(english,fontSize:48).X),48);
                 foreach(float x in new[]{-3.55f,3.55f})Label(facade,"↑",new(x,6.4f,.75f),.02f,56);
             }
             foreach(float side in new[]{-1f,1f})

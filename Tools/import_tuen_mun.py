@@ -30,6 +30,9 @@ NARROWED = {95187: 5.8, 96503: 5.8, 96673: 5.5, 279023: 5.8}
 # flyover, move this far apart: metres east and south, then where the shift is complete, where it ends and where it is gone.
 OFFSETS = {261682: (1.4, 0, 120, 145, 175), 165369: (1.5, .69, 40, 120, 133), 268886: (1.34, .2, 30, 98, 113),
            268883: (-1.1, -.32, 16, 122, 136)}
+# The way off Tuen Mun Road near Tsing Hoi Circuit. TD posts its 30 km/h while it is still a lane of that road: here the limit
+# starts where the two part.
+LIMITS = {95329: [(0, 1, 70)], 96656: [(0, .205, 70), (.205, 1, 30)]}
 # The slip road of Kong Sham Western Highway that crosses Fuk Hang Tsuen Road twice and stays above it in between.
 APART = frozenset({(94091, 110548)})
 # The sections that each guided drive passes, out and back.
@@ -70,9 +73,12 @@ def adjust(net):
 def area():
     survey = surveyed()
     offsets = {row[0]: alignment(row[5], *OFFSETS[row[0]]) for row in survey["roads"] if row[0] in OFFSETS}
+    # Ease the double bend where Wu King Road meets Wu Chui Road, too tight for a bus on TD's line.
+    wu_king = next(row[5] for row in survey["roads"] if row[0] == 97048)
+    offsets[97048] = LineString([*wu_king[:-2], (-21300.6, -8736), wu_king[-1]])
     return network.Area(
         survey, network.baked_roads(NEIGHBOUR), start=0, drives=DRIVES, exits=tuple(p for ends in survey["beyond"] for p in ends),
-        loose=63, lanes=ground.STEEP, widths=NARROWED, frontage=FRONTAGE, alignments=offsets,
+        loose=63, lanes=ground.STEEP, widths=NARROWED, frontage=FRONTAGE, alignments=offsets, limits=LIMITS,
         apart=APART, viaducts=MOTORWAYS, undersea=UNDERSEA, adjust=adjust)
 
 

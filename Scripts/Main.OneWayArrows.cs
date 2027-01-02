@@ -202,6 +202,8 @@ public partial class Main
         // The retained line runs in reverse and already carries the arrows for both.
         if(_harbourRoadIndex.TryGetValue("ID_02171",out int interchange) && marked.Contains(interchange) &&
             _harbourRoadIndex.TryGetValue("TD_65371",out int shared))marked.Add(shared);
+        // Both lanes of this link are also lanes of the carriageways of Tuen Mun Road beside it, which carry the arrows.
+        marked.Add(_harbourRoadIndex["TD_260222"]);
         var bare=_harbourRoadIndex.Where(row=>OneWayStreet(row.Value) && !marked.Contains(row.Value))
             .Select(row=>(Id:row.Key,HarbourRoads[row.Value].Name,HarbourRoads[row.Value].Points))
             .Where(row=>row.Points.Zip(row.Points.Skip(1),(a,b)=>a.DistanceTo(b)).Sum()>=60 && Map.ClearOfRoads(row.Points[row.Points.Count/2],0)).ToArray();
