@@ -12,11 +12,11 @@ public partial class Main
     // The hill lanes above Kowloon, the only 6 m carriageways, are steeper than any bus road.
     private const float HillLaneWidth=6,HillLaneMaximumGrade=.15f;
     private const string ShaTinRoadPath="res://Data/sha-tin-roads.json";
-    // The road data names these tubes after their highway.
+    // The road data names these tubes after their highway. Each name belongs to the section where the lining starts.
     private static readonly Dictionary<string,(string Chinese,string English)> TunnelNames=new(StringComparer.Ordinal)
     {
         ["TD_93492"]=("大欖隧道","Tai Lam Tunnel"),["TD_108997"]=("大欖隧道","Tai Lam Tunnel"),
-        ["TD_267200"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel"),["TD_267008"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel")
+        ["TD_267200"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel"),["TD_267283"]=("屯門至赤鱲角隧道","Tuen Mun–Chek Lap Kok Tunnel")
     };
     private sealed record ShaTinRoad(string Id,string Name,float Width,int SourceLevel,Vector2[] Alignment)
     {
