@@ -6,11 +6,12 @@ from shapely.geometry import Polygon
 import district_ground as ground
 import district_network as network
 from district_scenery import compile_scenery, hillside_trees, standing
+import import_tai_po as tai_po
 
 PREFIX = "sai-kung"
 SOURCES = ground.inputs(
     "sai-kung-source", "sai-kung-building-source",
-    "tai-po-source",  # for the roads that lead on into Tai Po
+    "tai-po-source", "tai-po-road-widths",  # for the roads that lead on into Tai Po
     # for the trees, which keep out of the neighbours' buildings
     "sha-tin-district-building-source", "tai-po-building-source")
 # The signed sections that fix each guided circuit, out and back.
@@ -66,9 +67,10 @@ def adjust(net):
 
 
 def area():
+    survey, kept = ground.pinned("sai-kung-source", SOURCES), network.kowloon_roads() | network.baked_roads("sha-tin-district")
     return network.Area(
-        ground.pinned("sai-kung-source", SOURCES), network.kowloon_roads() | network.baked_roads("sha-tin-district"), start=101838, drives=DRIVES,
-        beyond=network.surveyed_roads(ground.pinned("tai-po-source", SOURCES)), loose=104, lanes=frozenset({"FEI NGO SHAN ROAD", "SHATIN PASS ROAD", "JAT'S INCLINE"}),
+        survey, kept, start=101838, drives=DRIVES, beyond=network.surveyed_roads(*tai_po.surveyed(kept | network.surveyed_roads(survey))),
+        loose=104, lanes=frozenset({"FEI NGO SHAN ROAD", "SHATIN PASS ROAD", "JAT'S INCLINE"}),
         shoulders=frozenset(SHOULDERS),
         merged=frozenset({(101394, 285135)}),  # On Yu Road joining Anderson Road
         # Po Shun Road passes 30 m from the east portals of Tseung Kwan O Tunnel, 8 m below them.

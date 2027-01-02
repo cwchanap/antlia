@@ -23,9 +23,9 @@ LOOSE = .1  # share of a stretch that may be closer to another carriageway, as a
 def road_widths(survey, measured, around, skip=()):
     """The width of each surface road of a survey that was measured, or that goes on from one that was. The roads around it keep theirs."""
     roads = {r[0]: r for r in survey["roads"] if r[4] >= 0 and r[0] not in skip}
-    ends = [(r[0], k) for r in survey["roads"] for k in (0, -1)]
+    lines = [(r[0], r[5]) for r in survey["roads"]] + [(f"around {i}", [p[:2] for p in road.line.coords]) for i, road in around.items()]
     arms = defaultdict(list)
-    for end, node in endpoint_labels(ends, [r[5][k] for r in survey["roads"] for k in (0, -1)]).items():
+    for end, node in endpoint_labels([(i, k) for i, _ in lines for k in (0, -1)], [line[k] for _, line in lines for k in (0, -1)]).items():
         arms[node].append(end)
     # Sections that only go on from each other are one stretch of road.
     joined = DisjointSet(roads)

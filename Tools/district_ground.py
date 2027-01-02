@@ -41,6 +41,8 @@ DIGESTS = {
     "sai-kung-source": "f1a8e9e321d38098bdbc61380993fe89012e9c49be8f73de9f80842752532998",
     "sai-kung-building-source": "87edefaa67fa2bfdcedb6784d7ed76aaed104dcd70f31d4509cba1c751b4c899",
     "tai-po-source": "db53f2b99b85f05b453a719149ae91ce79af2a0e53d57c8ea34320527ba509be",
+    "tai-po-road-widths": "075a78f54d3c0ac8aed6797264b9cc566fd69c5b54df4e7b0b15ff13360ec4f7",
+    "tai-po-survey-source": "64f294562cee72a91f59ea6d5fae655b76c5258b08a57c40f323709e66ea824f",
     "tai-po-building-source": "539e40fafe55a394421552d6d6ba68b0059aeff980da864be2fa439375debe65",
     "hong-kong-island-source": "eaa5be53f868c002b762f8db82b983af23efaee79f3900871323bb02622f38fe",
     "hong-kong-island-building-source": "db02e4723803ce71e1ef8396b5a90f1cfa7eda201864a69cf7e48f82e72c7c21",
@@ -65,7 +67,7 @@ def inputs(*names):
     return {name: DIGESTS[name] for name in names}
 
 
-SOURCES = inputs("district-elevation-source", "district-landscape-source")
+SOURCES = inputs("district-elevation-source", "district-landscape-source", "tai-po-survey-source")
 ISLAND_SOURCES = inputs("hong-kong-island-landscape-source", "hong-kong-island-elevation-source")
 NORTH_WEST_SOURCES = inputs("tuen-mun-landscape-source", "tuen-mun-elevation-source")
 # The roads shape the land of the west too: the hills rise beside the new ones, and stay as they are beside the finished ones.
@@ -170,7 +172,9 @@ def polygons(rows):
 
 @cache
 def mainland():
-    return pinned("district-landscape-source", SOURCES)
+    """The landscape of the first terrain, whose sea runs up the rivers of Tai Po New Town."""
+    land = pinned("district-landscape-source", SOURCES)
+    return land | dict(water=land["water"] + pinned("tai-po-survey-source", SOURCES)["rivers"])
 
 
 def surveyed(bounds):
@@ -254,7 +258,7 @@ def tides():
 
 @cache
 def sea():
-    """Open sea, bays and the Shing Mun River Channel."""
+    """Open sea, bays and the rivers of Sha Tin, Tai Po and Tuen Mun."""
     # The two bodies lie far apart. A union would only start their rings at other points.
     return sh.multipolygons([part for area, _ in tides().values() for part in sh.get_parts(area)])
 

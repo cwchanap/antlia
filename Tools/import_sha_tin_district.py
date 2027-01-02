@@ -8,12 +8,13 @@ import district_network as network
 from district_scenery import compile_scenery
 from district_widths import road_widths
 import import_sun_tin_wai as estate
+import import_tai_po as tai_po
 
 PREFIX = "sha-tin-district"
 SOURCES = ground.inputs(
     "sha-tin-district-source", "sha-tin-road-widths", "sha-tin-district-building-source",
     # for the roads that lead on into the next districts
-    "sai-kung-source", "tai-po-source", "tsuen-wan-district-source")
+    "sai-kung-source", "tai-po-source", "tai-po-road-widths", "tsuen-wan-district-source")
 # The signed sections that fix each guided circuit, out and back.
 DRIVES = (
     ((61929, 59946, -59038), (58101, 61911)),
@@ -74,8 +75,9 @@ def area():
     kept = network.kowloon_roads() | tai_wai_roads()
     return network.Area(
         survey, kept, start=58101, drives=DRIVES,
-        beyond={i: road for name in ("sai-kung", "tai-po", "tsuen-wan-district")
-                for i, road in network.surveyed_roads(ground.pinned(name+"-source", SOURCES)).items()},
+        beyond=network.surveyed_roads(*tai_po.surveyed(network.surveyed_roads(survey))) | {
+            i: road for name in ("sai-kung", "tsuen-wan-district")
+            for i, road in network.surveyed_roads(ground.pinned(name+"-source", SOURCES)).items()},
         underpasses=(57183,),  # Wo Yi Hop Lane below Cheung Pei Shan Road
         loose=97, adjust=adjust, tunnels=TUNNELS,
         # Lion Rock Tunnel Road runs between two older streets here that differ by 4 m in height, 17 m apart. The ramp up

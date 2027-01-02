@@ -15,8 +15,8 @@ KNOWN = 300  # metres along them from a surveyed spot, beyond which they follow 
 
 
 def surveyed_spots(surveys, key):
-    """The spots of every survey that a district lies in, each an extract and the hashes it is pinned with."""
-    spots, height = zip(*(ground.controls_for(*survey, key)[:2] for survey in surveys))
+    """The spots of every survey that a district lies in and that has such spots, each an extract and the hashes it is pinned with."""
+    spots, height = zip(*(ground.controls_for(*survey, key)[:2] for survey in surveys if key in ground.pinned(*survey)))
     return np.vstack(spots), np.hstack(height)
 
 

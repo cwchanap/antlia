@@ -295,7 +295,7 @@ public partial class Main
     }
 
     // Every surveyed bank of the districts, without the edges where the survey stops.
-    private const int DistrictShoreEdges=41463;
+    private const int DistrictShoreEdges=41546;
 
     private async Task CheckDistrictWater(PhysicsDirectSpaceState3D space)
     {
